@@ -114,9 +114,16 @@ def split(text):
                         if not line.strip():
                             breaks += 1
                             continue
+                        # A comment ends a plain scalar: its line, or what
+                        # follows " #" on a line, is not the text.
+                        text, hashed, _ = line.strip().partition(" #")
+                        if text.startswith("#"):
+                            break
                         words.append("\n" * breaks if breaks else " ")
-                        words.append(line.strip())
+                        words.append(text.rstrip())
                         breaks = 0
+                        if hashed:
+                            break
                     description = "".join(words)
     chunks, cur, fenced, item = [], [], False, False
     for line in lines[start:]:

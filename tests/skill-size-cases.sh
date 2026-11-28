@@ -144,6 +144,14 @@ expect fail "a plain description with a blank line folds it to one line break (1
 d="$(fixture 50 2000 desc-plain-next-key)"
 printf -- '---\nname: one\ndescription: %s\nlicense: MIT\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 100))" > "$d/skills/one/SKILL.md"
 expect pass "a plain description ends at the next key (100 bytes, the cap 100)" "$d" "one: description 100 bytes, the cap 100"
+# The review of this change: an indented comment ends a plain scalar, as
+# YAML reads it; the comment's 122 bytes are not the description's.
+d="$(fixture 50 2000 desc-plain-comment)"
+printf -- '---\nname: one\ndescription: Short.\n  # %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
+expect pass "an indented comment after a plain description is not its text (6 bytes, the cap 100)" "$d" "one: description 6 bytes, the cap 100"
+d="$(fixture 50 2000 desc-plain-trailing-comment)"
+printf -- '---\nname: one\ndescription: Short.\n  more # %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
+expect pass "  and a comment after a continuation line ends it there (11 bytes)" "$d" "one: description 11 bytes, the cap 100"
 # A form the parser does not read fails with the skill's name, not measured short.
 for form in 'quoted-double|"Short paragraph.\n  more"' "quoted-single|'Short paragraph.\n  more'" 'flow-sequence|[a, b]' 'flow-mapping|{a: b}' 'tag|!!str x' 'anchor|&d x' 'alias|*d'; do
   d="$(fixture 50 2000 "desc-unread-${form%%|*}")"
