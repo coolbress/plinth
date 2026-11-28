@@ -1141,18 +1141,58 @@ fi
 # of its own.
 merge_next=""; merge_n=""
 # The revert's own Blocked by (#1257 review): a number still open in the
-# issues and pull requests read waits, and one past those reads is not known
-# to be closed, so it waits too; the revert is not merged before either.
-revert_waits=""
+# issues and pull requests read waits. One past those reads is read by
+# number (#1274), in one GraphQL call as the merge ranking's: closed or
+# merged, it no longer holds the revert; open, it waits; one the lookup does
+# not answer, or a failed lookup, is not known to be closed, so it waits too.
+revert_waits=""; revert_hold=""
 if [ -n "$open_revert" ]; then
   revert_open_nums="$( { field 1 <<<"$issues"; field 1 <<<"$prs"; } | grep . || true)"
-  for b in $(awk -F '\t' -v n="$open_revert" '$1 == n { print $12; exit }' <<<"$prs" | tr ',' ' '); do
+  revert_blockers="$(awk -F '\t' -v n="$open_revert" '$1 == n { print $12; exit }' <<<"$prs" | tr ',' '\n' | grep . || true)"
+  revert_missing="$(grep -vxF -f <(printf '%s\n' "$revert_open_nums" | grep . || echo x) <<<"$revert_blockers" || true)"
+  revert_looked=""; revert_lookup_failed=""
+  if [ -n "$revert_missing" ]; then
+    owner="${repo%%/*}"; name="${repo#*/}"
+    asked="$(sed 's/.*/n&: issueOrPullRequest(number: &) { ... on Issue { state } ... on PullRequest { state } }/' <<<"$revert_missing" | paste -sd ' ' -)"
+    # GitHub answers a number with no issue or pull request by null and a
+    # NOT_FOUND error, and gh exits 1 with the others' answers still on
+    # stdout: those are read, and each null takes its own error's message.
+    # Only a reply with no repository in it fails the whole lookup.
+    raw="$(cd "$top" && gh api graphql -f owner="$owner" -f name="$name" \
+          -f query="query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $asked } }" 2>"$bg/revert-lookup.err")" || true
+    if revert_looked="$(jq -er '.data.repository as $r | if ($r | type) == "object" then . else error("no repository") end
+          | ([.errors[]? | {key: ((.path // [])[1] // "" | tostring), value: (.message // .type // "not read" | tostring | gsub("[\t\n\r]"; " "))}] | from_entries) as $e
+          | $r | to_entries[] | [(.key[1:]), (if .value != null then .value.state else "?" + ($e[.key] // "no issue or pull request by that number") end)] | @tsv' <<<"$raw" 2>/dev/null)"; then :
+    else
+      revert_looked=""
+      revert_lookup_failed="$( { cat "$bg/revert-lookup.err"; printf '%s\n' "$raw"; } | grep . | tail -1 | tr '\t' ' ')"
+      revert_lookup_failed="${revert_lookup_failed:-no reply}"
+    fi
+  fi
+  for b in $revert_blockers; do
     if grep -qxF "$b" <<<"$revert_open_nums"; then revert_waits="${revert_waits:+$revert_waits, }#$b, still open"
-    else revert_waits="${revert_waits:+$revert_waits, }#$b, not read"; fi
+    elif [ -n "$revert_lookup_failed" ]; then revert_waits="${revert_waits:+$revert_waits, }#$b, not read: $revert_lookup_failed"
+    else
+      b_state="$(awk -F '\t' -v n="$b" '$1 == n { print $2; exit }' <<<"$revert_looked")"
+      case "$b_state" in
+        CLOSED|MERGED) ;;
+        OPEN) revert_waits="${revert_waits:+$revert_waits, }#$b, still open" ;;
+        "") revert_waits="${revert_waits:+$revert_waits, }#$b, not read: no issue or pull request by that number" ;;
+        "?"*) revert_waits="${revert_waits:+$revert_waits, }#$b, not read: ${b_state#?}" ;;
+        *) revert_waits="${revert_waits:+$revert_waits, }#$b, not read: $b_state" ;;
+      esac
+    fi
   done
+  # What the route holds it to (#1274), in the route's order: merge next
+  # does not name a revert the route does not merge.
+  revert_row="$(awk -F '\t' -v n="$open_revert" '$1 == n { print; exit }' <<<"$prs")"
+  if [ "$(field 4 <<<"$revert_row")" = fail ]; then revert_hold="it has a failing check"
+  elif [ "$(field 11 <<<"$revert_row")" = DIRTY ]; then revert_hold="it conflicts with main (DIRTY)"
+  elif [ "$(field 3 <<<"$revert_row")" = draft ]; then revert_hold="it is a draft"
+  elif [ -n "$revert_waits" ]; then revert_hold="it waits on its Blocked by ($revert_waits)"; fi
 fi
-if [ -n "$open_revert" ] && [ -n "$revert_waits" ]; then
-  merge_next="merge next: none: #$open_revert, the revert of #$open_reverts, comes first, and it waits on its Blocked by ($revert_waits)"
+if [ -n "$open_revert" ] && [ -n "$revert_hold" ]; then
+  merge_next="merge next: none: #$open_revert, the revert of #$open_reverts, comes first, and $revert_hold"
 elif [ -n "$open_revert" ]; then
   # An open revert of the merge that broke main (#1203) is merged before any
   # other: main stays broken until it does, so no other is ranked first.
