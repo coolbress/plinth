@@ -162,6 +162,14 @@ done
 d="$(fixture 50 2000 desc-unread-next-line)"
 printf -- '---\nname: one\nx: &d %s\ndescription:\n  *d\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
 expect fail "a description as an alias on the next line is not measured: it fails with the skill's name" "$d" "skills/one/SKILL.md: what it reads was not read: the description is an alias"
+# The review of this change: a quoted value closed on the line after the key
+# is read, as on the key's line (100 bytes, quotes counted).
+d="$(fixture 50 2000 desc-quoted-next-line)"
+printf -- '---\nname: one\ndescription:\n  "%s"\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 98))" > "$d/skills/one/SKILL.md"
+expect pass "a quoted description closed on the line after the key is read (100 bytes, the cap 100)" "$d" "one: description 100 bytes, the cap 100"
+d="$(fixture 50 2000 desc-quoted-next-line-over)"
+printf -- '---\nname: one\ndescription:\n  "%s"\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 99))" > "$d/skills/one/SKILL.md"
+expect fail "  and one byte more fails (101 bytes over 100)" "$d" "one: description 101 bytes; the cap is 100"
 # A comment alone after the key is no description, not 16 bytes of one.
 d="$(fixture 50 2000 desc-comment-only)"
 printf -- '---\nname: one\ndescription: # just a comment\n---\nbody\n' > "$d/skills/one/SKILL.md"

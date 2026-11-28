@@ -77,14 +77,22 @@ def split(text):
                 if description.startswith("#"):
                     description = ""
                 # A value on the next line is read as on this one.
+                quoted_next = None
                 if description == "":
-                    nxt = next((x.strip() for x in lines[i + 1 :] if x.strip()), "")
-                    if nxt[:1] in UNREAD and lines[i + 1 :] and nxt != "---":
+                    nxt = next((x for x in lines[i + 1 :] if x.strip()), "")
+                    indented = nxt.startswith((" ", "\t"))
+                    nxt = nxt.strip()
+                    if indented and (m := QUOTED_ONE_LINE.match(nxt)):
+                        # Closed on its line, it is read as on the key's.
+                        quoted_next = m.group(1)
+                    elif indented and nxt[:1] in UNREAD:
                         raise SystemExit(
                             f"the description is {UNREAD[nxt[0]]}, "
                             "which this test does not read"
                         )
-                if description == "" or BLOCK_HEADER.match(description):
+                if quoted_next is not None:
+                    description = quoted_next
+                elif description == "" or BLOCK_HEADER.match(description):
                     more = []
                     # A blank line inside the block is part of it: the
                     # block ends at the next line that is neither blank nor
