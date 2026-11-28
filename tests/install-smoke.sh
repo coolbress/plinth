@@ -111,10 +111,18 @@ PY
 check_list() {
 python3 - "$(claude plugin list --json)" "$1" plinth@plinth "${deps[@]}" <<'PY'
 import json, sys
-plugins = {p["id"]: p for p in json.loads(sys.argv[1])}
+listed = {p["id"]: p for p in json.loads(sys.argv[1])}
 fresh, want = sys.argv[2] == "yes", sys.argv[3:]
-for i, p in sorted(plugins.items()):
+for i, p in sorted(listed.items()):
     print(f"  {i:45} {str(p.get('version')):12} enabled={p.get('enabled')} errors={p.get('errors', [])}")
+# Claude Code ships plugins of its own under the marketplace id `builtin`
+# (four on 2.1.332, none on 2.1.326) that no `plugin install` brought: not a
+# dependency, not left behind, and not counted (#1248). A built-in's hook is
+# therefore not seen here; #354's rule is about the set plinth installs.
+builtin = sorted(i for i in listed if i.endswith("@builtin"))
+plugins = {i: p for i, p in listed.items() if i not in builtin}
+if builtin:
+    print(f"  INFO  Claude Code's own plugins, not counted: {builtin}")
 missing = [w for w in want if w not in plugins]
 bad = [i for i, p in plugins.items() if not p.get("enabled") or p.get("errors")]
 # A catalog entry that is not a dependency (last30days, ponytail) arriving
@@ -220,7 +228,8 @@ claude plugin list --json | python3 -c '
 import json, re, sys
 from pathlib import Path
 root, tdir = Path(sys.argv[1]), Path(sys.argv[2])
-installed = {p["id"]: Path(p["installPath"]) for p in json.load(sys.stdin)}
+# The plugins Claude Code ships, under `@builtin`, have no installPath (2.1.332, #1248).
+installed = {p["id"]: Path(p["installPath"]) for p in json.load(sys.stdin) if not p["id"].endswith("@builtin")}
 entries = {e["name"]: e for e in json.loads((root / ".claude-plugin/marketplace.json").read_text())["plugins"]}
 named = {}  # file name -> the skill files that name it
 for name in ("mattpocock-skills", "mattpocock-skills-extra"):
