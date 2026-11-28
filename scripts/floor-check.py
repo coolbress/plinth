@@ -1705,7 +1705,7 @@ WRITE_URL = re.compile(r"[A-Za-z][\w+.-]*://[^\s<>()\[\]`'\"]*|(?<![:/\w])//[^\s
 # GitLab group path) before #N, !N or @<sha>, or after github.com/.
 WRITE_SLUG = re.compile(r"(?<![\w.\-/])((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
                         r"|github\.com/([A-Za-z0-9][\w-]*/[\w.-]+)", re.IGNORECASE)
-WRITE_WORD = re.compile(r"[^\s,;:()\[\]{}'\"`/]+")
+WRITE_WORD = re.compile(r"[^\s,;:()\[\]{}'\"`/\\]+")   # a path's parts, on Windows too
 LOCAL_NAMES_SKIPPED = {"root", "runner"}
 
 
@@ -1720,7 +1720,8 @@ def local_names() -> set[str]:
         except (OSError, KeyError):
             continue
         names |= {n, n.split(".", 1)[0]}
-    return {n for n in names if len(n) >= 3 and n.lower() not in LOCAL_NAMES_SKIPPED}
+    # Two characters and up: a one-letter name is also a word of the text ("a").
+    return {n for n in names if len(n) >= 2 and n.lower() not in LOCAL_NAMES_SKIPPED}
 
 
 def template_words() -> set[str]:

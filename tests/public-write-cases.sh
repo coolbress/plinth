@@ -180,6 +180,12 @@ def g03(login):
 for login in ("security", "42", "ab"):
     refused(f"a machine login that is a common word, a number or short ({login})", f"Checked as {login}.",
             "a value from the machine area", rs=g03(login), names=set())
+refused("a two-character user and host name", "Checked as ab on pc.", "this machine's user or host name",
+        names={"ab", "pc"}, rs=[])
+win = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
+        "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="C:\\Users\\alice\\secret-app\\settings.json")}]
+refused("a folder of a Windows path from a machine result", "Checked folder secret-app.",
+        "a value from the machine area", rs=win, names=set())
 refused("a host name that starts with the audited owner's name", "Checked on octo-dev.local.",
         "this machine's user or host name", names={"octo-dev", "octo-dev.local"}, repo="octo-dev/r")
 refused("a machine value that starts with the audited owner's name", "Checked as octo-dev-bot.",
