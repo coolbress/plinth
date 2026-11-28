@@ -1225,11 +1225,47 @@ jobs:
       # A leak exits 3 and gitleaks' own error 1 (#1100), so the Verdict step
       # can tell them apart; the JSON report gives each finding's file, line
       # and commit, its secret redacted.
+      # The scan reads every ref the checkout fetched (gitleaks' `git log
+      # --all`), so a secret on any branch or tag is still found. Only a
+      # finding whose commit HEAD reaches fails the job: on a pull request
+      # HEAD is the merge commit, so the base's history and the pull
+      # request's commits. A commit HEAD does not reach is on another branch
+      # or tag: here it is a warning naming the refs that hold it, on every
+      # run until it is removed from them, not a red on every pull request
+      # (#1284). It fails a pull request whose commit reaches it; a branch
+      # with no pull request, or a tag, only ever gets the warning. Anything
+      # that cannot be decided (no commit, git cannot tell, no ref holds it,
+      # an empty or unreadable report) stays a failure.
       - name: Secret detection, history included
         id: gitleaks
         working-directory: ${{ inputs.working-directory }}
         run: |
           rc=0; gitleaks git . --no-banner --redact --exit-code 3 --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" || rc=$?
+          if [ "$rc" = 3 ] && python3 - "$RUNNER_TEMP" <<'PY'
+          import json, os, re, subprocess, sys
+          t = sys.argv[1]
+          found = json.load(open(f"{t}/gitleaks.json", encoding="utf-8"))
+          if not isinstance(found, list) or not found:
+              sys.exit(1)
+          def reached(x):
+              c = str(x.get("Commit") or "") if isinstance(x, dict) else ""
+              if not re.fullmatch(r"[0-9a-f]{7,64}", c):
+                  return True
+              return subprocess.run(["git", "merge-base", "--is-ancestor", c, "HEAD"], capture_output=True).returncode != 1
+          head, other = [], []
+          for x in found:
+              (head if reached(x) else other).append(x)
+          for x in list(other):
+              x["PlinthRefs"] = subprocess.run(["git", "for-each-ref", "--contains", x["Commit"], "--format=%(refname:short)"],
+                                               capture_output=True, text=True).stdout.split()
+              if not x["PlinthRefs"]:
+                  other.remove(x); head.append(x)
+          json.dump(other, open(f"{t}/gitleaks-other.json", "w", encoding="utf-8"))
+          json.dump(head, open(f"{t}/gitleaks-head.json", "w", encoding="utf-8"))
+          os.replace(f"{t}/gitleaks-head.json", f"{t}/gitleaks.json")
+          sys.exit(3 if head else 0)
+          PY
+          then rc=0; fi
           echo "$rc" > "$RUNNER_TEMP/gitleaks.rc"; exit "$rc"
       - name: Verdict
         if: ${{ !cancelled() }}
@@ -1252,6 +1288,30 @@ jobs:
             nx "re-run this job, and if it fails again read the error in the secret detection step's log"
           else
             v "$GITLEAKS" "gitleaks, the history included"
+          fi
+          # A secret only on another branch or tag (#1284): one warning each,
+          # nine at most, naming the refs, not this run's red.
+          if [ -s "$RUNNER_TEMP/gitleaks-other.json" ]; then
+            python3 - "$RUNNER_TEMP/gitleaks-other.json" <<'PY' | while IFS= read -r w; do echo "::warning title=ci / secrets::$w"; echo "- $w" >> "$GITHUB_STEP_SUMMARY"; done || true
+          import json, re, sys
+          try:
+              other = json.load(open(sys.argv[1], encoding="utf-8"))
+          except (OSError, ValueError):
+              other = []
+          other = [x for x in other if isinstance(x, dict)] if isinstance(other, list) else []
+          safe = lambda s: re.sub(r"[^\w./@+-]", "?", str(s)).replace("%", "%25")
+          for x in other[:9]:
+              refs = [safe(r) for r in x.get("PlinthRefs") or []]
+              held = ", ".join(refs[:3]) + (f" and {len(refs) - 3} more" if len(refs) > 3 else "")
+              line = x.get("StartLine")
+              print(f"gitleaks rule {safe(x.get('RuleID') or 'a rule')} matched a secret in {safe(x.get('File') or 'a file')}"
+                    + (f" at line {line}" if isinstance(line, int) else "")
+                    + f" of commit {safe(str(x.get('Commit'))[:12])}, which this commit does not reach: it is on {held}."
+                    + " A pull request whose commit reaches it fails; a branch with no pull request, or a tag, gets only this warning."
+                    + " Revoke the secret where it was issued and remove it from that history")
+          if len(other) > 9:
+              print(f"{len(other) - 9} more secrets on other branches or tags; run gitleaks git . --redact -v in a clone with every branch and tag to list them")
+          PY
           fi
           if [ "$GITLEAKS" = failure ] && [ "$rc" = 3 ]; then
             # Each finding at its file and line, nine at most; the rule and
