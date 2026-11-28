@@ -379,6 +379,12 @@ exp "FC-D09: a quoted jobs: key is read" \
   "printf 'on: issues\npermissions:\n  contents: write\n\"jobs\":\n  a:\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
 exp "FC-D09: an author name only in the if: line's comment is no gate" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: contains(github.event.issue.body, %s) # TODO restrict github.actor\n    steps:\n      - uses: $agent\n' \"'@claude'\" > .github/workflows/a.yml" "FC-D09 warn"
+exp "FC-D09: an agent in a uses: form it cannot read is not verified, not passed" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - {uses: $agent}\n' > .github/workflows/a.yml" "FC-D09 unknown"
+exp "FC-D09: a flow on: list that goes on past its line is not verified" \
+  "printf 'on: [\n  issues,\n  issue_comment\n]\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 unknown"
+exp "FC-D09: an if: inside the agent's prompt block is no gate" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n        with:\n          prompt: |\n            if: github.actor == github.repository_owner\n' > .github/workflows/a.yml" "FC-D09 warn"
 exp "FC-D09: an on: it cannot read is not verified, not passed" \
   "printf 'on: &t\n  issues:\njobs:\n  g:\n    steps:\n      - uses: $agent\n' > .github/workflows/g.yml" "FC-D09 unknown"
 out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$planted"); python3 "$checker" --root "$work/case" --no-network 2>&1)"

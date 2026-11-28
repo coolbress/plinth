@@ -1924,6 +1924,8 @@ def workflow_triggers(text: str) -> set[str] | None:
             continue
         value = (m.group(3) or "").strip()
         if value:
+            if value[0] in "{[" and value.count(value[0]) != value.count("}" if value[0] == "{" else "]"):
+                return None   # a flow collection that goes on past this line
             if value.startswith(("{", "[")) or re.fullmatch(r"[\w-]+", value):
                 return {re.split(r"\s*:", x.strip(" '\""))[0] for x in value.strip("{}[]").split(",") if x.strip()}
             return None
@@ -2092,15 +2094,25 @@ def check_agent_workflows(root: Path) -> None:
                          reason="reusable workflow not followed")
                 continue
             for k, ln in enumerate(body):
+                if a + k not in syntax:
+                    continue
                 um = USES_LINE.match(ln)
-                if not um or a + k not in syntax or not agent_action(um.group(2)):
+                if not um or not agent_action(um.group(2)):
+                    if any(x in ln.lower() for x in AI_AGENT_ACTIONS):
+                        unread += 1
+                        emit("FC-D09", "unknown", "unread", {"rel": rel, "why": f"line {a + k + 1} names an AI agent "
+                                                             "action in a form this checker does not read"},
+                             reason="uses not read")
                     continue
                 step = k
                 while step > 0 and not body[step].lstrip().startswith("-"):
                     step -= 1
+                # The step's own keys: syntax lines at its property indent, not a block scalar's text.
+                prop = len(cast("re.Match[str]", re.match(r"\s*-\s+", body[step] + " ")).group(0))
                 step_lines = key_block(body, step).splitlines()
                 ifs = [key_block(step_lines, j) for j, s in enumerate(step_lines)
-                       if re.match(r"""\s*(?:-\s+)?['"]?if['"]?\s*:""", s)]
+                       if a + step + j in syntax and re.match(r"""\s*(?:-\s+)?['"]?if['"]?\s*:""", s)
+                       and (j == 0 or len(s) - len(s.lstrip()) == prop)]
                 gate = author_gate(job_if + ifs)
                 if gate == "gate":
                     continue
