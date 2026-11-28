@@ -1037,6 +1037,55 @@ k_jargon_repo() {
 
 # ---- The table runner --------------------------------------------------------
 
+# org_plan <page>: add-a-second-person.md's step 1 (#1277). Every sentence or
+# list item there that names a free organization says whether it speaks of a
+# public or a private repository; Team or Enterprise is named for a private one before the
+# transfer; and a move already made is undone (back, or a raised plan) and
+# checked with /plinth:floor-check.
+k_org_plan() {
+  local f step rc=0 piece team transfer
+  f="$(at "$1")"; [ -r "$f" ] || { echo "cannot read $1"; return 1; }
+  step="$(awk '/^## 1\. / {on=1; next} on && /^## / {exit} on' "$f" | tr '\n' ' ' | tr -s ' ')"
+  [ -n "$step" ] || { echo "no step 1 in $1"; return 1; }
+  # Pieces: sentences, and list items (a " - " or " 1. " starts one).
+  while IFS= read -r piece; do
+    case "$(printf '%s' "$piece" | tr '[:upper:]' '[:lower:]')" in
+      *"free organization"*) case "$piece" in *public*|*private*) ;; *) echo "names a free organization without saying for which repository: $piece"; rc=1 ;; esac ;;
+    esac
+  done < <(printf '%s\n' "$step" | sed -E 's/\. /.\n/g; s/ (- |[0-9]+\. )/\n\1/g')
+  team="$(printf '%s' "$step" | grep -bo 'private repository: an organization on Team or Enterprise' | head -n 1 | cut -d: -f1)"
+  transfer="$(printf '%s' "$step" | grep -bo 'Danger Zone → Transfer' | head -n 1 | cut -d: -f1)"
+  [ -n "$team" ] && [ -n "$transfer" ] && [ "$team" -lt "$transfer" ] ||
+    { echo "Team or Enterprise for a private repository is not named before the transfer"; rc=1; }
+  for piece in 'US$4 per user a month' '(https://github.com/pricing)' 'already moved to a Free organization' 'transfer it back' "raise the organization's plan" 'Then run `/plinth:floor-check` again'; do
+    printf '%s' "$step" | grep -qF -- "$piece" || { echo "step 1 does not say \"$piece\""; rc=1; }
+  done
+  return "$rc"
+}
+
+fx_org() { # step 1 as it was before #1277, the page without "public", the page without the way back
+  local page="$root/docs/how-to/add-a-second-person.md"
+  cat >"$work/org/before.md" <<'EOF'
+## 1. Where the repository lives
+
+So that both of you can merge, move the repository to an organization where
+both of you are admins:
+
+1. Create a free organization, or use one you have, and invite the second
+   person as an owner.
+2. In the repository, **Settings → General → Danger Zone → Transfer**, to
+   that organization. GitHub redirects the old address.
+3. Run `/plinth:floor-check` in the project: it says whether the rulesets and
+   the checks still stand after the move.
+
+## 2. Invite them
+EOF
+  sed 's/   - a public repository: a free organization will do;/   - a free organization will do;/' "$page" >"$work/org/unconditioned.md"
+  ! cmp -s "$page" "$work/org/unconditioned.md"
+  sed '/^If a private repository already moved/,/^rulesets standing\.$/d' "$page" >"$work/org/no-undo.md"
+  ! cmp -s "$page" "$work/org/no-undo.md"
+}
+
 # fill <description> [<file>]: each {} takes the next line of the file; a {}
 # with no line left reads "?".
 fill() {
@@ -1162,6 +1211,14 @@ planted ¦ a copy without the not-the-right-tool heading fails: {} ¦ docs/tutor
 # ---- From tests/readme-install-block.sh: the README install block.
 -- ¦ readme-install-block
 install_block ¦ README and tutorial install blocks are identical (2 commands, plinth's marketplace only)
+
+# ---- add-a-second-person.md step 1: a private repository needs a paid
+# organization before the move (#1277).
+-- ¦ second-person-organization
+org_plan ¦ step 1 names a free organization only with the repository it fits, and Team or Enterprise for a private one before the transfer ¦ docs/how-to/add-a-second-person.md
+refuses ¦ step 1 as it was before (a free organization for any repository) fails ¦ org_plan ¦ @org/before.md
+refuses ¦ a free organization offered with no repository named fails ¦ org_plan ¦ @org/unconditioned.md
+refuses ¦ no way back from a move already made fails ¦ org_plan ¦ @org/no-undo.md
 
 # ---- From tests/term-table.sh: the fixed term table (#809), GLOSSARY.md's
 # link to it and /plinth:guide's first-use rule.
