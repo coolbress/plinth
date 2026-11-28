@@ -50,9 +50,9 @@ to make a private repository under a Free organization for the same reason.
 
 If a private repository already moved to a Free organization, do one of these:
 
-- transfer it back to the personal account it came from (on GitHub Pro, a
-  ruleset holds there);
-- raise the organization's plan to Team.
+- raise the organization's plan to Team or Enterprise;
+- transfer it back to the personal account it came from, if that account is
+  on GitHub Pro, where a ruleset on a private repository holds.
 
 Then run `/plinth:floor-check` again, and merge nothing until it reports the
 rulesets standing.

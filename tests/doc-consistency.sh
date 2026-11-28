@@ -1038,19 +1038,25 @@ k_jargon_repo() {
 # ---- The table runner --------------------------------------------------------
 
 # org_plan <page>: add-a-second-person.md's step 1 (#1277). Every sentence or
-# list item there that names a free organization says whether it speaks of a
-# public or a private repository; Team or Enterprise is named for a private one before the
+# list item there that names a free organization (or GitHub Free) is about a
+# public repository, or names a private one only to state the limit (not
+# protected, refused, already moved); Team or Enterprise is named for a private one before the
 # transfer; and a move already made is undone (back, or a raised plan) and
 # checked with /plinth:floor-check.
 k_org_plan() {
-  local f step rc=0 piece team transfer
+  local f step rc=0 piece lower team transfer
   f="$(at "$1")"; [ -r "$f" ] || { echo "cannot read $1"; return 1; }
   step="$(awk '/^## 1\. / {on=1; next} on && /^## / {exit} on' "$f" | tr '\n' ' ' | tr -s ' ')"
   [ -n "$step" ] || { echo "no step 1 in $1"; return 1; }
   # Pieces: sentences, and list items (a " - " or " 1. " starts one).
   while IFS= read -r piece; do
-    case "$(printf '%s' "$piece" | tr '[:upper:]' '[:lower:]')" in
-      *"free organization"*) case "$piece" in *public*|*private*) ;; *) echo "names a free organization without saying for which repository: $piece"; rc=1 ;; esac ;;
+    lower="$(printf '%s' "$piece" | tr '[:upper:]' '[:lower:]')"
+    case "$lower" in *"free organization"*|*"github free"*) ;; *) continue ;; esac
+    case "$lower" in
+      # A private repository beside a free plan: only as the limit, never as the advice.
+      *private*) case "$lower" in *"not protected"*|*refuses*|*"already moved"*) ;; *) echo "pairs a private repository with a free organization, not as the limit: $piece"; rc=1 ;; esac ;;
+      *public*) ;;
+      *) echo "names a free organization without saying for which repository: $piece"; rc=1 ;;
     esac
   done < <(printf '%s\n' "$step" | sed -E 's/\. /.\n/g; s/ (- |[0-9]+\. )/\n\1/g')
   team="$(printf '%s' "$step" | grep -bo 'private repository: an organization on Team or Enterprise' | head -n 1 | cut -d: -f1)"
@@ -1063,7 +1069,7 @@ k_org_plan() {
   return "$rc"
 }
 
-fx_org() { # step 1 as it was before #1277, the page without "public", the page without the way back
+fx_org() { # step 1 as it was before #1277, then the page with the public condition dropped, turned private, widened to both, and without the way back
   local page="$root/docs/how-to/add-a-second-person.md"
   cat >"$work/org/before.md" <<'EOF'
 ## 1. Where the repository lives
@@ -1082,6 +1088,10 @@ both of you are admins:
 EOF
   sed 's/   - a public repository: a free organization will do;/   - a free organization will do;/' "$page" >"$work/org/unconditioned.md"
   ! cmp -s "$page" "$work/org/unconditioned.md"
+  sed 's/   - a public repository: a free organization will do;/   - a private repository: a free organization will do;/' "$page" >"$work/org/private-free.md"
+  ! cmp -s "$page" "$work/org/private-free.md"
+  sed 's/   - a public repository: a free organization will do;/   - any repository, public or private: a free organization will do;/' "$page" >"$work/org/either.md"
+  ! cmp -s "$page" "$work/org/either.md"
   sed '/^If a private repository already moved/,/^rulesets standing\.$/d' "$page" >"$work/org/no-undo.md"
   ! cmp -s "$page" "$work/org/no-undo.md"
 }
@@ -1218,6 +1228,8 @@ install_block ¦ README and tutorial install blocks are identical (2 commands, p
 org_plan ¦ step 1 names a free organization only with the repository it fits, and Team or Enterprise for a private one before the transfer ¦ docs/how-to/add-a-second-person.md
 refuses ¦ step 1 as it was before (a free organization for any repository) fails ¦ org_plan ¦ @org/before.md
 refuses ¦ a free organization offered with no repository named fails ¦ org_plan ¦ @org/unconditioned.md
+refuses ¦ a free organization offered for a private repository fails ¦ org_plan ¦ @org/private-free.md
+refuses ¦ a free organization offered for public or private fails ¦ org_plan ¦ @org/either.md
 refuses ¦ no way back from a move already made fails ¦ org_plan ¦ @org/no-undo.md
 
 # ---- From tests/term-table.sh: the fixed term table (#809), GLOSSARY.md's

@@ -8,5 +8,5 @@
   organization for a public repository, names the paid plan for a private
   one before the transfer, and says what to do if the move was already made:
   move it back or raise the plan, then `/plinth:floor-check`.
-  `tests/doc-consistency.sh` fails on a page that names a free organization
-  without saying which repository it fits (#1277).
+  `tests/doc-consistency.sh` fails when that step names a free organization
+  for a private repository, or for no repository named (#1277).
