@@ -16,8 +16,12 @@ when a chunk naming it has a "read" and, later in the same sentence (up to
 a `.`, `;` or `:` before a space, or a table cell's `|`), "before" or "first", and does not
 say "only when" (nor "can read" or "may read"); a list item whose lead-in paragraph says "only when" is not
 read either. Every other file it names is `optional`. The description is
-the frontmatter's one line, or a block scalar's indented lines joined;
-none is printed as an empty number. Only files that exist under the root are listed: a path the
+the frontmatter's line with a plain scalar's indented continuation lines
+folded into it (a line break to a space, a blank line to one line break),
+or a block scalar's indented lines joined; none is printed as an empty
+number. A form it does not read (a quoted scalar not closed on its line, a
+flow form, a tag, an anchor or an alias) exits 1 naming the form, rather
+than being measured short. Only files that exist under the root are listed: a path the
 project has (its own docs/how-to) is not the plugin's.
 """
 
@@ -39,6 +43,19 @@ ONLY_WHEN = re.compile(r"\bonly when\b", re.IGNORECASE)
 # A YAML block scalar's header: | or >, a chomping indicator and an
 # indentation digit in either order, and a comment after a space.
 BLOCK_HEADER = re.compile(r"^[|>](?:[+-]?[1-9]?|[1-9][+-])(?:\s+#.*)?$")
+# A quoted scalar closed on its own line, maybe with a comment after it.
+QUOTED_ONE_LINE = re.compile(
+    r"""^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(?:\s+#.*)?$"""
+)
+UNREAD = {
+    '"': "a quoted scalar continued on another line",
+    "'": "a quoted scalar continued on another line",
+    "[": "a flow sequence",
+    "{": "a flow mapping",
+    "!": "a tagged scalar",
+    "&": "an anchored scalar",
+    "*": "an alias",
+}
 ITEM = re.compile(r"^\s*(?:[-*]|[0-9]+\.)\s")
 
 
@@ -56,6 +73,17 @@ def split(text):
                 description = lines[i][len("description:") :].strip()
                 # A block scalar (>-, |, |2, >+1, each maybe with a trailing
                 # # comment): its indented lines are the text.
+                # A comment alone is no value on this line.
+                if description.startswith("#"):
+                    description = ""
+                # A value on the next line is read as on this one.
+                if description == "":
+                    nxt = next((x.strip() for x in lines[i + 1 :] if x.strip()), "")
+                    if nxt[:1] in UNREAD and lines[i + 1 :] and nxt != "---":
+                        raise SystemExit(
+                            f"the description is {UNREAD[nxt[0]]}, "
+                            "which this test does not read"
+                        )
                 if description == "" or BLOCK_HEADER.match(description):
                     more = []
                     # A blank line inside the block is part of it: the
@@ -67,6 +95,29 @@ def split(text):
                         if line.strip():
                             more.append(line.strip())
                     description = " ".join(more) or None
+                elif m := QUOTED_ONE_LINE.match(description):
+                    # Its quotes are counted: a byte or two over, never short.
+                    description = m.group(1)
+                elif description[0] in UNREAD:
+                    raise SystemExit(
+                        f"the description is {UNREAD[description[0]]}, "
+                        "which this test does not read"
+                    )
+                else:
+                    # A plain scalar: indented lines after it continue it, a
+                    # line break folding to a space and each blank line to
+                    # one line break, as YAML folds it.
+                    words, breaks = [description], 0
+                    for line in lines[i + 1 :]:
+                        if line.strip() and not line.startswith((" ", "\t")):
+                            break
+                        if not line.strip():
+                            breaks += 1
+                            continue
+                        words.append("\n" * breaks if breaks else " ")
+                        words.append(line.strip())
+                        breaks = 0
+                    description = "".join(words)
     chunks, cur, fenced, item = [], [], False, False
     for line in lines[start:]:
         if line.lstrip().startswith("```"):
