@@ -174,6 +174,18 @@ fc.results[:] = machine
 refused("the run's own results, by default", "Checked as octocat-private.", "a value from the machine area",
         rs=None, names=set())
 fc.results[:] = []
+def g03(login):
+    return [{"id": "FC-G03", "key": "good", "state": "pass", "kept": None,
+             "msg": fc.REGISTRY["FC-G03"]["messages"]["good"].format(login=login, aside="")}]
+for login in ("security", "42", "ab"):
+    refused(f"a machine login that is a common word, a number or short ({login})", f"Checked as {login}.",
+            "a value from the machine area", rs=g03(login), names=set())
+refused("a host name that starts with the audited owner's name", "Checked on octo-dev.local.",
+        "this machine's user or host name", names={"octo-dev", "octo-dev.local"}, repo="octo-dev/r")
+refused("a machine value that starts with the audited owner's name", "Checked as octo-dev-bot.",
+        "a value from the machine area", rs=g03("octo-dev-bot"), names=set(), repo="octo-dev/r")
+passes("the audited owner as the login is still public", "By octo-dev, in octo-dev/r#3.\n", rs=g03("octo-dev"),
+       names={"octo-dev"}, repo="octo-dev/r")
 files = [{"id": "FC-A01", "key": "good", "state": "pass", "kept": None, "msg": "LICENSE present"}]
 passes("a result from another area may be written", "LICENSE present\n", rs=machine + files, names=set())
 

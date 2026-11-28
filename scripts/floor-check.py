@@ -1727,11 +1727,18 @@ def template_words() -> set[str]:
             for w in WRITE_WORD.findall(re.sub(r"\{[^{}]*\}", " ", t))}
 
 
+# Placeholders that hold an identity: kept whole whatever their length or
+# words, since a login may be a common word or a number.
+IDENTITY_PLACEHOLDERS = {"login", "user", "account", "host"}
+
+
 def machine_values(rs: list[dict]) -> set[str]:
-    """The words a machine-area result filled into its message that the
-    checker's fixed text does not hold: a login, a path's parts, a variable.
-    The values are what lies between its entry's template's fixed words;
-    when the message does not match the template, every word of it counts."""
+    """What a machine-area result filled into its message: each captured
+    value whole (three characters or more, or any identity placeholder's),
+    and each of its words that the checker's fixed text does not hold (a
+    login inside a composite value, a path's parts). The values are what lies
+    between the template's fixed words; when the message does not match the
+    template, every word of it counts."""
     fixed = template_words()
     out: set[str] = set()
     for r in rs:
@@ -1744,7 +1751,11 @@ def machine_values(rs: list[dict]) -> set[str]:
             msg = msg[len(prefix):]
         tpl = e["messages"].get(r.get("key") or "", "")
         m = re.fullmatch("(.*?)".join(re.escape(p) for p in re.split(r"\{[^{}]*\}", tpl)), msg, re.DOTALL) if tpl else None
-        for v in (m.groups() if m and m.groups() else (msg,)):
+        names = re.findall(r"\{([^{}]*)\}", tpl)
+        for name, v in (zip(names, m.groups()) if m and m.groups() else [("", msg)]):
+            whole = v.strip().lower()
+            if whole and (len(whole) >= 3 or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
+                out.add(whole)
             out |= {w for w in (x.lower().strip(".") for x in WRITE_WORD.findall(v))
                     if len(w) >= 3 and w not in fixed and not w.isdigit()}
     return out
@@ -1775,13 +1786,16 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
         if (m.group(1) or m.group(2)).lower() != repo_l:
             at(m.start(), "another repository's slug")
     # The audited repository's own name is public: its owner may be this
-    # machine's user or the gh login, and a link to it is not a leak.
+    # machine's user or the gh login, and a link to it is not a leak. Only
+    # the whole slug is blanked, and only a name or value that is the owner
+    # exactly is let through: a longer one holding it (`owner.local`) is not.
     def blank(m: re.Match) -> str:
         return " " * len(m.group(0))   # same length: offsets still name the line
 
-    plain = re.sub(re.escape(repo), blank, text, flags=re.IGNORECASE)
-    plain = re.sub(rf"(?<![A-Za-z0-9-]){re.escape(repo.split('/', 1)[0])}(?![A-Za-z0-9-])", blank, plain,
-                   flags=re.IGNORECASE)
+    owner = repo.split("/", 1)[0].lower()
+    plain = re.sub(rf"(?<![A-Za-z0-9-]){re.escape(repo)}(?![A-Za-z0-9-])", blank, text, flags=re.IGNORECASE)
+    names = {x for x in names if x.lower() != owner}
+    machine = {v for v in machine if v not in (owner, repo.lower())}
     for x in names:
         # Bounded as machine values are: `_name_` emphasis does not hide it.
         for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(x)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
