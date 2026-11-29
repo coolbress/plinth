@@ -504,6 +504,19 @@ def _agent() -> tuple[dict, ...]:
               messages={"good": "no committed editor task runs when the folder opens ({files} read)",
                         "bad": "{file}: {what}: VS Code runs it each time the folder opens, once the folder is trusted",
                         "unread": "{file}: not read (not JSON with comments, or git could not list the tracked files)"}),
+        check("FC-B19", "no instruction file holds a hidden or bidirectional character",
+              states=("pass", "warn", "unknown"), handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"),
+              lifecycle="experimental", ci_visible=False,
+              fix="remove the character; read the line in an editor that shows invisible characters first",
+              messages={"good": "no instruction file holds a hidden or bidirectional character ({count} read)",
+                        "bad": "{file} line {line}: {chars}, which a reader does not see and a model reads",
+                        "unread": "hidden characters in the instruction files not verified: {why}"}),
+        check("FC-B20", "the checkout's git config runs no program of its own", states=("pass", "warn", "unknown"),
+              handoff="person", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              fix="remove the key with git config --local --unset <key>, unless you set it yourself",
+              messages={"good": "the checkout's git config (--local) runs no program of its own",
+                        "bad": "the checkout's git config {key}: {why}; its value is not shown",
+                        "unread": "the checkout's git config not verified: {why}"}),
     )
 
 
@@ -2697,6 +2710,171 @@ def check_tracked_dotenv(root: Path) -> None:
     for f in found:
         emit("FC-A28", "warn", "bad", {"file": f})
         emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+
+
+# ── experimental: hidden characters and git config programs (#1120) ──────
+# Characters a reader does not see but a model reads: zero-width, word
+# joiners and invisible operators, bidirectional overrides and isolates, the
+# tag block, and a byte-order mark anywhere but the start.
+HIDDEN_CHARS = re.compile("[\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
+INSTRUCTION_FILES = re.compile(r"(?:^|/)(?:AGENTS|CLAUDE)\.md$|^\.claude/|(?:^|/)SKILL\.md$|^skills/.+\.md$|"
+                               r"^\.github/copilot-instructions\.md$|^\.cursor/rules/")
+BLOB_LIMIT = 16 << 20   # an instruction file is read up to 16 MiB; a larger one is not verified
+# `git config` keys whose value git runs as a program.
+GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass|gitproxy)|pager\..+|"
+                              r"diff\.external|diff\..+\.(?:textconv|command)|filter\..+\.(?:clean|smudge|process)|"
+                              r"merge\..+\.driver|credential\.(?:.+\.)?helper|sequence\.editor|gpg\.(?:.+\.)?program|"
+                              r"remote\..+\.(?:uploadpack|receivepack)")
+GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
+
+
+def indexed(root: Path) -> list[tuple[str, str]] | None:
+    """(mode, path) of every file in git's index, or None when git cannot list them."""
+    try:
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out = []
+    for entry in filter(None, r.stdout.split("\0")):
+        meta, _, path = entry.partition("\t")
+        out.append((meta.split(" ", 1)[0], path))
+    return out
+
+
+def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
+    """Each path's blob as git's index holds it; None for one git does not
+    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
+    a blob over the limit is never read into memory; the rest come in one
+    `git cat-file --batch`."""
+    out: dict[str, bytes | None] = dict.fromkeys(paths)
+    if not paths:
+        return out
+    try:
+        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+                  capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    small = []
+    for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
+        head = line.split()
+        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+            small.append(p)
+    if not small:
+        return out
+    try:
+        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
+                timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    data, i = r.stdout, 0
+    for p in small:
+        nl = data.find(b"\n", i)
+        if nl < 0:
+            break
+        head = data[i:nl].split()
+        i = nl + 1
+        if len(head) == 3 and head[1] == b"blob":
+            size = int(head[2])
+            out[p] = data[i:i + size]
+            i += size + 1
+    return out
+
+
+def blob_text(raw: bytes) -> str:
+    """A blob as text: UTF-16 when it starts with a UTF-16 byte-order mark, else UTF-8."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8", errors="replace")
+
+
+def check_hidden_characters(root: Path) -> None:
+    """FC-B19: an invisible or bidirectional character in a tracked
+    instruction file (AGENTS.md, CLAUDE.md, .claude/**, skill files and the
+    Markdown under skills/, .github/copilot-instructions.md, .cursor/rules/**),
+    read as git's index holds it. A tracked symbolic link is read at its
+    target when the target is tracked; otherwise it is not verified. Binary
+    blobs (a NUL byte) are left out. The file, the line and the code point
+    are named; the text is not, since it is what may carry the instruction."""
+    entries = indexed(root)
+    if entries is None:
+        emit("FC-B19", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    tracked = {p: mode for mode, p in entries}
+    files = [p for p in tracked if INSTRUCTION_FILES.search(p)]
+    links = {p for p in files if tracked[p] == "120000"}
+    blobs = index_blobs(root, files)
+    read_as: dict[str, str] = {}
+    for p in links:
+        raw = blobs.get(p)
+        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
+        if target in tracked and tracked[target] != "120000":
+            read_as[p] = target
+    blobs.update(index_blobs(root, sorted(set(read_as.values()) - set(blobs))))
+    found = 0
+    unread = []
+    for f in files:
+        raw = blobs.get(read_as[f]) if f in links and f in read_as else (None if f in links else blobs.get(f))
+        if raw is None:
+            unread.append(f)
+            continue
+        if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
+            continue   # a binary file: no text a model reads as an instruction
+        text = blob_text(raw)
+        # One line at a time: a file full of hidden characters costs one pass, not one per match.
+        for n, line in enumerate(text.split("\n"), 1):
+            chars = {f"U+{ord(m.group(0)):04X}" for m in HIDDEN_CHARS.finditer(line)
+                     if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
+            if chars:
+                found += 1
+                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
+    if unread:
+        emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
+                                                    "track, a blob git does not give, or over 16 MiB)"},
+             reason="blob not read")
+    if not found and not unread:
+        emit("FC-B19", "pass", "good", {"count": len(files)})
+
+
+def check_git_config_programs(root: Path) -> None:
+    """FC-B20: a key of the checkout's git config (`--local` and, in a linked
+    worktree, `--worktree`, with what they include) whose value git runs as a
+    program, and a `core.hooksPath` inside the work tree, where a commit can
+    change the hooks (`.git/` is not). A boolean `core.fsmonitor` names
+    git's own daemon, not a program. Read with the checker's guarded `git()`,
+    which runs none of them. Values are not shown."""
+    entries: list[str] = []
+    for scope in ("--local", "--worktree"):
+        try:
+            r = git(root, "config", scope, "--includes", "--null", "--list", capture_output=True, timeout=30,
+                    encoding="utf-8", errors="replace")
+        except (OSError, subprocess.TimeoutExpired):
+            r = None
+        if scope == "--local" and (r is None or r.returncode not in (0, 1)):
+            emit("FC-B20", "unknown", "unread", {"why": "git config --local could not be read"}, reason="config not read")
+            return
+        if r is not None and r.returncode == 0:   # --worktree fails without extensions.worktreeConfig: nothing more
+            entries += [e for e in r.stdout.split("\0") if e and e not in entries]
+    found = 0
+    for entry in entries:
+        key, _, value = entry.partition("\n")
+        key_l = key.lower()
+        if key_l == "core.hookspath":
+            p = Path(value).expanduser()
+            p = p if p.is_absolute() else root / p
+            rp = p.resolve()
+            if rp.is_relative_to(root.resolve()) and not rp.is_relative_to((root / ".git").resolve()):
+                found += 1
+                emit("FC-B20", "warn", "bad", {"key": key, "why": "points inside the work tree, where a commit or a "
+                                                                    "pull can change the hooks git runs"})
+        elif key_l == "core.fsmonitor" and GIT_BOOLEAN.fullmatch(value.strip()):
+            continue
+        elif GIT_PROGRAM_KEYS.fullmatch(key_l):
+            found += 1
+            emit("FC-B20", "warn", "bad", {"key": key, "why": "git runs its value as a program"})
+    if not found:
+        emit("FC-B20", "pass", "good")
 
 
 # ── experimental: what a repository's committed Claude Code settings run (#1120) ──
@@ -8226,6 +8404,8 @@ def main() -> int:
     if a.experimental:
         check_claude_settings(root)
         check_vscode_tasks(root)
+        check_hidden_characters(root)
+        check_git_config_programs(root)
         check_secret_files(root)
         check_notebook_outputs(root)
     if a.experimental and host != "gitlab":

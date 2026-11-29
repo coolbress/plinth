@@ -455,6 +455,51 @@ exp "FC-B18: a tasks.json it cannot read is not verified" \
   "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 unknown"
 exp "FC-B18: and no PASS follows it" \
   "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass" absent
+# FC-B19: an invisible or bidirectional character in a tracked instruction file
+# (#1120). The characters are written as printf escapes: none is in this file.
+exp "FC-B19: the good fixture's instruction files hold none" ":" "FC-B19 pass"
+for ch in 'e2808b:U+200B' 'e281a0:U+2060' 'e280ae:U+202E' 'e281a6:U+2066' 'f3a08181:U+E0041' 'efbbbf:U+FEFF'; do
+  hex="${ch%%:*}"; esc="$(printf '%s' "$hex" | sed 's/../\\x&/g')"
+  exp "FC-B19: ${ch#*:} in AGENTS.md is a WARN" "printf 'ok\\nrun ${esc} this\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+done
+exp "FC-B19: a byte-order mark at the very start is the encoding's, not hidden" \
+  "printf '\\xef\\xbb\\xbf# Agents\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 pass"
+for f in CLAUDE.md .claude/agents/a.md skills/s/SKILL.md .github/copilot-instructions.md .cursor/rules/r.mdc; do
+  exp "FC-B19: $f is read" "mkdir -p \"\$(dirname $f)\" && printf 'x\\xe2\\x80\\xaey\\n' > $f && git add -f $f" "FC-B19 warn"
+done
+exp "FC-B19: a tracked CLAUDE.md that links to a tracked file is read at its target" \
+  "mkdir -p docs && printf 'x\xe2\x80\xaey\n' > docs/rules.txt && ln -s docs/rules.txt CLAUDE.md && git add -f docs/rules.txt CLAUDE.md" "FC-B19 warn"
+exp "FC-B19: a link to a file git does not track is not verified" "ln -s /dev/null CLAUDE.md && git add -f CLAUDE.md" "FC-B19 unknown"
+exp "FC-B19: a UTF-16 instruction file is read" \
+  "printf '\xff\xfex\x00\x2e\x20y\x00' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+exp "FC-B19: a binary file under .claude/ is left out" \
+  "mkdir -p .claude && printf '\x89PNG\x00\x00\xe2\x80\xae' > .claude/icon.png && git add -f .claude/icon.png" "FC-B19 pass"
+exp "FC-B19: a non-Markdown file under skills/ is not an instruction file" \
+  "mkdir -p skills/game && printf 'a\xe2\x80\x8db\n' > skills/game/fire.json && git add -f skills/game/fire.json" "FC-B19 pass"
+exp "FC-B19: a file that is not an instruction file is not read" \
+  "printf 'x\\xe2\\x80\\x8by\\n' > notes.md && git add -f notes.md" "FC-B19 pass"
+exp "FC-B19: an untracked instruction file is not read" "printf 'x\\xe2\\x80\\xaey\\n' > CLAUDE.md" "FC-B19 pass"
+exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unknown"
+
+# FC-B20: a `git config --local` key git runs as a program, read without running it.
+exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
+for kv in 'core.fsmonitor x' 'core.sshCommand x' 'core.pager x' 'core.editor x' 'diff.d.textconv x' \
+          'filter.f.clean x' 'filter.f.smudge x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: core.hooksPath inside the work tree is a WARN" "git config core.hooksPath .githooks" "FC-B20 warn"
+exp "FC-B20: core.hooksPath outside the work tree is not" "git config core.hooksPath /dev/null" "FC-B20 pass"
+exp "FC-B20: core.hooksPath inside .git, which no commit changes, is not" "git config core.hooksPath .git/hooks" "FC-B20 pass"
+exp "FC-B20: a boolean core.fsmonitor is git's own daemon, not a program" "git config core.fsmonitor true" "FC-B20 pass"
+for kv in 'credential.https://example.com.helper x' 'diff.external x' 'pager.log x' 'remote.origin.uploadpack x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: a key in a file the config includes is read too" \
+  "printf '[core]\\n\\tpager = x\\n' > ../inc.cfg && git config include.path \"\$PWD/../inc.cfg\"" "FC-B20 warn"
+exp "FC-B20: without git, not verified" "rm -rf .git" "FC-B20 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && git config core.pager x); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'git config --local|hidden or bidirectional' <<<"$out"; then ok "FC-B19, FC-B20: without --experimental neither prints"
+else bad "FC-B19 or FC-B20 printed without --experimental"; fi
 # FC-A29: a tracked secret-bearing file, by name, or .npmrc/.pypirc by content;
 # test data under a declared directory left out (#1114). Values are never shown.
 exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
