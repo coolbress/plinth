@@ -371,10 +371,9 @@ PY
 then ok "every GraphQL document records-check sends is a query; none is a mutation"; else bad "a GraphQL document is not a query"; fi
 
 # CI never reads the records (#1108): neither pipeline names records-check.
-# The skill keeps its trailer INFO and criteria list until floor-check records
-# replaces it (#1108): its command passes --all.
-grep -q 'records-check.py" --root . --all ' "$root/skills/records-check/SKILL.md" \
-  && ok "/plinth:records-check passes --all, so its trailer and criteria lines still print" || bad "the skill's command lacks --all"
+# The standalone skill is gone (#1108): floor-check records runs the script.
+[ ! -e "$root/skills/records-check" ] && ok "/plinth:records-check is removed; floor-check records runs this script" \
+  || bad "skills/records-check still ships"
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"
 
