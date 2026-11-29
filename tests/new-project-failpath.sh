@@ -1775,7 +1775,8 @@ case "$all" in
                              skip=false; [ "${MOCK_GL_WALL_FAIL:-}" = readback-checks ] && skip=true
                              squash=always; [ "${MOCK_GL_WALL_FAIL:-}" = readback-squash ] && squash=default_off
                              method=ff; [ "${MOCK_GL_WALL_FAIL:-}" = readback-method ] && method=merge
-                             echo "{\"id\": 555, \"path_with_namespace\": \"tester/probe\", \"only_allow_merge_if_pipeline_succeeds\": true, \"allow_merge_on_skipped_pipeline\": $skip, \"squash_option\": \"$squash\", \"merge_method\": \"$method\"}"; exit 0
+                             remove=true; [ "${MOCK_GL_WALL_FAIL:-}" = readback-remove ] && remove=false
+                             echo "{\"id\": 555, \"path_with_namespace\": \"tester/probe\", \"only_allow_merge_if_pipeline_succeeds\": true, \"allow_merge_on_skipped_pipeline\": $skip, \"squash_option\": \"$squash\", \"merge_method\": \"$method\", \"remove_source_branch_after_merge\": $remove}"; exit 0
                            fi
                            [ "${MOCK_GL_GONE:-0}" = 1 ] && { echo '{"message":"404 Project Not Found"}'; exit 1; }
                            echo '{"id": 555, "path_with_namespace": "tester/probe-deletion_scheduled-555"}' ;;
@@ -1799,7 +1800,7 @@ case "$all" in
   "api --hostname gitlab.com -X PUT projects/555 -F only_allow_merge_if_pipeline_succeeds=true -F allow_merge_on_skipped_pipeline=false")
                            [ "${MOCK_GL_WALL_FAIL:-}" = checks ] && { echo '{"message":"400 Bad request"}'; exit 1; }
                            echo '{"id": 555}' ;;
-  "api --hostname gitlab.com -X PUT projects/555 -f squash_option=always -f merge_method=ff")
+  "api --hostname gitlab.com -X PUT projects/555 -f squash_option=always -f merge_method=ff -F remove_source_branch_after_merge=true")
                            [ "${MOCK_GL_WALL_FAIL:-}" = squash ] && { echo '{"message":"400 Bad request"}'; exit 1; }
                            echo '{"id": 555}' ;;
   "api --hostname gitlab.com projects/555/protected_branches/main")
@@ -2081,7 +2082,7 @@ log="$work/home-gl-plan/calls.log"
 want_wall='-X DELETE projects/555/protected_branches/main
 -X POST projects/555/protected_branches -f name=main -F push_access_level=0 -F merge_access_level=40 -F allow_force_push=false
 -X PUT projects/555 -F only_allow_merge_if_pipeline_succeeds=true -F allow_merge_on_skipped_pipeline=false
--X PUT projects/555 -f squash_option=always -f merge_method=ff'
+-X PUT projects/555 -f squash_option=always -f merge_method=ff -F remove_source_branch_after_merge=true'
 missing=""; while IFS= read -r w; do grep -qF -- "glab api --hostname gitlab.com $w" "$log" || missing="$missing [$w]"; done <<<"$want_wall"
 labels_n="$(grep -vcE '^[[:space:]]*(#|$)' "$root/labels.txt")"
 if [ -z "$missing" ] && [ "$(grep -c -- '-X POST projects/555/labels ' "$log")" = "$labels_n" ] \
@@ -2112,6 +2113,7 @@ readback-push|main's protection did not read back as set|
 readback-checks|the merge settings did not read back as set|
 readback-squash|the merge settings did not read back as set|
 readback-method|the merge settings did not read back as set|
+readback-remove|the merge settings did not read back as set|
 CASES
 # A wall step failing where the login cannot delete: protection may already be up.
 E="MOCK_GL_WALL_FAIL=checks MOCK_GL_LEVEL=40" gl_run gl-wall-checks-maintainer err yes no "rollback is off: https://gitlab.com/someorg/probe stays, with part of its wall or none, and only an Owner of someorg can delete it" -- someorg/probe --host gitlab
