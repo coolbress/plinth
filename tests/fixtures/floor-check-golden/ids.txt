@@ -141,3 +141,6 @@ FC-D10 no workflow reads a registry token from the secrets
 FC-A29 no secret-bearing file is tracked
 FC-A30 no tracked notebook keeps its outputs
 FC-C29 the licence is one the Open Source Initiative approves
+FC-B16 the committed Claude Code settings start, send or allow nothing unasked
+FC-B17 .claude is a directory, not a link
+FC-B18 no committed editor task runs when the folder opens

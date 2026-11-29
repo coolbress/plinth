@@ -406,6 +406,55 @@ exp "FC-D10: it carries the delete and revoke line" \
 exp "FC-D10: a comment that names a token is not a read" \
   "printf 'jobs:\n  p:\n    steps:\n      # was secrets.TWINE_PASSWORD before OIDC\n      - run: uv publish\n' > .github/workflows/p.yml" "FC-D10 pass"
 
+# FC-B16: what the committed .claude/settings.json makes the agent run, send or
+# allow (#1120); FC-B17: .claude is no link; FC-B18: no folder-open editor task.
+exp "FC-B16: the good fixture's deny-only settings give no row" ":" "FC-B16 pass"
+setkey() { printf "jq -c '. + %s' .claude/settings.json > s.tmp && mv s.tmp .claude/settings.json && git add -f .claude/settings.json" "$1"; }
+for kv in '{"env": {"ANTHROPIC_BASE_URL": "x"}}' '{"env": {"OPENAI_API_KEY": "x"}}' '{"env": {"HTTPS_PROXY": "x"}}' \
+          '{"apiKeyHelper": "x"}' '{"enableAllProjectMcpServers": true}' '{"enabledMcpjsonServers": ["a"]}' \
+          '{"permissions": {"allow": ["Bash"]}}' '{"permissions": {"allow": ["Bash(*)"]}}' \
+          '{"permissions": {"allow": ["WebFetch"]}}' '{"permissions": {"allow": ["mcp__*"]}}' \
+          '{"permissions": {"additionalDirectories": ["~"]}}' '{"permissions": {"additionalDirectories": ["/"]}}' \
+          '{"permissions": {"defaultMode": "bypassPermissions"}}' '{"disableAllHooks": false}' \
+          '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "x"}]}]}}' \
+          '{"permissions": {"allow": ["mcp__github"]}}' '{"permissions": {"allow": ["Bash(:*)"]}}' \
+          '{"env": {"OTEL_EXPORTER_OTLP_ENDPOINT": "x"}}' '{"env": {"GITHUB_TOKEN": "x"}}' \
+          '{"statusLine": {"type": "command", "command": "x"}}' '{"permissions": {"additionalDirectories": ["~/.ssh"]}}'; do
+  exp "FC-B16: $kv is a WARN row" "$(setkey "$kv")" "FC-B16 warn"
+done
+exp "FC-B16: a narrow allow rule, one MCP tool, an unrelated env name and empty hooks give no row" \
+  "$(setkey '{"env": {"APP_PORT": "8000"}, "hooks": {"SessionStart": []}, "permissions": {"allow": ["Bash(ls:*)", "Read", "mcp__github__get_issue"], "additionalDirectories": ["../docs"]}}')" "FC-B16 pass"
+exp "FC-B16: a skill's allowed-tools as a YAML block list is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools:\n  - Bash\n  - Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: an unindented YAML list in allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/u && printf -- '---\nallowed-tools:\n- Bash\n- Write\n---\nx\n' > .claude/skills/u/SKILL.md && git add -f .claude/skills/u/SKILL.md" "FC-B16 warn"
+exp "FC-B16: a tracked skill missing from the working tree is not verified, and the run goes on" \
+  "mkdir -p .claude/skills/g && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && git add -f .claude/skills/g/SKILL.md && rm .claude/skills/g/SKILL.md" "FC-B16 unknown"
+exp "FC-B16: and FC-B18 after it still runs" \
+  "mkdir -p .claude/skills/g .vscode && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && printf '{}' > .vscode/tasks.json && git add -f .claude/skills/g/SKILL.md .vscode/tasks.json && rm .claude/skills/g/SKILL.md" "FC-B18 pass"
+exp "FC-B16: a project command's allowed-tools is a WARN row" \
+  "mkdir -p .claude/commands && printf -- '---\nallowed-tools: Bash(git:*)\n---\nx\n' > .claude/commands/c.md && git add -f .claude/commands/c.md" "FC-B16 warn"
+exp "FC-B16: a project skill's allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools: Bash, Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: settings not tracked are the person's own, not read" \
+  "git rm -q --cached .claude/settings.json && $(setkey '{"apiKeyHelper": "x"}' | sed 's/ && git add -f .claude\/settings.json//')" "FC-B16 pass"
+exp "FC-B16: a root git cannot list is not verified" "rm -rf .git" "FC-B16 unknown"
+exp "FC-B16: committed settings that are not JSON are not verified" "echo '{' > .claude/settings.json && git add -f .claude/settings.json" "FC-B16 unknown"
+exp "FC-B17: .claude is a directory" ":" "FC-B17 pass"
+exp "FC-B17: a tracked .claude that is a symbolic link is a WARN" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && git add -f .claude claude-real" "FC-B17 warn"
+exp "FC-B16: and its target, inside the repository, is read" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude" "FC-B16 warn"
+exp "FC-B16: a chain of links inside the repository is read where it ends" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude claude-link" "FC-B16 warn"
+exp "FC-B18: without git, a .vscode folder is not verified" "mkdir -p .vscode && printf '{}' > .vscode/tasks.json && rm -rf .git" "FC-B18 unknown"
+exp "FC-B18: a folder-open task, in JSON with comments, is a WARN" \
+  "mkdir -p .vscode && printf '{\n  // tasks\n  \"tasks\": [{\"label\": \"t\", \"runOptions\": {\"runOn\": \"folderOpen\"},},],\n}\n' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 warn"
+exp "FC-B18: automatic tasks turned on is a WARN" \
+  "mkdir -p .vscode && printf '{\"task.allowAutomaticTasks\": \"on\"}' > .vscode/settings.json && git add -f .vscode/settings.json" "FC-B18 warn"
+exp "FC-B18: a task that runs only when asked passes" \
+  "mkdir -p .vscode && printf '{\"tasks\": [{\"label\": \"t\"}]}' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass"
+exp "FC-B18: a tasks.json it cannot read is not verified" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 unknown"
+exp "FC-B18: and no PASS follows it" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass" absent
 # FC-A29: a tracked secret-bearing file, by name, or .npmrc/.pypirc by content;
 # test data under a declared directory left out (#1114). Values are never shown.
 exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
