@@ -1165,8 +1165,18 @@ def _wall() -> tuple[dict, ...]:
                         "alone": "{branch}: {required} required, and only {approvers} can give one that counts{how}: "
                                  "a pull request of theirs cannot merge, as an author cannot approve their own",
                         "teams": "{branch}: {required} required, with code owners' review on, and CODEOWNERS names "
-                                 "{teams}, whose members are not read here: who can give an approval that counts is "
-                                 "not counted",
+                                 "{teams}, a team or an email whose people are not read here: who can give an "
+                                 "approval that counts is not counted",
+                        "owned": "{branch}: {required} required, with code owners' review on, and {pattern} in "
+                                 "{rel} has {owners}: a change there by its owner cannot merge, as an author cannot "
+                                 "approve their own",
+                        "owners": "  in {rel}, name a second person with write on {patterns}, or remove the line so "
+                                  "those paths need no code owner",
+                        "files": "{branch}: code owners' review is on, and the tracked files could not be listed: "
+                                 "which line of {rel} applies to which file is not read",
+                        "pattern": "{branch}: code owners' review is on, and {rel} line {line} has a pattern this "
+                                   "checker does not follow ({pattern}): who can give an approval that counts there is "
+                                   "not counted",
                         "hint": "  scripts/with-admin-token.sh scripts/add-ruleset-rule.sh {repo} {preset}   (from a "
                                 "plinth checkout; its docs/how-to/add-a-second-person.md says when)",
                         "review": "who can merge is not read here: /plinth:floor-check reads the collaborators with a "
@@ -6698,22 +6708,77 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         check_approvals(repo, branch, pr, reserved, network, actions_token, root)
 
 
-def codeowner_logins(root: Path | None) -> tuple[set[str], set[str]] | None:
-    """The user logins and the teams (org/team) the CODEOWNERS file GitHub
-    reads names (.github/, the root, docs/, the first found), lowercased;
-    emails left out. None when there is no such file. A team's members are
-    not read here (#1235 review)."""
-    for rel in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+CODEOWNERS_FILES = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+
+
+def codeowners_pattern(pattern: str) -> re.Pattern | None:
+    """A CODEOWNERS pattern as a regular expression over a path relative to
+    the root, as GitHub reads it (gitignore's rules, without `!` and `[ ]`),
+    or None for a form not followed here: a negation, a character class or
+    an escape."""
+    if pattern.startswith("!") or any(c in pattern for c in "[]\\"):
+        return None
+    directory = pattern.endswith("/")
+    body = pattern.strip("/")
+    if pattern in ("*", "**", "/**"):
+        return re.compile(".*")   # every file; `/*` is the root's own files only
+    anchored = pattern.startswith("/") or "/" in body
+    parts = re.split(r"(/\*\*/|\*\*/|/\*\*|\*\*|\*|\?)", body)
+    rx = "".join({"/**/": "/(?:.*/)?", "**/": "(?:.*/)?", "/**": "/.*", "**": ".*", "*": "[^/]*",
+                  "?": "[^/]"}.get(x, re.escape(x)) for x in parts)
+    head = "" if anchored else "(?:.*/)?"
+    # A directory's files at any depth; a last part with a wildcard names files
+    # at that level only (`docs/*` is not `docs/sub/x.md`, GitHub's docs).
+    last = body.rsplit("/", 1)[-1]
+    tail = "/.*" if directory else ("" if any(c in last for c in "*?") else "(?:/.*)?")
+    return re.compile(f"{head}{rx}{tail}" if body else ".*")
+
+
+def codeowners_rules(root: Path | None):
+    """(file, rules, unread) for the CODEOWNERS file GitHub reads (.github/,
+    the root, docs/, the first found), or None when there is none. Each rule
+    is (line, pattern, users, teams, regex), logins lowercased, emails left
+    out; `unread` holds the (line, pattern) of each form not followed here."""
+    for rel in CODEOWNERS_FILES:
         f = (root or Path(".")) / rel
-        if f.is_file():
-            names: set[str] = set()
-            teams: set[str] = set()
-            for line in read(f).splitlines():
-                for tok in line.split("#", 1)[0].split()[1:]:
-                    if tok.startswith("@"):
-                        (teams if "/" in tok else names).add(tok[1:].lower())
-            return names, teams
+        if not f.is_file():
+            continue
+        rules, unread = [], []
+        for n, line in enumerate(read(f).splitlines(), 1):
+            toks = line.split("#", 1)[0].split()
+            if not toks:
+                continue
+            users = {t[1:].lower() for t in toks[1:] if t.startswith("@") and "/" not in t}
+            # A team, or an email (an account not read here): its people are not counted.
+            teams = {t[1:].lower() if t.startswith("@") else t.lower() for t in toks[1:]
+                     if (t.startswith("@") and "/" in t) or (not t.startswith("@") and "@" in t)}
+            rx = codeowners_pattern(toks[0])
+            if rx is None:
+                unread.append((n, toks[0]))
+            else:
+                rules.append((n, toks[0], users, teams, rx))
+        return rel, rules, unread
     return None
+
+
+def owning_rules(root: Path | None, rules: list) -> list | None:
+    """The rules that are the last match for at least one tracked file: the
+    ones GitHub applies (#1275). The files are git's index, so a committed
+    `dist/` counts and an ignored build output does not; None when git
+    cannot list them. A pattern no tracked file matches today is not judged."""
+    try:
+        r = git(root or Path("."), "ls-files", "-z", capture_output=True, timeout=30,
+                encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    live: dict[int, tuple] = {}
+    for path in filter(None, r.stdout.split("\0")):
+        last = next((x for x in reversed(rules) if x[4].fullmatch(path)), None)
+        if last is not None:
+            live[last[0]] = last
+    return [live[k] for k in sorted(live)]
 
 
 def check_approvals(repo: str, branch: str, pr: dict, reserved: str | None, network: bool,
@@ -6747,32 +6812,47 @@ def check_approvals(repo: str, branch: str, pr: dict, reserved: str | None, netw
     # code owners' review on requires, besides, one from a code owner (#1235
     # review): the two are counted apart. An author cannot approve their own
     # pull request, so one of theirs needs `required` from the other writers,
-    # and a code owner's needs another code owner. A team in CODEOWNERS may
-    # hold code owners that are not read: then that count is not made.
-    owners_w: list[str] = []
+    # and a code owner's needs another code owner. GitHub applies the last
+    # pattern that matches each file, and a file no pattern names needs no
+    # code owner (#1275): so each pattern that is some file's last match is
+    # counted on its own. A team in CODEOWNERS may hold code owners that are
+    # not read, and a glob this does not follow is not matched: then that
+    # pattern's count is not made.
+    co = pr.get("require_code_owner_review") is True and required >= 1
+    read_owners = codeowners_rules(root) if co else None
+    rel, rules, unread = read_owners if read_owners is not None else ("", [], [])
+    alone: list[tuple[str, list[str]]] = []
     teams: set[str] = set()
-    how = ""
-    co = pr.get("require_code_owner_review") is True
-    if co:
-        read_owners = codeowner_logins(root)
-        owners, teams = read_owners if read_owners is not None else (None, set())
-        owners_w = [w for w in writers if w.lower() in (owners or set())]
-        how = (" (code owners' review is on, and no CODEOWNERS file is here)" if owners is None else
-               " (code owners' review is on, and CODEOWNERS names no one else with write)")
+    live = owning_rules(root, rules) if read_owners is not None else []
+    unlisted = live is None   # the tracked files could not be listed: no line is known to apply
+    for _, pattern, users, tms, _ in live or []:
+        owners_w = [w for w in writers if w.lower() in users]
+        if not (users or tms) or len(owners_w) >= 2:
+            continue   # unowned there, or two code owners can approve each other
+        if tms:
+            teams |= tms
+        else:
+            alone.append((pattern, owners_w))
     count_short = required >= 1 and len(writers) <= required
-    owner_short = co and required >= 1 and len(owners_w) <= 1
-    values = {"branch": branch, "who": ", ".join(who) or "nobody", "how": "" if count_short else how,
-              "approvers": ", ".join(writers if count_short else owners_w) or "nobody",
+    values = {"branch": branch, "who": ", ".join(who) or "nobody", "how": "", "rel": rel,
+              "approvers": ", ".join(writers) or "nobody",
               "people": f"{len(who)} {'person' if len(who) == 1 else 'people'}",
               "required": f"{required} approval{'' if required == 1 else 's'}", "repo": repo}
     if count_short:
         emit("FC-E35", "warn", "alone", values)
         emit("FC-E35", "info", "hint", dict(values, preset="one-person" if len(writers) <= 1 else "two-people"))
-    elif owner_short and teams:
-        emit("FC-E35", "info", "teams", dict(values, teams=", ".join(f"@{t}" for t in sorted(teams))))
-    elif owner_short:
-        emit("FC-E35", "warn", "alone", values)
-        emit("FC-E35", "info", "hint", dict(values, preset="one-person"))
+    elif unlisted:
+        emit("FC-E35", "info", "files", values)
+    elif unread or alone or teams:
+        for n, pattern in unread:
+            emit("FC-E35", "info", "pattern", dict(values, line=n, pattern=pattern))
+        for pattern, owners_w in alone:
+            owners = f"one code owner with write ({owners_w[0]})" if owners_w else "no code owner with write"
+            emit("FC-E35", "warn", "owned", dict(values, pattern=pattern, owners=owners))
+        if alone:
+            emit("FC-E35", "info", "owners", dict(values, patterns=", ".join(p for p, _ in alone)))
+        if teams:
+            emit("FC-E35", "info", "teams", dict(values, teams=", ".join(t if "@" in t else f"@{t}" for t in sorted(teams))))
     elif not who:
         emit("FC-E35", "info", "nobody", dict(values, role="admin" if role == "admin" else "write"))
     elif len(who) >= 2 and required == 0:
