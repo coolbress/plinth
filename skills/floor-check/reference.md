@@ -598,6 +598,41 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   read. VS Code asks before a
   folder-open task in a folder it does not trust. Once the folder is
   trusted, the task runs each time it opens.
+- **A hidden or bidirectional character in an instruction file (FC-B19,
+  #1120).** U+200B–U+200F, U+2060–U+2064, U+202A–U+202E, U+2066–U+2069,
+  U+E0000–U+E007F, and U+FEFF anywhere but the very start. The files are
+  a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
+  `SKILL.md` and the Markdown under `skills/`,
+  `.github/copilot-instructions.md` and `.cursor/rules/**`.
+  - **How they are read:** as git's index holds them, UTF-16 when the file
+    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **A tracked link** is read at its target when the target is tracked,
+    and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
+    to `AGENTS.md`.
+  - **Binary files** (a NUL byte) are left out.
+  - **What a WARN names:** the file, the line and the code point, never the
+    text. A reader does not see the character, and a model reads it.
+
+  plinth's own instruction files give none (19 read, 2026-11-29). No
+  keyword in them is judged.
+- **The checkout's git config runs a program (FC-B20).** A key of
+  `git config --local`, and of `--worktree` in a linked worktree, read with
+  `--includes`, whose value git runs:
+  - `core.fsmonitor` (not a boolean, which names git's own daemon),
+    `core.sshCommand`, `core.pager`, `core.editor`, `core.askPass` and
+    `core.gitProxy`;
+  - `pager.*`;
+  - `diff.external`, `diff.*.textconv` and `diff.*.command`;
+  - `filter.*.clean`, `filter.*.smudge` and `filter.*.process`;
+  - `merge.*.driver` and `sequence.editor`;
+  - `credential.helper` and `credential.<url>.helper`;
+  - `gpg.program` and `gpg.<format>.program`;
+  - `remote.*.uploadpack` and `remote.*.receivepack`;
+  - a `core.hooksPath` inside the work tree, where a commit or a pull can
+    change the hooks. Under `.git/`, which no commit changes, it is not one.
+
+  It is read through the checker's guarded `git()`, which runs none of
+  them (#1119). Values are not shown.
 
 ## A private repository
 
