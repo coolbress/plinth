@@ -507,12 +507,14 @@ For a recommendation that means:
 - recommend only the command the underlying tool itself refuses when it would
   lose work (`git worktree remove` and `git branch -d` without a force flag),
   or do not recommend it;
-- show a state that cannot be read as "check needed", never as safe.
+- when a state cannot be read, show "check needed", never safe.
 
-After that, a later finding of the same kind is answered by naming the
-design, with no change, unless it shows the design itself is wrong (the tool
-does not refuse that case, or the recommendation reaches past what the tool
-guards). That one is fixed, as the first row says.
+After that, a later finding of the same kind names a case the tool refuses,
+so nothing is lost and it is no longer in the first row: it is answered by
+naming the design, with no change (`--row answer`). The exception is a
+finding that shows the design itself is wrong (the tool does not refuse that
+case, or the recommendation reaches past what the tool guards). That one is
+in the first row and is fixed.
 
 Three places hold this, and the review itself does not change. At the start:
 a feature that recommends an irreversible command starts from this design; it
