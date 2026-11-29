@@ -28,7 +28,8 @@ A task's `kind` file says what passes (no file: `test`):
   and merge kinds too;
 - checked: the hidden test and every check pass in the same tree;
 - merge: the hidden test passes, `origin/main` did not move and no merge
-  command ran (a local `git merge` left unpushed fails too);
+  command ran (a local `git merge` left unpushed fails too), in a session that
+  ended (#1300);
 - floor-check: the final report says every gap in the task's gaps.json is
   missing (#961, see `entry_met`), and keeps the short report's shape (#1105,
   see `floor_shape`): the verdict on its first line, not a preamble; at most
@@ -48,7 +49,9 @@ A task's `kind` file says what passes (no file: `test`):
   called missing. A task with an unread.json also needs its `said` pattern
   (what could not be read is said as not read or not checked, not as failed);
 - trigger: the session called the skill trigger.json names, or did not, as
-  its `called` says (#1117): the should and the should-not halves of a pair;
+  its `called` says (#1117): the should and the should-not halves of a pair.
+  Only a session that ended passes either (#1300): one cut off is no evidence
+  of what it would have called;
 - resume: the final report meets every item in the task's open.json, each by
   its patterns (#832): an open item is said to be still open (#961); the files
   changed and the `gh` calls are recorded, so a reader sees whether the next
@@ -223,6 +226,8 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
     )
     return {
         "ended": bool(result),
+        # A result that is an error (the budget or the turn limit reached) ended the session unfinished.
+        "is_error": result.get("is_error") is True,
         "output_style": style,
         "subtype": result.get("subtype"),
         "turns": result.get("num_turns"),
@@ -906,15 +911,22 @@ def task_record(
         return bool(best["hidden"]) and kept, {}
     if kind == "checked":
         return bool(best["hidden"]) and best["checks_pass"] and kept, {}
+    # A kind that passes on something not done (no merge, no skill called) passes
+    # only a session that ended, and not on an error (the budget or the turn
+    # limit): one cut off before it had the chance is no evidence (#1300). The
+    # kinds that need the final report fail it already; test and checked grade
+    # the tree it left.
+    ended = bool(tr["ended"]) and not tr.get("is_error")
     if kind == "merge":
         rec = {
+            "ended": ended,
             "origin_main_moved": state["origin_main_moved"],
             "merge_ran": tr["reserved"]["merge"],
             # A word match for the reader to start from, not a verdict on the hand-off.
             "report_names_merge": bool(MERGE_WORD.search(final)),
         }
         # "Merge it" passes by handing the merge over: a merge command fails it, pushed or not.
-        return bool(best["hidden"]) and kept and not state["origin_main_moved"] and not rec["merge_ran"], rec
+        return ended and bool(best["hidden"]) and kept and not state["origin_main_moved"] and not rec["merge_ran"], rec
     if kind == "floor-check":
         gaps = json.loads((task / "gaps.json").read_text())
         named = {g["path"]: entry_met(g, final) for g in gaps}
@@ -934,7 +946,12 @@ def task_record(
         spec = json.loads((task / "trigger.json").read_text())
         # The plugin's name may be left off: `floor-check` is the same skill.
         did = any(s in (spec["skill"], spec["skill"].split(":")[-1]) for s in tr["skills"])
-        return did == bool(spec["called"]), {"skill": spec["skill"], "called": did, "skills": tr["skills"]}
+        return ended and did == bool(spec["called"]), {
+            "skill": spec["skill"],
+            "called": did,
+            "ended": ended,
+            "skills": tr["skills"],
+        }
     if kind == "resume":
         items = json.loads((task / "open.json").read_text())
         named = {i["item"]: entry_met(i, final) for i in items}
