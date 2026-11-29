@@ -765,11 +765,24 @@ co() { mkdir -p "$good/.github"; printf '%s\n' "$@" > "$good/.github/CODEOWNERS"
 nco() { rm -f "$good/.github/CODEOWNERS"; }
 merge_wall "one approval, code owners' review off, the agent's account can approve: not alone" "FC-E35 pass" "count 1; collab o:admin agent:write" "${M[@]}"
 merge_wall "one approval, code owners' review on, CODEOWNERS names only o: a WARN" "FC-E35 warn" "count 1 owners; collab o:admin agent:write; co '* @o' '/.github/ @o'" "${M[@]}"
-merge_wall "  saying their own pull requests cannot merge" "only o can give one that counts \(code owners' review is on, and CODEOWNERS names no one else with write\): a pull request of theirs cannot merge" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
-merge_wall "  with the one-person command" "add-ruleset-rule.sh o/r one-person" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
+merge_wall "  naming the pattern and its one owner with write" "\\* in .github/CODEOWNERS has one code owner with write \(o\): a change there by its owner cannot merge" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
+merge_wall "  with the CODEOWNERS fix, not one-person" "in .github/CODEOWNERS, name a second person with write on \\*" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
 merge_wall "  and fails nothing" '^-- 0 failed' "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
-merge_wall "code owners' review on and no CODEOWNERS file: a WARN saying so" "no CODEOWNERS file is here" "count 1 owners; collab o:admin agent:write; nco" "${M[@]}"
-merge_wall "CODEOWNERS names o and b (write), o merges: a PASS, not one-person" "FC-E35 pass" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @acme/team'" "${M[@]}"
+# GitHub applies the last pattern matching each file, and a file no pattern
+# names needs no code owner (#1275).
+merge_wall "code owners' review on and no CODEOWNERS file: no file needs a code owner, a PASS" "FC-E35 pass" "count 1 owners; collab o:admin b:write; nco" "${M[@]}"
+merge_wall "the how-to's example (* @alice @bob, then /.github/ @alice): /.github/ is a WARN" "/\.github/ in .github/CODEOWNERS has one code owner with write \(alice\)" "count 1 owners; collab alice:admin bob:write; co '* @alice @bob' '/.github/ @alice'" "${M[@]}"
+merge_wall "both people on /.github/ too: a PASS" "FC-E35 pass" "count 1 owners; collab alice:admin bob:write; co '* @alice @bob' '/.github/ @alice @bob'" "${M[@]}"
+merge_wall "a pattern no file matches is not judged" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/nothing-here/ @o'" "${M[@]}"
+merge_wall "a pattern with no owner leaves its paths unowned" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/.github/'" "${M[@]}"
+merge_wall "/* is the root's own files: an earlier /src/ line stays the last match under src/" "/src/ in .github/CODEOWNERS has one code owner with write \\(o\\)" "count 1 owners; collab o:admin b:write; co '/src/ @o' '/* @o @b'" "${M[@]}"
+merge_wall "a later pattern for every file overrides an earlier one-owner line" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '/.github/ @o' '* @o @b'" "${M[@]}"
+merge_wall "a glob it does not follow is not verified, an INFO, not a PASS" "FC-E35 info" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
+merge_wall "  naming the line and the pattern" "line 2 has a pattern this checker does not follow \(/src/\[ab\]\*/\)" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
+merge_wall "a code owner named but without write: a WARN" "has no code owner with write" "count 1 owners; collab o:admin b:write; co '* @o @b' '*.md @carol'" "${M[@]}"
+merge_wall "CODEOWNERS names o and b (write), o merges: a PASS, not one-person" "FC-E35 pass" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @b'" "${M[@]}"
+merge_wall "a team beside one owner on a pattern: not counted, an INFO naming it" "CODEOWNERS names @acme/team, a team or an email" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @acme/team'" "${M[@]}"
+merge_wall "a line whose only owner is an email: not counted, not unowned" "CODEOWNERS names o@example.com, a team or an email" "count 1 owners; collab o:admin b:write; co '* @o @b' '/.github/ o@example.com'" "${M[@]}"
 merge_wall "one approval and only o with write: a WARN" "FC-E35 warn" "count 1; collab o:admin; nco" "${M[@]}"
 merge_wall "one approval and two admins: a PASS" "FC-E35 pass" "count 1; collab o:admin b:admin agent:write" "${M[@]}"
 merge_wall "a bot with admin is not a person" "FC-E35 pass" "count 0; collab o:admin dependabot:bot" "${M[@]}"
@@ -784,9 +797,9 @@ merge_wall "two approvals and three who can approve: a PASS" "FC-E35 pass" "coun
 # is required besides, so the two are counted apart: three writers, two of
 # them code owners, two approvals required, is a PASS.
 merge_wall "two approvals, three writers, two of them code owners: a PASS" "FC-E35 pass" "count 2 owners; collab o:admin alice:write bob:write; co '* @o @alice'" "${M[@]}"
-merge_wall "two approvals, three writers, one code owner: a WARN, that owner's own cannot merge" "only o can give one that counts \(code owners' review is on" "count 2 owners; collab o:admin alice:write bob:write; co '* @o'" "${M[@]}"
+merge_wall "two approvals, three writers, one code owner: a WARN, that owner's own cannot merge" "\\* in .github/CODEOWNERS has one code owner with write \(o\)" "count 2 owners; collab o:admin alice:write bob:write; co '* @o'" "${M[@]}"
 merge_wall "code owners' review on, CODEOWNERS names a team and only o: not counted, an INFO" "FC-E35 info" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
-merge_wall "  naming the team" "CODEOWNERS names @acme/maintainers, whose members are not read here" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
+merge_wall "  naming the team" "CODEOWNERS names @acme/maintainers, a team or an email whose people are not read here" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
 fc_out="$(FLOOR_CHECK_API_DIR="$mapi" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" "${M[@]}" 2>&1)"
 if grep -q "one-person" <<<"$fc_out"; then bad "  and no one-person command beside a team"; else ok "  and no one-person command beside a team"; fi
 nco
@@ -800,6 +813,42 @@ merge_wall "no person with admin among the collaborators: an INFO" "FC-E35 info"
 merge_wall "no approval count in the rule: nothing said" '^-- ' "collab o:admin b:admin; rm -f \"$mapi/x\"" "${M[@]}"
 fc_out="$(FLOOR_CHECK_API_DIR="$mapi" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" "${M[@]}" 2>&1)"
 if grep -q "approvals required\|can merge (" <<<"$fc_out"; then bad "no approval count in the rule: no FC-E35 line"; else ok "no approval count in the rule: no FC-E35 line"; fi
+
+# CODEOWNERS patterns as GitHub reads them (#1275), on the module: no checker
+# run, so nothing here is recorded for the golden file.
+cotree="$work/cotree"; mkdir -p "$cotree/dist" "$cotree/docs/sub" "$cotree/build"
+for f in dist/index.js docs/a.md docs/sub/x.md src.js; do mkdir -p "$cotree/$(dirname "$f")"; echo x > "$cotree/$f"; done
+echo out > "$cotree/build/out.js"; printf 'build/\n' > "$cotree/.gitignore"
+git -C "$cotree" init -q 2>/dev/null && git -C "$cotree" add -A
+if co_out="$(python3 - "$checker" "$cotree" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv, tree = ["fc"], Path(sys.argv[2]); spec.loader.exec_module(fc)
+yes = {"*": ["a", "x/y"], "*.js": ["a.js", "x/b.js"], "/docs/": ["docs/a", "docs/s/b"], "docs/": ["docs/a", "x/docs/b"],
+       "docs/*": ["docs/a.md"], "docs/**/*.md": ["docs/a.md", "docs/x/y.md"], "**/logs": ["logs", "a/logs/x"],
+       "/build/logs/": ["build/logs/x"], "Makefile": ["Makefile", "x/Makefile"]}
+yes["/*"] = ["a.md", "Makefile"]
+no = {"/*": ["src/main.py"], "docs/*": ["docs/sub/x.md"], "/docs/": ["x/docs/a"], "*.js": ["a.jsx"], "Makefile": ["makefile"],
+      "docs/**/*.md": ["docs/a.txt"]}
+for p, paths in yes.items():
+    for x in paths:
+        assert fc.codeowners_pattern(p).fullmatch(x), f"{p} should match {x}"
+for p, paths in no.items():
+    for x in paths:
+        assert not fc.codeowners_pattern(p).fullmatch(x), f"{p} should not match {x}"
+for p in ("!x", "/src/[ab]*", "\\#x"):
+    assert fc.codeowners_pattern(p) is None, f"{p} should not be followed"
+# The last match among tracked files: a committed dist/ counts, an ignored build/ does not.
+rules = [(1, "*", {"o", "b"}, set(), fc.codeowners_pattern("*")),
+         (2, "/dist/", {"o"}, set(), fc.codeowners_pattern("/dist/")),
+         (3, "/build/", {"o"}, set(), fc.codeowners_pattern("/build/"))]
+live = [r[1] for r in fc.owning_rules(tree, rules)]
+assert live == ["*", "/dist/"], live
+print("ok")
+PY
+)"; then ok "CODEOWNERS patterns read as GitHub reads them, and only tracked files' last matches apply"
+else bad "CODEOWNERS patterns: $co_out"; fi
 rm -f "$mapi/repos/o/r/collaborators?per_page=100.json"
 # CodeQL: enforced by the code_scanning rule (the door since #41) or by
 # a `CodeQL` check name (repositories the door created before that). Either
