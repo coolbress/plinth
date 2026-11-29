@@ -1616,6 +1616,8 @@ def _machine() -> tuple[dict, ...]:
                                    "untracked files: whether they are kept is the person's",
                           "beyond": "worktree {path} ({branch}): its pull request is merged, and this tip is not the "
                                     "merged head",
+                          "submodules": "worktree {path} ({branch}): its pull request is merged, and it holds "
+                                        "submodules, which this check does not enter",
                           "kept": "worktree {path} ({branch}): its pull request is merged at this tip, and the remote "
                                   "still has the branch",
                           "gone": "worktree {path}: its folder is not where git recorded it: git worktree remove "
@@ -3438,7 +3440,14 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
         if not w:
             emit("FC-G14", "warn", "bad", {"branch": branch, "quoted": shlex.quote(branch)})
             continue
-        status = git_lines(Path(w["worktree"]), "status", "--porcelain")
+        # Never into a submodule: its own config (a clean filter, say) is not the parent's, and
+        # git() empties only the parent's filters. A worktree holding one is the person's to judge.
+        subs = [x for x in git_lines(Path(w["worktree"]), "ls-files", "--stage") or [] if x.startswith("160000 ")]
+        if subs:
+            emit("FC-G15", "review", "submodules", where,
+                 reader="the person: its submodules are not read here, and git worktree remove refuses them")
+            continue
+        status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignore-submodules=all")
         # Ignored files one by one, not a directory as one entry: they are deleted with the worktree.
         ignored_files = git_lines(Path(w["worktree"]), "ls-files", "--others", "--ignored", "--exclude-standard")
         ignored = len(ignored_files or [])

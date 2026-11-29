@@ -4965,6 +4965,21 @@ printf '[{"name":"main"},{"name":"kept"},{"name":"gone1"},{"name":"gone2"}]' > "
 out="$(FLOOR_CHECK_API_DIR="$lapi" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
 grep -q 'INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)' <<<"$out" && ! is "$out" FC-G13 warn \
   && ok "FC-G13: nothing to prune is an INFO, not a PASS" || bad "FC-G13 none"
+# A merged worktree holding a submodule whose own config runs a clean filter:
+# the check never enters it, and asks the person (#1311 review).
+ls="$lo/sub"; lsr="$ls/r"; lsub="$ls/lib"; mkdir -p "$lsr" "$lsub" "$ls/api/repos/o/r"
+lsg() { git -C "$1" -c user.name=t -c user.email=t@t -c protocol.file.allow=always "${@:2}"; }
+lsg "$lsub" init -q -b main; echo f > "$lsub/f"; echo 'f filter=s' > "$lsub/.gitattributes"; lsg "$lsub" add f .gitattributes; lsg "$lsub" commit -qm i
+lsg "$lsr" init -q -b main; lsg "$lsr" commit -q --allow-empty -m init; lsg "$lsr" branch wt-sub
+lsg "$lsr" worktree add -q "$ls/wt-sub" wt-sub; lsg "$ls/wt-sub" submodule add -q "$lsub" lib >/dev/null 2>&1; lsg "$ls/wt-sub" commit -qm sub
+printf '#!/bin/sh\necho ran >> "%s/marker"\ncat\n' "$ls" > "$ls/filter"; chmod +x "$ls/filter"
+git -C "$ls/wt-sub/lib" config filter.s.clean "$ls/filter"; echo g > "$ls/wt-sub/lib/f"; rm -f "$ls/marker"
+printf '[{"name":"main"}]' > "$ls/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lsr" rev-parse wt-sub)" > "$ls/api/repos/o/r/pulls?state=closed&head=o:wt-sub&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$ls/api" python3 "$checker" --root "$lsr" --no-network --repo o/r --credentials 2>&1)"
+[ ! -e "$ls/marker" ] && is "$out" FC-G15 review && grep -q "worktree $ls/wt-sub (wt-sub): .*holds submodules" <<<"$out" \
+  && ! grep -q "git worktree remove $ls/wt-sub" <<<"$out" \
+  && ok "FC-G15: a worktree holding a submodule is a question, and the submodule's filter never runs" || bad "FC-G15 submodule (marker: $(cat "$ls/marker" 2>/dev/null | wc -l))"
 # A checkout with nothing left: an open branch and no worktree.
 lc="$lo/clean"; mkdir -p "$lc" "$lo/capi/repos/o/r"
 git -C "$lc" init -q -b main; git -C "$lc" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init; git -C "$lc" branch open
