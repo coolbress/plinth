@@ -4744,7 +4744,10 @@ def raise_first(root: Path, choice: dict, repo: str | None, network: bool) -> li
         out.append("no open pull request changes the plinth uses: lines" if why is None
                    else f"the open pull requests were not read ({why})")
     if choice.get("gitlab"):
-        checksum = choice.get("integrity") or "(the checksum the tag was tested with, not read)"
+        # The include takes `integrity: sha256-<base64>` (docs/reference/gitlab-ci.md);
+        # the tag's default holds the Base64 alone (#1202).
+        checksum = (f"sha256-{choice['integrity']}" if choice.get("integrity")
+                    else "(the checksum the tag was tested with, not read)")
         out.append(f"raise it first in one merge request of its own: .gitlab-ci.yml's {PLINTH_REPO} include to ref "
                    f"{tested} and integrity {checksum}; merge it, then plan the update again")
         return out
