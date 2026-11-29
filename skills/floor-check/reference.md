@@ -522,6 +522,43 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   unreadable answer is not verified, never a FAIL. Whether the SPDX id is
   the one GitHub's response carries was inferred, not confirmed from
   documentation (#1114).
+- **What the committed Claude Code settings start (FC-B16, #1120).** A
+  repository's tracked `.claude/settings.json` applies to anyone who opens
+  Claude Code in it, and its hooks and `env` take effect before any trust is
+  asked. One WARN row each, naming the key, never its value:
+  - an `env` name that sends traffic or telemetry elsewhere (`*_BASE_URL`,
+    `HTTP(S)_PROXY`, `ALL_PROXY`, `*_ENDPOINT`), or that carries a
+    credential (`*_API_KEY`, `*_AUTH_TOKEN`, `*_ACCESS_KEY`, `*_SECRET*`,
+    `*_TOKEN*`, `*_PASSWORD`), in any case;
+  - a key whose value is a command Claude Code runs: `apiKeyHelper`,
+    `awsAuthRefresh`, `awsCredentialExport`, `otelHeadersHelper`,
+    `statusLine`;
+  - `enableAllProjectMcpServers: true`, or `enabledMcpjsonServers`;
+  - an allow rule for a whole tool: its bare name (`Bash`, `WebFetch`,
+    `WebSearch`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`), a
+    match-all argument (`*`, `**`, `:*`, `*:*`, `domain:*`), or a whole MCP
+    server (`mcp__*`, `mcp__<server>`, `mcp__<server>__*`);
+  - `additionalDirectories` reaching a home or the disk: `~` or `$HOME`
+    and below, `/`, `/Users`, `/home`, `/root`;
+  - `defaultMode: bypassPermissions`, or `disableAllHooks: false`;
+  - project `hooks` with a command in them;
+  - a tracked project skill's or command's `allowed-tools`, inline, as a
+    flow list or as a block list.
+
+  A file git does not track is the person's own and is not read. A tracked
+  `.claude/settings.local.json` is FC-A29's.
+- **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
+  settings, hooks and skills from wherever it points. One that points
+  inside the repository is followed for FC-B16. One that points outside it
+  is named as such, without the path.
+- **No editor task runs when the folder opens (FC-B18).** A tracked
+  `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
+  `.vscode/settings.json` with `task.allowAutomaticTasks: on`. Both are read
+  as JSON with comments, as VS Code reads them. Without a file list from
+  git, a `.vscode` folder is not verified. A `.code-workspace` file is not
+  read. VS Code asks before a
+  folder-open task in a folder it does not trust. Once the folder is
+  trusted, the task runs each time it opens.
 - **A hidden or bidirectional character in an instruction file (FC-B19,
   #1120).** U+200B–U+200F, U+2060–U+2064, U+202A–U+202E, U+2066–U+2069,
   U+E0000–U+E007F, and U+FEFF anywhere but the very start. The files are
