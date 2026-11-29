@@ -6720,8 +6720,8 @@ def codeowners_pattern(pattern: str) -> re.Pattern | None:
         return None
     directory = pattern.endswith("/")
     body = pattern.strip("/")
-    if body in ("*", "**"):
-        return re.compile(".*")
+    if pattern in ("*", "**", "/**"):
+        return re.compile(".*")   # every file; `/*` is the root's own files only
     anchored = pattern.startswith("/") or "/" in body
     parts = re.split(r"(/\*\*/|\*\*/|/\*\*|\*\*|\*|\?)", body)
     rx = "".join({"/**/": "/(?:.*/)?", "**/": "(?:.*/)?", "/**": "/.*", "**": ".*", "*": "[^/]*",

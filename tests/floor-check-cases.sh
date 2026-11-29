@@ -775,6 +775,7 @@ merge_wall "the how-to's example (* @alice @bob, then /.github/ @alice): /.githu
 merge_wall "both people on /.github/ too: a PASS" "FC-E35 pass" "count 1 owners; collab alice:admin bob:write; co '* @alice @bob' '/.github/ @alice @bob'" "${M[@]}"
 merge_wall "a pattern no file matches is not judged" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/nothing-here/ @o'" "${M[@]}"
 merge_wall "a pattern with no owner leaves its paths unowned" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/.github/'" "${M[@]}"
+merge_wall "/* is the root's own files: an earlier /src/ line stays the last match under src/" "/src/ in .github/CODEOWNERS has one code owner with write \\(o\\)" "count 1 owners; collab o:admin b:write; co '/src/ @o' '/* @o @b'" "${M[@]}"
 merge_wall "a later pattern for every file overrides an earlier one-owner line" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '/.github/ @o' '* @o @b'" "${M[@]}"
 merge_wall "a glob it does not follow is not verified, an INFO, not a PASS" "FC-E35 info" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
 merge_wall "  naming the line and the pattern" "line 2 has a pattern this checker does not follow \(/src/\[ab\]\*/\)" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
@@ -827,7 +828,8 @@ sys.argv, tree = ["fc"], Path(sys.argv[2]); spec.loader.exec_module(fc)
 yes = {"*": ["a", "x/y"], "*.js": ["a.js", "x/b.js"], "/docs/": ["docs/a", "docs/s/b"], "docs/": ["docs/a", "x/docs/b"],
        "docs/*": ["docs/a.md"], "docs/**/*.md": ["docs/a.md", "docs/x/y.md"], "**/logs": ["logs", "a/logs/x"],
        "/build/logs/": ["build/logs/x"], "Makefile": ["Makefile", "x/Makefile"]}
-no = {"docs/*": ["docs/sub/x.md"], "/docs/": ["x/docs/a"], "*.js": ["a.jsx"], "Makefile": ["makefile"],
+yes["/*"] = ["a.md", "Makefile"]
+no = {"/*": ["src/main.py"], "docs/*": ["docs/sub/x.md"], "/docs/": ["x/docs/a"], "*.js": ["a.jsx"], "Makefile": ["makefile"],
       "docs/**/*.md": ["docs/a.txt"]}
 for p, paths in yes.items():
     for x in paths:
