@@ -512,7 +512,7 @@ def _agent() -> tuple[dict, ...]:
                         "bad": "{file} line {line}: {chars}, which a reader does not see and a model reads",
                         "unread": "hidden characters in the instruction files not verified: {why}"}),
         check("FC-B20", "the checkout's git config runs no program of its own", states=("pass", "warn", "unknown"),
-              handoff="person", docs=EXPERIMENTAL_DOCS, needs=("git",), lifecycle="experimental", ci_visible=False,
+              handoff="person", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
               fix="remove the key with git config --local --unset <key>, unless you set it yourself",
               messages={"good": "the checkout's git config (--local) runs no program of its own",
                         "bad": "the checkout's git config {key}: {why}; its value is not shown",
