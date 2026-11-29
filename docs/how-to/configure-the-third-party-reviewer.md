@@ -466,7 +466,8 @@ what the diff does, not by the reviewer's P1: a how-to line that could say
 more exposes nothing, so it is never the first row (#420 ran six rounds on
 one). When a finding repeats the last one's kind, rewrite once for the whole
 kind; later findings of that kind are answered, unless they are in the first
-row.
+row. A first-row finding that repeats its kind has its own rule,
+[below](#a-first-row-finding-that-repeats-its-kind).
 
 Budget: after the first review, two rounds of fixes. From the third round on,
 fix only the first row; the second row becomes an issue, answered on the
@@ -486,6 +487,39 @@ local command: a `git push` does not run it, and the check does not change.
 The same rule bounds the code: a script guards outcomes that cannot be undone
 and documents the states that can. A reviewer asking for a guard on a
 recoverable state gets the documentation, not the guard.
+
+### A first-row finding that repeats its kind
+
+The first row has no budget, so a design that is safe "unless one of these
+cases" has no last round: a reviewer that samples finds one more case each
+time. On plinth#1311, which recommended removing worktrees and branches, six
+rounds each brought one more way work could be lost (untracked files, index
+flags, submodule filters, detached commits, private refs), and each was in
+the first row.
+
+The second first-row finding of one kind on the same pull request is the
+signal: its fix is not one more case. It changes the design to a
+fail-safe default: decide by what is known to be safe, not by a list of what
+is known to be unsafe (Saltzer and Schroeder's fail-safe defaults; OWASP's
+[positive security model](https://wiki.owasp.org/index.php/Positive_security_model)).
+For a recommendation that means:
+
+- recommend only the command the underlying tool itself refuses when it would
+  lose work (`git worktree remove` and `git branch -d` without a force flag),
+  or do not recommend it;
+- show a state that cannot be read as "check needed", never as safe.
+
+After that, a later finding of the same kind is answered by naming the
+design, with no change, unless it shows the design itself is wrong (the tool
+does not refuse that case, or the recommendation reaches past what the tool
+guards). That one is fixed, as the first row says.
+
+Three places hold this, and the review itself does not change. At the start:
+a feature that recommends an irreversible command starts from this design; it
+does not arrive at it in review. The reviewer: on a diff that follows the
+design, one more case the tool already refuses is not a finding; a path
+where the design itself loses work is. The author: the rule above, and `scripts/merge-when-green.sh <n> --round --row
+irreversible "<why>"` prints a line pointing here from round 4 on.
 
 ## 3. Make it part of the wall (optional)
 
