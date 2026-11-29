@@ -771,40 +771,62 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
         for note in notes:
             line("SKIP", f"history: {kind} {note}")
             unverified += 1
+    # An allow-list (#1323 review): only an answer in the shape asked for is read. Any
+    # connection, comment or revision in another shape is not verified, never skipped;
+    # the silent skips are a revision GitHub marks deleted and one equal to the body read.
+    def conn(c: Any) -> list | None:
+        info = c.get("pageInfo") if isinstance(c, dict) else None
+        ok = isinstance(c, dict) and isinstance(c.get("nodes"), list) and isinstance(info, dict) \
+            and isinstance(info.get("hasNextPage"), bool)
+        return c["nodes"] if ok else None
+
+    def skip(url: Any, what: str) -> None:
+        nonlocal unverified
+        line("SKIP", f"history: {url}: {what} not verified")
+        unverified += 1
+
     for rec in recs:
         if rec.get("url") not in urls:
             continue
-        # A connection GitHub answers as null, or with no list, was not read: never an empty history.
         coms = rec.get("comments")
-        if not isinstance(coms, dict) or not isinstance(coms.get("nodes"), list):
-            line("SKIP", f"history: {rec.get('url')}: the comments not verified (GitHub answered none)")
-            unverified += 1
-            coms = {}
-        if (coms.get("pageInfo") or {}).get("hasNextPage"):
-            line("SKIP", f"history: {rec.get('url')}: the comments past the first {COMMENTS} not verified")
-            unverified += 1
-        comments = [c for c in coms.get("nodes") or [] if isinstance(c, dict)]
+        nodes = conn(coms)
+        if nodes is None:
+            skip(rec.get("url"), "the comments (GitHub answered another shape)")
+            nodes = []
+        elif isinstance(coms, dict) and coms["pageInfo"]["hasNextPage"]:
+            skip(rec.get("url"), f"the comments past the first {COMMENTS}")
+        comments = [c for c in nodes if isinstance(c, dict) and isinstance(c.get("url"), str)
+                    and isinstance(c.get("body"), str)]
+        if len(comments) < len(nodes):
+            skip(rec.get("url"), f"{len(nodes) - len(comments)} comment(s) in another shape")
         for c in comments:
-            for ln, form in home_paths(c.get("body") or ""):
-                line("WARN", f"history: {c.get('url')} line {ln}: a home path ({form}) in the comment{by(c)}", "history")
+            for ln, form in home_paths(c["body"]):
+                line("WARN", f"history: {c['url']} line {ln}: a home path ({form}) in the comment{by(c)}", "history")
                 found += 1
         for x in [rec, *comments]:
             edits = x.get("userContentEdits")
-            if not isinstance(edits, dict) or not isinstance(edits.get("nodes"), list):
-                line("SKIP", f"history: {x.get('url')}: the revisions not verified (GitHub answered none)")
-                unverified += 1
+            revs = conn(edits)
+            if revs is None:
+                skip(x.get("url"), "the revisions (GitHub answered another shape)")
                 continue
-            if (edits.get("pageInfo") or {}).get("hasNextPage"):
-                line("SKIP", f"history: {x.get('url')}: the revisions past the first {EDITS} not verified")
-                unverified += 1
-            for ed in [e for e in edits.get("nodes") or [] if isinstance(e, dict)]:
-                if ed.get("deletedAt") or not isinstance(ed.get("diff"), str) or ed["diff"] == (x.get("body") or ""):
+            if isinstance(edits, dict) and edits["pageInfo"]["hasNextPage"]:
+                skip(x.get("url"), f"the revisions past the first {EDITS}")
+            odd = 0
+            for ed in revs:
+                if isinstance(ed, dict) and isinstance(ed.get("deletedAt"), str):
+                    continue   # deleted: GitHub keeps no text
+                if not isinstance(ed, dict) or not isinstance(ed.get("diff"), str):
+                    odd += 1
                     continue
+                if isinstance(x.get("body"), str) and ed["diff"] == x["body"]:
+                    continue   # the current body, which FC-R01 judges
                 for form in sorted({f for _, f in home_paths(ed["diff"])}):
                     line("WARN", f"history: {x.get('url')} revision of {str(ed.get('editedAt'))[:10]}: a home path "
                                  f"({form}); a person deletes it in the web UI (the edited menu, Delete revision){by(x)}",
                          "history")
                     found += 1
+            if odd:
+                skip(x.get("url"), f"{odd} revision(s) in another shape")
     if not found and not unverified:
         line("PASS", "history: no home path in a live revision or a conversation comment (review comments not read)")
 

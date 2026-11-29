@@ -163,8 +163,17 @@ cp "$api/graphql/history-pulls-1.json" "$work/history-pulls-1.json"
 printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"url":"'"$U"'/pull/20","body":"","userContentEdits":null,"comments":null}]}}}}' \
   > "$api/graphql/history-pulls-1.json"
 run --root "$plinthlike"
-has "a null revisions connection is not verified" "SKIP  history: $U/pull/20: the revisions not verified (GitHub answered none)"
-has "a null comments connection is not verified" "SKIP  history: $U/pull/20: the comments not verified (GitHub answered none)"
+has "a null revisions connection is not verified" "SKIP  history: $U/pull/20: the revisions (GitHub answered another shape) not verified"
+has "a null comments connection is not verified" "SKIP  history: $U/pull/20: the comments (GitHub answered another shape) not verified"
+# Entries in another shape: a null revision, a live one with no diff, a comment with no body,
+# a connection with no pageInfo. Each is not verified; a deleted revision stays a silent skip.
+printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"url":"'"$U"'/pull/20","body":"","userContentEdits":{"pageInfo":{"hasNextPage":false},"nodes":[null,{"editedAt":"2026-10-01T00:00:00Z","deletedAt":null,"diff":null},{"editedAt":"2026-10-02T00:00:00Z","deletedAt":"2026-10-03T00:00:00Z","diff":null}]},"comments":{"pageInfo":{"hasNextPage":false},"nodes":[{"url":"'"$U"'/pull/20#issuecomment-9","body":null,"userContentEdits":{"nodes":[]}}]}}]}}}}' \
+  > "$api/graphql/history-pulls-1.json"
+run --root "$plinthlike"
+has "a null revision and a live one with no diff are not verified, by count" "SKIP  history: $U/pull/20: 2 revision(s) in another shape not verified"
+has "a comment with no body is not verified" "SKIP  history: $U/pull/20: 1 comment(s) in another shape not verified"
+hasnt "a deleted revision is still a silent skip" "3 revision(s)"
+hasnt "a history with entries not verified never passes" "PASS  history:"
 cp "$work/history-pulls-1.json" "$api/graphql/history-pulls-1.json"
 # A history record GitHub answers with an error is not verified, never dropped into a PASS (#1231 review).
 cp "$api/graphql/history-pulls-1.json" "$work/history-pulls-1.json"
