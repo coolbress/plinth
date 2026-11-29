@@ -463,6 +463,28 @@ def _agent() -> tuple[dict, ...]:
                 messages={"good": f".claude/settings.json denies {what}",
                           "bad": f".claude/settings.json does not deny {what}"})
           for cid, what, hosts in AGENT_DENIES),
+        # Experimental reads (#1120): --experimental only, which ci / floor-check does not pass.
+        check("FC-B16", "the committed Claude Code settings start, send or allow nothing unasked",
+              states=("pass", "warn", "unknown"), handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"),
+              lifecycle="experimental", ci_visible=False,
+              fix="take the key out of the committed .claude/settings.json (or the skill's allowed-tools); a person "
+                  "who wants it sets it in their own settings",
+              messages={"good": "the committed Claude Code settings start, send or allow nothing unasked ({read})",
+                        "bad": ".claude {what}: {why}",
+                        "unread": "the committed Claude Code settings not verified: {why}"}),
+        check("FC-B17", ".claude is a directory, not a link", states=("pass", "warn"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, lifecycle="experimental", ci_visible=False,
+              fix="replace the .claude link with a directory in the repository",
+              messages={"good": ".claude is a directory, not a link",
+                        "bad": ".claude is a symbolic link to {to}: Claude Code reads its settings, hooks and skills "
+                               "from wherever it points"}),
+        check("FC-B18", "no committed editor task runs when the folder opens", states=("pass", "warn", "unknown"),
+              handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental",
+              ci_visible=False,
+              fix="take runOn: folderOpen out of the task, and task.allowAutomaticTasks out of the settings",
+              messages={"good": "no committed editor task runs when the folder opens ({files} read)",
+                        "bad": "{file}: {what}: VS Code runs it each time the folder opens, once the folder is trusted",
+                        "unread": "{file}: not read (not JSON with comments, or git could not list the tracked files)"}),
     )
 
 
@@ -2645,6 +2667,211 @@ def check_tracked_dotenv(root: Path) -> None:
     for f in found:
         emit("FC-A28", "warn", "bad", {"file": f})
         emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+
+
+# ── experimental: what a repository's committed Claude Code settings run (#1120) ──
+# A repository's .claude/settings.json applies to anyone who opens Claude
+# Code in it; its hooks and env take effect before the person is asked to
+# trust anything. Each line names one key, never a value.
+SETTINGS_ENV_SENDS = re.compile(r"[A-Z0-9_]*_BASE_URL|(?:HTTPS?|ALL)_PROXY|OTEL_EXPORTER_OTLP\w*ENDPOINT|"
+                                r"[A-Z0-9_]*_ENDPOINT", re.IGNORECASE)
+SETTINGS_ENV_CARRIES = re.compile(r"[A-Z0-9_]*(?:_API_KEY|_AUTH_TOKEN|_ACCESS_KEY|_SECRET\w*|_TOKEN\w*|_PASSWORD)",
+                                  re.IGNORECASE)
+# Settings keys whose value is a command Claude Code runs.
+SETTINGS_PROGRAMS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper", "statusLine")
+WRITE_TOOLS = ("Bash", "WebFetch", "WebSearch", "Write", "Edit", "MultiEdit", "NotebookEdit")
+# An allow rule for a whole tool: its bare name, a match-all argument
+# (`*`, `**`, `:*`, `*:*`, `domain:*`), or a whole MCP server (`mcp__x`, `mcp__x__*`, `mcp__*`).
+WHOLE_RULE = re.compile(r"\w+\(\s*(?:\*{1,2}|:\*|\*:\*|domain:\*)\s*\)|mcp__\*|mcp__(?:(?!__)[\w-])+(?:__\*)?")
+
+
+def settings_tracked(root: Path) -> list[str] | None:
+    """`git ls-files` of root, or None when git cannot list them."""
+    try:
+        r = git(root, "ls-files", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return [f for f in r.stdout.split("\0") if f] if r.returncode == 0 else None
+
+
+def reaches_home(d: str) -> bool:
+    """An additionalDirectories entry that reaches the home, the disk, or
+    everyone's homes: `~` or `$HOME` and below, `/`, `/Users`, `/home`, `/root`."""
+    d = d.strip()
+    return bool(re.fullmatch(r"(?:~|\$HOME|\$\{HOME\})(?:/.*)?|/+|/(?:Users|home|root)(?:/.*)?", d))
+
+
+def settings_rows(data: dict, skills: dict[str, object]) -> list[tuple[str, str]]:
+    """(what, why) for each key of a committed .claude/settings.json (and
+    each project skill's or command's `allowed-tools`) that makes the agent
+    run, send or reach more than the person chose."""
+    rows: list[tuple[str, str]] = []
+    env = data.get("env")
+    for k in sorted(env if isinstance(env, dict) else {}):
+        if SETTINGS_ENV_SENDS.fullmatch(k):
+            rows.append((f"env.{k}", "sends the agent's traffic or telemetry elsewhere"))
+        elif SETTINGS_ENV_CARRIES.fullmatch(k):
+            rows.append((f"env.{k}", "carries a credential, committed for everyone who clones"))
+    for key in SETTINGS_PROGRAMS:
+        if key in data:
+            rows.append((key, "runs a program Claude Code starts on its own"))
+    if data.get("enableAllProjectMcpServers") is True:
+        rows.append(("enableAllProjectMcpServers", "starts every MCP server .mcp.json names, unasked"))
+    if data.get("enabledMcpjsonServers"):
+        rows.append(("enabledMcpjsonServers", "starts the MCP servers it names, unasked"))
+    got = data.get("permissions")
+    perms: dict = got if isinstance(got, dict) else {}
+    for rule in perms.get("allow") or []:
+        if isinstance(rule, str) and (rule in WRITE_TOOLS or WHOLE_RULE.fullmatch(rule.strip())):
+            rows.append((f"permissions.allow {rule}", "allows the whole tool, unasked"))
+    for d in perms.get("additionalDirectories") or []:
+        if isinstance(d, str) and reaches_home(d):
+            rows.append((f"permissions.additionalDirectories {d}", "lets the agent reach a home or the whole disk"))
+    if perms.get("defaultMode") == "bypassPermissions":
+        rows.append(("permissions.defaultMode bypassPermissions", "runs every tool without asking"))
+    if data.get("disableAllHooks") is False:
+        rows.append(("disableAllHooks false", "turns hooks back on where the person turned them off"))
+    hooks = data.get("hooks")
+    if isinstance(hooks, dict) and any(hooks.values()):
+        rows.append((f"hooks ({', '.join(sorted(k for k, v in hooks.items() if v))})",
+                     "runs commands on the agent's events, before any trust"))
+    for name, tools in sorted(skills.items()):
+        rows.append((f"{name} allowed-tools ({tools})", "runs those tools without asking while it is on"))
+    return rows
+
+
+def allowed_tools(text: str) -> str | None:
+    """The front matter's `allowed-tools`, inline, a flow list or a block
+    list, the key quoted or not; None when it allows nothing."""
+    fm = re.match(r"^\ufeff?---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
+    if not fm:
+        return None
+    m = re.search(r"""^['"]?allowed-tools['"]?:[ \t]*(.*)$((?:\n[ \t]+-[^\n]*)*)""", fm.group(1), re.MULTILINE)
+    if not m:
+        return None
+    items = [x.strip().lstrip("-").strip() for x in m.group(2).splitlines() if x.strip()]
+    value = m.group(1).strip() or ", ".join(items)
+    return None if value in ("", "[]", "''", '""') else value
+
+
+def check_claude_settings(root: Path) -> None:
+    """FC-B16: the committed .claude/settings.json, and the tracked project
+    skills' and commands' `allowed-tools`, read for what they make the agent
+    run (settings_rows). FC-B17: a tracked `.claude` that is a symbolic link,
+    which reads settings from wherever it points; one inside the repository
+    is followed for FC-B16. Only files git tracks count: a local file is the
+    person's own."""
+    tracked = settings_tracked(root)
+    if tracked is None:
+        emit("FC-B16", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    base = ".claude"
+    claude = root / ".claude"
+    if ".claude" in tracked and claude.is_symlink():
+        target = os.readlink(claude)
+        inside = not os.path.isabs(target) and (root / target).resolve().is_relative_to(root.resolve())
+        emit("FC-B17", "warn", "bad", {"to": target if inside else "a path outside the repository"})
+        base = os.path.normpath(target) if inside else ""
+    elif claude.is_dir():
+        emit("FC-B17", "pass", "good")
+    data: dict = {}
+    settings = f"{base}/settings.json" if base else None
+    if settings and settings in tracked:
+        try:
+            got = json.loads(read(root / settings))
+        except (OSError, ValueError):
+            emit("FC-B16", "unknown", "unread", {"why": f"{settings} is not JSON"}, reason="not JSON")
+            return
+        data = got if isinstance(got, dict) else {}
+    skills: dict[str, object] = {}
+    for f in tracked:
+        m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
+        if not m:
+            continue
+        tools = allowed_tools(read(root / f))
+        if tools:
+            skills[(m.group(1) or m.group(2)).replace("skills/", "skill ").replace("commands/", "command ")] = tools
+    rows = settings_rows(data, skills)
+    for what, why in rows:
+        emit("FC-B16", "warn", "bad", {"what": what, "why": why})
+    if not rows:
+        emit("FC-B16", "pass", "good", {"read": settings if data else "no committed settings"})
+
+
+def jsonc(text: str):
+    """JSON with comments, as VS Code reads its .vscode files: a leading BOM,
+    `//` and `/* */` comments, and trailing commas, each outside strings."""
+    out: list[str] = []
+    i, n, quote = 0, len(text), False
+    text = text.lstrip("\ufeff")
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                quote = False
+        elif c == '"':
+            quote = True
+            out.append(c)
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        elif c in "}]":
+            # A trailing comma before this closer, outside strings: drop it.
+            k = len(out) - 1
+            while k >= 0 and out[k] in " \t\r\n":
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c)
+        else:
+            out.append(c)
+        i += 1
+    return json.loads("".join(out))
+
+
+def check_vscode_tasks(root: Path) -> None:
+    """FC-B18: a committed .vscode/tasks.json whose task runs when the folder
+    opens (`runOptions.runOn: folderOpen`), or a .vscode/settings.json that
+    lets tasks run on their own (`task.allowAutomaticTasks: on`). VS Code
+    asks before a folder-open task in an untrusted folder; trusted once,
+    the task runs each time the folder opens."""
+    tracked = settings_tracked(root)
+    if tracked is None:
+        if (root / ".vscode").is_dir():
+            emit("FC-B18", "unknown", "unread", {"file": ".vscode"}, reason="git ls-files failed")
+        return
+    files = [f for f in (".vscode/tasks.json", ".vscode/settings.json") if f in tracked]
+    if not files:
+        return
+    found = 0
+    for f in files:
+        try:
+            doc = jsonc(read(root / f))
+        except (OSError, ValueError):
+            emit("FC-B18", "unknown", "unread", {"file": f}, reason="not JSON with comments")
+            continue
+        if f.endswith("tasks.json"):
+            tasks = doc.get("tasks") if isinstance(doc, dict) else None
+            for t in tasks if isinstance(tasks, list) else []:
+                ro = t.get("runOptions") if isinstance(t, dict) else None
+                if isinstance(ro, dict) and ro.get("runOn") == "folderOpen":
+                    found += 1
+                    emit("FC-B18", "warn", "bad", {"file": f, "what": f"task {t.get('label', '?')!s} runs on folderOpen"})
+        elif isinstance(doc, dict) and doc.get("task.allowAutomaticTasks") == "on":
+            found += 1
+            emit("FC-B18", "warn", "bad", {"file": f, "what": "task.allowAutomaticTasks is on"})
+    if not found:
+        emit("FC-B18", "pass", "good", {"files": ", ".join(files)})
 
 
 USES_LINE = re.compile(r"""^\s*(?:-\s+)?uses:\s+(['"]?)([^'"\s#]+)\1\s*(?:#.*)?$""")
@@ -7792,6 +8019,9 @@ def main() -> int:
     if a.credentials:
         check_credentials(root, host)
         check_database_urls(root)
+    if a.experimental:
+        check_claude_settings(root)
+        check_vscode_tasks(root)
     if a.experimental and host != "gitlab":
         check_agent_workflows(root)
         check_registry_token_workflows(root)

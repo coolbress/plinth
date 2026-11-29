@@ -138,3 +138,6 @@ FC-G12 no plugin from the plinth marketplace is one it no longer lists
 FC-E35 the approvals required match who can merge
 FC-D09 no AI agent action runs on text others write with a write permission or a secret and no author check
 FC-D10 no workflow reads a registry token from the secrets
+FC-B16 the committed Claude Code settings start, send or allow nothing unasked
+FC-B17 .claude is a directory, not a link
+FC-B18 no committed editor task runs when the folder opens
