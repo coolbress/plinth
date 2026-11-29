@@ -138,5 +138,8 @@ FC-G12 no plugin from the plinth marketplace is one it no longer lists
 FC-E35 the approvals required match who can merge
 FC-D09 no AI agent action runs on text others write with a write permission or a secret and no author check
 FC-D10 no workflow reads a registry token from the secrets
+FC-A29 no secret-bearing file is tracked
+FC-A30 no tracked notebook keeps its outputs
+FC-C29 the licence is one the Open Source Initiative approves
 FC-B19 no instruction file holds a hidden or bidirectional character
 FC-B20 the checkout's git config runs no program of its own
