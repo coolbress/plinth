@@ -106,6 +106,18 @@ if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *issueOrPullRequest* ]]; t
   [ -n "${MOCK_LOOKUP_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   set -o pipefail
   q="$(printf '%s\n' "$@" | grep -o 'n[0-9]*: issueOrPullRequest' | sed 's/:.*//' | paste -sd ' ' -)"
+  # MOCK_LOOKUP_NOT_FOUND answers as GitHub does (#1274): a number lookup.json
+  # lacks is null with a NOT_FOUND error, the raw reply on stdout, exit 1.
+  if [ -n "${MOCK_LOOKUP_NOT_FOUND:-}" ]; then
+    jq -cn --arg q "$q" --slurpfile l <( [ -f "$MOCK_DIR/lookup.json" ] && cat "$MOCK_DIR/lookup.json" || echo '{}') \
+      '($q | split(" ") | map(select(. != ""))) as $k
+       | {data: {repository: ($k | map({key: ., value: ($l[0][.[1:]] | if . then {state: .} else null end)}) | from_entries)},
+          errors: [$k[] | select($l[0][.[1:]] == null) | {type: "NOT_FOUND", path: ["repository", .], message: "Could not resolve to an issue or pull request with the number of \(.[1:])."}]}
+       | if (.errors | length) == 0 then del(.errors) else . end' > "$MOCK_DIR/.lookup-reply"
+    if jq -e 'has("errors")' "$MOCK_DIR/.lookup-reply" >/dev/null; then
+      printf '%s' "$(cat "$MOCK_DIR/.lookup-reply")"; echo "gh: $(jq -r '.errors[0].message' "$MOCK_DIR/.lookup-reply")" >&2; exit 1
+    fi
+  fi
   jq -n --arg q "$q" --slurpfile l <( [ -f "$MOCK_DIR/lookup.json" ] && cat "$MOCK_DIR/lookup.json" || echo '{}') \
     '{data: {repository: ($q | split(" ") | map(select(. != "")) | map({key: ., value: ($l[0][.[1:]] | if . then {state: .} else null end)}) | from_entries)}}' | jq -r "$jqf"
   exit
@@ -2069,9 +2081,48 @@ state "  a green revert whose Blocked by #14 is open: not merged, merge next say
   "command: none: pull request #12 waits on its Blocked by (#14, still open)" \
   "merge next: none: #12, the revert of #9, comes first, and it waits on its Blocked by (#14, still open)" "!command: merge #12"
 printf '[]' > "$d/issues.json"
-state "  and a Blocked by number past the reads waits too" "$d" "command: none: pull request #12 waits on its Blocked by (#14, not read)" "!command: merge #12"
+state "  and a Blocked by number past the reads, read by number and not found, waits too" "$d" "command: none: pull request #12 waits on its Blocked by (#14, not read: no issue or pull request by that number)" "!command: merge #12"
 put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS)"
 state "  with no Blocked by, the green revert is merged" "$d" "command: merge #12"
+# #1274: a Blocked by number past the reads is read by number, in the call
+# the merge ranking makes; a closed or merged one no longer holds the revert,
+# an open one does, and one the lookup does not answer, or a failed lookup,
+# still holds it and says why.
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS | jq -c '. + {body: "## Blocked by\n\n#14"}')"
+printf '{"14":"CLOSED"}' > "$d/lookup.json"
+state "  a Blocked by #14 past the reads that has closed: the green revert is merged" "$d" "command: merge #12" \
+  "merge next: #12, the revert of #9: main stays broken until it merges, so it comes before any other"
+printf '{"14":"MERGED"}' > "$d/lookup.json"
+state "  and one that has merged: the same" "$d" "command: merge #12"
+printf '{"14":"OPEN"}' > "$d/lookup.json"
+state "  and one read open by number: it waits" "$d" "command: none: pull request #12 waits on its Blocked by (#14, still open)" "!command: merge #12"
+printf '{}' > "$d/lookup.json"
+state "  and one the lookup does not answer: it waits, and says so" "$d" \
+  "command: none: pull request #12 waits on its Blocked by (#14, not read: no issue or pull request by that number)" "!command: merge #12"
+printf '{"14":"CLOSED"}' > "$d/lookup.json"
+MOCK_LOOKUP_FAIL=1 state "  and a failed lookup: it waits, and says why" "$d" \
+  "command: none: pull request #12 waits on its Blocked by (#14, not read: HTTP 502: Bad Gateway)" "!command: merge #12"
+# The review of this change: GitHub answers a number with nothing by it with
+# null and a NOT_FOUND error, and gh exits 1; the other numbers' answers in
+# that reply still count, and the missing one says GitHub's own message.
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS | jq -c '. + {body: "## Blocked by\n\n#14, #999999"}')"
+MOCK_LOOKUP_NOT_FOUND=1 state "  GitHub's NOT_FOUND for #999999: #14 closed still counts, #999999 holds it with GitHub's message" "$d" \
+  "command: none: pull request #12 waits on its Blocked by (#999999, not read: Could not resolve to an issue or pull request with the number of 999999.)" "!#14, not read" "!command: merge #12"
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS | jq -c '. + {body: "## Blocked by\n\n#14"}')"
+MOCK_LOOKUP_NOT_FOUND=1 state "  and with every number answered, no error: the revert is merged" "$d" "command: merge #12"
+rm "$d/lookup.json"
+# #1274, from #1257's fifth review round: merge next holds the open revert to
+# what the route holds it to, a draft, a failing check or a conflict with main.
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS | sed 's/"isDraft":false/"isDraft":true/')" "$(pr 14 'feat: export' false SUCCESS)"
+state "  a draft revert: merge next names none, with why" "$d" \
+  "merge next: none: #12, the revert of #9, comes first, and it is a draft" "!merge next: #12"
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false FAILURE)" "$(pr 14 'feat: export' false SUCCESS)"
+state "  a revert with a failing check: merge next names none, with why" "$d" \
+  "merge next: none: #12, the revert of #9, comes first, and it has a failing check" "!merge next: #12"
+put "$d/open.json" "$(pr 12 'Revert \"feat: totals\"' false SUCCESS | jq -c '. + {mergeStateStatus: "DIRTY"}')" "$(pr 14 'feat: export' false SUCCESS)"
+state "  a revert that conflicts with main: merge next names none, with why" "$d" \
+  "command: diagnose this: pull request #12 conflicts with main" \
+  "merge next: none: #12, the revert of #9, comes first, and it conflicts with main (DIRTY)" "!merge next: #12"
 # One list (#1203): the revert forms the guide reads are ci / pr-title's.
 # The title check's pattern is read from python-ci.yml with its types as the
 # one type revert; the guide's from guide-state.sh. Each title is read by

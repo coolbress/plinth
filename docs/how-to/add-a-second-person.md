@@ -26,17 +26,40 @@ account it is not measured yet:
 [#1158](https://github.com/coolbress/plinth/issues/1158) records that run.
 
 So that both of you can merge, move the repository to an organization where
-both of you are admins:
+both of you are admins.
 
-1. Create a free organization, or use one you have, and invite the second
-   person as an owner.
+The organization's plan decides whether the rulesets still hold after the
+move. A ruleset applies to an organization's repositories "for customers on
+GitHub Team and GitHub Enterprise plans"
+([about rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)),
+and on GitHub Free, **Repository rules** covers public repositories only
+([GitHub pricing](https://github.com/pricing)). So a private repository in a
+Free organization is not protected by its required checks or its merge
+ruleset. Team is US$4 per user a month (the same pricing page, read
+2026-11-29): US$8 a month for the two of you. `/plinth:new-project` refuses
+to make a private repository under a Free organization for the same reason.
+
+1. Make or pick the organization, and invite the second person as an owner:
+   - a public repository: a free organization will do;
+   - a private repository: an organization on Team or Enterprise. Raise the
+     plan before the transfer, not after.
 2. In the repository, **Settings → General → Danger Zone → Transfer**, to
    that organization. GitHub redirects the old address.
 3. Run `/plinth:floor-check` in the project: it says whether the rulesets and
    the checks still stand after the move.
 
+If a private repository already moved to a Free organization, do one of these:
+
+- raise the organization's plan to Team or Enterprise;
+- transfer it back to the personal account it came from, if that account is
+  on GitHub Pro, where a ruleset on a private repository holds.
+
+Then run `/plinth:floor-check` again, and merge nothing until it reports the
+rulesets standing.
+
 An organization-owned repository stays where it is: give the second person
-the admin role there.
+the admin role there. If it is private, its organization needs Team or
+Enterprise for the same reason.
 
 ## 2. Invite them, with two-factor authentication
 

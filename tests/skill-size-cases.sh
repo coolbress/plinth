@@ -130,6 +130,54 @@ for header in '>- # folded' '|2' '>+1 # kept'; do
   printf -- '---\nname: one\ndescription: %s\n  %s\n---\nbody\n' "$header" "$(printf 'w%.0s' $(seq 1 150))" > "$d/skills/one/SKILL.md"
   expect fail "a block description under the header $header is its text (150 bytes over 100)" "$d" "one: description 150 bytes; the cap is 100"
 done
+# The review of #1251 (#1273): a plain scalar continued on indented lines is
+# folded into one, as YAML folds it: the review's 1,000-character
+# continuation under a 100-byte cap, which the first line alone read as 16.
+d="$(fixture 50 2000 desc-plain-folded)"
+printf -- '---\nname: one\ndescription: Short paragraph.\n  %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 1000))" > "$d/skills/one/SKILL.md"
+expect fail "a plain description continued on an indented line counts both (1017 bytes over 100)" "$d" "one: description 1017 bytes; the cap is 100"
+# A blank line in it folds to a line break: 50 + 1 + 50 bytes.
+d="$(fixture 50 2000 desc-plain-blank)"
+printf -- '---\nname: one\ndescription: %s\n\n  %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 50))" "$(printf 'w%.0s' $(seq 1 50))" > "$d/skills/one/SKILL.md"
+expect fail "a plain description with a blank line folds it to one line break (101 bytes over 100)" "$d" "one: description 101 bytes; the cap is 100"
+# The next key ends it: one line of 100 bytes at its cap passes.
+d="$(fixture 50 2000 desc-plain-next-key)"
+printf -- '---\nname: one\ndescription: %s\nlicense: MIT\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 100))" > "$d/skills/one/SKILL.md"
+expect pass "a plain description ends at the next key (100 bytes, the cap 100)" "$d" "one: description 100 bytes, the cap 100"
+# The review of this change: an indented comment ends a plain scalar, as
+# YAML reads it; the comment's 122 bytes are not the description's.
+d="$(fixture 50 2000 desc-plain-comment)"
+printf -- '---\nname: one\ndescription: Short.\n  # %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
+expect pass "an indented comment after a plain description is not its text (6 bytes, the cap 100)" "$d" "one: description 6 bytes, the cap 100"
+d="$(fixture 50 2000 desc-plain-trailing-comment)"
+printf -- '---\nname: one\ndescription: Short.\n  more # %s\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
+expect pass "  and a comment after a continuation line ends it there (11 bytes)" "$d" "one: description 11 bytes, the cap 100"
+# A form the parser does not read fails with the skill's name, not measured short.
+for form in 'quoted-double|"Short paragraph.\n  more"' "quoted-single|'Short paragraph.\n  more'" 'flow-sequence|[a, b]' 'flow-mapping|{a: b}' 'tag|!!str x' 'anchor|&d x' 'alias|*d'; do
+  d="$(fixture 50 2000 "desc-unread-${form%%|*}")"
+  printf -- "---\nname: one\ndescription: ${form#*|}\n---\nbody\n" > "$d/skills/one/SKILL.md"
+  expect fail "a description as ${form%%|*} is not measured: it fails with the skill's name" "$d" "skills/one/SKILL.md: what it reads was not read: the description is a"
+done
+# And on the line after the key: an alias there is not measured as its two bytes.
+d="$(fixture 50 2000 desc-unread-next-line)"
+printf -- '---\nname: one\nx: &d %s\ndescription:\n  *d\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 120))" > "$d/skills/one/SKILL.md"
+expect fail "a description as an alias on the next line is not measured: it fails with the skill's name" "$d" "skills/one/SKILL.md: what it reads was not read: the description is an alias"
+# The review of this change: a quoted value closed on the line after the key
+# is read, as on the key's line (100 bytes, quotes counted).
+d="$(fixture 50 2000 desc-quoted-next-line)"
+printf -- '---\nname: one\ndescription:\n  "%s"\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 98))" > "$d/skills/one/SKILL.md"
+expect pass "a quoted description closed on the line after the key is read (100 bytes, the cap 100)" "$d" "one: description 100 bytes, the cap 100"
+d="$(fixture 50 2000 desc-quoted-next-line-over)"
+printf -- '---\nname: one\ndescription:\n  "%s"\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 99))" > "$d/skills/one/SKILL.md"
+expect fail "  and one byte more fails (101 bytes over 100)" "$d" "one: description 101 bytes; the cap is 100"
+# A comment alone after the key is no description, not 16 bytes of one.
+d="$(fixture 50 2000 desc-comment-only)"
+printf -- '---\nname: one\ndescription: # just a comment\n---\nbody\n' > "$d/skills/one/SKILL.md"
+expect fail "a description that is only a comment: no description" "$d" "one: no description in its frontmatter"
+# A quoted description on one line is still read, its quotes counted.
+d="$(fixture 50 2000 desc-quoted-one-line)"
+printf -- '---\nname: one\ndescription: "%s # in it" # a comment\n---\nbody\n' "$(printf 'w%.0s' $(seq 1 90))" > "$d/skills/one/SKILL.md"
+expect pass "a quoted description on one line is read, quotes counted (100 bytes, the cap 100)" "$d" "one: description 100 bytes, the cap 100"
 d="$(fixture 50 2000 desc-none)"
 printf -- '---\nname: one\n---\nbody\n' > "$d/skills/one/SKILL.md"
 expect fail "no description: not passed as 0 bytes" "$d" "one: no description in its frontmatter"
