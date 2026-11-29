@@ -73,9 +73,7 @@ LIMIT = 65536
 INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
 # An unclosed comment hides the rest of the body, as GitHub renders it; in code
 # (a fence, an indented block, an inline span) `<!--` is literal text.
-HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
-INLINE_CODE = re.compile(r"`[^`\n]*`")
-MASK = "\x00"   # stands in for a literal `<!--` in code while comments are removed
+CODE_OR_COMMENT = re.compile(r"`[^`\n]*`|<!--")
 OUTSIDE = {"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
 NEAR = int(LIMIT * 0.9)
 PAGE = 20
@@ -413,14 +411,69 @@ def clean(text: str) -> tuple[str, int, int]:
     head, rest = (text[:1], text[1:]) if text[:1] == "\ufeff" else ("", text)
     n_inv = len(INVISIBLE.findall(rest)) + rest.count("\ufeff")
     rest = INVISIBLE.sub("", rest).replace("\ufeff", "")
-    # Mask `<!--` in code first; a removed comment leaves its newlines, so line numbers hold.
-    outside = {n for n, _ in outside_fences(rest)}
-    lines = rest.splitlines(keepends=True)
-    rest = "".join(INLINE_CODE.sub(lambda m: m.group(0).replace("<!--", MASK), ln) if n in outside
-                   else ln.replace("<!--", MASK) for n, ln in enumerate(lines, 1))
-    n_com = len(HTML_COMMENT.findall(rest))
-    rest = HTML_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), rest)
-    return head + rest.replace(MASK, "<!--"), n_inv, n_com
+    rest, n_com = strip_comments(rest)
+    return head + rest, n_inv, n_com
+
+
+def strip_comments(text: str) -> tuple[str, int]:
+    """HTML comments removed outside code, in one pass that tracks code and
+    comments together, so a fence marker inside a comment opens no code block
+    (#1319 review). Code is read as outside_fences reads it. A hidden line
+    keeps its newline, so line numbers hold. Returns the text and how many
+    comments were opened."""
+    out: list[str] = []
+    fence: str | None = None
+    prev_blank, in_list, in_indented, in_com, n = True, False, False, False, 0
+
+    def inline(s: str) -> str:   # the comments in one line of text, outside inline code
+        nonlocal in_com, n
+        kept, pos = [], 0
+        for m in CODE_OR_COMMENT.finditer(s):
+            if m.start() < pos or m.group(0) != "<!--":
+                continue
+            n += 1
+            kept.append(s[pos:m.start()])
+            end = s.find("-->", m.end())
+            if end < 0:
+                in_com = True
+                return "".join(kept)
+            pos = end + 3
+        return "".join(kept) + s[pos:]
+
+    for raw in text.splitlines(keepends=True):
+        ln = raw.rstrip("\r\n")
+        nl = raw[len(ln):]
+        if in_com:
+            end = ln.find("-->")
+            if end < 0:
+                out.append(nl)
+                continue
+            in_com = False
+            out.append(inline(ln[end + 3:]) + nl)
+            prev_blank = False
+            continue
+        blank = not ln.strip()
+        m = FENCE.match(ln)
+        if m and (fence is None or (m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence))):
+            fence = m.group(1)[0] * len(m.group(1)) if fence is None else None
+            in_indented, prev_blank = False, False
+            out.append(raw)
+            continue
+        if fence is not None or (in_indented and (blank or indent(ln) >= 4)):
+            out.append(raw)
+            continue
+        in_indented = False
+        if not blank and indent(ln) >= 4 and prev_blank and not in_list:
+            in_indented = True
+            out.append(raw)
+            continue
+        if LIST_ITEM.match(ln):
+            in_list = True
+        elif not blank and indent(ln) == 0 and prev_blank:
+            in_list = False
+        prev_blank = blank
+        out.append(inline(ln) + nl)
+    return "".join(out), n
 
 
 def by(x: dict) -> str:
