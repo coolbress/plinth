@@ -203,7 +203,9 @@ type an answer instead):
    (`dashboard`, then whether it runs on your computer or on Render). A
    chatbot, an assistant or AI answers is the kind its interface fits,
    calling Claude (`--calls-claude`): a terminal is `cli`, a page
-   `dashboard`, a service or a bot `backend`. Data processing, collection or a pipeline
+   `dashboard`, a service or a bot `backend`. A Discord, Slack or Telegram
+   bot is `backend` run as a Render background worker (`--render-worker`).
+   Data processing, collection or a pipeline
    with no model trained is `cli`. Accept it, pick another kind, or say you
    are not sure (`cli`).
 4. **The name**, when the command gave none: two or three suggestions in
@@ -284,6 +286,14 @@ you can type instead:
   and need no key, and README steps: make the API key later in a workspace
   of its own, set its spend limit and the organization's, and never paste it
   into a chat. `--no-calls-claude`, the default, adds none of it.
+- `--render-worker` (`backend` only, GitHub only): the project runs all the
+  time as a Render background worker, a bot or a service, about US $7 a
+  month with no free instance. It gets the worker's entry point, its tests
+  with fake messages and no token, `render.yaml` with the token as a secret
+  with no value, a privacy notice to fill in, and a page each on connecting
+  a Discord, Slack or Telegram bot. You need a bot token from the platform
+  and a Render account; the token goes into Render, never into a chat.
+  `--no-render-worker`, the default, stops at the container image.
 - `--third-party-review`: the reviewer's check, for an account with a code
   reviewer connected ([the reviewer](../how-to/configure-the-third-party-reviewer.md));
   `--no-third-party-review` says no without being asked.
