@@ -426,6 +426,25 @@ def _documents() -> tuple[dict, ...]:
                         "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
                                    "real is rotated, not only untracked)",
                         "unread": "tracked dotenv files not verified (git could not list the tracked files of --root)"}),
+        # Experimental reads (#1114): --experimental only, which ci / floor-check does not pass.
+        check("FC-A29", "no secret-bearing file is tracked", states=("pass", "warn", "unknown", "info"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              baseline=("OSPS-BR-07.01",),
+              not_keepable="a tracked secret reaches everyone who can read the repository, and stays in its history",
+              fix="untrack the file and ignore it in .gitignore; rotate a value that was ever real",
+              messages={"good": "no secret-bearing file is tracked ({count} tracked files read by name; .npmrc and "
+                                ".pypirc by content; test data under {dirs} left out)",
+                        "bad": "tracked {file}: {rule}; the value is not shown",
+                        "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
+                                   "real is rotated, not only untracked)",
+                        "unread": "secret-bearing files not verified: {why}"}),
+        check("FC-A30", "no tracked notebook keeps its outputs", states=("pass", "warn", "unknown", "info"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              fix="clear the outputs before committing (jupyter nbconvert --clear-output --inplace, or nbstripout)",
+              messages={"good": "no tracked notebook keeps its outputs ({count} read)",
+                        "bad": "{file}: {cells} {keep} their outputs, which can hold data, tokens or paths",
+                        "clear": "  jupyter nbconvert --clear-output --inplace {quoted}",
+                        "unread": "{file}: notebook outputs not verified ({why})"}),
     )
 
 
@@ -666,6 +685,17 @@ def _project() -> tuple[dict, ...]:
               docs=PROJECT_DOCS, archetypes=SERVICES, fix="add the missing names to .env.example",
               messages={"good": ".env.example documents every variable the code reads",
                         "bad": ".env.example is missing variables the code reads: {missing}"}),
+        check("FC-C29", "the licence is one the Open Source Initiative approves",
+              states=("pass", "warn", "unknown", "not_applicable"), handoff="person", docs=EXPERIMENTAL_DOCS,
+              hosts=("github",), needs=("network",), lifecycle="experimental", ci_visible=False,
+              baseline=("OSPS-LE-02.01", "OSPS-LE-02.02"),
+              fix="license the project under an OSI-approved licence, such as MIT or Apache-2.0",
+              messages={"good": "the licence GitHub reports, {spdx}, is OSI-approved (list read {listed})",
+                        "bad": "the licence GitHub reports, {spdx}, is not on the OSI-approved list (read {listed}): "
+                               "it is not an open-source licence in the OSI's sense",
+                        "private": "a private repository: an OSI licence is not asked of it (the door recommends a "
+                                   "proprietary notice there, #995)",
+                        "unread": "the licence's SPDX id not verified: {why}"}),
     )
 
 
@@ -2685,7 +2715,31 @@ WRITE_TOOLS = ("Bash", "WebFetch", "WebSearch", "Write", "Edit", "MultiEdit", "N
 WHOLE_RULE = re.compile(r"\w+\(\s*(?:\*{1,2}|:\*|\*:\*|domain:\*)\s*\)|mcp__\*|mcp__(?:(?!__)[\w-])+(?:__\*)?")
 
 
-def settings_tracked(root: Path) -> list[str] | None:
+# ── experimental file reads (#1114), behind --experimental ───────────────
+# Test data under these directories (any depth) is declared not a secret: a
+# fixture key is how a test reads one.
+TEST_DATA_DIRS = ("tests/fixtures", "test/fixtures", "testdata", "fixtures", "__fixtures__")
+# By name: (glob on the file name, the rule shown).
+SECRET_FILE_NAMES = (("*.pem", "a PEM file (a private key or a certificate)"), ("*.key", "a private key file"),
+                     ("id_rsa*", "an SSH private key"), ("id_ed25519*", "an SSH private key"),
+                     ("id_ecdsa*", "an SSH private key"), ("*.p12", "a PKCS #12 key store"),
+                     ("*.pfx", "a PKCS #12 key store"), ("credentials.json", "a credentials file"),
+                     ("*.tfstate", "Terraform state, which holds secrets in plain text"),
+                     ("*.tfstate.backup", "Terraform state, which holds secrets in plain text"),
+                     ("*.sql", "a SQL dump"), ("*.sqlite", "a database file"), ("*.sqlite3", "a database file"),
+                     ("*.db", "a database file"))
+SECRET_FILE_PATHS = {".claude/settings.local.json": "Claude Code's local settings, which are this machine's"}
+# A value on the same line, not empty and not an environment reference
+# (`${NPM_TOKEN}`, which npm documents for CI and which holds no secret).
+NPMRC_SECRET = re.compile(r"(?:^|[:\s])_(?:authToken|auth|password)[ \t]*=[ \t]*(?!\$\{)[^\s]", re.MULTILINE)
+PYPIRC_SECRET = re.compile(r"^[ \t]*password[ \t]*[=:][ \t]*(?!\$\{)[^\s]", re.MULTILINE | re.IGNORECASE)
+READ_LIMIT = 1 << 20   # a file read by content is read up to 1 MiB
+NOTEBOOK_LIMIT = 64 << 20   # a notebook is read whole, up to 64 MiB
+# SQL a project keeps on purpose: its schema and its migrations.
+SQL_KEPT = re.compile(r"(?:^|/)(?:migrations?|migrate|db/migrate|schema)(?:/|$)|(?:^|/)schema\.sql$", re.IGNORECASE)
+
+
+def tracked_files(root: Path) -> list[str] | None:
     """`git ls-files` of root, or None when git cannot list them."""
     try:
         r = git(root, "ls-files", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
@@ -2761,7 +2815,7 @@ def check_claude_settings(root: Path) -> None:
     which reads settings from wherever it points; one inside the repository
     is followed for FC-B16. Only files git tracks count: a local file is the
     person's own."""
-    tracked = settings_tracked(root)
+    tracked = tracked_files(root)
     if tracked is None:
         emit("FC-B16", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
         return
@@ -2856,7 +2910,7 @@ def check_vscode_tasks(root: Path) -> None:
     lets tasks run on their own (`task.allowAutomaticTasks: on`). VS Code
     asks before a folder-open task in an untrusted folder; trusted once,
     the task runs each time the folder opens."""
-    tracked = settings_tracked(root)
+    tracked = tracked_files(root)
     if tracked is None:
         if (root / ".vscode").is_dir():
             emit("FC-B18", "unknown", "unread", {"file": ".vscode"}, reason="git ls-files failed")
@@ -2884,6 +2938,141 @@ def check_vscode_tasks(root: Path) -> None:
             emit("FC-B18", "warn", "bad", {"file": f, "what": "task.allowAutomaticTasks is on"})
     if not found and not unread:
         emit("FC-B18", "pass", "good", {"files": ", ".join(files)})
+def is_test_data(path: str) -> bool:
+    return any(f"/{d}/" in f"/{path}" for d in TEST_DATA_DIRS)
+
+
+UNREAD = object()   # a tracked file whose content is not in the working tree, or not readable
+
+
+def head_text(root: Path, rel: str):
+    """Up to READ_LIMIT of a tracked file as git's index holds it (what the
+    next commit carries, whatever the working copy says), as text, comment
+    lines (`#`, `;`) left out; UNREAD when git cannot give the blob. A
+    symbolic link's blob is its target's path, which holds no secret."""
+    try:
+        r = git(root, "cat-file", "blob", f":{rel}", capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return UNREAD
+    if r.returncode != 0:
+        return UNREAD
+    text = r.stdout[:READ_LIMIT].decode("utf-8", errors="replace")
+    return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith(("#", ";")))
+
+
+def check_secret_files(root: Path) -> None:
+    """FC-A29: a tracked file that holds secrets by what it is (a key, a key
+    store, Terraform state, a database or a dump, Claude Code's local
+    settings, a service account's JSON), or an .npmrc or .pypirc holding a
+    token or password. The path and the rule are named, never a value. Test
+    data under TEST_DATA_DIRS is left out. `id_rsa.pub` and other `.pub`
+    files are public keys, not reported."""
+    tracked = tracked_files(root)
+    if tracked is None:
+        emit("FC-A29", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    found = 0
+    unread: list[str] = []
+    for f in tracked:
+        if is_test_data(f):
+            continue
+        name = f.rsplit("/", 1)[-1]
+        low = name.lower()
+        text = None
+        rule = SECRET_FILE_PATHS.get(f) or next((why for pat, why in SECRET_FILE_NAMES
+                                                 if fnmatch.fnmatchcase(low, pat) and not low.endswith(".pub")), None)
+        if rule and low.endswith(".sql") and SQL_KEPT.search(f):
+            rule = None   # a schema or a migration is kept on purpose
+        if rule and low.endswith(".pem"):
+            text = head_text(root, f)   # a certificate is public; a private key is not
+            rule = rule if text is UNREAD or "PRIVATE KEY" in text else None
+        if rule is None and name.endswith(".json") and name != "package.json":
+            text = head_text(root, f)
+            if isinstance(text, str) and re.search(r'"type"\s*:\s*"service_account"', text) and '"private_key"' in text:
+                rule = "a service account's key"
+        if rule is None and name in (".npmrc", ".pypirc"):
+            text = head_text(root, f)
+            if isinstance(text, str) and (NPMRC_SECRET if name == ".npmrc" else PYPIRC_SECRET).search(text):
+                rule = "a registry token or password in it"
+        if rule is None and text is UNREAD:
+            unread.append(f)
+            continue
+        if rule:
+            found += 1
+            emit("FC-A29", "warn", "bad", {"file": f, "rule": rule})
+            emit("FC-A29", "info", "untrack", {"quoted": shlex.quote(f)})
+    if unread:
+        emit("FC-A29", "unknown", "unread", {"why": f"{len(unread)} tracked file{'s' * (len(unread) != 1)} read by "
+                                                    f"content that git could not give from its index: "
+                                                    f"{', '.join(unread[:5])}{' and more' if len(unread) > 5 else ''}"},
+             reason="content not read")
+    if not found and not unread:
+        emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
+
+
+def check_notebook_outputs(root: Path) -> None:
+    """FC-A30: a tracked .ipynb with a cell whose `outputs` is not empty. Read
+    whenever a tracked notebook exists, whatever the archetype."""
+    tracked = tracked_files(root)
+    books = [f for f in tracked or [] if f.endswith(".ipynb")]
+    if tracked is None or not books:
+        return
+    found = unread = 0
+    for f in books:
+        p = root / f
+        doc, why = None, None
+        try:
+            if p.is_symlink():
+                why = "a symbolic link, not followed"
+            elif p.stat().st_size > NOTEBOOK_LIMIT:
+                why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+            else:
+                doc = json.loads(p.read_text(encoding="utf-8"))
+        except OSError:
+            why = "not read"
+        except ValueError:
+            why = "not JSON"
+        cells = doc.get("cells") if isinstance(doc, dict) else None
+        if not isinstance(cells, list):
+            unread += 1
+            emit("FC-A30", "unknown", "unread", {"file": f, "why": why or "no list of cells"}, reason="notebook not read")
+            continue
+        n = sum(1 for c in cells if isinstance(c, dict) and c.get("outputs"))
+        if n:
+            found += 1
+            emit("FC-A30", "warn", "bad", {"file": f, "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
+            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(f)})
+    if not found and not unread:
+        emit("FC-A30", "pass", "good", {"count": len(books)})
+
+
+def osi_approved() -> tuple[set[str], str]:
+    """The SPDX ids in scripts/osi-approved-licenses.txt, and the date read."""
+    text = (Path(__file__).resolve().parent / "osi-approved-licenses.txt").read_text(encoding="utf-8")
+    m = re.search(r"^# Read (\d{4}-\d\d-\d\d)", text, re.MULTILINE)
+    return {ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")}, m.group(1) if m else "?"
+
+
+def check_osi_licence(repo: str, network: bool) -> None:
+    """FC-C29: the SPDX id GitHub reports for the repository's licence is on
+    the OSI-approved list kept beside this script. Not asked of a private
+    repository. An id GitHub could not name (NOASSERTION, none) or an
+    unreadable answer is not verified, never a FAIL."""
+    got = api(f"repos/{repo}", network)
+    if not isinstance(got, dict):
+        emit("FC-C29", "unknown", "unread", {"why": f"repos/{repo} could not be read"}, reason="repository not read")
+        return
+    if got.get("private") is True:
+        emit("FC-C29", "not_applicable", "private")
+        return
+    spdx = (got.get("license") or {}).get("spdx_id") if isinstance(got.get("license"), dict) else None
+    if not isinstance(spdx, str) or spdx in ("", "NOASSERTION"):
+        emit("FC-C29", "unknown", "unread", {"why": "GitHub names no SPDX id for it"
+                                                    + (" (NOASSERTION)" if spdx == "NOASSERTION" else "")},
+             reason="no SPDX id")
+        return
+    ids, listed = osi_approved()
+    emit("FC-C29", "pass" if spdx in ids else "warn", "good" if spdx in ids else "bad", {"spdx": spdx, "listed": listed})
 
 
 USES_LINE = re.compile(r"""^\s*(?:-\s+)?uses:\s+(['"]?)([^'"\s#]+)\1\s*(?:#.*)?$""")
@@ -7836,8 +8025,8 @@ def main() -> int:
                          "gh accounts, git helpers, ~/.netrc; and a production database URL in the environment, "
                          ".env* files or the env of .claude/settings*.json")
     ap.add_argument("--experimental", action="store_true",
-                    help="also run the experimental reads of the workflows (#1114), which ci / floor-check does not "
-                         "run until they are shown not to be noise")
+                    help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
+                         "licence, which ci / floor-check does not run until they are shown not to be noise")
     ap.add_argument("--print-conditional-archetypes", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--print-adoption", action="store_true",
                     help="print .plinth-adoption.yml as JSON, in the shape of scripts/plinth-adoption.schema.json, and "
@@ -8034,9 +8223,13 @@ def main() -> int:
     if a.experimental:
         check_claude_settings(root)
         check_vscode_tasks(root)
+        check_secret_files(root)
+        check_notebook_outputs(root)
     if a.experimental and host != "gitlab":
         check_agent_workflows(root)
         check_registry_token_workflows(root)
+        if a.repo:
+            check_osi_licence(a.repo, network)
 
     if out_format == "json":
         # The verdicts file first: when it cannot be written, the one
