@@ -383,8 +383,11 @@ release needs a green run on the commit it tags, or on a commit with its tree
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue
    it closed, a body with no `## Outcome` (`## Decision` for a record). Tick
    the criteria the change met and write the ending, whether or not the issue
-   closed ([closing an issue](docs/agents/issue-tracker.md#closing-an-issue)). It only reads; an issue it cannot read is printed as
-   "not read", and the exit status does not change.
+   closed ([closing an issue](docs/agents/issue-tracker.md#closing-an-issue)). It reads, with one write: from an issue the merge closed it removes the
+   triage-state labels ([triage labels](docs/agents/triage-labels.md)), so the
+   login that merges needs to be able to edit the issue's labels. An issue it
+   cannot read is printed as "not read", a removal that fails prints one line,
+   and the exit status does not change.
 
 ## After something goes wrong
 

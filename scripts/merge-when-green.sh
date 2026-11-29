@@ -66,7 +66,9 @@
 # --match-head-commit, so a commit pushed while it waited stops the merge.
 # After the merge it prints, for each issue the pull request closes or names
 # on a `Part of #N` line, the acceptance criteria still unticked and, for one it
-# closed, a missing `## Outcome`, for whoever merged to settle (#490).
+# closed, a missing `## Outcome`, for whoever merged to settle (#490). From an
+# issue the merge closed it removes the triage-state labels (#1161): the one
+# write after the merge.
 #
 # With --update (#997), first, a pull request whose head is behind its base
 # branch is brought up to date: `PUT /pulls/{n}/update-branch` with the head
@@ -484,15 +486,46 @@ after_rc=$?
 echo "$after"
 
 # -- the named issues (#490) ---------------------------------------------------
-# After the merge, with GET calls only: the issues GitHub closes through this
-# pull request and those its description names on a `Part of #N` line. For each,
-# the acceptance criteria still unticked and, for one the merge closed, a
+# After the merge: the issues GitHub closes through this pull request and those
+# its description names on a `Part of #N` line. For each, the acceptance
+# criteria still unticked and, for one the merge closed, a
 # body with no `## Outcome` (or `## Decision`; `###` too, as an issue form
 # writes its fields). Which criterion the change met
 # is the merger's call, so nothing is ticked here, and a failed read prints
 # "not read" and leaves the exit status as it was without this section.
+#
+# The reads are GET calls. The section makes one kind of write (#1161): from an
+# issue the merge closed, once it reads as closed, it removes the triage-state
+# labels the issue carries (`DELETE /issues/{n}/labels/{name}`, one call for
+# each), so a label search does not return finished work. Every other label
+# stays, `wontfix` among them, and so do the labels of a `Part of` issue, which
+# stays open. GitHub closes the issue a moment after the merge, so one that
+# still reads as open is read again for MERGE_CLOSE_WAIT seconds (10 by
+# default); still open then, its labels are left and one line says so. A
+# removal that fails prints one line naming the issue and leaves the exit
+# status as it was.
+triage_labels="needs-triage needs-info ready-for-agent ready-for-human"
+untriage() { # <owner/name> <number> <state> <the issue's label names, tab-separated>
+  local r="$1" n="$2" st="$3" l t have="" left="" t0=$SECONDS
+  while IFS= read -r l; do
+    for t in $triage_labels; do [ "$l" != "$t" ] || have="$have $t"; done
+  done < <(tr '\t' '\n' <<<"$4")
+  [ -n "$have" ] || return 0
+  while [ "$st" != closed ] && [ $((SECONDS - t0)) -lt "${MERGE_CLOSE_WAIT:-10}" ]; do
+    sleep 2
+    st="$(gh api "repos/$r/issues/$n" --jq .state 2>/dev/null)" || st=""
+  done
+  if [ "$st" != closed ]; then
+    echo "$r#$n: does not read as closed (${st:-state not read}), so its triage labels are left:$have"
+    return 0
+  fi
+  for l in $have; do
+    gh api -X DELETE "repos/$r/issues/$n/labels/$l" --silent 2>/dev/null || left="$left $l"
+  done
+  [ -z "$left" ] || echo "$r#$n: closed, and its triage labels could not be removed:$left"
+}
 named() {
-  local refs parts said=0 kind r n ib todo end
+  local refs parts said=0 kind r n ib meta todo end
   refs="$(gh pr view "$pr" -R "$repo" --json closingIssuesReferences \
     --jq '(.closingIssuesReferences // [])[] | "closes\t\(.repository.owner.login)/\(.repository.name)\t\(.number)"' 2>/dev/null)" \
     || { echo "issues this merge closed: not read"; said=1; refs=""; }
@@ -502,10 +535,15 @@ named() {
   parts="$(awk -F'\t' 'NF == 2 {printf "part\t%s\t%s\n", $1, $2}' <<<"$parts")"
   while IFS=$'\t' read -r kind r n; do
     [ -n "$n" ] || continue
-    if ! ib="$(gh api "repos/$r/issues/$n" --jq '.body // ""' 2>/dev/null)"; then
+    # First line: the state, then the label names, tab-separated. The body follows.
+    if ! ib="$(gh api "repos/$r/issues/$n" \
+      --jq '([.state] + [(.labels // [])[].name] | join("\t")) + "\n" + (.body // "")' 2>/dev/null)"; then
       echo "$r#$n: not read"; said=1; continue
     fi
     ib="${ib//$'\r'/}"
+    meta="${ib%%$'\n'*}"
+    case "$ib" in *$'\n'*) ib="${ib#*$'\n'}" ;; *) ib="" ;; esac
+    [ "$kind" != closes ] || untriage "$r" "$n" "${meta%%$'\t'*}" "$(cut -sf2- <<<"$meta")"
     # `##` headings, or `###` as an issue form writes its fields (#978); a
     # heading deeper than the criteria's own stays inside their section.
     todo="$(awk '/^###? /{l = index($0, " "); if (in_ac && l > lvl) next
