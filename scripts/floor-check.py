@@ -1633,6 +1633,15 @@ def _machine() -> tuple[dict, ...]:
                                         "submodules, which this check does not enter",
                           "flagged": "worktree {path} ({branch}): its pull request is merged, and a file there is "
                                      "marked assume-unchanged or skip-worktree, so its changes are not seen",
+                          "locked": "worktree {path} ({branch}): its pull request is merged, and it is locked",
+                          "ownrefs": "worktree {path} ({branch}): its pull request is merged, and it holds refs of its "
+                                     "own, which go with it",
+                          "unfinished": "worktree {path} ({branch}): its pull request is merged, and a merge, "
+                                        "cherry-pick, revert, rebase or bisect is unfinished there",
+                          "nested": "worktree {path} ({branch}): its pull request is merged, and an ignored folder "
+                                    "there is a repository of its own",
+                          "unheld": "worktree {path}: its folder is not where git recorded it, and no branch, tag or "
+                                    "remote ref holds its last commit ({sha})",
                           "kept": "worktree {path} ({branch}): its pull request is merged at this tip, and the remote "
                                   "still has the branch",
                           "gone": "worktree {path}: its folder is not where git recorded it: git worktree remove "
@@ -3399,14 +3408,67 @@ def default_branch_of(root: Path, repo: str, host: str, network: bool) -> str:
     return head.split("/", 1)[-1]
 
 
+# Who judges each thing git worktree remove would take with a worktree (FC-G15).
+LEFTOVER_READERS = {
+    "locked": "the person: the worktree is locked, which says to keep it",
+    "submodules": "the person: its submodules are not read here, and git worktree remove refuses them",
+    "flagged": "the person: a file there is marked assume-unchanged or skip-worktree, whose changes status hides",
+    "ownrefs": "the person: refs of its own (refs/worktree, refs/bisect, refs/rewritten) go with it",
+    "unfinished": "the person: an unfinished merge, cherry-pick, revert, rebase or bisect there goes with it",
+    "dirty": "the person: a changed or untracked file there may be another session's work",
+    "nested": "the person: an ignored folder there is a repository of its own, whose commits go with it",
+}
+# The git-dir entries an operation in progress leaves, per worktree.
+IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer",
+               "BISECT_LOG")
+
+
+def worktree_leftover(w: dict) -> tuple[str, int]:
+    """What `git worktree remove` would take from a linked worktree beyond its
+    committed files: the first thing found, as a LEFTOVER_READERS key, and the
+    count of ignored files that would go. A read that fails counts as found.
+    Shared refs (branches, tags, refs/stash) stay with the repository."""
+    wt = Path(w["worktree"])
+    if w.get("locked"):
+        return "locked", 0
+    # Never into a submodule: its own config (a clean filter, say) is not the parent's, and
+    # git() empties only the parent's filters.
+    stage = git_lines(wt, "ls-files", "--stage")
+    if stage is None or any(x.startswith("160000 ") for x in stage):
+        return "submodules", 0
+    # assume-unchanged (a lowercase tag) or skip-worktree (S) hides a change from status.
+    flags = git_lines(wt, "ls-files", "-v")
+    if flags is None or any(x[:1].islower() or x[:1] == "S" for x in flags):
+        return "flagged", 0
+    own = git_lines(wt, "for-each-ref", "--count=1", "--format=%(refname)", "refs/worktree/", "refs/bisect/",
+                    "refs/rewritten/")
+    if own is None or own:
+        return "ownrefs", 0
+    paths = git_lines(wt, "rev-parse", "--path-format=absolute", *(a for n in IN_PROGRESS for a in ("--git-path", n)))
+    if paths is None or len(paths) != len(IN_PROGRESS) or any(Path(x).exists() for x in paths):
+        return "unfinished", 0
+    # Untracked files always, whatever status.showUntrackedFiles says: they go with the worktree.
+    status = git_lines(wt, "status", "--porcelain", "--ignore-submodules=all", "--untracked-files=all")
+    if status is None or status:
+        return "dirty", 0
+    # Ignored files one by one; a repository inside an ignored folder is listed as `dir/`.
+    ignored = git_lines(wt, "ls-files", "--others", "--ignored", "--exclude-standard")
+    if ignored is None:
+        return "dirty", 0
+    if any(x.endswith("/") for x in ignored):
+        return "nested", 0
+    return "", len(ignored)
+
+
 def check_merged_branches(root: Path, repo: str | None, host: str, network: bool) -> None:
     """FC-G14: a local branch whose pull (merge) request was merged, the
     local tip being the merged head and the remote no longer having it;
     FC-G15: a worktree on such a branch. A branch checked out in a worktree
     is FC-G15's; the main worktree and the default and current branches are
     not judged. A tip other than the merged head, a branch the remote still
-    has (a long-lived one, say), or a worktree with changed or untracked
-    files is a question for the person (review), never a removal line. The
+    has (a long-lived one, say), a worktree holding anything a remove would
+    take (worktree_leftover), or a missing worktree whose last commit no ref
+    holds is a question for the person (review), never a removal line. The
     command is in the item's own line, so the short report keeps each one."""
     heads = git_lines(root, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads/")
     wts = worktrees(root)
@@ -3431,6 +3493,15 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
     for gone in wts:
         if gone.get("prunable") and not gone.get("main"):
             found["FC-G15"] += 1
+            # The record's HEAD may be the only thing holding a detached commit: removing the
+            # record lets git delete it. Only a commit some branch, tag or remote ref holds is safe.
+            recorded = gone.get("HEAD")
+            sha = recorded if isinstance(recorded, str) else ""
+            held = git_lines(root, "for-each-ref", "--contains", sha, "--count=1", "--format=%(refname)") if sha else None
+            if not held:
+                emit("FC-G15", "review", "unheld", {"path": gone["worktree"], "sha": sha[:12] or "unread"},
+                     reader="the person: no branch or tag holds its last commit, which removing the record lets git delete")
+                continue
             emit("FC-G15", "warn", "gone", {"path": gone["worktree"], "quoted": shlex.quote(gone["worktree"])})
     for branch in sorted(tips):
         w = in_wt.get(branch)
@@ -3455,29 +3526,9 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
         if not w:
             emit("FC-G14", "warn", "bad", {"branch": branch, "quoted": shlex.quote(branch)})
             continue
-        # Never into a submodule: its own config (a clean filter, say) is not the parent's, and
-        # git() empties only the parent's filters. A worktree holding one is the person's to judge.
-        subs = [x for x in git_lines(Path(w["worktree"]), "ls-files", "--stage") or [] if x.startswith("160000 ")]
-        if subs:
-            emit("FC-G15", "review", "submodules", where,
-                 reader="the person: its submodules are not read here, and git worktree remove refuses them")
-            continue
-        # A file marked assume-unchanged (a lowercase tag) or skip-worktree (S) hides its
-        # changes from git status, and git worktree remove deletes them.
-        flags = git_lines(Path(w["worktree"]), "ls-files", "-v")
-        if flags is None or any(x[:1].islower() or x[:1] == "S" for x in flags):
-            emit("FC-G15", "review", "flagged", where,
-                 reader="the person: a file there is marked assume-unchanged or skip-worktree, whose changes status hides")
-            continue
-        # Untracked files always, whatever status.showUntrackedFiles says: they go with the worktree.
-        status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignore-submodules=all",
-                           "--untracked-files=all")
-        # Ignored files one by one, not a directory as one entry: they are deleted with the worktree.
-        ignored_files = git_lines(Path(w["worktree"]), "ls-files", "--others", "--ignored", "--exclude-standard")
-        ignored = len(ignored_files or [])
-        if status is None or status or ignored_files is None:
-            emit("FC-G15", "review", "dirty", where,
-                 reader="the person: a changed or untracked file there may be another session's work")
+        left, ignored = worktree_leftover(w)
+        if left:
+            emit("FC-G15", "review", left, where, reader=LEFTOVER_READERS[left])
             continue
         emit("FC-G15", "warn", "bad", dict(where, quoted=shlex.quote(w["worktree"]),
                                          ignored=f"; its {ignored} ignored file{'s go' if ignored != 1 else ' goes'} too"

@@ -5006,6 +5006,43 @@ for flag in --skip-worktree --assume-unchanged; do
   is "$out" FC-G15 review && grep -q "worktree $lf/wt-f (wt-f): .*assume-unchanged or skip-worktree" <<<"$out" && ! grep -q "git worktree remove $lf/wt-f" <<<"$out" \
     && ok "FC-G15: a file marked ${flag#--} hides its change, so a question, never a remove line" || bad "FC-G15 ${flag#--}"
 done
+# Each other thing git worktree remove would take, one fresh repository each:
+# a lock, refs of the worktree's own, an unfinished operation, an ignored
+# repository inside it. Each is a question, never a remove line (#1311 review).
+leftover_run() { # <name> <setup run in the worktree>; sets d and out
+  local r; d="$lo/left-$1"; r="$d/r"; mkdir -p "$r" "$d/api/repos/o/r"
+  git -C "$r" init -q -b main; printf 'ign/\n' > "$r/.gitignore"; echo a > "$r/a"; git -C "$r" add . && git -C "$r" -c user.name=t -c user.email=t@t commit -qm init
+  git -C "$r" branch wt-l; git -C "$r" worktree add -q "$d/wt-l" wt-l
+  printf '[{"name":"main"}]' > "$d/api/repos/o/r/branches?per_page=100.json"
+  printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$r" rev-parse wt-l)" > "$d/api/repos/o/r/pulls?state=closed&head=o:wt-l&per_page=20.json"
+  (cd "$d/wt-l" && eval "$2") >/dev/null 2>&1
+  out="$(FLOOR_CHECK_API_DIR="$d/api" python3 "$checker" --root "$r" --no-network --repo o/r --credentials 2>&1)"
+}
+leftover() { # <name> <setup run in the worktree> <message part>
+  leftover_run "$1" "$2"
+  is "$out" FC-G15 review && grep -q "worktree $d/wt-l (wt-l): its pull request is merged, and $3" <<<"$out" \
+    && ! grep -q "git worktree remove $d/wt-l" <<<"$out" && ok "FC-G15 $1: a question, never a remove line" || bad "FC-G15 $1"
+}
+leftover locked 'git worktree lock "$PWD"' "it is locked"
+leftover ownrefs 'git update-ref refs/worktree/keep HEAD' "it holds refs of its own"
+leftover bisect 'git bisect start' "a merge, cherry-pick, revert, rebase or bisect is unfinished there"
+leftover merge 'printf "%s\n" "$(git rev-parse HEAD)" > "$(git rev-parse --git-path MERGE_HEAD)"' "a merge, cherry-pick, revert, rebase or bisect is unfinished there"
+leftover nested 'mkdir -p ign/sub && git -C ign/sub init -q && echo x > ign/sub/f' "an ignored folder there is a repository of its own"
+# The clean twin of those: the same repository with nothing left is still a remove line.
+leftover_run clean ':'; grep -q "git worktree remove $lo/left-clean/wt-l" <<<"$out" \
+  && ok "FC-G15: the same worktree with nothing left is a remove line" || bad "FC-G15 clean twin"
+# A detached worktree whose folder is gone, with a commit nothing else holds:
+# removing the record lets git delete the commit, so a question (#1311 review).
+ld="$lo/unheld"; ldr="$ld/r"; mkdir -p "$ldr" "$ld/api/repos/o/r"
+git -C "$ldr" init -q -b main; echo a > "$ldr/a"; git -C "$ldr" add a; git -C "$ldr" -c user.name=t -c user.email=t@t commit -qm init
+git -C "$ldr" worktree add -q --detach "$ld/det"; echo u > "$ld/det/u"; git -C "$ld/det" add u; git -C "$ld/det" -c user.name=t -c user.email=t@t commit -qm unique
+ldsha="$(git -C "$ld/det" rev-parse HEAD)"; rm -rf "$ld/det"; printf '[{"name":"main"}]' > "$ld/api/repos/o/r/branches?per_page=100.json"
+out="$(FLOOR_CHECK_API_DIR="$ld/api" python3 "$checker" --root "$ldr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G15 review && grep -q "worktree $ld/det: its folder is not where git recorded it, and no branch, tag or remote ref holds its last commit" <<<"$out" \
+  && ! grep -q "git worktree remove $ld/det" <<<"$out" && ok "FC-G15: a missing detached worktree whose commit nothing holds is a question" || bad "FC-G15 unheld"
+git -C "$ldr" branch keep "$ldsha"
+out="$(FLOOR_CHECK_API_DIR="$ld/api" python3 "$checker" --root "$ldr" --no-network --repo o/r --credentials 2>&1)"
+grep -q "git worktree remove $ld/det (its record only" <<<"$out" && ok "FC-G15: once a branch holds that commit, the record's own remove line" || bad "FC-G15 held"
 # A merged worktree holding a submodule whose own config runs a clean filter:
 # the check never enters it, and asks the person (#1311 review).
 ls="$lo/sub"; lsr="$ls/r"; lsub="$ls/lib"; mkdir -p "$lsr" "$lsub" "$ls/api/repos/o/r"

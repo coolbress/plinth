@@ -123,12 +123,19 @@ prunes or switches anything:
   - **Removable:** a clean one. Its line ends with
     `git worktree remove <path>` and says how many ignored files, counted
     one by one, go with it.
-  - **A question for the person:** one with changed or untracked files.
-    It is never a remove line. No command shows another session, so no
-    line calls a worktree unused.
+  - **A question for the person:** one holding anything a remove would
+    take: changed or untracked files, a file marked assume-unchanged or
+    skip-worktree, a submodule, a lock, refs of its own (`refs/worktree`,
+    `refs/bisect`, `refs/rewritten`), an unfinished merge, cherry-pick,
+    revert, rebase or bisect, or an ignored folder that is a repository of
+    its own. A read that fails counts as found. It is never a remove line.
+    No command shows another session, so no line calls a worktree unused.
+    A stash is shared by every worktree and stays.
   - **A worktree whose folder is not where git recorded it:** its own
-    `git worktree remove <path>` drops that record only. `git worktree
-    repair` re-links one that moved instead.
+    `git worktree remove <path>` drops that record only, when a branch,
+    tag or remote ref holds its last commit; when none does (a detached
+    commit), it is a question, since removing the record lets git delete
+    the commit. `git worktree repair` re-links one that moved instead.
   - **Not judged:** the main worktree.
 
 The short report gives each removable item with its command in its own
