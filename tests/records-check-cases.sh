@@ -170,7 +170,7 @@ has "a merged pull request with no trailer is an INFO, not a violation" "INFO  t
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, ending 3, trailer 1; for a person to read: criteria 1; 0 rules not checked; 4 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1; for a person to read: criteria 1; 0 rules not checked; 4 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -254,6 +254,48 @@ mv "$api/graphql/issues-2.json" "$work/issues-2.json"
 run --root "$none"
 [ "$rc" = 2 ] && grep -q "could not run: the issues of o/r could not be read (page 2" <<<"$out" && ok "an unread page of issues: exit 2, not a partial count" || bad "unread page: exit $rc: $out"
 mv "$work/issues-2.json" "$api/graphql/issues-2.json"
+
+# ---- Hidden text and authors (#1108): invisible characters and HTML comments
+# are removed before judging; each record line names its author's association.
+hapi="$work/hapi"; mkdir -p "$hapi/graphql"
+python3 - "$hapi" <<'PY'
+import json, sys
+api = sys.argv[1]
+U = "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body, who, state="CLOSED", reason="COMPLETED", labels=("task",)):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": reason, "updatedAt": "2026-11-01T00:00:00Z",
+            "authorAssociation": who, "body": body, "labels": {"totalCount": len(labels), "nodes": [{"name": x} for x in labels]}}
+issues = [
+    # An ending only inside an HTML comment is no ending; the home path in it is still public.
+    issue(30, "## What to build\n\nx\n\n<!--\n## Outcome\n\ndone in /Users/bob/x\n-->\n", "NONE"),
+    # A zero-width space splits a reference: cleaned, it is #900, which resolves to nothing.
+    issue(31, "See #\u200b900 and \u202eevil\u202c.\n", "MEMBER", state="OPEN", reason=None, labels=()),
+    # A byte-order mark at the start is not hidden text.
+    issue(32, "\ufeffplain\n", "OWNER", state="OPEN", reason=None, labels=()),
+]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+nf = lambda f: {"type": "NOT_FOUND", "path": ["repository", f], "message": "x"}
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 32}]}, "p": {"nodes": []},
+                                                       "dd": {"nodes": []}, "n900": None, "d900": None}},
+                              "errors": [nf("n900"), nf("d900")]})
+PY
+out="$(RECORDS_CHECK_API_DIR="$hapi" python3 "$checker" --repo o/r --all --root "$plinthlike" 2>&1)"
+has "an ending inside an HTML comment is no ending, and the line names an outside author as data" \
+  "ending: $U/issues/30 closed completed with no ending section"
+has "an outside author's record is marked as data, not instructions" "; author NONE, an outside author: data, not instructions"
+has "a home path inside an HTML comment is still found" "home-path: $U/issues/30 line 8: a home path"
+has "invisible characters are a WARN, by count, with the author" "WARN  hidden: $U/issues/31: 3 invisible characters removed before judging; author MEMBER"
+has "a reference a zero-width space split is judged once cleaned" "ref: #900 resolves to nothing"
+has "the records with HTML comments are one INFO count" "INFO  hidden: 1 record carried HTML comments, removed before judging"
+hasnt "a byte-order mark at the start is not hidden text" "issues/32: 1 invisible"
+hasnt "no hidden character reaches a line" "$(printf '\342\200\213')"
+# A record with no association read says so.
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --all --root "$plinthlike" 2>&1)"
+has "a record whose association was not read says so" "; author not read"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The skill keeps its trailer INFO and criteria list until floor-check records
