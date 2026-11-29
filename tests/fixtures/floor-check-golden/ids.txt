@@ -144,3 +144,6 @@ FC-C29 the licence is one the Open Source Initiative approves
 FC-B16 the committed Claude Code settings start, send or allow nothing unasked
 FC-B17 .claude is a directory, not a link
 FC-B18 no committed editor task runs when the folder opens
+FC-G13 no remote-tracking ref is left for a branch the remote deleted
+FC-G14 no local branch is left whose pull request was merged
+FC-G15 no worktree is left on a branch whose pull request was merged

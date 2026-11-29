@@ -57,9 +57,7 @@ reads only this skill can make into INFO lines.
 What the machine's items say, and what to do with them:
 
 - **`--sandbox`.** Claude Code's sandbox is an INFO, never a PASS, or a SKIP
-  ending `[cannot be read here]` when the settings do not record it. Relay
-  the INFO lines under it as they are, and do not tell the user to turn the
-  sandbox on or off.
+  ending `[cannot be read here]` when the settings do not record it.
 - **`--plugins`.** A plugin behind the commit its marketplace entry pins is a
   WARN with the one `claude plugin update` line that moves it. A SKIP there
   is not "up to date": never say so.
@@ -69,13 +67,13 @@ What the machine's items say, and what to do with them:
   fix from `${CLAUDE_PLUGIN_ROOT}/docs/how-to/give-the-agent-a-token.md`;
   never run a logout, delete a credential, or remove a line or a variable.
   Finding none is an INFO, best effort: never tell the user the machine is
-  clean.
+  clean. FC-G13 to FC-G15 list what merged work left, one command each:
+  removing is the person's; never run one.
 - **`--merge-ruleset`.** A WARN when no ruleset reserves the merge names
   `scripts/create-merge-ruleset.sh`, which needs repository administration:
   give it to the user. The line starting `the merge:` says whether "merge on
-  your word" is guidance (an INFO: the agent could merge and is only asked
-  to wait) or a boundary (a PASS: GitHub refuses the agent's merge); put it
-  in the summary in those plain words. Guidance is a setup, not a defect:
+  your word" is guidance (an INFO: the agent could merge, asked to wait) or
+  a boundary (a PASS: GitHub refuses the agent's merge); say so plainly. Guidance is a setup, not a defect:
   leave it out of the FAIL and WARN list. The way to a boundary is
   `${CLAUDE_PLUGIN_ROOT}/docs/how-to/give-the-agent-its-own-account.md`, for
   the user to do.

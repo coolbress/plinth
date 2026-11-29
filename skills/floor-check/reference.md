@@ -96,6 +96,35 @@ Nothing found is an INFO naming what is not read, never a PASS: shell profile
 files, any other file, and other schemes (`mysql://`, `mongodb://`). Relay a
 WARN with its fix line; never delete the line or the variable yourself.
 
+`--credentials` also lists what merged work left on this machine (#1230,
+experimental). It reads git and the requests only, and never removes,
+prunes or switches anything:
+
+- **FC-G13, remote-tracking refs.** It counts the `refs/remotes/origin/*`
+  whose branch the remote no longer has. The remote's branches are read
+  through the API, so no fetch or ssh runs. The line also says whether
+  `fetch.prune` is set, and its one fix is `git config fetch.prune true`.
+  Nothing left is an INFO, never a PASS. Without a login, or without
+  `--repo`, it is not verified.
+- **FC-G14, local branches** whose pull request (merge request on GitLab) is
+  merged. That is read from the request for that head branch
+  (`pulls?state=closed&head=<owner>:<branch>`, or `merge_requests?source_branch=<branch>&state=merged`).
+  It is never read from `git branch --merged`, which misses a squash merge
+  and lists a fresh branch, nor from GitLab's `merged` flag, which judges
+  by commit. Each branch whose tip is the merged head gets its own
+  `git branch -D <branch>`. A branch with commits after the merged head is
+  a question for the person, with no command.
+- **FC-G15, worktrees** on such a branch.
+  - A clean one gets `git worktree remove <path>`, which says how many
+    ignored files go with it.
+  - One with changed or untracked files is a question for the person,
+    never a remove line. No command shows another session, so no line
+    calls a worktree unused.
+  - A worktree whose folder is gone gets `git worktree prune`.
+
+The default branch and the branch checked out here are not judged. No line
+removes more than one item.
+
 `--merge-ruleset` expects the second ruleset the door applies: the
 `update` rule alone, with the repository's admin role exempt from it, so
 an account with write access cannot merge and the admin merges as before. It is a

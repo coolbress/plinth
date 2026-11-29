@@ -4865,5 +4865,60 @@ if grep -qE '^read [1-9][0-9]+ form [1-9]' <<<"$agree" && ! grep -q '^disagree' 
 then ok "every record the cases wrote: the checker and the schema agree on each ($(tail -1 <<<"$agree"))"
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
 
+
+echo "-- what merged work leaves on this machine (#1230), with --credentials"
+# A checkout with every leftover: a squash-merged branch, a fresh branch with
+# no commits and no pull request, a branch with commits after its merged
+# head, a clean worktree and a dirty one on merged branches, a worktree whose
+# folder was deleted, and two remote-tracking refs the remote no longer has.
+lo="$(cd "$work" && pwd -P)/leftovers"; lr="$lo/r"; lapi="$lo/api"; mkdir -p "$lr" "$lapi/repos/o/r"
+lg() { git -C "$lr" -c user.name=t -c user.email=t@t "$@"; }
+lg init -q -b main; echo a > "$lr/a"; lg add a; lg commit -qm init
+for b in squashed fresh beyond wt-clean wt-dirty wt-gone; do lg branch "$b"; done
+lg checkout -q squashed; echo s > "$lr/s"; lg add s; lg commit -qm s; lg checkout -q main
+lg checkout -q beyond; echo b > "$lr/b"; lg add b; lg commit -qm b1; beyond1="$(lg rev-parse HEAD)"; echo c >> "$lr/b"; lg commit -qam b2; lg checkout -q main
+for w in wt-clean wt-dirty wt-gone; do lg worktree add -q "$lo/$w" "$w"; done
+echo x > "$lo/wt-dirty/new.txt"; echo junk > "$lo/wt-clean/.ignored"; printf '.ignored\n' >> "$lr/.git/info/exclude"
+rm -rf "$lo/wt-gone"
+for ref in main kept gone1 gone2; do lg update-ref "refs/remotes/origin/$ref" "$(lg rev-parse main)"; done
+printf '[{"name":"main"},{"name":"kept"}]' > "$lapi/repos/o/r/branches?per_page=100.json"
+lpr() { printf '[{"merged_at":"2026-01-01T00:00:00Z","head":{"sha":"%s"}}]' "$2" > "$lapi/repos/o/r/pulls?state=closed&head=o:$1&per_page=20.json"; }
+lpr squashed "$(lg rev-parse squashed)"; lpr beyond "$beyond1"
+for w in wt-clean wt-dirty wt-gone; do lpr "$w" "$(lg rev-parse "$w")"; done
+printf '[]' > "$lapi/repos/o/r/pulls?state=closed&head=o:fresh&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$lapi" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G13 warn && grep -q '2 remote-tracking refs for branches origin no longer has (fetch.prune not set)' <<<"$out" \
+  && ok "FC-G13: two refs the remote deleted, one count with the fetch.prune state" || bad "FC-G13 count"
+grep -qx '  INFO    git config fetch.prune true   (once; or git fetch --prune now)' <<<"$out" && ok "FC-G13: one fix line" || bad "FC-G13 fix"
+grep -q 'local branch squashed: its pull request is merged' <<<"$out" && grep -qx '  INFO    git branch -D squashed' <<<"$out" \
+  && ok "FC-G14: a squash-merged branch, by its pull request, with its own delete line" || bad "FC-G14 squashed"
+! grep -q 'local branch fresh' <<<"$out" && ok "FC-G14: a fresh branch with no commits and no pull request is never merged" || bad "FC-G14 fresh"
+is "$out" FC-G14 review && ! grep -q 'git branch -D beyond' <<<"$out" \
+  && ok "FC-G14: commits after the merged head are a question, with no delete line" || bad "FC-G14 beyond"
+grep -q "worktree $lo/wt-clean (wt-clean): its pull request is merged" <<<"$out" \
+  && grep -q "git worktree remove $lo/wt-clean   (its 1 ignored file goes too)" <<<"$out" \
+  && ok "FC-G15: a clean worktree on a merged branch, with its remove line and its ignored files" || bad "FC-G15 clean"
+is "$out" FC-G15 review && ! grep -q "git worktree remove $lo/wt-dirty" <<<"$out" \
+  && ok "FC-G15: a dirty worktree is a question, never a remove line" || bad "FC-G15 dirty"
+grep -q "worktree $lo/wt-gone: its folder is gone" <<<"$out" && grep -q 'git worktree prune   (removes only the records' <<<"$out" \
+  && ok "FC-G15: a worktree whose folder was deleted, with the prune" || bad "FC-G15 gone"
+! grep -qiE 'unused|remove all|branch -D [^ ]+ [^ (]' <<<"$out" && ok "no line says unused, and no command removes more than one item" || bad "a remove-all line"
+# No login: the request lines are not verified, with the reason.
+out="$(python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G14 unknown && is "$out" FC-G15 unknown && grep -q 'the merged requests could not be read (a gh or glab login reads them)' <<<"$out" \
+  && ok "FC-G14, FC-G15: without a login, not verified, with the reason" || bad "FC-G14 no login"
+# Nothing left: the remote-tracking line is an INFO, not a PASS.
+printf '[{"name":"main"},{"name":"kept"},{"name":"gone1"},{"name":"gone2"}]' > "$lapi/repos/o/r/branches?per_page=100.json"
+out="$(FLOOR_CHECK_API_DIR="$lapi" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G13 info && ! is "$out" FC-G13 pass && ok "FC-G13: nothing to prune is an INFO, not a PASS" || bad "FC-G13 none"
+# GitLab: the merge requests, by source branch and state merged.
+gapi="$lo/glapi"; mkdir -p "$gapi/projects/o%2Fr/repository"
+printf '[{"name":"main"}]' > "$gapi/projects/o%2Fr/repository/branches?per_page=100.json"
+for b in squashed beyond fresh wt-clean wt-dirty wt-gone; do printf '[]' > "$gapi/projects/o%2Fr/merge_requests?source_branch=$b&state=merged&per_page=20.json"; done
+printf '[{"sha":"%s"}]' "$(lg rev-parse squashed)" > "$gapi/projects/o%2Fr/merge_requests?source_branch=squashed&state=merged&per_page=20.json"
+out="$(FLOOR_CHECK_GITLAB_API_DIR="$gapi" python3 "$checker" --root "$lr" --no-network --host gitlab --repo o/r --credentials 2>&1)"
+grep -qx '  INFO    git branch -D squashed' <<<"$out" && is "$out" FC-G13 warn \
+  && ok "GitLab: the same lines, by the merge request's state" || bad "GitLab leftovers"
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
