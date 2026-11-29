@@ -147,7 +147,7 @@ expect() {  # expect <plugin> <needle>...
   done
   echo "  PASS  $1: ${*:2}"
 }
-expect plinth@plinth "Skills (6)" "arsenal" "floor-check" "guide" "new-project" "records-check" "template-update" "Hooks (0)"
+expect plinth@plinth "Skills (5)" "arsenal" "floor-check" "guide" "new-project" "template-update" "Hooks (0)"
 # Anthropic's frontend-design, one skill, in place of taste-skill (#1082).
 expect frontend-design@plinth "Skills (1)  frontend-design" "Hooks (0)"
 # 15 of the 27 skills upstream ships (#520, #593, #704, #714): 6 more are listed
