@@ -677,7 +677,12 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
     for rec in recs:
         if rec.get("url") not in urls:
             continue
-        coms = rec.get("comments") or {}
+        # A connection GitHub answers as null, or with no list, was not read: never an empty history.
+        coms = rec.get("comments")
+        if not isinstance(coms, dict) or not isinstance(coms.get("nodes"), list):
+            line("SKIP", f"history: {rec.get('url')}: the comments not verified (GitHub answered none)")
+            unverified += 1
+            coms = {}
         if (coms.get("pageInfo") or {}).get("hasNextPage"):
             line("SKIP", f"history: {rec.get('url')}: the comments past the first {COMMENTS} not verified")
             unverified += 1
@@ -687,7 +692,11 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
                 line("WARN", f"history: {c.get('url')} line {ln}: a home path ({form}) in the comment", "history")
                 found += 1
         for x in [rec, *comments]:
-            edits = x.get("userContentEdits") or {}
+            edits = x.get("userContentEdits")
+            if not isinstance(edits, dict) or not isinstance(edits.get("nodes"), list):
+                line("SKIP", f"history: {x.get('url')}: the revisions not verified (GitHub answered none)")
+                unverified += 1
+                continue
             if (edits.get("pageInfo") or {}).get("hasNextPage"):
                 line("SKIP", f"history: {x.get('url')}: the revisions past the first {EDITS} not verified")
                 unverified += 1

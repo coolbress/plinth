@@ -157,6 +157,14 @@ has "a comment's current body is read" "WARN  history: $U/issues/1#issuecomment-
 has "revisions past the first page are not verified" "SKIP  history: $U/issues/1#issuecomment-5: the revisions past the first 20 not verified"
 hasnt "a record outside the records read is not judged" "issues/99"
 for n in dave hank ivan; do hasnt "the history never prints what followed the prefix ($n)" "$n"; done
+# A history or comment connection GitHub answers as null is not verified, never an empty history (#1323 review).
+cp "$api/graphql/history-pulls-1.json" "$work/history-pulls-1.json"
+printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"url":"'"$U"'/pull/20","body":"","userContentEdits":null,"comments":null}]}}}}' \
+  > "$api/graphql/history-pulls-1.json"
+run --root "$plinthlike"
+has "a null revisions connection is not verified" "SKIP  history: $U/pull/20: the revisions not verified (GitHub answered none)"
+has "a null comments connection is not verified" "SKIP  history: $U/pull/20: the comments not verified (GitHub answered none)"
+cp "$work/history-pulls-1.json" "$api/graphql/history-pulls-1.json"
 # A history record GitHub answers with an error is not verified, never dropped into a PASS (#1231 review).
 cp "$api/graphql/history-pulls-1.json" "$work/history-pulls-1.json"
 printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"Something went wrong.","path":["repository","pullRequests","nodes",0,"userContentEdits"]}]}' \
