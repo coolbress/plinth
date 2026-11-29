@@ -2769,9 +2769,12 @@ def check_claude_settings(root: Path) -> None:
     claude = root / ".claude"
     if ".claude" in tracked and claude.is_symlink():
         target = os.readlink(claude)
-        inside = not os.path.isabs(target) and (root / target).resolve().is_relative_to(root.resolve())
-        emit("FC-B17", "warn", "bad", {"to": target if inside else "a path outside the repository"})
-        base = os.path.normpath(target) if inside else ""
+        # The whole chain, resolved: a link to a link is read where it ends.
+        end = claude.resolve()
+        inside = end.is_relative_to(root.resolve())
+        emit("FC-B17", "warn", "bad", {"to": target if inside and not os.path.isabs(target) else
+                                       ("a path inside the repository" if inside else "a path outside the repository")})
+        base = end.relative_to(root.resolve()).as_posix() if inside else ""
     elif claude.is_dir():
         emit("FC-B17", "pass", "good")
     data: dict = {}
