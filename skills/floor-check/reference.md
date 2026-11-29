@@ -494,7 +494,8 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   `migrate/` or `schema/`), `*.sqlite`, `*.db`, and
   `.claude/settings.local.json`. A `*.pem` counts when it holds a
   `PRIVATE KEY`, since a certificate is public. By content, up to 1 MiB of
-  a regular file (a link is not followed): a service account's JSON
+  the file as git's index holds it (what the next commit carries, whatever
+  the working copy says), comment lines left out: a service account's JSON
   (`"type": "service_account"` with a `private_key`), an `.npmrc` with a
   value for `_authToken`, `_auth` or `_password`, and a `.pypirc` with a
   `password`. An empty value, or an environment reference such as

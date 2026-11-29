@@ -2717,18 +2717,18 @@ def is_test_data(path: str) -> bool:
 UNREAD = object()   # a tracked file whose content is not in the working tree, or not readable
 
 
-def head_text(p: Path):
-    """Up to READ_LIMIT of a regular file, as text, comment lines (`#`, `;`)
-    left out; "" for a link, whose content git does not hold; UNREAD when the
-    tracked file is missing from the working tree (a sparse checkout, a
-    deleted copy) or cannot be read."""
-    if p.is_symlink():
-        return ""
+def head_text(root: Path, rel: str):
+    """Up to READ_LIMIT of a tracked file as git's index holds it (what the
+    next commit carries, whatever the working copy says), as text, comment
+    lines (`#`, `;`) left out; UNREAD when git cannot give the blob. A
+    symbolic link's blob is its target's path, which holds no secret."""
     try:
-        with p.open("rb") as f:
-            text = f.read(READ_LIMIT).decode("utf-8", errors="replace")
-    except OSError:
+        r = git(root, "cat-file", "blob", f":{rel}", capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
         return UNREAD
+    if r.returncode != 0:
+        return UNREAD
+    text = r.stdout[:READ_LIMIT].decode("utf-8", errors="replace")
     return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith(("#", ";")))
 
 
@@ -2756,14 +2756,14 @@ def check_secret_files(root: Path) -> None:
         if rule and low.endswith(".sql") and SQL_KEPT.search(f):
             rule = None   # a schema or a migration is kept on purpose
         if rule and low.endswith(".pem"):
-            text = head_text(root / f)   # a certificate is public; a private key is not
+            text = head_text(root, f)   # a certificate is public; a private key is not
             rule = rule if text is UNREAD or "PRIVATE KEY" in text else None
         if rule is None and name.endswith(".json") and name != "package.json":
-            text = head_text(root / f)
+            text = head_text(root, f)
             if isinstance(text, str) and re.search(r'"type"\s*:\s*"service_account"', text) and '"private_key"' in text:
                 rule = "a service account's key"
         if rule is None and name in (".npmrc", ".pypirc"):
-            text = head_text(root / f)
+            text = head_text(root, f)
             if isinstance(text, str) and (NPMRC_SECRET if name == ".npmrc" else PYPIRC_SECRET).search(text):
                 rule = "a registry token or password in it"
         if rule is None and text is UNREAD:
@@ -2775,7 +2775,7 @@ def check_secret_files(root: Path) -> None:
             emit("FC-A29", "info", "untrack", {"quoted": shlex.quote(f)})
     if unread:
         emit("FC-A29", "unknown", "unread", {"why": f"{len(unread)} tracked file{'s' * (len(unread) != 1)} read by "
-                                                    f"content not in the working tree or not readable: "
+                                                    f"content that git could not give from its index: "
                                                     f"{', '.join(unread[:5])}{' and more' if len(unread) > 5 else ''}"},
              reason="content not read")
     if not found and not unread:
