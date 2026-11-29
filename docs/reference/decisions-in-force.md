@@ -72,7 +72,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - A production database URL within the agent's reach is a WARN. 2026-10-24, #648
 - The audit's guards against injected instructions live in the scripts: one function makes every `gh` call and stops on a repository the run does not audit, one function makes every public write, built from the checker's values in fixed templates, its bytes equal to the approved plan's, and every git call runs with fixed flags. 2026-11-25, #1119
 - Every check has a stable id and result state, with CI's output unchanged. 2026-11-25, #1103
-- The records check is absorbed into floor-check, and `/plinth:records-check` is removed in the merging release with no pointer skill. 2026-11-25, #1108 (decided; not built yet: #1108)
+- The records check is absorbed into floor-check as `floor-check records`; the standalone records skill is removed in the merging release with no pointer skill, and `scripts/records-check.py` stays as the script it runs. 2026-11-25, #1108
 - Records checks that need judgement (a reversal, a parent to close, no tags) are questions for the person, never failures; nothing is written before the person approves that record's drafted line, one record at a time. 2026-11-25, #1109 (decided; not built yet: #1109)
 - The adopt pull request adds new files only; an existing file the template also renders is left untouched and listed as kept in `.plinth-adoption.yml`. 2026-11-25, #1106 (decided; not built yet: #1106)
 - Choices about a repository live in the repository; the machine cache keeps only the last run and accepted machine warnings. 2026-11-25, #1112 (decided; not built yet: #1112)
