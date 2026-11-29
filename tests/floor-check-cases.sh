@@ -405,6 +405,63 @@ exp "FC-D10: it carries the delete and revoke line" \
   "printf 'jobs:\n  p:\n    steps:\n      - run: cargo publish\n        env:\n          CARGO_REGISTRY_TOKEN: \${{ secrets.CARGO_REGISTRY_TOKEN }}\n' > .github/workflows/p.yml" "FC-D10 info"
 exp "FC-D10: a comment that names a token is not a read" \
   "printf 'jobs:\n  p:\n    steps:\n      # was secrets.TWINE_PASSWORD before OIDC\n      - run: uv publish\n' > .github/workflows/p.yml" "FC-D10 pass"
+
+# FC-A29: a tracked secret-bearing file, by name, or .npmrc/.pypirc by content;
+# test data under a declared directory left out (#1114). Values are never shown.
+exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
+exp "FC-A29: a tracked private key is a WARN" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 warn"
+exp "FC-A29: it carries the untrack line" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 info"
+for f in id_rsa keys.p12 keys.pfx credentials.json main.tfstate dump.sql app.sqlite app.db .claude/settings.local.json; do
+  exp "FC-A29: a tracked $f is a WARN" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 warn"
+done
+exp "FC-A29: a .pem holding a private key is a WARN" "printf 'x PRIVATE KEY x\n' > key.pem && git add -f key.pem" "FC-A29 warn"
+exp "FC-A29: a .pem certificate (no private key) is not reported" "printf 'x CERTIFICATE x\n' > ca.pem && git add -f ca.pem" "FC-A29 pass"
+exp "FC-A29: a name in capitals is read too" "echo x > SERVER.KEY && git add -f SERVER.KEY" "FC-A29 warn"
+exp "FC-A29: a migration's SQL is kept on purpose, not reported" \
+  "mkdir -p migrations db && echo x > migrations/0001_init.sql && echo x > db/schema.sql && git add -f migrations db" "FC-A29 pass"
+exp "FC-A29: an .npmrc that reads the token from the environment is not reported" \
+  "printf '//registry.example/:_authToken=\${NPM_TOKEN}\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an empty value before the next line is no token" \
+  "printf '//registry.example/:_authToken=\nregistry=https://registry.example/\n' > .npmrc && printf '[pypi]\npassword =\n[testpypi]\n' > .pypirc && git add -f .npmrc .pypirc" "FC-A29 pass"
+exp "FC-A29: a service account's JSON is a WARN" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json" "FC-A29 warn"
+exp "FC-A29: an .npmrc holding a token is a WARN" \
+  "printf '//registry.example/:_authToken=x\n' > .npmrc && git add -f .npmrc" "FC-A29 warn"
+exp "FC-A29: a .pypirc holding a password is a WARN" "printf '[pypi]\npassword = x\n' > .pypirc && git add -f .pypirc" "FC-A29 warn"
+exp "FC-A29: a key under a declared test-data path is not reported" \
+  "mkdir -p tests/fixtures/tls && echo x > tests/fixtures/tls/test.key && git add -f tests/fixtures/tls/test.key" "FC-A29 pass"
+exp "FC-A29: a public key (.pub) is not reported" "echo x > id_rsa.pub && git add -f id_rsa.pub" "FC-A29 pass"
+exp "FC-A29: an .npmrc with no token is not reported" "printf 'registry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an untracked key is not the defect" "echo x > local.key" "FC-A29 pass"
+exp "FC-A29: a root git cannot list is not verified, not passed" "rm -rf .git" "FC-A29 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && echo x > s.key && git add -f s.key); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'secret-bearing|tracked s\.key' <<<"$out"; then ok "FC-A29: without --experimental it prints nothing"
+else bad "FC-A29 printed without --experimental"; fi
+
+# FC-A30: a tracked notebook that keeps its outputs, whatever the archetype.
+nb() { printf '{"cells": [{"cell_type": "code", "outputs": %s}], "nbformat": 4}' "$1"; }
+exp "FC-A30: a notebook with an output is a WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 warn"
+exp "FC-A30: it carries the command that clears them" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 info"
+exp "FC-A30: a notebook with empty outputs passes" "nb '[]' > a.ipynb && git add -f a.ipynb" "FC-A30 pass"
+exp "FC-A30: a notebook that is not JSON is not verified" "echo nope > a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+exp "FC-A30: no tracked notebook, no WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 warn" absent
+exp "FC-A30: no tracked notebook, no PASS either" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass" absent
+exp "FC-A30: a notebook that is a symbolic link is not followed, not verified" \
+  "ln -s /dev/zero a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+
+# FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
+lic() { # <description> <repos/o/r.json body> <`<id> <state>`>
+  local api="$work/lic-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$2" > "$api/repos/o/r.json"
+  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --experimental 2>&1)"
+  if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; grep -E 'licen' <<<"$out" | sed 's/^/        /'; fi
+}
+lic "FC-C29: MIT is OSI-approved: a PASS" '{"private": false, "license": {"spdx_id": "MIT"}}' "FC-C29 pass"
+lic "FC-C29: a deprecated id GitHub still reports (GPL-2.0) passes" '{"private": false, "license": {"spdx_id": "GPL-2.0"}}' "FC-C29 pass"
+lic "FC-C29: a licence not on the list is a WARN" '{"private": false, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 warn"
+lic "FC-C29: NOASSERTION is not verified, not a FAIL" '{"private": false, "license": {"spdx_id": "NOASSERTION"}}' "FC-C29 unknown"
+lic "FC-C29: no licence answer is not verified" '{"private": false, "license": null}' "FC-C29 unknown"
+lic "FC-C29: an unreadable repository is not verified" 'not json' "FC-C29 unknown"
+lic "FC-C29: a private repository: not applicable, whatever its licence" '{"private": true, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 not_applicable"
 says  "an anchored uses key is not verified either" "wf '- &step uses: actions/checkout@v4' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a uses later in a flow mapping is not verified either" "wf '- {name: a, uses: actions/checkout@v4}' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a repository with no workflow says so rather than pass" "sed -i.bak 's/backend/cli/' .copier-answers.yml && rm -r .github/workflows" "FC-D01 info"
