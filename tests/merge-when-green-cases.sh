@@ -96,9 +96,18 @@ case "$1 $2" in
       *"/pulls/"*"/reviews"*) [ -f "$fx/reviews.json" ] || exit 1; out "$fx/reviews.json" ;;
       *"/issues/"*"/comments"*) [ -f "$fx/icomments.json" ] || exit 1; out "$fx/icomments.json" ;;
       *"/activity"*) [ -f "$fx/activity.json" ] || exit 1; out "$fx/activity.json" ;;
+      *"-X DELETE "*"/issues/"[0-9]*"/labels/"*)
+        # Removes the label from the fixture; unlabel_fail refuses, as a token without the write does.
+        [[ "$*" =~ issues/([0-9]+)/labels/([^ ]+) ]]; f="$fx/issue-${BASH_REMATCH[1]}.json"
+        [ ! -f "$fx/unlabel_fail" ] || { echo "HTTP 403: Resource not accessible" >&2; exit 1; }
+        jq --arg l "${BASH_REMATCH[2]}" 'if any(.labels[]; .name == $l) then .labels |= map(select(.name != $l)) else error("Label does not exist") end' \
+          "$f" >"$f.new" && mv "$f.new" "$f" || { echo "HTTP 404: Label does not exist" >&2; exit 1; } ;;
       *"/issues/"[0-9]*)
         [[ "$*" =~ issues/([0-9]+) ]]; f="$fx/issue-${BASH_REMATCH[1]}.json"
-        [ -f "$f" ] || exit 1; out "$f" ;;
+        [ -f "$f" ] || exit 1
+        # closes_late: the issue reads as closed from the second read on.
+        if [ -f "$fx/closes_late" ] && [ "$jqf" = .state ]; then jq '.state = "closed"' "$f" >"$f.new" && mv "$f.new" "$f"; fi
+        out "$f" ;;
       "api repos/o/r/rules/branches/main --jq"*) [ -f "$fx/rules.json" ] || exit 1; out "$fx/rules.json" ;;
       "api repos/o/r/rulesets/"*) [ -f "$fx/ruleset.json" ] || exit 1; out "$fx/ruleset.json" ;;
       "api repos/o/r --jq .permissions.admin") [ -f "$fx/repo.json" ] || exit 1; out "$fx/repo.json" ;;
@@ -129,7 +138,7 @@ run() { # <merge|stop> <label> [script args...]
   local want="$1" label="$2"; shift 2
   local got rc
   PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_ANALYZE_WAIT=0 MERGE_UPDATE_WAIT=0 MERGE_CHECKS_WAIT=0 MERGE_STALL_WAIT=0 \
-    bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?
+    MERGE_CLOSE_WAIT="${CLOSE_WAIT:-0}" bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?
   if [ -f "$FX/merged" ]; then got=merge; else got=stop; fi
   # A merge exits 0; a stop exits non-zero and leaves no merge call behind.
   local ok=no
@@ -292,7 +301,13 @@ PATH="$FX/bin:$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r >"$FX/ou
 
 echo "-- after the merge, the named issues (#490): printed, never a stop"
 # issue <case-dir> <n> <body>: an issue fixture with that body
-issue() { jq -n --arg b "$3" '{body: $b}' >"$FX/issue-$2.json"; }
+# issue <case-dir> <n> <body> [labels, space-separated] [state]: an issue
+# fixture, closed and unlabelled unless told otherwise
+issue() {
+  jq -n --arg b "$3" --arg l "${4:-}" --arg s "${5:-closed}" \
+    '{state: $s, body: $b, labels: [$l | split(" ")[] | select(. != "") | {name: .}]}' >"$FX/issue-$2.json"
+}
+labels_of() { jq -r '[.labels[].name] | join(" ")' "$FX/issue-$1.json"; }
 named_pr() { # <case-dir> <closing numbers, space-separated> <description>
   setup "$1"
   jq -n --arg h "$H" --arg b "$3" --arg c "$2" '{state: "OPEN", headRefOid: $h, headRefName: "b", body: $b,
@@ -300,7 +315,7 @@ named_pr() { # <case-dir> <closing numbers, space-separated> <description>
 }
 open_ac=$'## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one done\n- [ ] two left\r\n- [ ] three left\n\n## Not building\n\n- [ ] not a criterion'
 done_ac=$'## Acceptance criteria\n\n- [x] one\n- [x] two\n\n## Outcome\n\nCompleted.'
-named_pr partof "" $'## What and why\n\nx\n\nPart of #12\n\nAssisted-by: a:b'; issue partof 12 "$open_ac"
+named_pr partof "" $'## What and why\n\nx\n\nPart of #12\n\nAssisted-by: a:b'; issue partof 12 "$open_ac" "ready-for-agent bug" open
 run merge "a merge naming an open issue with Part of"
 grep -qx 'o/r#12, part of this change:' "$FX/out" && grep -qx '    - \[ \] two left' "$FX/out" && grep -qx '    - \[ \] three left' "$FX/out"
 check "Part of #12: its two unticked criteria are printed" $?
@@ -313,6 +328,7 @@ sed -n "$(grep -n -m1 '^pr merge' "$FX/calls" | cut -d: -f1),\$p" "$FX/calls" | 
   | grep -vE '^pr view 7 -R o/r --json (state,mergeCommit|closingIssuesReferences) --jq |^api repos/o/r/issues/12 --jq [^-]*$' >"$FX/odd"
 [ ! -s "$FX/odd" ] && [ "$(grep -c '^api repos/o/r/issues/12 ' "$FX/calls")" = 1 ] && s=0 || s=1
 check "the issue reads are GET only" $s
+[ "$(labels_of 12)" = "ready-for-agent bug" ] && ! grep -q 'triage labels' "$FX/out"; check "a Part of issue keeps its labels, and nothing is said of them (#1161)" $?
 head -n "$(grep -n -m1 '^pr merge' "$FX/calls" | cut -d: -f1)" "$FX/calls" | grep -q 'issues/12\|closingIssuesReferences' && s=1 || s=0
 check "nothing is read for the issues before the merge" $s
 
@@ -370,6 +386,50 @@ printf '{"state":"OPEN","mergeCommit":null}' >"$FX/after.json"
 run merge "a merge queue takes it: gh pr merge succeeds, the state is still OPEN"
 grep -q '^Not merged yet (OPEN null)' "$FX/out" && ! grep -q 'issues/12' "$FX/calls" && ! grep -q '^o/r#12' "$FX/out"
 check "not merged yet: says so and reads no issue" $?
+
+echo "-- after the merge, a closed issue loses its triage-state labels (#1161)"
+after_merge() { sed -n "$(grep -n -m1 '^pr merge' "$FX/calls" | cut -d: -f1),\$p" "$FX/calls" | sed 1d; }
+named_pr untriage "12" $'Closes #12'; issue untriage 12 "$done_ac" "ready-for-agent bug"
+run merge "a merge closing an issue that carries ready-for-agent and bug"
+[ "$(labels_of 12)" = bug ] && s=0 || s=1; check "the closed issue ends with bug only" $s
+[ "$(after_merge | grep -c -- '-X DELETE')" = 1 ] && after_merge | grep -qx 'api -X DELETE repos/o/r/issues/12/labels/ready-for-agent --silent'
+check "one write, and it names the triage label" $?
+! grep -q '^o/r#\|triage labels' "$FX/out"; check "a removal that worked prints nothing" $?
+
+named_pr untriageall "12" $'Closes #12'
+issue untriageall 12 "$done_ac" "needs-triage needs-info task ready-for-agent ready-for-human wontfix good-first-issue"
+run merge "a closed issue carrying all four triage labels, wontfix and two others"
+[ "$(labels_of 12)" = "task wontfix good-first-issue" ] && s=0 || s=1; check "the four are removed; wontfix and the category labels stay" $s
+
+named_pr untriagenone "12" $'Closes #12'; issue untriagenone 12 "$done_ac" "bug wontfix"
+run merge "a closed issue with no triage label"
+! after_merge | grep -q -- '-X DELETE' && [ "$(labels_of 12)" = "bug wontfix" ] && s=0 || s=1; check "no triage label: no write" $s
+
+named_pr untriageempty "12" $'Closes #12'; issue untriageempty 12 "" "ready-for-agent"
+run merge "a closed issue with an empty body and a triage label"
+[ "$(labels_of 12)" = "" ] && grep -qx '  no ## Outcome (or ## Decision for a record) in the body' "$FX/out" && ! grep -q 'ready-for-agent' "$FX/out"
+check "an empty body: the label is removed and is not read as body text" $?
+
+named_pr untriageboth "12" $'Closes #12\nPart of #13'
+issue untriageboth 12 "$done_ac" "ready-for-agent"; issue untriageboth 13 "$open_ac" "ready-for-agent task" open
+run merge "a merge that closes one issue and is part of another"
+[ "$(labels_of 12)" = "" ] && [ "$(labels_of 13)" = "ready-for-agent task" ] && s=0 || s=1; check "only the closed one loses its triage label" $s
+
+named_pr untriagefail "12" $'Closes #12'; issue untriagefail 12 "$done_ac" "ready-for-agent needs-info bug"; : >"$FX/unlabel_fail"
+run merge "a label removal that fails still exits 0"
+[ "$(grep -c 'o/r#12' "$FX/out")" = 1 ] && grep -qx 'o/r#12: closed, and its triage labels could not be removed: ready-for-agent needs-info' "$FX/out"
+check "a failed removal prints one line naming the issue and the labels" $?
+[ "$(labels_of 12)" = "ready-for-agent needs-info bug" ] && s=0 || s=1; check "and the labels are as they were" $s
+
+named_pr untriageopen "12" $'Closes #12'; issue untriageopen 12 "$done_ac" "ready-for-agent bug" open
+run merge "an issue in the closing references that still reads as open"
+! after_merge | grep -q -- '-X DELETE' && grep -qx 'o/r#12: does not read as closed (open), so its triage labels are left: ready-for-agent' "$FX/out"
+check "not closed: no write, and one line says the label is left" $?
+
+named_pr untriagelate "12" $'Closes #12'; issue untriagelate 12 "$done_ac" "ready-for-agent bug" open; : >"$FX/closes_late"
+CLOSE_WAIT=30 run merge "an issue GitHub closes a moment after the merge"
+[ "$(labels_of 12)" = bug ] && [ "$(after_merge | grep -c '^api repos/o/r/issues/12 --jq .state$')" = 1 ] && s=0 || s=1
+check "read again until it is closed, then the label is removed" $s
 
 echo "-- a release pull request of coolbress/plinth waits for its e2e (#855)"
 # release_pr <case> [title]: everything green; only the e2e runs differ.
