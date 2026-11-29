@@ -138,8 +138,10 @@ else
   # Named as a command, with or without the plugin's prefix (README's skill
   # table writes `records-check [owner/name]`), on the pages and in what the
   # guide prints.
+  # The script keeps its name (scripts/records-check.py): that is not the skill.
   pat='(^|[^[:alnum:]_-])(/plinth:)?records-check([^[:alnum:]_-]|$)'
-  left="$({ grep -rlE "$pat" "$root/skills" "$root/docs/how-to" "$root/docs/tutorials" "$root/README.md" "$root/scripts/guide-state.sh" 2>/dev/null; grep -lE "$pat" "$agents"; } | sed "s|^$root/||")"
+  left="$(for f in $(grep -rlE "$pat" "$root/skills" "$root/docs/how-to" "$root/docs/tutorials" "$root/README.md" "$root/scripts/guide-state.sh" 2>/dev/null) "$agents"; do
+            sed 's/records-check\.py//g' "$f" | grep -qE "$pat" && echo "$f"; done | sed "s|^$root/||")"
   if [ -z "$left" ]; then ok "/plinth:records-check is retired and no shipped surface names it"
   else bad "/plinth:records-check is retired, but these still name it: $(paste -sd ' ' - <<<"$left")"; fi
 fi

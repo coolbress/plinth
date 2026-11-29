@@ -632,7 +632,7 @@ do. Each line it prints comes out as one result:
 
 - **The window:** `--since <date|commit>` judges only the records updated
   since then (a commit means its committer date). `--all` judges every
-  record, as `/plinth:records-check` did, and adds FC-R13 and FC-R14.
+  record, and adds FC-R13 and FC-R14.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 
