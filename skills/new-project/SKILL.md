@@ -240,7 +240,8 @@ project or subgroup there, no more public than its group). It then renders
 the template with `host=gitlab`, prints the plan line, creates the project,
 pushes `main`, and raises the wall: main protected (no push, Maintainers
 merge, no force push), merges only when the pipeline succeeds, squash and
-fast-forward, each read back; then the labels. Last, it opens the first
+fast-forward, a merged request's source branch deleted, each read back; then
+the labels. Last, it opens the first
 merge request (a First day section in README.md, in the rendered template's
 shape) and reads `main`'s first pipeline until it completes or five minutes
 pass; a red one is named with its failed jobs and not re-run. If a step after

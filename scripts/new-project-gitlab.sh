@@ -474,7 +474,7 @@ fi
 if ! why="$(wall -X PUT "projects/$project_id" -F only_allow_merge_if_pipeline_succeeds=true -F allow_merge_on_skipped_pipeline=false)"; then
   printf '%s\n' "could not set the merge checks:$why" >&2; exit 1
 fi
-if ! why="$(wall -X PUT "projects/$project_id" -f squash_option=always -f merge_method=ff)"; then
+if ! why="$(wall -X PUT "projects/$project_id" -f squash_option=always -f merge_method=ff -F remove_source_branch_after_merge=true)"; then
   printf '%s\n' "could not require squash and fast-forward merges:$why" >&2; exit 1
 fi
 glab api --hostname "$gitlab" "projects/$project_id/protected_branches/main" 2>/dev/null | python3 -c 'import json, sys
@@ -486,8 +486,9 @@ sys.exit(0 if ok else 1)' 2>/dev/null || { printf '%s\n' "main's protection did 
 glab api --hostname "$gitlab" "projects/$project_id" 2>/dev/null | python3 -c 'import json, sys
 d = json.load(sys.stdin)
 ok = (d.get("only_allow_merge_if_pipeline_succeeds") is True and d.get("allow_merge_on_skipped_pipeline") is False
-      and d.get("squash_option") == "always" and d.get("merge_method") == "ff")
-sys.exit(0 if ok else 1)' 2>/dev/null || { printf '%s\n' "the merge settings did not read back as set (pipeline must succeed, skipped not counted, squash, fast-forward)" >&2; exit 1; }
+      and d.get("squash_option") == "always" and d.get("merge_method") == "ff"
+      and d.get("remove_source_branch_after_merge") is True)
+sys.exit(0 if ok else 1)' 2>/dev/null || { printf '%s\n' "the merge settings did not read back as set (pipeline must succeed, skipped not counted, squash, fast-forward, source branch deleted)" >&2; exit 1; }
 finished=1
 
 # Labels. The list is labels.txt, shared with the GitHub door and
