@@ -444,8 +444,8 @@ needs `repo`):
 ## Experimental reads
 
 Read only with `--experimental`, which this skill passes and `ci / floor-check`
-does not (#1114), so CI's output does not change. Each is a WARN at most,
-GitHub only, and stays experimental until the dogfooding ledger (#1117) shows
+does not (#1114), so CI's output does not change. The skill passes it on
+GitHub only, so on a GitLab project none of these run. Each is a WARN at most, and stays experimental until the dogfooding ledger (#1117) shows
 it is not noise: under 10% effective false alarms over at least 10 showings.
 
 - **An AI agent fed text others write (FC-D09).** An AI agent action
@@ -486,6 +486,42 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   trusted publisher (OIDC) needs none: once it works, delete the secret
   and revoke the token at the registry. zizmor's `use-trusted-publishing`
   is informational, below CI's `medium` (measured 2026-11-25).
+
+- **A secret-bearing file is tracked (FC-A29).** By name, in any case:
+  `*.key`, `id_rsa*`, `id_ed25519*` and `id_ecdsa*` (a `.pub` public key is
+  left out), `*.p12`, `*.pfx`, `credentials.json`, `*.tfstate`, `*.sql`
+  (not a schema or a migration: `schema.sql`, or under `migrations/`,
+  `migrate/` or `schema/`), `*.sqlite`, `*.db`, and
+  `.claude/settings.local.json`. A `*.pem` counts when it holds a
+  `PRIVATE KEY`, since a certificate is public. By content, up to 1 MiB of
+  the file as git's index holds it (what the next commit carries, whatever
+  the working copy says), comment lines left out: a service account's JSON
+  (`"type": "service_account"` with a `private_key`), an `.npmrc` with a
+  value for `_authToken`, `_auth` or `_password`, and a `.pypirc` with a
+  `password`. An empty value, or an environment reference such as
+  `${NPM_TOKEN}`, is no secret. Test data under `tests/fixtures/`,
+  `test/fixtures/`, `testdata/`, `fixtures/` or `__fixtures__/` (any depth)
+  is left out. The path and the rule are named, never a value. The files
+  are git's index, so an untracked local key is not the defect. A tracked
+  one is in every clone and in history, so it cannot be kept in
+  `.plinth-adoption.yml`. The name is a guess at what a file holds, which is
+  why it is a WARN and experimental.
+- **A notebook keeps its outputs (FC-A30).** A tracked `.ipynb` with a cell
+  whose `outputs` is not empty. Read whenever a tracked notebook exists,
+  whatever the archetype. A notebook that is a link, is over 64 MiB, or
+  is not JSON with a list of cells (nbformat 3's `worksheets` included)
+  is not verified. An output can hold data, a token or a path.
+  `jupyter nbconvert --clear-output --inplace` clears them.
+- **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
+  reports for the repository's licence, against
+  `scripts/osi-approved-licenses.txt`. That list is SPDX's `isOsiApproved`
+  ids, kept with the commit and the date it was read; deprecated ids are
+  included, since GitHub may still report one (`GPL-2.0`). Not asked of a
+  private repository, where the door recommends a proprietary notice
+  (#995). An id GitHub could not name (`NOASSERTION`, none) or an
+  unreadable answer is not verified, never a FAIL. Whether the SPDX id is
+  the one GitHub's response carries was inferred, not confirmed from
+  documentation (#1114).
 
 ## A private repository
 
