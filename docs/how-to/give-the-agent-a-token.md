@@ -119,6 +119,16 @@ pushes with its own credential. Creating another repository with
 `/plinth:new-project` needs the permission again; the generator stops, says
 so and prints the fix.
 
+Running under your own login, the guide cannot always tell it from an agent
+account. Its `a second person:` line leaves out the agent's own account. It
+takes the login it runs under as a person's when that login is the
+repository's admin, or on a personal account when it is the owner's.
+Otherwise it counts that login as the agent's and, where that changes the
+line, says so on it. Set `PLINTH_AGENT_LOGIN` to say which it is: to the
+agent's login, or to `none` when there is no agent account. Set it in the
+shell Claude Code starts from, or under `env` in
+`.claude/settings.local.json`.
+
 One loop finished on this token without Claude Code asking for more
 permission: an issue, the change, a pull request with its checks green, a
 merge a person made, and a resume in a new session (one run, on a public
