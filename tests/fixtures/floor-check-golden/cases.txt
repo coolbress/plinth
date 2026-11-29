@@ -45140,6 +45140,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "id": "FC-R14",
       "name": "completed issues' unticked criteria, for a person to read",
       "area": "records"
+    },
+    {
+      "id": "FC-R16",
+      "name": "no home path in a live revision of the edit history, or in a comment",
+      "area": "records"
     }
   ],
   "summary": {
@@ -99549,6 +99554,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "id": "FC-R14",
       "name": "completed issues' unticked criteria, for a person to read",
       "area": "records"
+    },
+    {
+      "id": "FC-R16",
+      "name": "no home path in a live revision of the edit history, or in a comment",
+      "area": "records"
     }
   ],
   "summary": {
@@ -101756,6 +101766,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R14",
       "name": "completed issues' unticked criteria, for a person to read",
+      "area": "records"
+    },
+    {
+      "id": "FC-R16",
+      "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
     }
   ],
@@ -104675,6 +104690,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "id": "FC-R14",
       "name": "completed issues' unticked criteria, for a person to read",
       "area": "records"
+    },
+    {
+      "id": "FC-R16",
+      "name": "no home path in a live revision of the edit history, or in a comment",
+      "area": "records"
     }
   ],
   "summary": {
@@ -105883,7 +105903,1402 @@ floor check: root=$WORK/rec-root project=.
   INFO  trailer: https://github.com/o/r/pull/3: no trailer
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)
 -- 13 failed, 8 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-root --no-network --repo o/r --records --all --format json
+--- exit 1
+--- stdout
+{
+  "schema": "floor-check/1",
+  "root": "$WORK/rec-root",
+  "project": ".",
+  "host": "github",
+  "repo": "o/r",
+  "results": [
+    {
+      "id": "FC-A01",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "LICENSE missing or empty",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "LICENSE present",
+      "handoff": "agent",
+      "fix": "add a LICENSE that says what it is for; /plinth:new-project renders one",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A02",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "README.md missing or empty",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "README.md present",
+      "handoff": "agent",
+      "fix": "add a README.md that says what it is for; /plinth:new-project renders one",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A03",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "CHANGELOG.md missing or empty",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "CHANGELOG.md present",
+      "handoff": "agent",
+      "fix": "add a CHANGELOG.md that says what it is for; /plinth:new-project renders one",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A04",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "AGENTS.md present",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "AGENTS.md present",
+      "handoff": "agent",
+      "fix": "add a AGENTS.md that says what it is for; /plinth:new-project renders one",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A05",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "CONTRIBUTING.md present",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "CONTRIBUTING.md present",
+      "handoff": "agent",
+      "fix": "add a CONTRIBUTING.md with the build and test commands and how a change lands",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A06",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "CONTRIBUTING.md has no build or test command",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "CONTRIBUTING.md says how to build and test",
+      "handoff": "agent",
+      "fix": "write the commands that build and test the project in CONTRIBUTING.md",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A07",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "CONTRIBUTING.md has no pull request flow",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "CONTRIBUTING.md says how to land a change",
+      "handoff": "agent",
+      "fix": "say in CONTRIBUTING.md how a change lands: a pull request, its review and its merge",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A08",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "CONTRIBUTING.md looks like a stub (2 lines)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "CONTRIBUTING.md is not a stub",
+      "handoff": "agent",
+      "fix": "write CONTRIBUTING.md out: at least ten lines a contributor can follow",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A09",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "SECURITY.md not local; inheritance not verified (offline or API error)",
+      "reason": "offline or API error",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "unread",
+      "area": "files",
+      "name": "SECURITY.md present or inherited",
+      "handoff": "agent",
+      "fix": "add a SECURITY.md that says how to report a vulnerability, or one in the owner's .github repository",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A10",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "issue templates found (local): task.yml",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "issue templates present or inherited",
+      "handoff": "agent",
+      "fix": "add issue forms under .github/ISSUE_TEMPLATE/ (bug, feature, task), or in the owner's .github repository",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A13",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "task.yml lacks ['description:']",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "an issue form has name, description and body",
+      "handoff": "agent",
+      "fix": "add the missing top-level keys to the form",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A14",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "task.yml has no unquoted YAML alias",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "an issue form has no unquoted YAML alias",
+      "handoff": "agent",
+      "fix": "quote the value that starts with * or &",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A15",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "task.yml labels its issues",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "an issue form labels its issues",
+      "handoff": "agent",
+      "fix": "add `labels:` with the label the issue sorts under",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A17",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "no usable issue template (local): every file found is missing what GitHub needs to offer it",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "at least one issue template GitHub can offer",
+      "handoff": "agent",
+      "fix": "fix one template so GitHub offers it: the per-file lines above say what each lacks",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A11",
+      "state": "info",
+      "shown": "INFO",
+      "message": "a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "info",
+      "area": "files",
+      "name": "a local ISSUE_TEMPLATE replaces the owner's set",
+      "handoff": "person",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A18",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": ".github/dependabot.yml missing: pins age silently",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": "Dependabot configured",
+      "handoff": "agent",
+      "fix": "add .github/dependabot.yml for the project's ecosystems and its GitHub Actions",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A23",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": ".gitattributes missing",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "files",
+      "name": ".gitattributes present",
+      "handoff": "agent",
+      "fix": "add a .gitattributes; plinth-template's normalises line endings and folds lockfiles",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-B01",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": ".claude/settings.json missing",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "agent",
+      "name": ".claude/settings.json present",
+      "handoff": "agent",
+      "fix": "add .claude/settings.json with plinth-template's permissions.deny",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A27",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "relative links in 2 markdown files resolve",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "good",
+      "area": "files",
+      "name": "relative links in the Markdown documents resolve",
+      "handoff": "agent",
+      "fix": "point each broken link at a file that exists, or remove it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-A28",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "tracked dotenv files not verified (git could not list the tracked files of --root)",
+      "reason": "git could not list the tracked files",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "unread",
+      "area": "files",
+      "name": "no dotenv file is tracked",
+      "handoff": "agent",
+      "fix": "untrack the file and ignore it in .gitignore; rotate a value that was ever real",
+      "keepable": false,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-D01",
+      "state": "info",
+      "shown": "INFO",
+      "message": "no workflow file under .github/workflows: no action pin to check",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "none",
+      "area": "ci",
+      "name": "every action is pinned to a commit",
+      "handoff": "agent",
+      "fix": "pin each uses: to a full commit SHA, with the old ref as its comment",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-F01",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "template drift not verified (no .copier-answers.yml: not made by the door)",
+      "reason": "template drift not read",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "unread",
+      "area": "plinth",
+      "name": "the recorded template tag is the one plinth is tested with",
+      "handoff": "person",
+      "fix": "run /plinth:template-update to move the repository to the target tag",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-C01",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "pyproject.toml missing",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "project",
+      "name": "pyproject.toml present",
+      "handoff": "agent",
+      "fix": "add a pyproject.toml, or run again with --project=<the directory that has one>",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-C02",
+      "state": "fail",
+      "shown": "FAIL",
+      "message": "uv.lock missing: CI runs `uv sync --locked`",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "bad",
+      "area": "project",
+      "name": "uv.lock committed",
+      "handoff": "agent",
+      "fix": "run `uv lock` and commit uv.lock",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-C03",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "no archetype (no .copier-answers.yml, no --archetype); conditional items skipped",
+      "reason": "no archetype",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "none",
+      "area": "project",
+      "name": "the archetype is known",
+      "handoff": "person",
+      "fix": "pass --archetype, or keep .copier-answers.yml",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-D02",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)",
+      "reason": "no ci.yml in the checkout",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "nocheckout",
+      "area": "ci",
+      "name": "the ci job calls plinth's python-ci.yml at a commit",
+      "handoff": "agent",
+      "fix": "make the `ci` job call coolbress/plinth's python-ci.yml at a full commit SHA, as the template renders it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-E06",
+      "state": "info",
+      "shown": "INFO",
+      "message": "wall expectation: checks [], merge methods ['squash']",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "expect",
+      "area": "wall",
+      "name": "the repository is read for the wall",
+      "handoff": "person",
+      "fix": "pass --repo owner/name, online, with a login that can read it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-E06",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "wall not checked (offline)",
+      "reason": "offline",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "offline",
+      "area": "wall",
+      "name": "the repository is read for the wall",
+      "handoff": "person",
+      "fix": "pass --repo owner/name, online, with a login that can read it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-E05",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "labels not verified (offline, not logged in, or API error)",
+      "reason": "labels not read",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "unread",
+      "area": "wall",
+      "name": "every label the door creates is present",
+      "handoff": "agent",
+      "fix": "create each missing label, as the fix line says",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": true
+    },
+    {
+      "id": "FC-R00",
+      "state": "info",
+      "shown": "INFO",
+      "message": "o/r: 2 issues and 1 pull requests read",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "the records were read",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R01",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no home path is in a record",
+      "handoff": "agent",
+      "fix": "edit the record so it names no home folder",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R12",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "body-size: every body under 90% of 65536, in characters and in UTF-8 bytes",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every reference resolves, and every body is under GitHub's limit",
+      "handoff": "agent",
+      "fix": "point the reference at a record that exists, or shorten the body",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R12",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every reference resolves, and every body is under GitHub's limit",
+      "handoff": "agent",
+      "fix": "point the reference at a record that exists, or shorten the body",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R12",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2",
+      "reason": "not verified",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every reference resolves, and every body is under GitHub's limit",
+      "handoff": "agent",
+      "fix": "point the reference at a record that exists, or shorten the body",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R11",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every completed task or bug has its ending",
+      "handoff": "agent",
+      "fix": "write the ending the repository's conventions name into the issue",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R13",
+      "state": "info",
+      "shown": "INFO",
+      "message": "trailer: https://github.com/o/r/pull/3: no trailer",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every merged pull request carries the AI trailer",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R14",
+      "state": "info",
+      "shown": "INFO",
+      "message": "for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "completed issues' unticked criteria, for a person to read",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R14",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  https://github.com/o/r/issues/1 line 7",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "completed issues' unticked criteria, for a person to read",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R16",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no home path in a live revision of the edit history, or in a comment",
+      "handoff": "person",
+      "fix": "delete the revision in the web UI (the edited menu, Delete revision), or edit the comment",
+      "keepable": false,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    }
+  ],
+  "not_evaluated": [
+    {
+      "id": "FC-A12",
+      "name": "a Markdown issue template has a name",
+      "area": "files"
+    },
+    {
+      "id": "FC-A16",
+      "name": "an issue form's body is a list",
+      "area": "files"
+    },
+    {
+      "id": "FC-A19",
+      "name": "Dependabot does not run on GitLab",
+      "area": "files"
+    },
+    {
+      "id": "FC-A20",
+      "name": "GitLab issue templates present",
+      "area": "files"
+    },
+    {
+      "id": "FC-A21",
+      "name": "GitLab merge request templates present",
+      "area": "files"
+    },
+    {
+      "id": "FC-A22",
+      "name": "a GitLab issue template labels its issues",
+      "area": "files"
+    },
+    {
+      "id": "FC-A24",
+      "name": ".gitattributes normalises line endings",
+      "area": "files"
+    },
+    {
+      "id": "FC-A25",
+      "name": ".gitattributes folds uv.lock in diffs",
+      "area": "files"
+    },
+    {
+      "id": "FC-A26",
+      "name": ".gitattributes needs no local git config",
+      "area": "files"
+    },
+    {
+      "id": "FC-A29",
+      "name": "no secret-bearing file is tracked",
+      "area": "files"
+    },
+    {
+      "id": "FC-A30",
+      "name": "no tracked notebook keeps its outputs",
+      "area": "files"
+    },
+    {
+      "id": "FC-B02",
+      "name": ".claude/settings.json is valid JSON",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B03",
+      "name": ".claude/settings.json denies force push",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B04",
+      "name": ".claude/settings.json denies rm -rf",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B05",
+      "name": ".claude/settings.json denies gh auth token",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B06",
+      "name": ".claude/settings.json denies .env reads",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B07",
+      "name": ".claude/settings.json denies `. ./.env`",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B08",
+      "name": ".claude/settings.json denies `source .env`",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B09",
+      "name": ".claude/settings.json denies `cat .env`",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B10",
+      "name": ".claude/settings.json denies `grep KEY .env`",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B11",
+      "name": ".claude/settings.json denies gh config reads",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B12",
+      "name": ".claude/settings.json denies glab auth status --show-token",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B13",
+      "name": ".claude/settings.json denies glab auth status -t",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B14",
+      "name": ".claude/settings.json denies glab config get token",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B15",
+      "name": ".claude/settings.json denies glab config reads",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B16",
+      "name": "the committed Claude Code settings start, send or allow nothing unasked",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B17",
+      "name": ".claude is a directory, not a link",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B18",
+      "name": "no committed editor task runs when the folder opens",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B19",
+      "name": "no instruction file holds a hidden or bidirectional character",
+      "area": "agent"
+    },
+    {
+      "id": "FC-B20",
+      "name": "the checkout's git config runs no program of its own",
+      "area": "agent"
+    },
+    {
+      "id": "FC-C04",
+      "name": "read as a JavaScript or TypeScript project",
+      "area": "project"
+    },
+    {
+      "id": "FC-C05",
+      "name": "the Python items do not apply to a JavaScript project",
+      "area": "project"
+    },
+    {
+      "id": "FC-C06",
+      "name": "a Bun lockfile is not the only lockfile",
+      "area": "project"
+    },
+    {
+      "id": "FC-C07",
+      "name": "MODEL_CARD.md present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C08",
+      "name": "the release workflow present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C09",
+      "name": "the release workflow runs on a pushed tag only",
+      "area": "project"
+    },
+    {
+      "id": "FC-C10",
+      "name": "the release workflow reads no stored secret",
+      "area": "project"
+    },
+    {
+      "id": "FC-C11",
+      "name": "the release uploads no pickle",
+      "area": "project"
+    },
+    {
+      "id": "FC-C12",
+      "name": "render.yaml present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C13",
+      "name": "render.yaml is read",
+      "area": "project"
+    },
+    {
+      "id": "FC-C14",
+      "name": "a Render web service has a health check",
+      "area": "project"
+    },
+    {
+      "id": "FC-C15",
+      "name": "a Render web service deploys after the checks pass",
+      "area": "project"
+    },
+    {
+      "id": "FC-C16",
+      "name": "a Render database is on a paid plan",
+      "area": "project"
+    },
+    {
+      "id": "FC-C17",
+      "name": "no secret-named Render variable carries a literal value",
+      "area": "project"
+    },
+    {
+      "id": "FC-C18",
+      "name": "a web app hosted elsewhere",
+      "area": "project"
+    },
+    {
+      "id": "FC-C19",
+      "name": "Dockerfile present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C20",
+      "name": "every base image is pinned by digest",
+      "area": "project"
+    },
+    {
+      "id": "FC-C21",
+      "name": "the image does not run as root",
+      "area": "project"
+    },
+    {
+      "id": "FC-C22",
+      "name": "the image installs from the lockfile",
+      "area": "project"
+    },
+    {
+      "id": "FC-C23",
+      "name": "the image's CMD runs the package",
+      "area": "project"
+    },
+    {
+      "id": "FC-C24",
+      "name": ".dockerignore present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C25",
+      "name": ".dockerignore keeps .git, .env and .venv out",
+      "area": "project"
+    },
+    {
+      "id": "FC-C26",
+      "name": "the service logs JSON",
+      "area": "project"
+    },
+    {
+      "id": "FC-C27",
+      "name": ".env.example present",
+      "area": "project"
+    },
+    {
+      "id": "FC-C28",
+      "name": ".env.example documents every variable the code reads",
+      "area": "project"
+    },
+    {
+      "id": "FC-C29",
+      "name": "the licence is one the Open Source Initiative approves",
+      "area": "project"
+    },
+    {
+      "id": "FC-D03",
+      "name": "the ci job keeps max-diff-lines at or below plinth's default",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D04",
+      "name": "the ci job keeps deps-fail-on-severity at plinth's default or stricter",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D05",
+      "name": "a web project's ci job passes web: true",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D06",
+      "name": "ci.yml carries the image job",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D07",
+      "name": ".gitlab-ci.yml carries the docker-image job",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D08",
+      "name": ".gitlab-ci.yml includes plinth's GitLab pipeline at a commit, with a checksum",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D09",
+      "name": "no AI agent action runs on text others write with a write permission or a secret and no author check",
+      "area": "ci"
+    },
+    {
+      "id": "FC-D10",
+      "name": "no workflow reads a registry token from the secrets",
+      "area": "ci"
+    },
+    {
+      "id": "FC-E01",
+      "name": "the GitLab default branch is protected",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E02",
+      "name": "a GitLab merge request merges only on a green pipeline",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E03",
+      "name": "a GitLab merge request is squashed and fast-forwarded",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E04",
+      "name": "the default branch carries the GitLab pipeline definition",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E07",
+      "name": "the default branch is main",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E08",
+      "name": "squash commits carry the pull request title and description",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E36",
+      "name": "a merged request's source branch is deleted",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E09",
+      "name": "push protection is on",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E10",
+      "name": "SECURITY.md names a route this repository takes",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E11",
+      "name": "private vulnerability reporting is on",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E12",
+      "name": "rules govern the default branch",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E13",
+      "name": "the default branch has a deletion rule",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E14",
+      "name": "the default branch has a non_fast_forward rule",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E15",
+      "name": "the default branch has a pull_request rule",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E16",
+      "name": "the default branch has a required_status_checks rule",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E17",
+      "name": "merge methods stay within the ruleset's",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E18",
+      "name": "required checks are strict",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E19",
+      "name": "every expected check is required",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E20",
+      "name": "each required check comes from its expected app",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E21",
+      "name": "CodeQL is enforced on the default branch",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E22",
+      "name": "CodeQL's alert thresholds are the ruleset's",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E23",
+      "name": "CodeQL default setup analyses the project's language",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E24",
+      "name": "no ruleset has a bypass actor",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E25",
+      "name": "a ruleset reserves the merge to the repository admin",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E26",
+      "name": "the merge is a boundary for this login",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E27",
+      "name": "the Actions allowlist lets every action the workflows use start",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E28",
+      "name": "the Actions token reads only and cannot approve a pull request",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E29",
+      "name": "a tag ruleset keeps released tags from being moved or deleted",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E35",
+      "name": "the approvals required match who can merge",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E30",
+      "name": "the repository has a description",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E31",
+      "name": "Dependabot alerts are on, and none is open",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E32",
+      "name": "Dependabot security updates are on",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E33",
+      "name": "secret scanning is on, and no alert is open",
+      "area": "wall"
+    },
+    {
+      "id": "FC-E34",
+      "name": "no registry token among the secrets while release.yml publishes through OIDC",
+      "area": "wall"
+    },
+    {
+      "id": "FC-F02",
+      "name": "this installed plinth targets the newest template tag",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F03",
+      "name": "third_party_review: true has its workflow",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F04",
+      "name": "code_of_conduct: true has its CODE_OF_CONDUCT.md",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F05",
+      "name": "the owner's .github still publishes CODE_OF_CONDUCT.md (answered owner_has_code_of_conduct)",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F08",
+      "name": "the owner's .github still publishes PULL_REQUEST_TEMPLATE.md (answered owner_has_pr_template)",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F06",
+      "name": "every plinth workflow pin names one commit",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F09",
+      "name": "the adoption record is read",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-F07",
+      "name": "the recorded host is one this checker reads",
+      "area": "plinth"
+    },
+    {
+      "id": "FC-G01",
+      "name": "this machine's Claude Code sandbox setting",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G02",
+      "name": "each plugin from the plinth marketplace is at its pin",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G03",
+      "name": "the agent's login lists no scope that changes the workflows",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G04",
+      "name": "no token variable is set in this environment",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G05",
+      "name": "no variable moves the gh or git configuration read",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G06",
+      "name": "the CLI stores one login for the host",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G07",
+      "name": "git asks no credential helper but the CLI's for the host",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G08",
+      "name": "git config sends no Authorization header to the host",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G09",
+      "name": "~/.netrc holds no login for the host",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G10",
+      "name": "the SSH keys that push",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G11",
+      "name": "no production database URL is within the agent's reach",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G12",
+      "name": "no plugin from the plinth marketplace is one it no longer lists",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G13",
+      "name": "no remote-tracking ref is left for a branch the remote deleted",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G14",
+      "name": "no local branch is left whose pull request was merged",
+      "area": "machine"
+    },
+    {
+      "id": "FC-G15",
+      "name": "no worktree is left on a branch whose pull request was merged",
+      "area": "machine"
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "fail": 13,
+    "warn": 4,
+    "unknown": 8,
+    "review": 0,
+    "not_applicable": 0,
+    "info": 7,
+    "cannot_be_read_here": 0
+  },
+  "exit": 1,
+  "crashed": null
+}
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105945,6 +107360,7 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md)
+  INFO  history: the edit history and the comments not read; --all reads them
 -- 13 failed, 8 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106007,6 +107423,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  INFO  history: the edit history and the comments not read; --all reads them
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106062,6 +107479,7 @@ floor check: root=$WORK/rec-bare project=.
   SKIP  ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, written in docs/agents/issue-tracker.md)
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)
 -- 11 failed, 12 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106127,6 +107545,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
+  PASS  history: no home path in a live revision or a comment
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106149,6 +107568,70 @@ not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); condit
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-root --no-network --repo o/r --records --all
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  o/r: 2 issues and 1 pull requests read
+  PASS  home-path: no home path in a body
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
+  INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
+  SKIP  history: not verified: the history-pulls of o/r could not be read (page 1: no answer)
+-- 13 failed, 8 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: history: not verified: the history-pulls of o/r could not be read (page 1: no answer); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --records
 --- exit 1
 --- stdout
@@ -106289,6 +107772,7 @@ floor check: root=$WORK/rec-gl project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  INFO  history: the edit history and the comments not read; --all reads them
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report

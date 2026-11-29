@@ -60,6 +60,8 @@ from typing import Any
 LIMIT = 65536
 NEAR = int(LIMIT * 0.9)
 PAGE = 20
+# The edit history (#1231): records per page, revisions per record, comments per record.
+HISTORY_PAGE, EDITS, COMMENTS = 25, 20, 50
 REF_CHUNK = 50
 LABELS_PAGE = 20
 KIND_LABELS = ("task", "bug")
@@ -641,6 +643,59 @@ def resolve(own: str, refs_by_repo: dict[str, dict[int, list[str]]], known: set[
         line("PASS", "ref: every #N and owner/repo#N read resolves, or is not verified above")
 
 
+EDITS_FIELD = f"userContentEdits(first:{EDITS}){{pageInfo{{hasNextPage}} nodes{{editedAt deletedAt diff}}}}"
+HISTORY_NODE = (f"nodes{{url body {EDITS_FIELD} comments(first:{COMMENTS}){{pageInfo{{hasNextPage}} "
+                f"nodes{{url body {EDITS_FIELD}}}}}}}")
+HISTORY_ISSUES_Q = ("query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){"
+                    f"issues(first:{HISTORY_PAGE},after:$cursor,orderBy:{{field:CREATED_AT,direction:ASC}})"
+                    f"{{pageInfo{{hasNextPage endCursor}} {HISTORY_NODE}}}}}}}")
+HISTORY_PULLS_Q = HISTORY_ISSUES_Q.replace("issues(", "pullRequests(")
+
+
+def check_history(owner: str, name: str, urls: set[str]) -> None:
+    """`history` (#1231): a home path in a live revision of an issue's, a pull
+    request's or a comment's edit history, or in a comment's current body, by
+    record, revision date and form, never what followed the prefix. Deleted
+    revisions are skipped, and so is a revision equal to the current body
+    (FC-R01 judges that). A history or a comment list longer than one page is
+    not verified. Only the records in `urls` (the --since window) are judged.
+    Reads only: the check never deletes a revision; a person does, in the web UI."""
+    try:
+        recs = (read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)[0]
+                + read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)[0])
+    except CannotRun as e:
+        line("SKIP", f"history: not verified: {e}")
+        return
+    found = unverified = 0
+    for rec in recs:
+        if rec.get("url") not in urls:
+            continue
+        coms = rec.get("comments") or {}
+        if (coms.get("pageInfo") or {}).get("hasNextPage"):
+            line("SKIP", f"history: {rec.get('url')}: the comments past the first {COMMENTS} not verified")
+            unverified += 1
+        comments = [c for c in coms.get("nodes") or [] if isinstance(c, dict)]
+        for c in comments:
+            for ln, form in home_paths(c.get("body") or ""):
+                line("WARN", f"history: {c.get('url')} line {ln}: a home path ({form}) in the comment", "history")
+                found += 1
+        for x in [rec, *comments]:
+            edits = x.get("userContentEdits") or {}
+            if (edits.get("pageInfo") or {}).get("hasNextPage"):
+                line("SKIP", f"history: {x.get('url')}: the revisions past the first {EDITS} not verified")
+                unverified += 1
+            for ed in [e for e in edits.get("nodes") or [] if isinstance(e, dict)]:
+                if ed.get("deletedAt") or not isinstance(ed.get("diff"), str) or ed["diff"] == (x.get("body") or ""):
+                    continue
+                for form in sorted({f for _, f in home_paths(ed["diff"])}):
+                    line("WARN", f"history: {x.get('url')} revision of {str(ed.get('editedAt'))[:10]}: a home path "
+                                 f"({form}); a person deletes it in the web UI (the edited menu, Delete revision)",
+                         "history")
+                    found += 1
+    if not found and not unverified:
+        line("PASS", "history: no home path in a live revision or a comment")
+
+
 def check(root: Path, repo: str) -> None:
     owner, name = repo.split("/", 1)
     issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
@@ -710,6 +765,7 @@ def check(root: Path, repo: str) -> None:
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
+        line("INFO", "history: the edit history and the comments not read; --all reads them")
         return   # the trailer INFO and the criteria list are for --all (#1108)
     if not keys:
         line("SKIP", "trailer: not checked: convention not read (no file names an AI trailer; plinth's default is "
@@ -739,6 +795,8 @@ def check(root: Path, repo: str) -> None:
                      f"(heading from {', '.join(crit_from)}); whether each ending says why is not judged")
         for u, lns in found:
             line("INFO", f"  {u} line {', '.join(map(str, lns))}")
+
+    check_history(owner, name, {str(x.get("url")) for x, _ in items})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -787,7 +845,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "ending", "trailer")
+    rules = ("ref", "home-path", "body-size", "ending", "trailer", "history")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

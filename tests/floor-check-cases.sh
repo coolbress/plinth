@@ -5142,6 +5142,11 @@ pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, 
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", pulls))
+hist = [{"url": f"{U}/issues/2", "body": body, "comments": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+         "userContentEdits": {"pageInfo": {"hasNextPage": False}, "nodes": [
+             {"editedAt": "2026-10-01T00:00:00Z", "deletedAt": None, "diff": "first /Users/judy/x\n" if bad else "first\n"}]}}]
+w("graphql/history-issues-1.json", conn("issues", hist))
+w("graphql/history-pulls-1.json", conn("pullRequests", []))
 nf = lambda f: {"type": "NOT_FOUND", "path": ["repository", f], "message": "x"}
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 2}]}, "p": {"nodes": [{"number": 3}]},
                                                        "dd": {"nodes": []}, "n900": None, "d900": None}},
@@ -5154,11 +5159,17 @@ rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R16 warn && grep -q 'history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>)' <<<"$out" && ! grep -q judy <<<"$out" \
+  && ok "--records --all: a home path in a live revision is FC-R16, by record, date and form" || bad "records history"
+rep="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all --format json 2>/dev/null \
+  | python3 "$root/scripts/floor-report.py" --root "$rroot" --no-note 2>&1)"
+grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
+  && ok "the short report puts the revision first, before the pull request's rows: a public leak cannot be undone" || bad "records history row order"
 ! grep -q 'alice' <<<"$out" && ok "--records: a home path is named by form, never the name" || bad "records home path name"
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
 rec "$rroot"
-! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn \
+! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
   && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
 rec "$rroot" --since 2026-12-01
 grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \
@@ -5168,8 +5179,12 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
   && ok "--records with no conventions: the endings, trailer and criteria are not verified" || bad "records no conventions"
 recs no
 rec "$rroot" --all
-is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass \
+is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R16 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
+rm "$rapi/graphql/history-pulls-1.json"; rec "$rroot" --all
+is "$out" FC-R16 unknown && grep -q 'history: not verified' <<<"$out" && is "$out" FC-R01 pass \
+  && ok "--records: an edit history that cannot be read is not verified, and the rest still runs" || bad "records history unread"
+recs no
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
 is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
 # --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).

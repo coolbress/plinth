@@ -68,6 +68,21 @@ w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", page1, True))
 w("graphql/issues-2.json", conn("issues", page2, False))
 w("graphql/pulls-1.json", conn("pullRequests", pulls, False))
+# The edit history (#1231): a live revision with a home path, a deleted one, one equal to
+# the current body (FC-R01's), a comment with one, revisions past a page, a record outside the list.
+edits = lambda more, *eds: {"pageInfo": {"hasNextPage": more}, "nodes": [
+    {"editedAt": f"2026-10-0{d}T00:00:00Z", "deletedAt": gone, "diff": diff} for d, gone, diff in eds]}
+history = [
+    {"url": f"{U}/issues/1", "body": "current /home/gina/x\n",
+     "userContentEdits": edits(False, (1, None, "old /Users/dave/x\n"), (2, "2026-10-03T00:00:00Z", None),
+                               (4, None, "current /home/gina/x\n")),
+     "comments": {"pageInfo": {"hasNextPage": False}, "nodes": [
+         {"url": f"{U}/issues/1#issuecomment-5", "body": "ran in /Users/hank/z\n", "userContentEdits": edits(True)}]}},
+    {"url": f"{U}/issues/99", "body": "", "userContentEdits": edits(False, (1, None, "/Users/ivan/q")),
+     "comments": {"pageInfo": {"hasNextPage": False}, "nodes": []}},
+]
+w("graphql/history-issues-1.json", conn("issues", history, False))
+w("graphql/history-pulls-1.json", conn("pullRequests", [], False))
 # A page with data and an error for one record, that record null.
 part = conn("pullRequests", pulls + [None], False)
 part["errors"] = [{"type": "INTERNAL", "path": ["repository", "pullRequests", "nodes", 4], "message": "Something went wrong."}]
@@ -133,6 +148,15 @@ else ok "every line is PASS, WARN, INFO or SKIP, and the summary"; fi
 hasnt "never FAIL" "FAIL"
 has "both pages of issues are read" "o/r: 12 issues and 4 pull requests read"
 has "a completed bug whose only ending is another heading is named" "ending: $U/issues/1 closed completed"
+# The edit history and the comments (#1231), read with --all.
+has "a live revision's home path: record, date and form, and the person's web-UI step" \
+  "WARN  history: $U/issues/1 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)"
+hasnt "a deleted revision is not read" "revision of 2026-10-02"
+hasnt "a revision equal to the current body is left to the body rule" "revision of 2026-10-04"
+has "a comment's current body is read" "WARN  history: $U/issues/1#issuecomment-5 line 1: a home path (/Users/<name>) in the comment"
+has "revisions past the first page are not verified" "SKIP  history: $U/issues/1#issuecomment-5: the revisions past the first 20 not verified"
+hasnt "a record outside the records read is not judged" "issues/99"
+for n in dave hank ivan; do hasnt "the history never prints what followed the prefix ($n)" "$n"; done
 has "a completed task with no ending is named, with the file" "ending: $U/issues/2 closed completed with no ending section (\`outcome\`, from AGENTS.md)"
 has "a heading the sentence names before the ending is not an ending" "ending: $U/issues/13 closed completed"
 hasnt "an issue form's ### Outcome is an ending" "$U/issues/3 closed"
@@ -170,12 +194,12 @@ has "a merged pull request with no trailer is an INFO, not a violation" "INFO  t
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, ending 3, trailer 1; for a person to read: criteria 1; 0 rules not checked; 4 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, ending 3, trailer 1, history 2; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
 run --root "$other"
-hasnt "an issue-tracker.md naming another heading reports no missing Outcome" "$U/issues/1 "
+hasnt "an issue-tracker.md naming another heading reports no missing Outcome" "ending: $U/issues/1 "
 has "that heading is what the line names, with the file" "ending: $U/issues/2 closed completed with no ending section (\`result\`, from docs/agents/issue-tracker.md)"
 has "no trailer convention read: not checked" "SKIP  trailer: not checked: convention not read"
 
@@ -185,7 +209,7 @@ has "the same issues with no convention files: not checked" "SKIP  ending: not c
 has "no criteria heading read: not checked" "SKIP  criteria: not checked: convention not read"
 hasnt "nothing says missing without conventions" "missing"
 hasnt "no convention item is judged without conventions" "closed completed with no ending"
-has "rules not checked are counted apart from records not verified" "; 3 rules not checked; 3 not verified"
+has "rules not checked are counted apart from records not verified" "; 3 rules not checked; 4 not verified"
 has "the facts are judged without conventions" "ref: #500 resolves to nothing"
 
 # ---- The owner's shared issue forms, when the repository has none of its own.
@@ -217,7 +241,7 @@ run --root "$plinthlike"
 [ "$rc" = 0 ] && ok "a page with one record's error still runs to the end" || bad "partial page: exit $rc: $out"
 has "the four records read are counted" "o/r: 12 issues and 4 pull requests read"
 has "the record with an error is a SKIP, named" "SKIP  pull request record 5 on page 1 not verified: GitHub answered an error for it (Something went wrong.)"
-has "and counted as not verified" "; 0 rules not checked; 5 not verified"
+has "and counted as not verified" "; 0 rules not checked; 6 not verified"
 cp "$api/pulls-whole.json" "$api/graphql/pulls-1.json"
 run --root "$plinthlike"
 [ "$rc" = 2 ] && grep -q "could not run: the pulls of o/r could not be read (page 1: Something went wrong.)" <<<"$out" \
@@ -254,6 +278,19 @@ mv "$api/graphql/issues-2.json" "$work/issues-2.json"
 run --root "$none"
 [ "$rc" = 2 ] && grep -q "could not run: the issues of o/r could not be read (page 2" <<<"$out" && ok "an unread page of issues: exit 2, not a partial count" || bad "unread page: exit $rc: $out"
 mv "$work/issues-2.json" "$api/graphql/issues-2.json"
+
+# Without --all the history is not read, and says so.
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "without --all the edit history is one line, not read" "INFO  history: the edit history and the comments not read; --all reads them"
+hasnt "without --all no revision is judged" "revision of"
+# Reads only (#1231): every GraphQL document is a query, and nothing names a mutation.
+if python3 - "$checker" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+qs = {k: v for k, v in vars(m).items() if k.endswith("_Q") and isinstance(v, str)}
+sys.exit(not (qs and all(v.startswith("query(") for v in qs.values()) and "mutation" not in open(sys.argv[1]).read().lower()))
+PY
+then ok "every GraphQL document records-check sends is a query; none is a mutation"; else bad "a GraphQL document is not a query"; fi
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The skill keeps its trailer INFO and criteria list until floor-check records

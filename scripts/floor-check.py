@@ -1643,10 +1643,10 @@ RECORDS_DOCS = f"{DOCS}#the-records"
 def _records() -> tuple[dict, ...]:
     """Area R: the issue and pull-request records, read by scripts/records-check.py
     with --records only (#1108); the default run and CI never read them."""
-    def rec(cid: str, name: str, **kw) -> dict:
+    def rec(cid: str, name: str, handoff: str = "agent", **kw) -> dict:
         # Read only with --records, which CI never passes: the records take minutes.
         return check(cid, name, docs=RECORDS_DOCS, hosts=("github",), needs=("network",), ci_visible=False,
-                     handoff="agent", **kw)
+                     handoff=handoff, **kw)
     msg = {"line": "{msg}"}
     return (
         rec("FC-R00", "the records were read", states=("info", "unknown"), fix="",
@@ -1662,12 +1662,17 @@ def _records() -> tuple[dict, ...]:
             fix="", messages=msg),
         rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
             fix="", messages=msg),
+        rec("FC-R16", "no home path in a live revision of the edit history, or in a comment",
+            states=("pass", "warn", "unknown", "info"), handoff="person", lifecycle="experimental",
+            fix="delete the revision in the web UI (the edited menu, Delete revision), or edit the comment",
+            not_keepable="a revision in the edit history is public to everyone who can read the repository",
+            messages=msg),
     )
 
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14"}
+                "trailer": "FC-R13", "criteria": "FC-R14", "history": "FC-R16"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 

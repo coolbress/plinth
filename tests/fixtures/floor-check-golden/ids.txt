@@ -156,3 +156,4 @@ FC-R14 completed issues' unticked criteria, for a person to read
 FC-G13 no remote-tracking ref is left for a branch the remote deleted
 FC-G14 no local branch is left whose pull request was merged
 FC-G15 no worktree is left on a branch whose pull request was merged
+FC-R16 no home path in a live revision of the edit history, or in a comment
