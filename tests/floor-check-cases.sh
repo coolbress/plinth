@@ -5130,7 +5130,7 @@ api, bad = sys.argv[1], sys.argv[2] == "yes"
 U = "https://github.com/o/r"
 def conn(field, nodes):
     return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
-body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\n" if bad else "See #2.\n"
+body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\u200b <!-- a note -->\n" if bad else "See #2.\n"
 issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-01T00:00:00Z",
            "body": ("## What to build\n\nx\n\n## Acceptance criteria\n\n- [ ] one\n" if bad else
                     "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
@@ -5154,6 +5154,9 @@ rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
+  && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \
+  && ok "--records: an invisible character is an FC-R15 WARN with its author, an HTML comment one INFO count" || bad "records hidden"
 ! grep -q 'alice' <<<"$out" && ok "--records: a home path is named by form, never the name" || bad "records home path name"
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
@@ -5168,7 +5171,7 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
   && ok "--records with no conventions: the endings, trailer and criteria are not verified" || bad "records no conventions"
 recs no
 rec "$rroot" --all
-is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass \
+is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
 is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
