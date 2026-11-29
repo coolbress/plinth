@@ -21,7 +21,9 @@
 # irreversible (fix and push, whatever the round), issue (open one, answer
 # with the link), answer (reply with the reason) or unclassified (stays open
 # until another look classifies it), then the reason. It prints the line for
-# the description's review section. This is the local script, not the check:
+# the description's review section, and for --row irreversible from round 4
+# on, one more line: a first-row finding that repeats its kind is fixed by a
+# fail-safe design, not one more case (#1315). This is the local script, not the check:
 # a `git push` does not run it, and the check never stops on the round
 # (#423). What is written before the push is the judgement, as with `verify`.
 #
@@ -225,7 +227,9 @@ fi
 # leaves `null`), judged by the same attest.py. Read-only, and never a stop.
 # Sets `spent` for --round: yes from round 3, unread when it cannot tell
 # (attest.py failed, or a fetch failed and the count is a lower bound).
-spent=unread
+# Sets `round_n` to the round's number, or its lower bound; 0 when unread.
+spent=unread; round_n=0
+round_re='^review round (at least )?([0-9]+) '
 round() {
   local d branch line
   d="$(mktemp -d)" || { echo "review round: not read (no temporary directory)"; return; }
@@ -242,6 +246,7 @@ round() {
   if line="$(GITHUB_STEP_SUMMARY='' python3 "$(dirname "${BASH_SOURCE[0]}")/pr-review/attest.py" --round "$head" "$logins" \
       "$d/reviews.json" "$d/rcomments.json" "$d/icomments.json" "$d/activity.json")" && [ -n "$line" ]; then
     echo "$line"
+    [[ "$line" =~ $round_re ]] && round_n="${BASH_REMATCH[2]}"
     case "$line" in
       *"review budget is spent"*)
         spent=yes
@@ -260,7 +265,8 @@ if [ "$only_round" = 1 ]; then
     [ -n "${why//[[:space:]]/}" ] || { echo "--row $row needs the reason, in words" >&2; exit 1; }
     printf 'For the description'"'"'s review section: row %s: %s\n' "$row" "$why"
     case "$row" in
-      irreversible) echo "Fix it and push, whatever the round." ;;
+      irreversible) echo "Fix it and push, whatever the round."
+        [ "$round_n" -lt 4 ] || echo "If it repeats the kind of an earlier first-row finding here, change the design to a fail-safe default, not one more case: https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md#a-first-row-finding-that-repeats-its-kind" ;;
       issue) echo "Open an issue, answer the thread with its link, and do not push a fix for it." ;;
       answer) echo "Answer the thread with the reason, and do not push a fix for it." ;;
       unclassified) echo "It stays open: no merge past it until another look classifies it." ;;
