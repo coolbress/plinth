@@ -931,6 +931,19 @@ def _wall() -> tuple[dict, ...]:
                         "good": "squash commits carry the pull request title and description",
                         "bad": "squash commit settings drifted: title={title}, message={msg} (expected PR_TITLE, "
                                "PR_BODY)"}),
+        # #1232: re-read the setting the door turns on, experimental.
+        check("FC-E36", "a merged request's source branch is deleted", states=("pass", "warn", "unknown", "info"),
+              handoff="admin", docs=WALL_DOCS, needs=net, lifecycle="experimental", ci_visible=False,
+              fix="turn on deleting the head (source) branch after a merge",
+              messages={"good": "{repo} deletes a merged request's source branch ({field} on)",
+                        "bad": "{repo} keeps a merged pull request's head branch: delete_branch_on_merge is off, which "
+                               "the door turned on",
+                        "notdoor": "{repo} keeps a merged request's source branch ({field} off); plinth did not make "
+                                   "this repository, so this is a suggestion",
+                        "gitlab": "{repo} keeps a merged request's source branch (remove_source_branch_after_merge "
+                                  "off); a project the door made before #1232 has it off",
+                        "hint": "  {command}   ({who})",
+                        "unread": "{repo}'s {field} not verified: not returned to this login"}),
         check("FC-E09", "push protection is on", states=("pass", "warn", "unknown", "review", "info"),
               handoff="admin", docs=PUSH_DOCS, hosts=gh, needs=admin, baseline=("OSPS-BR-07.01",),
               not_keepable="a pushed secret reaches everyone who can read the repository, and stays in its history",
@@ -6125,6 +6138,19 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
                  reason="not returned to this login")
         if not off and not absent:
             emit(cid, "pass", "good", values)
+    # FC-E36 (#1232): from the same response. A project the door made before
+    # #1232 has it off, and when it was made is not read: an INFO, never more.
+    rm = project.get("remove_source_branch_after_merge")
+    rm_values = {"repo": repo, "field": "remove_source_branch_after_merge", "who": "a Maintainer",
+                 "command": f"glab api --hostname {GITLAB_HOST} -X PUT projects/{enc} -F "
+                            "remove_source_branch_after_merge=true"}
+    if not isinstance(rm, bool):
+        emit("FC-E36", "unknown", "unread", rm_values, reason="not returned to this login")
+    elif rm:
+        emit("FC-E36", "pass", "good", rm_values)
+    else:
+        emit("FC-E36", "info", "gitlab", rm_values)
+        emit("FC-E36", "info", "hint", rm_values)
 
     # The definition GitLab runs: ci_config_path, .gitlab-ci.yml when empty.
     # One in another project or at a URL (`path@group/project`, http) is not read.
@@ -7196,6 +7222,20 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         emit("FC-E08", "unknown", "unread", reason="squash commit settings not read")
     else:
         verdict("FC-E08", title == "PR_TITLE" and msg == "PR_BODY", {"title": title, "msg": msg})
+    # FC-E36 (#1232): from the same response, no new request. Not in CI's
+    # run (the Actions token), so ci / floor-check's output does not change.
+    if not actions_token:
+        values = {"repo": repo, "field": "delete_branch_on_merge",
+                  "command": f"gh api -X PATCH repos/{repo} -F delete_branch_on_merge=true", "who": "an admin"}
+        door_made = root is not None and (root / answers).is_file()
+        on = meta.get("delete_branch_on_merge")
+        if not isinstance(on, bool):
+            emit("FC-E36", "unknown", "unread", values, reason="not returned to this token")
+        elif on:
+            emit("FC-E36", "pass", "good", values)
+        else:
+            emit("FC-E36", "warn" if door_made else "info", "bad" if door_made else "notdoor", values)
+            emit("FC-E36", "info", "hint", values)
     hidden = hidden_security(repo, meta, network, actions_token)
     check_push_protection(repo, meta, actions_token, hidden)
     check_private_reporting(repo, meta, network, actions_token, root)

@@ -147,6 +147,24 @@ directory the repository's own CI gives `python-ci.yml` as its
 `working-directory` — because without it `pyproject.toml` and `uv.lock` are
 read from the root and reported missing although they exist one level down.
 
+**A merged request's source branch is deleted (FC-E36, #1232,
+experimental).** On GitHub it reads `delete_branch_on_merge` from the
+repository response the squash settings come from, with no extra request,
+and the fix is `gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true`
+(an admin).
+
+- **On, or off:** on is a PASS. Off is a WARN on a repository the door made
+  (its `.copier-answers.yml` is there), and an INFO otherwise: a
+  suggestion, not a defect.
+- **On GitLab** it reads `remove_source_branch_after_merge` from the project
+  response, and the fix is `glab api -X PUT projects/<id> -F
+  remove_source_branch_after_merge=true` (a Maintainer). Off is an INFO,
+  because a project the door made before #1232 has it off, and when the
+  project was made is not read.
+- **Not returned** to the token or login: not verified.
+- **CI:** not read in `ci / floor-check`'s run (the Actions token), so CI's
+  output does not change.
+
 ## A GitLab checkout
 
 The wall is read through `glab api` with the user's own login: the

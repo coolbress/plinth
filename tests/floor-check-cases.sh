@@ -634,7 +634,7 @@ inherit "no templates anywhere is still caught" "FC-A10 fail" "" "$none_api"
 api="$work/api"; mkdir -p "$api/repos/o/r/rules/branches" "$api/repos/o/r/rulesets"
 # What an admin token reads from repos/o/r: push protection is under
 # security_and_analysis, which a token without administration does not get (#303).
-repo_meta='"default_branch":"main","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"'
+repo_meta='"default_branch":"main","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY","delete_branch_on_merge":true'
 good_meta="{$repo_meta,\"security_and_analysis\":{\"secret_scanning\":{\"status\":\"enabled\"},\"secret_scanning_push_protection\":{\"status\":\"enabled\"}}}"
 printf '%s' "$good_meta" > "$api/repos/o/r.json"
 good_rules='[{"type":"deletion","ruleset_source_type":"Repository","ruleset_id":1},{"type":"non_fast_forward","ruleset_source_type":"Repository","ruleset_id":1},{"type":"pull_request","parameters":{"allowed_merge_methods":["squash"]},"ruleset_source_type":"Repository","ruleset_id":1},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"ci / a","integration_id":15368},{"context":"ci / b","integration_id":15368},{"context":"CodeQL"}]},"ruleset_source_type":"Repository","ruleset_id":1},{"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL","alerts_threshold":"errors","security_alerts_threshold":"high_or_higher"}]},"ruleset_source_type":"Repository","ruleset_id":1}]'
@@ -719,6 +719,18 @@ rm -f "$api/repos/o/r/rules/branches/__push-probe.json"
 wall "a default branch the API does not report is not verified rather than passed" \
   "FC-E07 unknown" \
   "printf '{\"squash_merge_commit_title\":\"PR_TITLE\",\"squash_merge_commit_message\":\"PR_BODY\"}' > \"$api/repos/o/r.json\""
+# FC-E36 (#1232): delete_branch_on_merge, from the response FC-E08 reads.
+wall "FC-E36: delete_branch_on_merge on passes" "FC-E36 pass"
+wall "FC-E36: off, on a repository the door made, is a WARN" "FC-E36 warn" "jq -c '.delete_branch_on_merge = false' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+wall "FC-E36: it carries the admin command" "gh api -X PATCH repos/o/r -F delete_branch_on_merge=true   (an admin)" "jq -c '.delete_branch_on_merge = false' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+wall "FC-E36: missing for this token is not verified" "FC-E36 unknown" "jq -c 'del(.delete_branch_on_merge)' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+e36_root="$work/e36-notdoor"; rm -rf "$e36_root"; cp -R "$good" "$e36_root"; rm -f "$e36_root/.copier-answers.yml"
+jq -c '.delete_branch_on_merge = false' "$api/repos/o/r.json" > "$api/x" && mv "$api/x" "$api/repos/o/r.json"
+out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$e36_root" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+is "$out" FC-E36 info && ! is "$out" FC-E36 warn && ok "FC-E36: off on a repository plinth did not make is an INFO, not a WARN" || bad "FC-E36 not door-made"
+out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" --actions-token 2>&1)"
+! grep -q 'source branch\|delete_branch_on_merge' <<<"$out" && ok "FC-E36: not printed with the Actions token, so ci / floor-check's output is unchanged" || bad "FC-E36 in CI"
+printf '%s' "$good_meta" > "$api/repos/o/r.json"
 wall "a repository whose default branch is main is unchanged: no warning, no new noise" "-- 0 failed"
 wall "a healthy repository still says which branch the wall was checked on" "FC-E07 info"
 wall "dropped required check is caught" "FC-E19 fail" "sed -i.bak 's/,{\"context\":\"ci \/ b\",\"integration_id\":15368}//' \"$api/repos/o/r/rules/branches/main.json\""
@@ -1589,7 +1601,8 @@ public "a private key answered as null" '"private":null'
 # verdict line ends with a fixed phrase the CI step reads so as not to annotate
 # it (#441). Without the flag they are the SKIPs they always were.
 unread_four() { # [checker args...] -- a public repository whose four settings are unread; sets out, rc
-  printf '{"default_branch":"main"}' > "$api/repos/o/r.json"; printf '{}' > "$api/repos/o/r/rulesets/1.json"
+  # delete_branch_on_merge is FC-E36's, not CI's: present, so the four stay four (#1232).
+  printf '{"default_branch":"main","delete_branch_on_merge":true}' > "$api/repos/o/r.json"; printf '{}' > "$api/repos/o/r/rulesets/1.json"
   rm "$api/repos/o/r/code-scanning/default-setup.json"
   # Every label the door makes, so that the labels read is no SKIP here.
   grep -vE '^[[:space:]]*(#|$)' "$root/labels.txt" | cut -d'|' -f1 | jq -R '{name: .}' | jq -s . > "$api/repos/o/r/labels?per_page=100.json"
@@ -2404,6 +2417,35 @@ if [ "$(printf '%s\n' "${sched_out//$sched/<root>}" | uncount)" = "$(printf '%s\
    && grep -q -- '-- 0 failed' <<<"$sched_out" && grep -qF 'PASS  every action in 3 workflow files is pinned to a commit (3 uses)' <<<"$sched_out"
 then ok "a cli with the scheduled run gets the same report as one without, its workflow's actions read as pinned"
 else bad "a cli with the scheduled run is reported differently"; diff <(printf '%s\n' "${plain_out//$web.empty/<root>}") <(printf '%s\n' "${sched_out//$sched/<root>}") | sed 's/^/        /'; fi
+# A backend that runs as a Render background worker (#1072,
+# coolbress/plinth-template#376, #377): no new archetype key and no new
+# required check. Its answer, bot.py, its render.yaml with one worker and the
+# token as a secret, and BOT_TOKEN in .env.example change nothing in the
+# report but the counts of files read and the render.yaml lines a Blueprint
+# gets wherever it is.
+worker="$work/worker"; rm -rf "$worker"; cp -R "$good" "$worker"
+printf 'render_worker: true\n' >> "$worker/.copier-answers.yml"
+printf 'import os\nos.environ.get("BOT_TOKEN")\n' > "$worker/src/app/bot.py"
+printf 'APP_PORT=8000\nBOT_TOKEN=\n' > "$worker/.env.example"
+cat > "$worker/render.yaml" <<'YAML'
+services:
+  - type: worker
+    name: "app"
+    runtime: docker
+    plan: 0.5c-512mb
+    autoDeployTrigger: checksPass
+    dockerCommand: python -m app.bot
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+YAML
+git -C "$worker" add -A
+good_out="$(python3 "$checker" --root "$good" --no-network 2>&1)"; worker_out="$(python3 "$checker" --root "$worker" --no-network 2>&1)"
+only_blueprint() { grep -v 'render.yaml' | uncount; }
+if [ "$(printf '%s\n' "${worker_out//$worker/<root>}" | only_blueprint)" = "$(printf '%s\n' "${good_out//$good/<root>}" | only_blueprint)" ] \
+   && grep -q -- '-- 0 failed' <<<"$worker_out" && grep -qF 'render.yaml: no secret-named envVars entry carries a literal value' <<<"$worker_out"
+then ok "a backend with the Render worker gets the same report as one without, but for its Blueprint's lines, and its token is read as a secret with no value"
+else bad "a backend with the Render worker is reported differently"; diff <(printf '%s\n' "${good_out//$good/<root>}") <(printf '%s\n' "${worker_out//$worker/<root>}") | sed 's/^/        /'; fi
 # A project that calls Claude (#1071, coolbress/plinth-template#371): with
 # `calls_claude: true` recorded, .env.example is required and names
 # ANTHROPIC_API_KEY, for a cli as for a service; without the answer a cli is
@@ -4194,7 +4236,7 @@ echo "-- a GitLab project's wall, read through glab (#544)"
 # answered them (measured 2026-10-15): o/r is protected and merges as the door set it.
 glwall_api() { # -- writes the passing set to $work/glapi
   local d="$work/glapi" p="projects/o%2Fr"; rm -rf "$d"; mkdir -p "$d/$p/protected_branches" "$d/$p/repository/files/.gitlab-ci.yml"
-  printf '{"default_branch":"main","only_allow_merge_if_pipeline_succeeds":true,"allow_merge_on_skipped_pipeline":false,"squash_option":"always","merge_method":"ff","ci_config_path":""}' > "$d/$p.json"
+  printf '{"default_branch":"main","only_allow_merge_if_pipeline_succeeds":true,"allow_merge_on_skipped_pipeline":false,"squash_option":"always","merge_method":"ff","remove_source_branch_after_merge":true,"ci_config_path":""}' > "$d/$p.json"
   printf '[{"name":"main","push_access_levels":[{"access_level":0,"access_level_description":"No one","deploy_key_id":null,"user_id":null,"group_id":null}],"merge_access_levels":[{"access_level":40,"access_level_description":"Maintainers","user_id":null,"group_id":null}],"allow_force_push":false}]' > "$d/$p/protected_branches?per_page=100.json"
   cp "$glgood/.gitlab-ci.yml" "$d/$p/repository/files/.gitlab-ci.yml/raw?ref=main"
   python3 -c 'import json,sys; print(json.dumps([{"name": l.split("|")[0]} for l in open(sys.argv[1]) if l.strip() and not l.lstrip().startswith("#")]))' "$root/labels.txt" > "$d/$p/labels?per_page=100.json"
@@ -4208,6 +4250,10 @@ setp() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); (d[0]
 addrule() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.append(json.loads(sys.argv[2])); json.dump(d,open(p,"w"))' "$@"; }
 pb="protected_branches?per_page=100.json"
 glw "the door's wall passes, with nothing unverified" ":" "^-- 0 failed, 0 not verified$"
+glw "FC-E36: remove_source_branch_after_merge on passes" ":" "FC-E36 pass"
+glw "FC-E36: off is an INFO, since when the project was made is not read" "setp ../o%2Fr.json '{\"remove_source_branch_after_merge\":false}'" "FC-E36 info"
+glw "FC-E36: it carries the Maintainer's command" "setp ../o%2Fr.json '{\"remove_source_branch_after_merge\":false}'" "glab api --hostname gitlab.com -X PUT projects/o%2Fr -F remove_source_branch_after_merge=true"
+glw "FC-E36: missing for this login is not verified" "python3 -c 'import json; p=\"../o%2Fr.json\"; d=json.load(open(p)); d.pop(\"remove_source_branch_after_merge\"); json.dump(d,open(p,\"w\"))'" "FC-E36 unknown"
 # main protected, merge on a green pipeline, squash and fast-forward, the include's pin, the labels
 for line in "FC-E01 pass" "FC-E02 pass" "FC-E03 pass" "FC-D08 pass" "FC-E05 pass"; do
   reports "$out" "$line" && ok "the passing wall: $line" || bad "the passing wall: missing $line"

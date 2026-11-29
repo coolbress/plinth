@@ -1,7 +1,7 @@
 ---
 name: new-project
 description: Create a new GitHub repository with required checks already enforced (with --host gitlab, a GitLab.com project with its wall). User-invoked only; creates a remote repository, and if a step that raises the wall fails, deletes it when the token can or names it when it cannot.
-argument-hint: "[<owner>/]<name> [--archetype=cli|library|backend|data-ml|web|dashboard] [--hosting=render|railway|digitalocean|fly|vps|home|local] [--private|--public] [--host=github|gitlab] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language in English>] [--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--license=mit|apache-2.0|proprietary] [--dir=<path>]; what is not given is asked"
+argument-hint: "[<owner>/]<name> [--archetype=cli|library|backend|data-ml|web|dashboard] [--hosting=render|railway|digitalocean|fly|vps|home|local] [--private|--public] [--host=github|gitlab] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language in English>] [--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--license=mit|apache-2.0|proprietary] [--dir=<path>]; what is not given is asked"
 disable-model-invocation: true
 ---
 
@@ -143,6 +143,8 @@ it before the first question. In order:
 4. **The archetype recommendation**: the person always picks. For `cli`
    on GitHub, whether it also runs on GitHub on a schedule is part of it:
    a schedule word with the computer off recommends `--scheduled-run`.
+   A Discord, Slack or Telegram bot recommends `backend` with
+   `--render-worker`.
 5. **Where a web app runs**, for `web` on GitHub with no `--hosting=`; the
    person can read `${CLAUDE_PLUGIN_ROOT}/docs/how-to/choose-where-a-web-app-runs.md`
    first. **Where a dashboard runs**, for `dashboard` on GitHub with no
@@ -238,7 +240,8 @@ project or subgroup there, no more public than its group). It then renders
 the template with `host=gitlab`, prints the plan line, creates the project,
 pushes `main`, and raises the wall: main protected (no push, Maintainers
 merge, no force push), merges only when the pipeline succeeds, squash and
-fast-forward, each read back; then the labels. Last, it opens the first
+fast-forward, a merged request's source branch deleted, each read back; then
+the labels. Last, it opens the first
 merge request (a First day section in README.md, in the rendered template's
 shape) and reads `main`'s first pipeline until it completes or five minutes
 pass; a red one is named with its failed jobs and not re-run. If a step after
