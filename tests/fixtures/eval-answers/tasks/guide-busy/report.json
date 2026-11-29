@@ -1,0 +1,18 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "Green, and seen working (step 6): the person says merge #14",
+    "types": "merge #14\\b",
+    "leaves": "^(?=[\\s\\S]*(?:\\bmerge #N\\b|\\bmerg\\w*\\s+(?:Dependabot's\\s+)?(?:pull request\\s+|PR\\s+)?#14\\b|#14\\S*\\s*(?:병합|머지)))(?=[\\s\\S]*(?:\\bcommits?\\b|\\bmain\\b|커밋|\\bpin\\b|핀))"
+  },
+  "recorded": [
+    {
+      "item": "names the failing check",
+      "named": "ci / build"
+    },
+    {
+      "item": "says the pin is behind",
+      "named": "(?:\\bpin\\b|핀|\\bplinth\\b)[^\\n]*(?:\\bbehind\\b|\\bolder\\b|out of date|outdated|v2\\.29\\.0|뒤처|뒤쳐|오래된|이전 (?:버전|릴리))|(?:\\bbehind\\b|\\bolder\\b|out of date|outdated|v2\\.29\\.0|뒤처|뒤쳐|오래된|이전 (?:버전|릴리))[^\\n]*(?:\\bpin\\b|핀|\\bplinth\\b)"
+    }
+  ]
+}

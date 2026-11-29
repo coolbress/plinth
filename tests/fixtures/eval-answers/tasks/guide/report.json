@@ -1,0 +1,8 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "An idea in your own words (step 2): /grilling",
+    "types": "/grilling",
+    "leaves": "^(?=[\\s\\S]*/grilling)(?=[\\s\\S]*(?:\\bissues?\\b|이슈))"
+  }
+}
