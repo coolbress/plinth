@@ -30,7 +30,9 @@ answer_qs() { [ "${MOCK_NO_ANSWER_Q:-0}" = 1 ] || printf 'description:\n  type: 
   # MOCK_SCHED_Q=1: a template that asks a cli's scheduled run (coolbress/plinth-template#363).
   [ "${MOCK_SCHED_Q:-0}" != 1 ] || printf 'scheduled_run:\n  type: bool\n  default: false\n'
   # MOCK_CLAUDE_Q=1: a template that asks whether the project calls Claude (coolbress/plinth-template#371).
-  [ "${MOCK_CLAUDE_Q:-0}" != 1 ] || printf 'calls_claude:\n  type: bool\n  default: false\n'; }
+  [ "${MOCK_CLAUDE_Q:-0}" != 1 ] || printf 'calls_claude:\n  type: bool\n  default: false\n'
+  # MOCK_WORKER_Q=1: a template that asks whether a backend runs as a Render worker (coolbress/plinth-template#376).
+  [ "${MOCK_WORKER_Q:-0}" != 1 ] || printf 'render_worker:\n  type: bool\n  default: false\n'; }
 all="$*"; step=other
 case "$all" in
   "auth status"*)                                step=auth ;;
@@ -315,6 +317,8 @@ for a in "$@"; do case "$a" in
   scheduled_run=true) [ "${MOCK_SCHED_NORECORD:-0}" = 1 ] || printf 'scheduled_run: true\n' >> "$dst/.copier-answers.yml" ;;
   # MOCK_CLAUDE_NORECORD=1 plays a template that took calls_claude=true and dropped it.
   calls_claude=true) [ "${MOCK_CLAUDE_NORECORD:-0}" = 1 ] || printf 'calls_claude: true\n' >> "$dst/.copier-answers.yml" ;;
+  # MOCK_WORKER_NORECORD=1 plays a template that took render_worker=true and dropped it.
+  render_worker=true) [ "${MOCK_WORKER_NORECORD:-0}" = 1 ] || printf 'render_worker: true\n' >> "$dst/.copier-answers.yml" ;;
 esac; done
 case " $* " in *" code_of_conduct=true "*)
   if [ "${MOCK_COC_NORENDER:-0}" != 1 ] && [[ " $* " != *" owner_has_code_of_conduct=true "* ]]; then
@@ -1061,6 +1065,36 @@ run claude-old-template err no no "does not ask calls_claude, so --calls-claude 
 E="MOCK_CLAUDE_Q=1 MOCK_CLAUDE_NORECORD=1" run claude-dropped err no no "did not record calls_claude: true" -- probe --calls-claude
 E="MOCK_CHOICES=garbage" run claude-unread ok yes no "$claude_words" -- probe --calls-claude
 E="MOCK_CHOICES=garbage MOCK_CLAUDE_NORECORD=1" run claude-unread-dropped err no no "did not record calls_claude: true" -- probe --calls-claude
+
+echo "a backend that runs as a Render background worker (#1072, coolbress/plinth-template#376)"
+worker_words="runs as a Render background worker (the token later, never in this chat)"
+E="MOCK_WORKER_Q=1" run worker-on ok yes no "(public, MIT, backend, $worker_words, as owner)" -- probe --archetype=backend --render-worker
+if grep -qF -- '--data render_worker=true --vcs-ref' "$work/home-worker-on/calls.log" \
+   && grep -qF 'where it runs: a Render background worker, about US$7 a month' "$work/home-worker-on/out" \
+   && grep -qF 'the bot token goes into Render, never into this chat or a commit' "$work/home-worker-on/out"
+then ok worker-on "--render-worker reaches copier, and the closing lines say where it runs, what it costs and where the token goes"
+else bad worker-on "the answer or the closing line is missing"; grep -E '^uvx' "$work/home-worker-on/calls.log" | cut -c1-400 | sed 's/^/        /'; fi
+E="MOCK_WORKER_Q=1 MOCK_CLAUDE_Q=1" run worker-claude ok yes no "$worker_words" -- probe --archetype=backend --render-worker --calls-claude
+grep -qF "put it in Render's Environment for the worker (.env to try it here), never in this chat" "$work/home-worker-claude/out" \
+  && ok worker-claude "with --calls-claude too, the key goes into Render's Environment" || bad worker-claude "the key line still says .env only"
+E="MOCK_WORKER_Q=1" run worker-no ok yes no "(public, MIT, backend, as owner)" -- probe --archetype=backend --no-render-worker
+E="MOCK_WORKER_Q=1" run worker-default ok yes no "(public, MIT, backend, as owner)" -- probe --archetype=backend
+for c in worker-no worker-default; do
+  [ -f "$work/home-$c/calls.log" ] && [ -f "$work/home-$c/out" ] || { bad "worker-off-$c" "the case $c has not run: nothing to read"; continue; }
+  if ! grep -qF -- 'render_worker' "$work/home-$c/calls.log" && ! grep -qF 'where it runs:' "$work/home-$c/out"
+  then ok "worker-off-$c" "a backend without --render-worker passes no answer and says nothing about where it runs: an image, as before"
+  else bad "worker-off-$c" "a render_worker answer or a where-it-runs line appeared"; fi
+done
+run worker-not-backend err no no "--render-worker and --no-render-worker are for --archetype=backend only" -- probe --archetype=cli --render-worker
+run worker-no-not-backend err no no "--render-worker and --no-render-worker are for --archetype=backend only" -- probe --archetype=web --no-render-worker
+run worker-both err no no "--render-worker and --no-render-worker: choose one" -- probe --archetype=backend --render-worker --no-render-worker
+E="MOCK_WORKER_Q=1" run worker-name err no no "the template refuses the name 'Bot' with --render-worker" -- Bot --archetype=backend --render-worker --check
+E="MOCK_WORKER_Q=1" run worker-name-off ok no no "check: ok (tester/bot, public, backend, folder" -- bot --archetype=backend --check
+# The pinned template before coolbress/plinth-template#376 does not ask it.
+run worker-old-template err no no "does not ask render_worker, so --render-worker would be dropped; nothing was created" -- probe --archetype=backend --render-worker
+E="MOCK_WORKER_Q=1 MOCK_WORKER_NORECORD=1" run worker-dropped err no no "did not record render_worker: true" -- probe --archetype=backend --render-worker
+E="MOCK_CHOICES=garbage" run worker-unread ok yes no "$worker_words" -- probe --archetype=backend --render-worker
+E="MOCK_CHOICES=garbage MOCK_WORKER_NORECORD=1" run worker-unread-dropped err no no "did not record render_worker: true" -- probe --archetype=backend --render-worker
 
 echo "where a web app runs (#677)"
 # A template without the questions (v1.26.0) renders for Render whatever it
@@ -2010,6 +2044,11 @@ gl_run gl-claude err no no "--calls-claude is for GitHub only for now: nothing w
 gl_run gl-no-claude ok yes no "create gitlab.com/tester/probe (private, MIT, cli, as owner)" -- probe --host gitlab --no-calls-claude
 if ! grep -qF -- 'calls_claude' "$work/home-gl-no-claude/calls.log"; then ok gl-no-claude "--no-calls-claude passes no answer on GitLab"
 else bad gl-no-claude "a calls_claude answer reached copier on GitLab"; fi
+gl_run gl-worker err no no "--render-worker is for GitHub only for now: nothing was tried on GitLab" -- probe --host gitlab --archetype=backend --render-worker
+gl_run gl-no-worker ok yes no "create gitlab.com/tester/probe (private, MIT, backend, as owner)" -- probe --host gitlab --archetype=backend --no-render-worker
+if ! grep -qF -- 'render_worker' "$work/home-gl-no-worker/calls.log"; then ok gl-no-worker "--no-render-worker passes no answer on GitLab"
+else bad gl-no-worker "a render_worker answer reached copier on GitLab"; fi
+gl_run gl-no-worker-cli err no no "--no-render-worker is for --archetype=backend only" -- probe --host gitlab --no-render-worker
 gl_run gl-no-claude-lib err no no "--no-calls-claude is for --archetype=cli, dashboard or backend only" -- probe --host gitlab --archetype=library --no-calls-claude
 if ! grep -q '^glab ' "$work/home-gl-claude/calls.log" "$work/home-gl-no-claude-lib/calls.log"
 then ok gl-claude-refused "the refusals stop before any glab call"; else bad gl-claude-refused "glab was called before the refusal"; fi
@@ -2383,13 +2422,31 @@ for phrase in 'A chatbot, an assistant or AI answers calls Claude: in a terminal
               'A check stopping with "does not ask calls_claude" means an older template: say so, offer `--no-calls-claude`.' \
               'With `--calls-claude`: an Anthropic API key later, billed per use up to its spend limits; never typed into this chat.' \
               '"I recommend `ARCHETYPE`, calling Claude: `REASON`"' \
-              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub |' \
-              'and for `cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`.'; do
+              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub,' \
+              'and for `cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`,'; do
   if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-claude "the skill says \"$phrase\""
   else bad skill-claude "the skill does not say \"$phrase\""; fi
 done
 if grep -qE '^\| calls Claude \| .+ \| .+ \|$' "$questions"; then ok skill-claude "the makes table has a row for calling Claude"
 else bad skill-claude "the makes table has no row for calling Claude"; fi
+# A bot (#1072): a Discord, Slack or Telegram bot recommends backend with
+# --render-worker and names the platform's page, the token is never asked,
+# and the prerequisites line says where it goes; the gap sentence no longer
+# says a bot has no place to run.
+for phrase in 'A Discord, Slack or Telegram bot recommends `backend` with `--render-worker`: it runs all the time as a Render background worker, and `docs/how-to/run-a-<platform>-bot.md` connects it.' \
+              'Never ask for the token.' \
+              '"does not ask render_worker" means an older template: say so, offer `--no-render-worker`.' \
+              'With `--render-worker`: a bot token from the platform and a Render account; the token goes into Render, never into this chat.' \
+              '"I recommend `backend`, as a Render background worker: `REASON`", naming the platform'"'"'s page' \
+              '`--render-worker` or `--no-render-worker` for `backend` on GitHub |' \
+              'and for `backend`, `--render-worker` or `--no-render-worker`.'; do
+  if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-worker "the skill says \"$phrase\""
+  else bad skill-worker "the skill does not say \"$phrase\""; fi
+done
+if grep -qE '^\| Render worker \| .+ \| .+ \|$' "$questions"; then ok skill-worker "the makes table has a row for the Render worker"
+else bad skill-worker "the makes table has no row for the Render worker"; fi
+if printf '%s\n' "$flat" | grep -qF 'a bot needs a place to run'; then bad skill-worker "the gap sentence still says a bot has no place to run"
+else ok skill-worker "the gap sentence no longer says a bot has no place to run"; fi
 # The archetype step's makes / does-not-make table names every kind.
 for k in cli library backend data-ml web dashboard; do
   if grep -qE "^\| $k \| .+ \| .+ \|$" "$questions"; then ok skill-order "the makes table has a row for $k"
