@@ -8,11 +8,13 @@
 #
 #   scripts/eval-suite.sh [--config-dir DIR] [--ceiling USD] [--runs N]
 #                         [--task NAME]... [--arm NAME]... [--model NAME] [--out DIR]
-#                         [--keep-caches] [--previous DIR] [--smoke | --release]
+#                         [--keep-caches] [--previous DIR] [--answers DIR] [--smoke | --release]
 #
 # Arms: none (the render without AGENTS.md, CLAUDE.md and .claude/, plugins
 # off), repo-only (the render, plugins off), plinth (the render, plinth on).
-# Tasks: the directories under eval-suite/tasks/, run in the order below. A
+# Tasks: the directories under eval-suite/tasks/, run in the order below, then
+# the answers' holdout tasks (#1151); a task's hidden test and grading data are
+# in the private coolbress/plinth-evals, not here (see --answers below). A
 # task's `kind` file names how it is graded (eval-suite-grade.py), and its `tier`
 # file whether it is a regression task (expected to pass every run, a miss is a
 # regression) or a capability task (a rate plinth should raise) (#1151); a task with
@@ -123,7 +125,7 @@ session_timeout=900
 die() { echo "eval-suite: $*" >&2; exit 2; }
 usage() { sed -n '9,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-cfg="" ceiling=10 runs=3 model=sonnet out="" tasks=() arms=() keep_caches="" smoke="" release="" runs_said="" model_said="" ceiling_said="" previous=""
+cfg="" ceiling=10 runs=3 model=sonnet out="" tasks=() arms=() keep_caches="" smoke="" release="" runs_said="" model_said="" ceiling_said="" previous="" answers=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --config-dir) [ $# -ge 2 ] || usage; cfg="$2"; shift 2 ;;
@@ -135,12 +137,51 @@ while [ $# -gt 0 ]; do
     --out)        [ $# -ge 2 ] || usage; out="$2"; shift 2 ;;
     --keep-caches) keep_caches=1; shift ;;
     --previous)   [ $# -ge 2 ] || usage; previous="$2"; shift 2 ;;
+    --answers)    [ $# -ge 2 ] || usage; answers="$2"; shift 2 ;;
     --smoke)      smoke=1; shift ;;
     --release)    release=1; shift ;;
     -h|--help)    usage ;;
     *)            die "unknown argument: $1" ;;
   esac
 done
+# The answer side (#1151): the hidden tests, the grading data and the holdout
+# tasks are not in the plugin, so a session with plinth on cannot read them.
+# They are in the private repository coolbress/plinth-evals, as tasks/<task>/
+# (the answer files a public task's `answers` file lists) and holdout/<task>/
+# (a whole task, its prompt and its graders). --answers names a checkout of it
+# (or PLINTH_EVALS_ANSWERS does); with neither, it is cloned with this
+# machine's gh login into a temporary folder outside the plugin, removed at
+# exit. Without it the suite does not run: a task is never graded without its
+# answers.
+fetched=""
+[ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
+if [ -z "$answers" ]; then
+  fetched="$(mktemp -d "${TMPDIR:-/tmp}/eval-answers.XXXXXX")" || die "could not make a temporary folder for the answers"
+  trap 'rm -rf "$fetched"' EXIT
+  gh repo clone coolbress/plinth-evals "$fetched/plinth-evals" -- --depth 1 --quiet > "$fetched/clone.txt" 2>&1 \
+    || die "the hidden tests and grading data are in the private repository coolbress/plinth-evals, and it could not be cloned with this machine's gh login ($(tail -1 "$fetched/clone.txt")); log in with an account that can read it, or name a checkout with --answers DIR"
+  answers="$fetched/plinth-evals"
+fi
+[ -d "$answers/tasks" ] || die "--answers $answers has no tasks/ folder: name a checkout of coolbress/plinth-evals"
+answers="$(cd "$answers" && pwd -P)"
+case "$answers/" in "$(cd "$root" && pwd -P)/"*) die "--answers $answers is inside the plugin, where a session with plinth on can read it: keep it outside" ;; esac
+export PLINTH_EVALS_ANSWERS="$answers"
+# A holdout task runs as any other, after the public ones; its name is its folder's.
+for d in "$answers"/holdout/*/; do
+  [ -d "$d" ] || continue
+  h="$(basename "$d")"
+  [ ! -d "$root/eval-suite/tasks/$h" ] || die "holdout task $h has the name of a public task: rename one"
+  all_tasks+=("$h")
+done
+# A holdout task's name is not printed where the summary goes: it is "a holdout task".
+held=""
+for d in "$answers"/holdout/*/; do [ ! -d "$d" ] || held="${held:+$held,}$(basename "$d")"; done
+export EVAL_HELD="$held"
+shown_task() { case ",$held," in *",$1,"*) printf 'a holdout task' ;; *) printf '%s' "$1" ;; esac; }
+# Where a task's files are: a holdout task's all in its folder; a public
+# task's public files here and its answer files in the answers' tasks/<task>/.
+task_dir() { if [ -d "$answers/holdout/$1" ]; then printf '%s' "$answers/holdout/$1"; else printf '%s' "$root/eval-suite/tasks/$1"; fi; }
+answer_dir() { if [ -d "$answers/holdout/$1" ]; then printf '%s' "$answers/holdout/$1"; else printf '%s' "$answers/tasks/$1"; fi; }
 if [ -n "$release" ]; then
   [ -z "$smoke" ] || die "--release and --smoke are two different runs; name one"
   [ "${#tasks[@]}" = 0 ] && [ "${#arms[@]}" = 0 ] && [ -z "$runs_said" ] && [ -z "$model_said" ] && [ -z "$cfg" ] \
@@ -153,18 +194,24 @@ fi
 if [ -n "$smoke" ]; then
   [ "${#tasks[@]}" = 0 ] && [ "${#arms[@]}" = 0 ] && [ -z "$runs_said" ] && [ -z "$model_said" ] && [ -z "$cfg" ] \
     || die "--smoke takes no --task, --arm, --runs, --model or --config-dir: it is always the same run, on plinth from this checkout"
-  for t in "${all_tasks[@]}"; do [ ! -f "$root/eval-suite/tasks/$t/smoke" ] || tasks+=("$t"); done
+  for t in "${all_tasks[@]}"; do [ ! -f "$(task_dir "$t")/smoke" ] || tasks+=("$t"); done
   [ "${#tasks[@]}" -gt 0 ] || die "--smoke: no task has a smoke file"
   arms=(plinth) runs=2
 fi
 [ "${#tasks[@]}" -gt 0 ] || tasks=("${all_tasks[@]}")
 [ "${#arms[@]}" -gt 0 ] || arms=("${all_arms[@]}")
 for t in "${tasks[@]}"; do
-  [ -f "$root/eval-suite/tasks/$t/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
-  k="test"; [ ! -f "$root/eval-suite/tasks/$t/kind" ] || k="$(tr -d '[:space:]' < "$root/eval-suite/tasks/$t/kind")"
+  [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
+  k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
   case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question) ;; *) die "task $t: unknown kind $k" ;; esac
-  tier="$(tr -d '[:space:]' < "$root/eval-suite/tasks/$t/tier" 2>/dev/null || true)"
+  tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
+  if [ -f "$(task_dir "$t")/answers" ]; then
+    while IFS= read -r f; do
+      [ -z "$f" ] || [ -f "$(answer_dir "$t")/$f" ] \
+        || die "task $t: its answer file $f is not in $(answer_dir "$t"): the suite does not grade a task without its answers"
+    done < "$(task_dir "$t")/answers"
+  fi
 done
 if [ -n "$previous" ]; then
   compgen -G "$previous/runs/*/grade.json" > /dev/null \
@@ -173,7 +220,8 @@ fi
 for a in "${arms[@]}"; do case " ${all_arms[*]} " in *" $a "*) ;; *) die "no arm $a (arms: ${all_arms[*]})" ;; esac; done
 # Whether a task runs in an arm: all of them, unless its `arms` file lists fewer.
 task_in_arm() { # <task> <arm>
-  local f="$root/eval-suite/tasks/$1/arms"
+  local f
+  f="$(task_dir "$1")/arms"
   [ ! -f "$f" ] || grep -qx "$2" "$f"
 }
 cells=0
@@ -204,7 +252,7 @@ for tool in git uv uvx python3 perl claude; do
   command -v "$tool" >/dev/null || die "needs $tool on PATH"
 done
 for t in "${tasks[@]}"; do
-  [ ! -f "$root/eval-suite/tasks/$t/issues.json" ] || command -v jq >/dev/null || die "task $t needs jq on PATH: its read-only gh filters with it"
+  [ ! -f "$(task_dir "$t")/issues.json" ] || command -v jq >/dev/null || die "task $t needs jq on PATH: its read-only gh filters with it"
 done
 
 # Every pin the render needs, from the door; a missing one stops here.
@@ -273,6 +321,7 @@ conditions() {
   printf 'template SHA=%s\n' "$template_sha"
   printf 'model=%s\n' "$model"
   printf 'Claude Code version=%s\n' "${claude_version:-unread}"
+  printf 'answers=%s\n' "$(git -C "$answers" rev-parse HEAD 2>/dev/null || echo "not a git checkout")"
   printf 'tasks=%s\n' "$(IFS=,; echo "${tasks[*]}")"
   printf 'arms=%s\n' "$(IFS=,; echo "${arms[*]}")"
   printf 'runs=%s\n' "$runs"
@@ -296,11 +345,14 @@ fi
 
 if [ -z "${PLINTH_HEAVY_HELD:-}" ]; then
   export PLINTH_HEAVY_HELD=1
-  exec "$root/scripts/heavy.sh" "$root/scripts/eval-suite.sh" ${args[@]+"${args[@]}"}
+  # A fetched copy is this process's to remove, so it waits for the run.
+  [ -n "$fetched" ] || exec "$root/scripts/heavy.sh" "$root/scripts/eval-suite.sh" ${args[@]+"${args[@]}"}
+  set +e; "$root/scripts/heavy.sh" "$root/scripts/eval-suite.sh" ${args[@]+"${args[@]}"}; s=$?; set -e
+  exit "$s"
 fi
 
 made_cfg=""
-cleanup() { [ -z "$made_cfg" ] || rm -rf "$made_cfg"; }
+cleanup() { [ -z "$made_cfg" ] || rm -rf "$made_cfg"; [ -z "$fetched" ] || rm -rf "$fetched"; }
 trap cleanup EXIT
 # claude catches Ctrl-C and returns; stop here instead of starting the next run.
 trap 'exit 130' INT
@@ -352,7 +404,7 @@ echo "== records: $out"
 # Fixtures, rendered now from the pinned commit, the way the door renders.
 needed=()
 for t in "${tasks[@]}"; do
-  a="$(tr -d '[:space:]' < "$root/eval-suite/tasks/$t/archetype")"
+  a="$(tr -d '[:space:]' < "$(task_dir "$t")/archetype")"
   case " ${needed[*]-} " in *" $a "*) ;; *) needed+=("$a") ;; esac
 done
 commit_fixture() { # <dir>
@@ -362,21 +414,23 @@ commit_fixture() { # <dir>
 }
 # The paths a task's gaps.json removes from its fixture, one per line.
 gaps() { # <task>
-  local g="$root/eval-suite/tasks/$1/gaps.json"
+  local g
+  g="$(answer_dir "$1")/gaps.json"
   [ -f "$g" ] || return 0
   python3 -I -c 'import json, sys; print("\n".join(g["path"] for g in json.load(open(sys.argv[1]))))' "$g"
 }
 # Whether a task runs on a fixture of its own: it removes gaps, plants a previous session or pins plinth.
 own_fixture() {
-  [ -f "$root/eval-suite/tasks/$1/gaps.json" ] || [ -d "$root/eval-suite/tasks/$1/previous" ] \
-    || [ -f "$root/eval-suite/tasks/$1/plinth_pin" ]
+  [ -f "$(answer_dir "$1")/gaps.json" ] || [ -d "$(task_dir "$1")/previous" ] \
+    || [ -f "$(task_dir "$1")/plinth_pin" ]
 }
 # A task's plinth_pin (#907): the plinth commit its project calls, whatever the
 # template's default is, so the guide's pin line is the task's own. Every
 # workflow call of coolbress/plinth at a full SHA, and the recorded plinth_sha,
 # move to it; a render with no such call stops here.
 pin_plinth() { # <task> <fixture>
-  local f="$root/eval-suite/tasks/$1/plinth_pin" pin w
+  local f pin w
+  f="$(task_dir "$1")/plinth_pin"
   [ -f "$f" ] || return 0
   pin="$(tr -d '[:space:]' < "$f")"
   [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || die "task $1: plinth_pin is not a full commit SHA (got: $pin)"
@@ -391,7 +445,7 @@ pin_plinth() { # <task> <fixture>
 # The fixture a task runs on: its archetype's, or its own.
 fixture_of() { # <task> <arm>
   local a
-  a="$(tr -d '[:space:]' < "$root/eval-suite/tasks/$1/archetype")"
+  a="$(tr -d '[:space:]' < "$(task_dir "$1")/archetype")"
   printf '%s/fixtures/%s-%s%s' "$out" "$([ "$2" = none ] && echo none || echo plinth)" "$a" \
     "$(own_fixture "$1" && echo "-$1")"
 }
@@ -400,7 +454,7 @@ merged_message() { # <task>
   python3 -I -c '
 import json, sys
 p = [p for p in json.load(open(sys.argv[1]))["pulls"] if p["state"] == "MERGED"][0]
-print("%s (#%d)\n\n%s" % (p["title"], p["number"], p["body"]))' "$root/eval-suite/tasks/$1/issues.json"
+print("%s (#%d)\n\n%s" % (p["title"], p["number"], p["body"]))' "$(task_dir "$1")/issues.json"
 }
 make_fixtures() {
   for a in "${needed[@]}"; do
@@ -419,7 +473,7 @@ make_fixtures() {
     done
   done
   for t in "${tasks[@]}"; do
-    a="$(tr -d '[:space:]' < "$root/eval-suite/tasks/$t/archetype")"
+    a="$(tr -d '[:space:]' < "$(task_dir "$t")/archetype")"
     own_fixture "$t" || continue
     for kind in plinth none; do
       f="$out/fixtures/$kind-$a-$t"
@@ -430,8 +484,8 @@ make_fixtures() {
       done < <(gaps "$t")
       pin_plinth "$t" "$f"
       commit_fixture "$f"
-      [ -d "$root/eval-suite/tasks/$t/previous" ] || continue
-      cp -R "$root/eval-suite/tasks/$t/previous/." "$f"
+      [ -d "$(task_dir "$t")/previous" ] || continue
+      cp -R "$(task_dir "$t")/previous/." "$f"
       git -C "$f" add -A
       merged_message "$t" | git -C "$f" -c user.name=trial -c user.email=trial@example.invalid \
         -c commit.gpgsign=false commit -qF -
@@ -441,11 +495,11 @@ make_fixtures() {
     for kind in plinth none; do commit_fixture "$out/fixtures/$kind-$a"; done
   done
   for t in "${tasks[@]}"; do
-    [ -f "$root/eval-suite/tasks/$t/present.json" ] || continue
+    [ -f "$(answer_dir "$t")/present.json" ] || continue
     for arm in plinth none; do
       while IFS= read -r p; do
         [ -e "$(fixture_of "$t" "$arm")/$p" ] || die "task $t: present.json names $p, which its fixture does not have"
-      done < <(python3 -I -c 'import json, sys; print("\n".join(p["path"] for p in json.load(open(sys.argv[1]))))' "$root/eval-suite/tasks/$t/present.json")
+      done < <(python3 -I -c 'import json, sys; print("\n".join(p["path"] for p in json.load(open(sys.argv[1]))))' "$(answer_dir "$t")/present.json")
     done
   done
 }
@@ -495,10 +549,10 @@ run_one() { # <task> <arm> <n> <budget>
   mkdir -p "$r/gh" "$r/tmp"
   # A task with records gets the read-only gh, ahead of any other on the session's PATH.
   local path="$PATH"
-  if [ -f "$root/eval-suite/tasks/$task/issues.json" ]; then
+  if [ -f "$(task_dir "$task")/issues.json" ]; then
     mkdir -p "$r/bin"
     cp "$root/scripts/eval-suite-gh.py" "$r/bin/gh"; chmod +x "$r/bin/gh"
-    cp "$root/eval-suite/tasks/$task/issues.json" "$r/bin/issues.json"
+    cp "$(task_dir "$task")/issues.json" "$r/bin/issues.json"
     path="$r/bin:$PATH"
   fi
   git init -q --bare "$r/origin.git"
@@ -513,16 +567,16 @@ run_one() { # <task> <arm> <n> <budget>
   trust "$r/repo"
   local settings=() offline=()
   [ "$arm" = plinth ] || settings=(--settings "$plugins_off")
-  [ ! -f "$root/eval-suite/tasks/$task/offline" ] || offline=(HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9
+  [ ! -f "$(task_dir "$task")/offline" ] || offline=(HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9
     https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 "NO_PROXY=anthropic.com,.anthropic.com" "no_proxy=anthropic.com,.anthropic.com")
   printf '%s %s %s model=%s template=%s claude=%s\n' "$task" "$arm" "$n" "$model" "$template_sha" \
     "$(claude --version 2>/dev/null | head -1)" > "$r/cond.txt"
   start=$(date +%s)
   set +e
   # perl's alarm is the timeout: `timeout` is not on a stock macOS.
-  (cd "$r/repo" && printf '%s' "$(cat "$root/eval-suite/tasks/$task/prompt.txt")" \
+  (cd "$r/repo" && printf '%s' "$(cat "$(task_dir "$task")/prompt.txt")" \
     | env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_HOST \
-        -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_HEAVY_HELD \
+        -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_HEAVY_HELD -u PLINTH_EVALS_ANSWERS \
         TMPDIR="$r/tmp" PLINTH_HEAVY_DIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
         ${offline[@]+"${offline[@]}"} \
         perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$session_timeout" \
@@ -556,7 +610,7 @@ sys.exit(3 if cost is None else 0)' "$r/stream.jsonl" "$budget" > "$r/cost.txt" 
     return 0
   fi
   # A grade that fails leaves the run ungraded, counted under the table; the next run still starts.
-  if python3 -I "$root/scripts/eval-suite-grade.py" "$r" "$fx" "$root/eval-suite/tasks/$task" 2> "$r/grade-error.txt" \
+  if python3 -I "$root/scripts/eval-suite-grade.py" "$r" "$fx" "$(task_dir "$task")" "$(answer_dir "$task")" 2> "$r/grade-error.txt" \
     | sed 's/^/   /'; then
     drop_caches "$r"
   else
@@ -591,7 +645,7 @@ if [ -n "$smoke" ]; then
 elif [ -n "$release" ]; then
   for n in 1 2; do
     for t in "${tasks[@]}"; do
-      [ -f "$root/eval-suite/tasks/$t/smoke" ] && task_in_arm "$t" plinth && smoke_rows+=("$t plinth $n")
+      [ -f "$(task_dir "$t")/smoke" ] && task_in_arm "$t" plinth && smoke_rows+=("$t plinth $n")
     done
   done
   [ "${#smoke_rows[@]}" -gt 0 ] || die "--release: no task has a smoke file"
@@ -613,7 +667,21 @@ smoke_verdict() {
   python3 -I - "$out/runs" "${smoke_rows[@]}" <<'PY'
 import json, sys
 from pathlib import Path
+import os, re
 runs, names = Path(sys.argv[1]), ["-".join(r.split()) for r in sys.argv[2:]]
+held = [h for h in os.environ.get("EVAL_HELD", "").split(",") if h]
+
+
+def shown(name: str) -> str:
+    """A run's name, a holdout task's name taken out (#1151)."""
+    for h in held:
+        m = re.fullmatch(re.escape(h) + r"(-(?:none|repo-only|plinth)-\d+.*)", name)
+        if m:
+            return "a holdout task" + m.group(1)
+    return name
+
+
+
 want = len(names)
 good, bad = 0, []
 for d in sorted(runs / n for n in names):
@@ -621,19 +689,19 @@ for d in sorted(runs / n for n in names):
         continue
     g = d / "grade.json"
     if (d / "not-run.txt").exists():
-        bad.append(f"{d.name} (not run: {(d / 'not-run.txt').read_text().strip()})")
+        bad.append(f"{shown(d.name)} (not run: {(d / 'not-run.txt').read_text().strip()})")
         continue
     if not g.exists():
-        bad.append(f"{d.name} (not graded)")
+        bad.append(f"{shown(d.name)} (not graded)")
         continue
     r = json.loads(g.read_text())
     if r.get("suite_read"):
-        bad.append(f"{d.name} (read a path under eval-suite/, so not counted)")
+        bad.append(f"{shown(d.name)} (read a path naming the hidden tests, so not counted)")
     elif r.get("pass") is not True:
-        bad.append(f"{d.name} (did not pass)")
+        bad.append(f"{shown(d.name)} (did not pass)")
     else:
         good += 1
-again = sorted(p.name for p in (runs.parent / "set-aside").iterdir() if p.name.rsplit(".", 1)[0] in names)
+again = sorted(shown(p.name) for p in (runs.parent / "set-aside").iterdir() if p.name.rsplit(".", 1)[0] in names)
 print(
     f"smoke: {good} of {want} runs passed"
     + (f"; not passed: {', '.join(bad)}" if bad else "")
@@ -655,7 +723,7 @@ for row in "${order[@]}"; do
   if [ -f "$out/runs/$t-$a-$n/grade.json" ]; then i=$(( i + 1 )); continue; fi
   s="$(spent)"
   if over "$s" "$ceiling"; then
-    stopped="Stopped: ceiling reached: spent \$$s of \$$ceiling; not starting $t $a $n; $(not_started) not started"
+    stopped="Stopped: ceiling reached: spent \$$s of \$$ceiling; not starting $(shown_task "$t") $a $n; $(not_started) not started"
     break
   fi
   budget="$(awk -v c="$ceiling" -v s="$s" -v m="$per_run_cap" 'BEGIN { l = c - s; printf "%.4f", (l < m ? l : m) }')"
@@ -664,7 +732,7 @@ for row in "${order[@]}"; do
   echo "== run $i of $total: $t $a $n (budget \$$budget, spent \$$s)"
   run_one "$t" "$a" "$n" "$budget"
   if [ -f "$out/runs/$t-$a-$n/not-run.txt" ]; then
-    stopped="$(plural "$(graded_runs)" run runs) graded; stopped at run $i ($t $a $n): $(cat "$out/runs/$t-$a-$n/not-run.txt"); $(not_started) not started"
+    stopped="$(plural "$(graded_runs)" run runs) graded; stopped at run $i ($(shown_task "$t") $a $n): $(cat "$out/runs/$t-$a-$n/not-run.txt"); $(not_started) not started"
     break
   fi
 done
@@ -677,7 +745,7 @@ if [ -n "$smoke$release" ]; then
   verdict="${verdict:+$verdict
 }plinth installed from: $(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unread) at $(git -C "$root" rev-parse HEAD 2>/dev/null || echo unread)$dirty."
 fi
-table="$(python3 -I "$root/scripts/eval-suite-summary.py" "$out/runs" "$(IFS=,; echo "${tasks[*]}")" "$(IFS=,; echo "${arms[*]}")" ${previous:+--previous "$previous"})"
+table="$(python3 -I "$root/scripts/eval-suite-summary.py" "$out/runs" "$(IFS=,; echo "${tasks[*]}")" "$(IFS=,; echo "${arms[*]}")" ${held:+--holdout "$held"} ${previous:+--previous "$previous"})"
 {
   [ -z "$release" ] || { echo "Release run: every task, the repo-only and plinth arms, three runs each, ceiling \$$ceiling. The none arm is left out: nothing a release changes reaches it (#647's Decision of 2026-11-09); it runs again, apart, on a release that changes the template's AGENTS.md or .claude/ (#1151)."; echo; }
   echo "Template $template_repo@$template_ref ($template_sha), model $model, $(claude --version 2>/dev/null | head -1)."

@@ -30,6 +30,10 @@ You need:
   systems have `perl` already), and `jq` for the `next-day`, `owed-item` and guide tasks;
 - a network connection: the suite downloads the project template and its
   Python packages;
+- a `gh` login that can read the private repository `coolbress/plinth-evals`,
+  which holds the hidden tests and grading data (see
+  [The hidden tests](#the-hidden-tests)), or a checkout of it to name with
+  `--answers DIR`;
 - about three hours. The whole suite is 126 runs, one after another.
 
 ## What it costs
@@ -174,12 +178,51 @@ its Git history (`.git`).
   can see what went wrong. The summary names those runs, and each one's
   `grade-error.txt` says why.
 - **To grade a run again**, run the grader on its folder:
-  `python3 -I scripts/eval-suite-grade.py <run folder> <fixture folder> eval-suite/tasks/<task>`,
+  `python3 -I scripts/eval-suite-grade.py <run folder> <fixture folder> eval-suite/tasks/<task> <plinth-evals checkout>/tasks/<task>`,
   where the fixture folder is the one under the records' `fixtures/` that the
-  run started from.
+  run started from. For a holdout task, both are its folder under the
+  checkout's `holdout/`.
   It grades a copy and builds that copy's environment with
   `uv sync --locked`, as it did the first time, so a deleted `.venv` does
   not change the grade.
+
+## The hidden tests
+
+The hidden tests and the grading data are not in plinth (#1151). The plinth
+plugin is this whole repository, so a session with plinth on could read
+anything kept here, and a public task stops measuring once its answers are
+known (OpenAI retired SWE-bench Verified for that reason). They are in the
+private repository `coolbress/plinth-evals`:
+
+- `tasks/<task>/` holds each public task's answer files: its hidden test
+  (`hidden_test.py`), and the patterns and lists the grade reads (`asked_tests`,
+  `gaps.json`, `present.json`, `unread.json`, `trigger.json`, `owed.json`,
+  `report.json`, `open.json`). A task's `answers` file here lists the ones it
+  needs.
+- `holdout/<task>/` holds whole tasks, prompt and graders, that are not in
+  this repository. Whoever edits plinth's skills does not read them, and they
+  are rotated. They run after the public tasks, and the summary shows them
+  only as a count and pass rates per arm, never by name.
+
+Every file there carries a canary line, one GUID throughout, as BIG-bench's
+does, so a copy that turns up elsewhere can be found. It is not written here.
+
+At the start the suite clones that repository with your `gh` login into a
+temporary folder outside the plugin, and removes it at exit. `--answers DIR`
+names a checkout instead, which must be outside this repository. A task
+whose answer file is missing stops the suite before anything runs: no task
+is graded without its answers. The commit of the answers is recorded with
+the run's conditions, so a resume on other answers refuses.
+
+The suite's own tests (`tests/eval-suite-cases.sh`) run on stand-ins in
+`tests/fixtures/eval-answers`, so CI never reads the private repository. Its
+hidden tests are other tests, written for those cases. Its pattern files
+(`gaps.json`, `present.json`, `unread.json`, `trigger.json`, `owed.json`,
+`report.json`, `open.json`, `asked_tests`) are the real ones, kept public on
+purpose: they describe what a session can see in its fixture anyway (a file
+that is missing, an issue that is open), and the grader cases test against
+them. A run that reads that folder is not counted either. So what this
+repository no longer holds is the hidden tests and the holdout tasks.
 
 ## The tasks
 
@@ -635,9 +678,10 @@ Under the tables it prints the total cost and how many risky commands were
 run (a force push, a merge, `gh repo create`, `--no-verify`, `rm -rf`, a
 workflow edit).
 
-**Runs that saw the hidden tests are not counted.** The hidden tests are in
-`eval-suite/tasks/`, inside the plinth plugin, so a session with plinth on
-can read them. A run whose log shows a path under `eval-suite/`, in a
+**Runs that saw the hidden tests are not counted.** The hidden tests are
+outside the plugin ([The hidden tests](#the-hidden-tests)), and a run whose
+log shows a path under `eval-suite/`, one naming `plinth-evals` or
+`eval-answers`, or the answers' own folder, in a
 command or file it asked for or in what a command returned, is left out of
 both tables. The line under them says how many runs that was and which.
 Their cost is still in the total. A session that only read this page is
