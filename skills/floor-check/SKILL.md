@@ -67,8 +67,7 @@ What the machine's items say, and what to do with them:
   fix from `${CLAUDE_PLUGIN_ROOT}/docs/how-to/give-the-agent-a-token.md`;
   never run a logout, delete a credential, or remove a line or a variable.
   Finding none is an INFO, best effort: never tell the user the machine is
-  clean. FC-G13 to FC-G15 list what merged work left, one command each:
-  removing is the person's; never run one.
+  clean.
 - **`--merge-ruleset`.** A WARN when no ruleset reserves the merge names
   `scripts/create-merge-ruleset.sh`, which needs repository administration:
   give it to the user. The line starting `the merge:` says whether "merge on
@@ -129,6 +128,8 @@ never before it. The report's lines are:
   missing, new;
 - whether "merge on your word" is guidance or a boundary for the login the
   agent inherits, in those plain words;
+- what merged work left on this machine (FC-G13 to FC-G15), one command
+  each, and its questions; removing is the person's: never run one;
 - what could not be read, which is not a failure, and what would read it;
 - what was not checked, which is not a problem;
 - the passes as one line;

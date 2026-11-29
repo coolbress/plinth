@@ -106,24 +106,34 @@ prunes or switches anything:
   `fetch.prune` is set, and its one fix is `git config fetch.prune true`.
   Nothing left is an INFO, never a PASS. Without a login, or without
   `--repo`, it is not verified.
-- **FC-G14, local branches** whose pull request (merge request on GitLab) is
-  merged. That is read from the request for that head branch
-  (`pulls?state=closed&head=<owner>:<branch>`, or `merge_requests?source_branch=<branch>&state=merged`).
-  It is never read from `git branch --merged`, which misses a squash merge
-  and lists a fresh branch, nor from GitLab's `merged` flag, which judges
-  by commit. Each branch whose tip is the merged head gets its own
-  `git branch -D <branch>`. A branch with commits after the merged head is
-  a question for the person, with no command.
+- **FC-G14, local branches** whose pull request (merge request on GitLab)
+  is merged. That is read from the request for that head branch
+  (`pulls?state=closed&head=<owner>:<branch>`, or
+  `merge_requests?source_branch=<branch>&state=merged`). It is never read
+  from `git branch --merged`, which misses a squash merge and lists a
+  fresh branch, nor from GitLab's `merged` flag, which judges by commit.
+  - **Removable:** a branch whose tip is the merged head and which the
+    remote no longer has. Its line ends with its own `git branch -D <branch>`.
+  - **A question for the person, with no command:** a tip other than the
+    merged head, and a branch the remote still has, such as a long-lived
+    one.
+  - **Not judged:** the default branch (as the host says it, else
+    `origin/HEAD`) and the branch checked out here.
 - **FC-G15, worktrees** on such a branch.
-  - A clean one gets `git worktree remove <path>`, which says how many
-    ignored files go with it.
-  - One with changed or untracked files is a question for the person,
-    never a remove line. No command shows another session, so no line
-    calls a worktree unused.
-  - A worktree whose folder is gone gets `git worktree prune`.
+  - **Removable:** a clean one. Its line ends with
+    `git worktree remove <path>` and says how many ignored files, counted
+    one by one, go with it.
+  - **A question for the person:** one with changed or untracked files.
+    It is never a remove line. No command shows another session, so no
+    line calls a worktree unused.
+  - **A worktree whose folder is not where git recorded it:** its own
+    `git worktree remove <path>` drops that record only. `git worktree
+    repair` re-links one that moved instead.
+  - **Not judged:** the main worktree.
 
-The default branch and the branch checked out here are not judged. No line
-removes more than one item.
+The short report gives each removable item with its command in its own
+line. Each question goes in one "For you to decide" line, and the lines
+not read go with their reason. No command removes more than one item.
 
 `--merge-ruleset` expects the second ruleset the door applies: the
 `update` rule alone, with the repository's admin role exempt from it, so

@@ -1585,25 +1585,29 @@ def _machine() -> tuple[dict, ...]:
         machine("FC-G14", "no local branch is left whose pull request was merged",
                 states=("warn", "unknown", "review", "info"), handoff="person", needs=("machine", "git", "network"),
                 lifecycle="experimental", fix="delete the branch: its pull request merged it",
-                messages={"bad": "local branch {branch}: its pull request is merged, at this branch's tip",
-                          "delete": "  git branch -D {quoted}",
-                          "beyond": "local branch {branch}: its pull request is merged, and the branch has commits "
-                                    "after the merged head",
+                messages={"bad": "local branch {branch}: its pull request is merged at this tip, and the remote no "
+                                 "longer has it: git branch -D {quoted}",
+                          "beyond": "local branch {branch}: its pull request is merged, and this tip is not the merged "
+                                    "head",
+                          "kept": "local branch {branch}: its pull request is merged at this tip, and the remote still "
+                                  "has the branch",
                           "none": "no local branch is left whose pull request was merged",
                           "unread": "local branches not judged: {why}"}),
         machine("FC-G15", "no worktree is left on a branch whose pull request was merged",
                 states=("warn", "unknown", "review", "info"), handoff="person", needs=("machine", "git", "network"),
                 lifecycle="experimental", fix="remove the worktree: its branch's pull request merged it",
-                messages={"bad": "worktree {path} ({branch}): its pull request is merged, at the branch's tip, and "
-                                 "nothing in it is changed or untracked",
-                          "remove": "  git worktree remove {quoted}{ignored}",
+                messages={"bad": "worktree {path} ({branch}): its pull request is merged at this tip, the remote no "
+                                 "longer has the branch, and nothing in it is changed or untracked: "
+                                 "git worktree remove {quoted}{ignored}",
                           "dirty": "worktree {path} ({branch}): its pull request is merged, and it holds changed or "
                                    "untracked files: whether they are kept is the person's",
-                          "beyond": "worktree {path} ({branch}): its pull request is merged, and the branch has "
-                                    "commits after the merged head",
-                          "gone": "worktree {path}: its folder is gone, and git still records it",
-                          "prune": "  git worktree prune   (removes only the records of worktrees whose folder is gone; "
-                                   "git worktree prune --dry-run lists them first)",
+                          "beyond": "worktree {path} ({branch}): its pull request is merged, and this tip is not the "
+                                    "merged head",
+                          "kept": "worktree {path} ({branch}): its pull request is merged at this tip, and the remote "
+                                  "still has the branch",
+                          "gone": "worktree {path}: its folder is not where git recorded it: git worktree remove "
+                                  "{quoted} (its record only; a folder that moved is re-linked with git worktree "
+                                  "repair instead)",
                           "none": "no worktree is left on a branch whose pull request was merged",
                           "unread": "worktrees not judged: {why}"}),
     )
@@ -3185,40 +3189,57 @@ def worktrees(root: Path) -> list[dict] | None:
             continue
         k, _, v = ln.partition(" ")
         cur[k] = v or True
-    return out[1:]
+    if out:
+        out[0]["main"] = True   # the main worktree: git worktree remove refuses it
+    return out
+
+
+def default_branch_of(root: Path, repo: str, host: str, network: bool) -> str:
+    """The default branch as the host says it, else origin/HEAD, else main."""
+    got = (gl_api(f"projects/{urllib.parse.quote(repo, safe='')}", network) if host == "gitlab"
+           else api(f"repos/{repo}", network))
+    if isinstance(got, dict) and isinstance(got.get("default_branch"), str):
+        return got["default_branch"]
+    head = (git_lines(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or ["origin/main"])[0]
+    return head.split("/", 1)[-1]
 
 
 def check_merged_branches(root: Path, repo: str | None, host: str, network: bool) -> None:
     """FC-G14: a local branch whose pull (merge) request was merged, the
-    local tip being the merged head; FC-G15: a worktree on such a branch.
-    A branch checked out in a worktree is FC-G15's. A branch or worktree
-    with work beyond the merged head, or a worktree with changed or
-    untracked files, is a question for the person (review), never a
-    removal line. A worktree whose folder is gone is named with the prune."""
+    local tip being the merged head and the remote no longer having it;
+    FC-G15: a worktree on such a branch. A branch checked out in a worktree
+    is FC-G15's; the main worktree and the default and current branches are
+    not judged. A tip other than the merged head, a branch the remote still
+    has (a long-lived one, say), or a worktree with changed or untracked
+    files is a question for the person (review), never a removal line. The
+    command is in the item's own line, so the short report keeps each one."""
     heads = git_lines(root, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads/")
     wts = worktrees(root)
     if heads is None or wts is None:
         for cid in ("FC-G14", "FC-G15"):
             emit(cid, "unknown", "unread", {"why": "git could not list the branches or worktrees"}, reason="git failed")
         return
-    current = (git_lines(root, "symbolic-ref", "--quiet", "--short", "HEAD") or [""])[0]
-    default = (git_lines(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or ["origin/main"])[0]
-    default = default.split("/", 1)[-1]
-    in_wt = {w["branch"].removeprefix("refs/heads/"): w for w in wts if isinstance(w.get("branch"), str)}
-    tips = dict(h.split(" ", 1) for h in heads if " " in h)
     if not repo:
         for cid in ("FC-G14", "FC-G15"):
             emit(cid, "unknown", "unread", {"why": "no --repo to read the merged requests"}, reason="no --repo")
         return
+    current = (git_lines(root, "symbolic-ref", "--quiet", "--short", "HEAD") or [""])[0]
+    default = default_branch_of(root, repo, host, network)
+    in_wt = {w["branch"].removeprefix("refs/heads/"): w for w in wts if isinstance(w.get("branch"), str)}
+    tips = dict(h.split(" ", 1) for h in heads if " " in h)
+    got = (gl_api(f"projects/{urllib.parse.quote(repo, safe='')}/repository/branches?per_page=100", network,
+                  paginate=True) if host == "gitlab"
+           else api(f"repos/{repo}/branches?per_page=100", network, paginate=True))
+    on_remote = {b.get("name") for b in got if isinstance(b, dict)} if isinstance(got, list) else None
     found = {"FC-G14": 0, "FC-G15": 0}
     unread = False
     for gone in wts:
-        if gone.get("prunable"):
+        if gone.get("prunable") and not gone.get("main"):
             found["FC-G15"] += 1
-            emit("FC-G15", "warn", "gone", {"path": gone["worktree"]})
-            emit("FC-G15", "info", "prune")
+            emit("FC-G15", "warn", "gone", {"path": gone["worktree"], "quoted": shlex.quote(gone["worktree"])})
     for branch in sorted(tips):
-        if branch in (current, default):
+        w = in_wt.get(branch)
+        if branch in (current, default) or (w and (w.get("main") or w.get("prunable"))):
             continue
         head = merged_head(repo, host, branch, network)
         if head is None:
@@ -3226,37 +3247,36 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
             continue
         if not head:
             continue
-        w = in_wt.get(branch)
         cid = "FC-G15" if w else "FC-G14"
-        if w and w.get("prunable"):
-            continue
         found[cid] += 1
+        where = {"branch": branch, "path": (w or {}).get("worktree", "")}
         if tips[branch] != head:
-            emit(cid, "review", "beyond", {"branch": branch, "path": (w or {}).get("worktree", "")},
-                 reader="the person, who knows whether the commits after the merge are kept")
+            emit(cid, "review", "beyond", where, reader="the person, who knows whether the branch's other commits are kept")
+            continue
+        if on_remote is None or branch in on_remote:
+            emit(cid, "review", "kept", where, reader="the person: the remote still has the branch, which may be a "
+                                                     "long-lived one")
             continue
         if not w:
-            emit("FC-G14", "warn", "bad", {"branch": branch})
-            emit("FC-G14", "info", "delete", {"quoted": shlex.quote(branch)})
+            emit("FC-G14", "warn", "bad", {"branch": branch, "quoted": shlex.quote(branch)})
             continue
-        status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignored")
-        changed = [s for s in status or [] if not s.startswith("!!")]
-        ignored = len(status or []) - len(changed)
-        if status is None or changed:
-            emit("FC-G15", "review", "dirty", {"path": w["worktree"], "branch": branch},
+        status = git_lines(Path(w["worktree"]), "status", "--porcelain")
+        # Ignored files one by one, not a directory as one entry: they are deleted with the worktree.
+        ignored_files = git_lines(Path(w["worktree"]), "ls-files", "--others", "--ignored", "--exclude-standard")
+        ignored = len(ignored_files or [])
+        if status is None or status or ignored_files is None:
+            emit("FC-G15", "review", "dirty", where,
                  reader="the person: a changed or untracked file there may be another session's work")
             continue
-        emit("FC-G15", "warn", "bad", {"path": w["worktree"], "branch": branch})
-        emit("FC-G15", "info", "remove", {"quoted": shlex.quote(w["worktree"]),
-                                         "ignored": f"   (its {ignored} ignored file{'s go' if ignored != 1 else ' goes'} "
-                                                    "too)" if ignored else ""})
+        emit("FC-G15", "warn", "bad", dict(where, quoted=shlex.quote(w["worktree"]),
+                                         ignored=f"; its {ignored} ignored file{'s go' if ignored != 1 else ' goes'} too"
+                                         if ignored else ""))
     for cid in ("FC-G14", "FC-G15"):
         if unread:
             emit(cid, "unknown", "unread", {"why": "the merged requests could not be read (a gh or glab login reads "
                                                    "them)"}, reason="requests not read")
         elif not found[cid]:
             emit(cid, "info", "none")
-
 
 USES_LINE = re.compile(r"""^\s*(?:-\s+)?uses:\s+(['"]?)([^'"\s#]+)\1\s*(?:#.*)?$""")
 
