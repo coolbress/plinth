@@ -97,6 +97,62 @@ Nothing found is an INFO naming what is not read, never a PASS: shell profile
 files, any other file, and other schemes (`mysql://`, `mongodb://`). Relay a
 WARN with its fix line; never delete the line or the variable yourself.
 
+`--credentials` also lists what merged work left on this machine (#1230,
+experimental). It reads git and the requests only, and never removes,
+prunes or switches anything:
+
+- **FC-G13, remote-tracking refs.** It counts the `refs/remotes/origin/*`
+  whose branch the remote no longer has. The remote's branches are read
+  through the API, so no fetch or ssh runs. The line also says whether
+  `fetch.prune` is set, and its one fix is `git config fetch.prune true`.
+  Nothing left is an INFO, never a PASS. Without a login, or without
+  `--repo`, it is not verified.
+FC-G14 and FC-G15 recommend a removal only in the form git itself refuses
+while work is left: `git branch -d`, never `-D`, and `git worktree remove`,
+never `--force`. Where that refusal does not cover what would go, the
+checker reads it, and anything it cannot show safe, a failed read included,
+is a question for the person ("check it first"), never a command.
+
+- **FC-G14, local branches** whose pull request (merge request on GitLab)
+  is merged. That is read from the request for that head branch
+  (`pulls?state=closed&head=<owner>:<branch>`, or
+  `merge_requests?source_branch=<branch>&state=merged`). It is never read
+  from `git branch --merged`, which misses a squash merge and lists a
+  fresh branch, nor from GitLab's `merged` flag, which judges by commit.
+  - **Removable:** a branch whose tip is the merged head and which the
+    remote no longer has. Its line ends with its own `git branch -d <branch>`.
+    After a squash merge git refuses that, because the branch's commits
+    are not in its upstream or HEAD; the refusal is the point, and the
+    person then checks and decides.
+  - **A question for the person, with no command:** a tip other than the
+    merged head, and a branch the remote still has, such as a long-lived
+    one.
+  - **Not judged:** the default branch (as the host says it, else
+    `origin/HEAD`) and the branch checked out here.
+- **FC-G15, worktrees** on such a branch.
+  - **Removable:** one shown to hold nothing a remove would take beyond
+    what git's own refusal covers. That is read as an allow-list: every
+    index entry plainly tracked (no assume-unchanged or skip-worktree
+    mark), nothing changed, untracked or ignored, no submodule or lock, its
+    git directory holding only what a quiet worktree's does (no unfinished
+    merge, rebase or bisect), no ref only it sees (`refs/worktree`,
+    `refs/bisect`, `refs/rewritten`), and no commit in its HEAD history
+    that no branch, tag or remote ref holds. Its line ends with
+    `git worktree remove <path>`.
+  - **A question for the person:** every other one, an ignored `.venv/`
+    included, since a remove deletes ignored files without refusing. It is
+    never a remove line. No command shows another session, so no line
+    calls a worktree unused. A stash is shared by every worktree and stays.
+  - **A worktree whose folder is not where git recorded it:** always a
+    question. Its record may hold refs and history that no git call in a
+    missing folder lists, and removing a record is never refused.
+    `git worktree repair` re-links one that moved.
+  - **Not judged:** the main worktree.
+
+The short report gives each removable item with its command in its own
+line. Each question goes in one "For you to decide" line, and the lines
+not read go with their reason. No command removes more than one item.
+
 `--merge-ruleset` expects the second ruleset the door applies: the
 `update` rule alone, with the repository's admin role exempt from it, so
 an account with write access cannot merge and the admin merges as before. It is a
