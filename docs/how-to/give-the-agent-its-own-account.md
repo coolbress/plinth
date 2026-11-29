@@ -77,7 +77,9 @@ guidance: the agent is asked not to merge, and GitHub does not stop it.
    `the merge: boundary`. If it says `the merge: guidance`, the login the
    agent has is still the repository's admin, or the repository has no
    ruleset that reserves the merge (the same run shows a WARN with the
-   command that adds one).
+   command that adds one). Then set `PLINTH_AGENT_LOGIN` to the agent
+   account's login, under `env` in `.claude/settings.local.json`: it tells
+   `/plinth:guide` that login is not a person.
 
 When a pull request is ready, the agent asks you, and you merge it yourself,
 with the merge button on the pull request's page, signed in to GitHub as
