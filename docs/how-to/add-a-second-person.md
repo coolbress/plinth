@@ -74,7 +74,7 @@ Add `.github/CODEOWNERS` through a pull request, as any other change:
 
 ```text
 *         @<your login> @<their login>
-/.github/ @<your login>
+/.github/ @<your login> @<their login>
 ```
 
 Name people only, never the agent's own account. An approval counts toward
@@ -87,8 +87,13 @@ owners' review, with only people in this file, is what stops that. Whether
 GitHub holds to it with the agent's account is measured in run 2 of
 [#1158](https://github.com/coolbress/plinth/issues/1158).
 
-The `/.github/` line keeps the workflows and this file yours to approve.
-For other paths one of you should review, add a line each, as
+The `/.github/` line keeps the workflows and this file to the two of you.
+GitHub applies the last line that matches each file, and with code owners'
+review on, a change there needs an approval from that line's owners. So a
+line with one owner cannot take that owner's own change: they cannot approve
+it themselves, and no other code owner is there. Name both of you
+on every line, or leave a path out so that it needs no code owner. For other
+paths you both should review, add a line each, as
 [code owners](turn-on-what-starts-off.md#code-owners) says.
 `/plinth:guide` stops pointing here once the file is on the branch it reads.
 
@@ -123,8 +128,12 @@ with two people, that is still the two of you.
 more people can merge and no approval is required, or no more people can give
 an approval that counts than the approvals required (an author cannot approve
 their own pull request; with code owners' review on, those who count are the
-people CODEOWNERS names). When CODEOWNERS names a team, its members are not
-read, so it says the count was not made instead.
+people CODEOWNERS names on the last line matching each tracked file). It
+names a line that has one code owner with write, or none. When a line names
+a team or an email, whose people are not read, or a pattern it does not
+follow (`!`, `[ ]`, `\`), it says the count was not made there instead. A
+line that matches no tracked file yet is not judged. With no CODEOWNERS
+file, no file needs a code owner.
 
 ## 5. A token and a plinth install for each person
 

@@ -376,6 +376,47 @@ out="$(MOCK_DIR="$d3" "$script" "$d3")"
 people Organization acme "alice,someone,bob"
 out="$(MOCK_DIR="$d3" "$script" "$d3")"
 grep -q '^a second person: alice (can be assigned here), bob (can be assigned here); ' <<<"$out" && ok "an organization's repository with two people: the line" || bad "an organization with two people: $(grep '^a second person' <<<"$out" || echo no line)"
+# #1276: the login this runs under is a person's when its permission here is
+# ADMIN (the agent's own account never is: give-the-agent-its-own-account.md
+# step 7), or when PLINTH_AGENT_LOGIN names another login as the agent's.
+viewer_is() { # <login> <viewerPermission, "" for not read>
+  jq --arg v "$1" --arg p "$2" '.data.viewer = {login: $v} | if $p == "" then . else .data.repository.viewerPermission = $p end' "$d3/history.json" > "$d3/h" && mv "$d3/h" "$d3/history.json"
+}
+printf '[]' > "$d3/open.json"; printf '[]' > "$d3/merged.json"
+people Organization acme "alice,bob"; viewer_is alice ADMIN
+out="$(MOCK_DIR="$d3" "$script" "$d3")"
+grep -q '^a second person: alice (can be assigned here), bob (can be assigned here); ' <<<"$out" && ! grep -q 'counted as the agent' <<<"$out" \
+  && ok "alice runs the guide as herself (ADMIN) on an organization with bob: the line names bob" || bad "alice as herself, ADMIN: $(grep '^a second person' <<<"$out" || echo no line)"
+people Organization acme "alice,bob"; viewer_is alice WRITE
+out="$(PLINTH_AGENT_LOGIN=claude-agent MOCK_DIR="$d3" "$script" "$d3")"
+grep -q '^a second person: alice (can be assigned here), bob (can be assigned here); ' <<<"$out" && ! grep -q 'counted as the agent' <<<"$out" \
+  && ok "  and with WRITE, PLINTH_AGENT_LOGIN naming another login: the same" || bad "PLINTH_AGENT_LOGIN another: $(grep '^a second person' <<<"$out" || echo no line)"
+out="$(PLINTH_AGENT_LOGIN=none MOCK_DIR="$d3" "$script" "$d3")"
+grep -q '^a second person: alice (can be assigned here), bob (can be assigned here); ' <<<"$out" && ok "  and PLINTH_AGENT_LOGIN=none: the same" || bad "PLINTH_AGENT_LOGIN=none: $(grep '^a second person' <<<"$out" || echo no line)"
+out="$(PLINTH_AGENT_LOGIN=ALICE MOCK_DIR="$d3" "$script" "$d3")"
+[ "$(seconds "$out")" = 0 ] && ! grep -q '^a second person' <<<"$out" && ok "  and PLINTH_AGENT_LOGIN naming alice (any case): she is the agent, no line" || bad "PLINTH_AGENT_LOGIN alice: $(grep '^a second person' <<<"$out")"
+# Where it cannot tell (an organization, WRITE or not read, nothing set), it
+# says how it counted the login and how to say otherwise.
+out="$(MOCK_DIR="$d3" "$script" "$d3")"
+grep -qF 'a second person, if alice is one: alice, the login this runs under, was counted as the agent'"'"'s own account (its permission here: WRITE), which leaves bob (can be assigned here); set PLINTH_AGENT_LOGIN to alice if it is, which ends this note, or, if alice is a person, to the agent'"'"'s login (none when there is none)' <<<"$out" \
+  && [ "$(seconds "$out")" = 0 ] && ok "alice with WRITE, nothing set: the line says how she was counted and how to say otherwise" || bad "cannot tell: $(grep '^a second person' <<<"$out" || echo no line)"
+people Organization acme "alice,bob,carol"; viewer_is alice ""
+out="$(MOCK_DIR="$d3" "$script" "$d3")"
+grep -q '^a second person: bob (can be assigned here), carol (can be assigned here); .*; alice, the login this runs under, was counted as the agent'"'"'s own account (its permission here: not read): set PLINTH_AGENT_LOGIN to alice if it is' <<<"$out" \
+  && ok "  and with the line printed anyway: it says so after it" || bad "cannot tell, printed: $(grep '^a second person' <<<"$out" || echo no line)"
+# The review of this change: a personal account cannot tell either. bob, a
+# collaborator with WRITE, running as himself on o's repository is counted as
+# the agent's account and the line says so; set to his own login, the agent's
+# account says nothing more; set to another, bob is the second person.
+people User o "o,bob"; viewer_is bob WRITE
+out="$(MOCK_DIR="$d3" "$script" "$d3")"
+grep -qF 'a second person, if bob is one: bob, the login this runs under, was counted as the agent'"'"'s own account (its permission here: WRITE), which leaves nobody else; set PLINTH_AGENT_LOGIN to bob if it is' <<<"$out" \
+  && ok "a personal account, a collaborator's login with WRITE: the line says how it was counted" || bad "personal, unsure: $(grep '^a second person' <<<"$out" || echo no line)"
+out="$(PLINTH_AGENT_LOGIN=bob MOCK_DIR="$d3" "$script" "$d3")"
+! grep -q '^a second person' <<<"$out" && ok "  and PLINTH_AGENT_LOGIN naming that login: no line, no note" || bad "personal, settled agent: $(grep '^a second person' <<<"$out")"
+out="$(PLINTH_AGENT_LOGIN=claude-agent MOCK_DIR="$d3" "$script" "$d3")"
+grep -q '^a second person: bob (can be assigned here); ' <<<"$out" && ! grep -q 'counted as the agent' <<<"$out" \
+  && ok "  and naming another login: bob is the second person" || bad "personal, bob a person: $(grep '^a second person' <<<"$out" || echo no line)"
 rm "$d3/history.json"
 # The end row (#1150): it opens the end-or-hand-over form, and a handover
 # goes through the second-person page first.
