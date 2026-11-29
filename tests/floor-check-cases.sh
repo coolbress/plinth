@@ -426,6 +426,12 @@ exp "FC-B16: a narrow allow rule, one MCP tool, an unrelated env name and empty 
   "$(setkey '{"env": {"APP_PORT": "8000"}, "hooks": {"SessionStart": []}, "permissions": {"allow": ["Bash(ls:*)", "Read", "mcp__github__get_issue"], "additionalDirectories": ["../docs"]}}')" "FC-B16 pass"
 exp "FC-B16: a skill's allowed-tools as a YAML block list is a WARN row" \
   "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools:\n  - Bash\n  - Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: an unindented YAML list in allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/u && printf -- '---\nallowed-tools:\n- Bash\n- Write\n---\nx\n' > .claude/skills/u/SKILL.md && git add -f .claude/skills/u/SKILL.md" "FC-B16 warn"
+exp "FC-B16: a tracked skill missing from the working tree is not verified, and the run goes on" \
+  "mkdir -p .claude/skills/g && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && git add -f .claude/skills/g/SKILL.md && rm .claude/skills/g/SKILL.md" "FC-B16 unknown"
+exp "FC-B16: and FC-B18 after it still runs" \
+  "mkdir -p .claude/skills/g .vscode && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && printf '{}' > .vscode/tasks.json && git add -f .claude/skills/g/SKILL.md .vscode/tasks.json && rm .claude/skills/g/SKILL.md" "FC-B18 pass"
 exp "FC-B16: a project command's allowed-tools is a WARN row" \
   "mkdir -p .claude/commands && printf -- '---\nallowed-tools: Bash(git:*)\n---\nx\n' > .claude/commands/c.md && git add -f .claude/commands/c.md" "FC-B16 warn"
 exp "FC-B16: a project skill's allowed-tools is a WARN row" \
@@ -446,6 +452,8 @@ exp "FC-B18: a task that runs only when asked passes" \
   "mkdir -p .vscode && printf '{\"tasks\": [{\"label\": \"t\"}]}' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass"
 exp "FC-B18: a tasks.json it cannot read is not verified" \
   "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 unknown"
+exp "FC-B18: and no PASS follows it" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass" absent
 says  "an anchored uses key is not verified either" "wf '- &step uses: actions/checkout@v4' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a uses later in a flow mapping is not verified either" "wf '- {name: a, uses: actions/checkout@v4}' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a repository with no workflow says so rather than pass" "sed -i.bak 's/backend/cli/' .copier-answers.yml && rm -r .github/workflows" "FC-D01 info"

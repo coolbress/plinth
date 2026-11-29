@@ -2746,7 +2746,7 @@ def allowed_tools(text: str) -> str | None:
     fm = re.match(r"^\ufeff?---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
     if not fm:
         return None
-    m = re.search(r"""^['"]?allowed-tools['"]?:[ \t]*(.*)$((?:\n[ \t]+-[^\n]*)*)""", fm.group(1), re.MULTILINE)
+    m = re.search(r"""^['"]?allowed-tools['"]?:[ \t]*(.*)$((?:\n[ \t]*-[ \t][^\n]*)*)""", fm.group(1), re.MULTILINE)
     if not m:
         return None
     items = [x.strip().lstrip("-").strip() for x in m.group(2).splitlines() if x.strip()]
@@ -2784,17 +2784,25 @@ def check_claude_settings(root: Path) -> None:
             return
         data = got if isinstance(got, dict) else {}
     skills: dict[str, object] = {}
+    unread_skills: list[str] = []
     for f in tracked:
         m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
         if not m:
             continue
-        tools = allowed_tools(read(root / f))
+        try:
+            tools = allowed_tools(read(root / f))
+        except OSError:
+            unread_skills.append(f)
+            continue
         if tools:
             skills[(m.group(1) or m.group(2)).replace("skills/", "skill ").replace("commands/", "command ")] = tools
     rows = settings_rows(data, skills)
     for what, why in rows:
         emit("FC-B16", "warn", "bad", {"what": what, "why": why})
-    if not rows:
+    if unread_skills:
+        emit("FC-B16", "unknown", "unread", {"why": f"{', '.join(unread_skills[:5])} not read (tracked, not in the "
+                                                    "working tree or not readable)"}, reason="skill not read")
+    if not rows and not unread_skills:
         emit("FC-B16", "pass", "good", {"read": settings if data else "no committed settings"})
 
 
@@ -2853,11 +2861,12 @@ def check_vscode_tasks(root: Path) -> None:
     files = [f for f in (".vscode/tasks.json", ".vscode/settings.json") if f in tracked]
     if not files:
         return
-    found = 0
+    found = unread = 0
     for f in files:
         try:
             doc = jsonc(read(root / f))
         except (OSError, ValueError):
+            unread += 1
             emit("FC-B18", "unknown", "unread", {"file": f}, reason="not JSON with comments")
             continue
         if f.endswith("tasks.json"):
@@ -2870,7 +2879,7 @@ def check_vscode_tasks(root: Path) -> None:
         elif isinstance(doc, dict) and doc.get("task.allowAutomaticTasks") == "on":
             found += 1
             emit("FC-B18", "warn", "bad", {"file": f, "what": "task.allowAutomaticTasks is on"})
-    if not found:
+    if not found and not unread:
         emit("FC-B18", "pass", "good", {"files": ", ".join(files)})
 
 
