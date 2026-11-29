@@ -471,6 +471,54 @@ d="$work/rt-$((n + 1))"; mkdir -p "$d"; echo 1 > "$d/gitleaks.rc"; jv secrets GI
 grep -qx 'failed: gitleaks could not run (exit 1), its own error and not a finding' "$out" && ! grep -q '^::error file=' "$out" && ok "gitleaks exits 1: could not run, not a secret" || bad "gitleaks exits 1" "$(cat "$out")"
 shape "gitleaks could not run" "$out" "$rc"
 
+echo "-- ci / secrets: only a secret HEAD reaches fails; another branch's is a warning naming it (#1284)"
+# The shipped scan step in a real repository: main, HEAD, and a branch
+# `other` whose commit main does not hold. gitleaks is a stand-in that
+# writes the report the case gives and exits 3, as on a finding.
+step secrets gitleaks "$work/secrets-scan.sh"
+g="$work/secrets-repo"; mkdir -p "$g" "$work/fakebin"
+( cd "$g" && git init -q -b main && git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m base \
+  && git checkout -q -b other && git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m other && git checkout -q main \
+  && git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m head )
+c_head="$(git -C "$g" rev-parse main)"; c_other="$(git -C "$g" rev-parse other)"
+printf '#!/usr/bin/env bash\n[ -z "${FAKE_LEAKS_RC:-}" ] || exit "$FAKE_LEAKS_RC"\nwhile [ $# -gt 0 ]; do [ "$1" = --report-path ] && cp "$FAKE_REPORT" "$2"; shift; done\nexit 3\n' > "$work/fakebin/gitleaks"; chmod +x "$work/fakebin/gitleaks"
+# scan <report json> [FAKE_LEAKS_RC]: the step's exit in $rc, its RUNNER_TEMP in $rt.
+scan() {
+  rt="$work/rt-$((++n))"; mkdir -p "$rt"; printf '%s' "$1" > "$rt/report.in"
+  (cd "$g" && env PATH="$work/fakebin:$PATH" RUNNER_TEMP="$rt" FAKE_REPORT="$rt/report.in" FAKE_LEAKS_RC="${2:-}" bash -e "$work/secrets-scan.sh") > "$rt/out" 2>&1
+  rc=$?
+}
+leak() { python3 -c 'import json,sys; x=json.load(open(sys.argv[1]))[0]; print(json.dumps(dict(x, Commit=sys.argv[2], File=sys.argv[3])))' "$fxg/one.json" "$1" "$2"; }
+scan "[$(leak "$c_other" tests/fake.sh)]"
+[ "$rc" = 0 ] && [ "$(cat "$rt/gitleaks.rc")" = 0 ] && [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])))' "$rt/gitleaks.json")" = "[]" ] \
+  && python3 -c 'import json,sys; o=json.load(open(sys.argv[1])); sys.exit(not (len(o) == 1 and o[0]["PlinthRefs"] == ["other"]))' "$rt/gitleaks-other.json" \
+  && ok "a secret only on another branch: the step passes and the report names the branch" || bad "another branch's secret" "rc=$rc $(cat "$rt/out" "$rt/gitleaks-other.json" 2>&1)"
+other_rt="$rt"
+scan "[$(leak "$c_head" config.py)]"
+[ "$rc" = 3 ] && [ "$(cat "$rt/gitleaks.rc")" = 3 ] && grep -q "$c_head" "$rt/gitleaks.json" \
+  && ok "a secret in a commit HEAD reaches: the step fails (exit 3)" || bad "HEAD's secret" "rc=$rc $(cat "$rt/out")"
+scan "[$(leak "$c_head" config.py), $(leak "$c_other" tests/fake.sh)]"
+[ "$rc" = 3 ] && grep -q "$c_head" "$rt/gitleaks.json" && ! grep -q "$c_other" "$rt/gitleaks.json" && grep -q "$c_other" "$rt/gitleaks-other.json" \
+  && ok "both: the step fails on HEAD's, and the other branch's is kept apart" || bad "both secrets" "rc=$rc $(cat "$rt/out")"
+for v in "$(printf '%040d' 0)" "" "not-a-sha"; do
+  scan "[$(leak "$v" config.py)]"
+  [ "$rc" = 3 ] && ok "a commit git cannot place (${v:-empty}): the step still fails" || bad "an unplaceable commit (${v:-empty})" "rc=$rc $(cat "$rt/out")"
+done
+scan '{"not": "a list"}'
+[ "$rc" = 3 ] && ok "a report that is not a list: the step still fails" || bad "a report that is not a list" "rc=$rc $(cat "$rt/out")"
+scan '[]'
+[ "$rc" = 3 ] && ok "gitleaks found something and the report is empty: the step still fails" || bad "an empty report on exit 3" "rc=$rc $(cat "$rt/out")"
+c_loose="$(git -C "$g" -c user.name=t -c user.email=t@example.invalid commit-tree -m loose "$(git -C "$g" rev-parse 'main^{tree}')")"
+scan "[$(leak "$c_loose" config.py)]"
+[ "$rc" = 3 ] && ok "a commit HEAD does not reach and no branch or tag holds: the step still fails" || bad "a commit no ref holds" "rc=$rc $(cat "$rt/out")"
+scan "[]" 1
+[ "$rc" = 1 ] && [ "$(cat "$rt/gitleaks.rc")" = 1 ] && ok "gitleaks' own error (exit 1) passes through the split unchanged" || bad "gitleaks exit 1 through the split" "rc=$rc"
+d="$work/rt-$((n + 1))"; mkdir -p "$d"; cp "$other_rt/gitleaks-other.json" "$other_rt/gitleaks.json" "$other_rt/gitleaks.rc" "$d/"; jv secrets GITLEAKS=success; out="$rt/out"
+[ "$rc" = 0 ] && grep -qx 'pass: gitleaks, the history included' "$out" && ! grep -q '^::error' "$out" && ! grep -q '^failed:' "$out" \
+  && grep -q "^::warning title=ci / secrets::gitleaks rule aws-access-token matched a secret in tests/fake.sh at line 1 of commit ${c_other:0:12}, which this commit does not reach: it is on other\. " "$out" \
+  && grep -q "on other\." "$rt/summary" \
+  && ok "the Verdict: a pass, and one warning naming the other branch, in the log and the summary" || bad "the Verdict on another branch's secret" "rc=$rc $(cat "$out")"
+
 echo "-- ci / deps: an advisory and a review that could not run are two causes"
 jv deps REVIEW=failure VULNERABLE="$vuln_one"; out="$rt/out"
 grep -qx 'failed: dependency review, 1 added dependency version with an advisory at high or above: jinja2 2.10 (GHSA-462w-v97r-4m45)' "$out" && grep -q "^next: raise each named package past its advisory's fixed version" "$out" \

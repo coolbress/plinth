@@ -493,6 +493,8 @@ def _project() -> tuple[dict, ...]:
               fix="pass --archetype, or keep .copier-answers.yml",
               messages={"none": "no archetype (no .copier-answers.yml, no --archetype); conditional items skipped",
                         "plain": "archetype {archetype}: no container image, .env.example or JSON logs required",
+                        "claude": "archetype {archetype}: no container image or JSON logs required; .env.example "
+                                  "required, naming ANTHROPIC_API_KEY (calls_claude: true)",
                         "service": "archetype {archetype}: container image, .env.example and JSON logs required{render}"}),
         check("FC-C04", "read as a JavaScript or TypeScript project", states=("info",), handoff="person",
               docs=PROJECT_DOCS, hosts=("github",), fix="",
@@ -646,6 +648,7 @@ def _project() -> tuple[dict, ...]:
 
 
 CI_DOCS = f"{DOCS}#what-the-static-checks-read-and-what-they-do-not"
+EXPERIMENTAL_DOCS = f"{DOCS}#experimental-reads"
 
 
 def _ci() -> tuple[dict, ...]:
@@ -735,6 +738,30 @@ def _ci() -> tuple[dict, ...]:
                         "norun": "{what} not verified: the rule did not run ({error})",
                         "printed": "{what} not verified: the rule printed {line}",
                         "silent": "{what} not verified: the rule printed no verdict ({why})"}),
+        # Experimental reads (#1114): --experimental only, which ci / floor-check does not pass.
+        check("FC-D09", "no AI agent action runs on text others write with a write permission or a secret and no "
+              "author check", states=("pass", "warn", "unknown", "info"), handoff="agent", docs=EXPERIMENTAL_DOCS,
+              hosts=gh, lifecycle="experimental", ci_visible=False, baseline=("OSPS-BR-01.01",),
+              fix="gate the job on the commenter's author_association, or take its write permission and secrets away",
+              messages={"good": "no AI agent action in {count} workflow file{s} runs on text others write with a write "
+                                "permission or a secret and no author check",
+                        "none": "no workflow file under .github/workflows: no AI agent action to read",
+                        "bad": "{rel} line {line}: job {job} runs {action} on {triggers}, holding {holding}, with no "
+                               "author_association or actor condition on the job or the step: anyone who can write "
+                               "an issue or a comment writes its prompt",
+                        "hint": "  give job {job} an `if:` on the event's author_association (OWNER, MEMBER or "
+                                "COLLABORATOR), or run it with read permissions and no secrets",
+                        "unread": "{rel}: AI agent actions not verified: {why}"}),
+        check("FC-D10", "no workflow reads a registry token from the secrets", states=("pass", "warn", "unknown", "info"),
+              handoff="person", docs=EXPERIMENTAL_DOCS, hosts=gh, lifecycle="experimental", ci_visible=False,
+              fix="publish through the registry's trusted publisher (OIDC), then delete the secret and revoke the token",
+              messages={"good": "no workflow in {count} file{s} reads a registry token from the secrets",
+                        "none": "no workflow file under .github/workflows: no registry token to read",
+                        "bad": "{rel} line {line}: reads secrets.{name}, a long-lived registry token that publishes "
+                               "for as long as it is valid",
+                        "hint": "  once publishing works through the registry's trusted publisher: gh secret delete "
+                                "{name}, and revoke the token at the registry",
+                        "unread": "{rel}: registry tokens not verified: the file could not be read"}),
     )
 
 
@@ -1129,6 +1156,25 @@ def _wall() -> tuple[dict, ...]:
                         "unlisted": "the tag ruleset not verified: this repository's rulesets could not be listed",
                         "members": "the tag ruleset for members released on their own tags not verified: "
                                    "[tool.plinth.release] own-tags in pyproject.toml could not be read here"}),
+        check("FC-E35", "the approvals required match who can merge", states=("pass", "warn", "review", "info"),
+              handoff="admin", docs=WALL_DOCS, hosts=gh, needs=net, lifecycle="experimental",
+              fix="the two-person rules, or back to one: scripts/add-ruleset-rule.sh <repo> two-people or one-person",
+              messages={"good": "{branch}: {required} required, and {people} can merge ({who})",
+                        "none": "{branch}: {people} can merge ({who}) and no approval is required: nothing makes one "
+                                "of them look at the other's change",
+                        "alone": "{branch}: {required} required, and only {approvers} can give one that counts{how}: "
+                                 "a pull request of theirs cannot merge, as an author cannot approve their own",
+                        "teams": "{branch}: {required} required, with code owners' review on, and CODEOWNERS names "
+                                 "{teams}, whose members are not read here: who can give an approval that counts is "
+                                 "not counted",
+                        "hint": "  scripts/with-admin-token.sh scripts/add-ruleset-rule.sh {repo} {preset}   (from a "
+                                "plinth checkout; its docs/how-to/add-a-second-person.md says when)",
+                        "review": "who can merge is not read here: /plinth:floor-check reads the collaborators with a "
+                                  "login that administers the repository",
+                        "unread": "{branch}: the approvals required are not compared with who can merge: the "
+                                  "collaborators could not be read (that needs push access)",
+                        "nobody": "{branch}: the approvals required are not compared with who can merge: no person "
+                                  "with {role} access is among the collaborators read"}),
         check("FC-E30", "the repository has a description", states=("pass", "info"), handoff="admin",
               docs=BESIDE_DOCS, hosts=gh, needs=net, fix="set one with gh repo edit <repo> --description '<one line>'",
               messages={"good": "the repository has a description",
@@ -1612,6 +1658,210 @@ def read(path: Path) -> str:
 # ── network ──────────────────────────────────────────────────────────────
 
 
+# One repository per run (#1119): every API call names the audited
+# repository, its owner's `.github` (what GitHub inherits), plinth or the
+# template plinth pins, and nothing else. The checker reads text other people
+# can write; a call to any other repository is a defect or an injection, and
+# it stops the run before it is made.
+audited: str | None = None
+
+
+class ForeignRepository(Exception):
+    """An API call naming a repository this run does not audit."""
+
+
+def allowed_repositories() -> set[str]:
+    allowed = {PLINTH_REPO.lower()}
+    pin = new_project_pin()
+    if pin:
+        allowed.add(pin[0].lower())
+    if audited:
+        allowed |= {audited.lower(), f"{audited.split('/')[0]}/.github".lower()}
+    return allowed
+
+
+def guard_repository(path: str, prefix: str = "repos/") -> None:
+    """Stop the run when `path` names a repository other than the allowed
+    ones: `repos/<owner>/<name>` on GitHub, `projects/<owner%2Fname>` on GitLab."""
+    if prefix == "repos/":
+        m = re.match(r"repos/([^/?#]+)/([^/?#]+)", path)
+        slug = f"{m.group(1)}/{m.group(2)}" if m else None
+    else:
+        m = re.match(r"projects/([^/?#]+)", path)
+        slug = urllib.parse.unquote(m.group(1)) if m else None
+    if slug is not None and slug.lower() not in allowed_repositories():
+        raise ForeignRepository(f"a request for {slug} ({path.split('?')[0]}), which this run does not audit "
+                                f"(--repo {audited or 'not given'})")
+    if slug is not None:
+        repositories_read.add(slug.lower())
+
+
+# ── the public write gate (#1119) ───────────────────────────────────────
+# Every public write (a pull-request body, an issue append) goes through
+# public_write(). The text is the checker's own values in fixed templates; the
+# gate refuses it when it holds what a record, an injected instruction or this
+# machine could have put there, and says which rule and on which line, never
+# the match. It reads the whole text, not line by line: Markdown and HTML
+# both span lines. Links are allowed only as plain URLs into the audited
+# repository; every other link form is refused, whatever it points at.
+repositories_read: set[str] = set()   # every slug a request named, lowercased (guard_repository)
+
+
+class WriteRefused(Exception):
+    def __init__(self, kind: str, reasons: list[str]):
+        super().__init__(f"{kind} not written: " + "; ".join(reasons))
+        self.kind, self.reasons = kind, reasons
+
+
+OUTSIDE = "a link outside the audited repository"
+WRITE_RULES = (
+    ("an image", re.compile(r"!\[", re.IGNORECASE)),
+    ("an HTML comment", re.compile(r"<!--")),
+    # Any `<`: a tag, a tag split across lines, or an autolink. A `<` in code is refused too.
+    ("HTML or an autolink", re.compile(r"<")),
+    ("a Markdown link", re.compile(r"\]\s*[(\[]|^[ \t]{0,3}\[[^\]\n]+\]:", re.MULTILINE)),
+    (OUTSIDE, re.compile(r"\b(?:mailto|xmpp|javascript|data|vbscript|file|ftp|tel|irc):(?=\S)|www\.", re.IGNORECASE)),
+    ("an email address", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*[A-Za-z]")),
+    ("a token prefix", re.compile(r"(?<![A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-ant-|glpat-)")),
+    ("a home path", re.compile(r"(?<![\w.\-])(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/]|~/)[^\s/\\`'\"<>()\[\]]")),
+)
+WRITE_URL = re.compile(r"[A-Za-z][\w+.-]*://[^\s<>()\[\]`'\"]*|(?<![:/\w])//[^\s<>()\[\]`'\"]+")
+# Another repository named the way GitHub or GitLab links it: owner/name (or a
+# GitLab group path) before #N, !N or @<sha>, or after github.com/.
+WRITE_SLUG = re.compile(r"(?<![\w.\-/])((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
+                        r"|github\.com/([A-Za-z0-9][\w-]*/[\w.-]+)", re.IGNORECASE)
+WRITE_WORD = re.compile(r"[^\s,;:()\[\]{}'\"`/\\]+")   # a path's parts, on Windows too
+LOCAL_NAMES_SKIPPED = {"root", "runner"}
+
+
+def local_names() -> set[str]:
+    """This machine's user and host names, which no public write holds."""
+    import getpass
+    import socket
+    names = set()
+    for get in (getpass.getuser, socket.gethostname):
+        try:
+            n = get()
+        except (OSError, KeyError):
+            continue
+        names |= {n, n.split(".", 1)[0]}
+    # Two characters and up: a one-letter name is also a word of the text ("a").
+    return {n for n in names if len(n) >= 2 and n.lower() not in LOCAL_NAMES_SKIPPED}
+
+
+def template_words() -> set[str]:
+    """Every word of the checker's fixed message text, lowercased."""
+    return {w.lower().strip(".") for e in REGISTRY.values() for t in e["messages"].values()
+            for w in WRITE_WORD.findall(re.sub(r"\{[^{}]*\}", " ", t))}
+
+
+# Placeholders that hold an identity: kept whole whatever their length or
+# words, since a login may be a common word or a number.
+IDENTITY_PLACEHOLDERS = {"login", "user", "account", "host"}
+
+
+def machine_values(rs: list[dict]) -> set[str]:
+    """What a machine-area result filled into its message: each captured
+    value whole (three characters or more, or any identity placeholder's),
+    and each of its words that the checker's fixed text does not hold (a
+    login inside a composite value, a path's parts). The values are what lies
+    between the template's fixed words; when the message does not match the
+    template, every word of it counts."""
+    fixed = template_words()
+    out: set[str] = set()
+    for r in rs:
+        e = REGISTRY.get(r["id"])
+        if e is None or e["area"] != "G":
+            continue
+        msg = r["msg"]
+        prefix = f"kept by choice ({r['kept']['reason']}): " if r.get("kept") else ""
+        if prefix and msg.startswith(prefix):
+            msg = msg[len(prefix):]
+        tpl = e["messages"].get(r.get("key") or "", "")
+        m = re.fullmatch("(.*?)".join(re.escape(p) for p in re.split(r"\{[^{}]*\}", tpl)), msg, re.DOTALL) if tpl else None
+        names = re.findall(r"\{([^{}]*)\}", tpl)
+        for name, v in (zip(names, m.groups()) if m and m.groups() else [("", msg)]):
+            whole = v.strip().lower()
+            if whole and (len(whole) >= 3 or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
+                out.add(whole)
+            out |= {w for w in (x.lower().strip(".") for x in WRITE_WORD.findall(v))
+                    if len(w) >= 3 and w not in fixed and not w.isdigit()}
+    return out
+
+
+def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = frozenset(),
+                   names: set[str] | None = None) -> list[str]:
+    """Why `text` may not be written in `repo`'s records: one reason per rule
+    and line, naming neither the match nor the value."""
+    repo_l = repo.lower()
+    own = f"https://github.com/{repo_l}"
+    names = local_names() if names is None else names
+    found: list[tuple[int, str]] = []
+
+    def at(i: int, why: str) -> None:
+        found.append((text.count("\n", 0, i) + 1, why))
+
+    for why, rx in WRITE_RULES:
+        for m in rx.finditer(text):
+            at(m.start(), why)
+    for m in WRITE_URL.finditer(text):
+        u = m.group(0).lower()
+        rest = u[len(own):]
+        if not (u.startswith(own) and (rest == "" or rest[0] in "/?#")) \
+                or re.search(r"/\.\.?(?:[/?#]|$)|%2e", rest):
+            at(m.start(), OUTSIDE)
+    for m in WRITE_SLUG.finditer(text):
+        if (m.group(1) or m.group(2)).lower() != repo_l:
+            at(m.start(), "another repository's slug")
+    # The audited repository's own name is public: its owner may be this
+    # machine's user or the gh login, and a link to it is not a leak. Only
+    # the whole slug is blanked, and only a name or value that is the owner
+    # exactly is let through: a longer one holding it (`owner.local`) is not.
+    def blank(m: re.Match) -> str:
+        return " " * len(m.group(0))   # same length: offsets still name the line
+
+    owner = repo.split("/", 1)[0].lower()
+    plain = re.sub(rf"(?<![A-Za-z0-9-]){re.escape(repo)}(?![A-Za-z0-9-])", blank, text, flags=re.IGNORECASE)
+    names = {x for x in names if x.lower() != owner}
+    machine = {v for v in machine if v not in (owner, repo.lower())}
+    for x in names:
+        # Bounded as machine values are: `_name_` emphasis does not hide it.
+        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(x)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+            at(m.start(), "this machine's user or host name")
+    # Every machine value, wherever it stands: Markdown markers or punctuation
+    # around it (`**login**`, `login!`) do not hide it.
+    for v in sorted(machine):
+        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(v)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+            at(m.start(), "a value from the machine area")
+    return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+
+
+def public_write(kind: str, text: str, *, plan: bytes, repo: str, public: bool, send,
+                 visibility=None, rs: list[dict] | None = None, names: set[str] | None = None):
+    """Send `text` (`send(text)`) as `kind` in `repo`, or raise WriteRefused.
+    Refused: bytes other than the approved `plan`'s; a public `repo` in a run
+    that read a repository not known to be public (`visibility(slug)` is
+    True for private, None for unknown); and what write_refusals names."""
+    reasons = []
+    if text.encode("utf-8") != plan:
+        reasons.append("its bytes differ from the approved plan")
+    if public:
+        look = visibility or repository_is_private
+        if any(look(s) is not False for s in sorted(repositories_read - {repo.lower()})):
+            reasons.append("this run read a repository that is private or not known to be public, and "
+                           f"{repo} is public")
+    reasons += write_refusals(text, repo, machine_values(results if rs is None else rs), names)
+    if reasons:
+        raise WriteRefused(kind, reasons)
+    return send(text)
+
+
+def repository_is_private(slug: str) -> bool | None:
+    """True or False from GitHub's `private`, None when not read."""
+    got = api(f"repos/{slug}", True)
+    return got["private"] if isinstance(got, dict) and isinstance(got.get("private"), bool) else None
+
+
 ABSENT = object()   # 404: the resource does not exist
 ERROR = object()    # anything else went wrong: do not conclude
 
@@ -1647,7 +1897,9 @@ def api(path: str, network: bool, paginate: bool = False):
     Through `gh api` when gh is installed: the skill runs on the owner's
     machine, where the token lives in gh's keychain and never in the
     environment, and bypass actors are visible only to that token. Anything
-    but a 404 from gh (not logged in, offline) falls back to a plain request."""
+    but a 404 from gh (not logged in, offline) falls back to a plain request.
+    A path naming a repository the run does not audit stops it first."""
+    guard_repository(path)
     fixture_dir = os.environ.get("FLOOR_CHECK_API_DIR")
     if fixture_dir:
         f = Path(fixture_dir) / (path + ".json")
@@ -1809,6 +2061,276 @@ def check_files(root: Path, owner: str | None, network: bool, host: str = "githu
     check_tracked_dotenv(root)
     check_action_pins(root)
     check_template_drift(root, network, host, owner)
+
+
+# ── experimental workflow reads (#1114), behind --experimental ───────────
+# An AI agent action reads the text it is given as its prompt. In a workflow
+# that text can come from anyone who opens an issue or writes a comment, and
+# with a write permission or a secret the agent can act on it. zizmor 1.29.0
+# at --min-severity medium reported nothing on this shape (measured
+# 2026-11-25); the check is re-read at each zizmor pin raise and retired when
+# zizmor reports it.
+AI_AGENT_ACTIONS = ("anthropics/claude-code-action", "google-github-actions/run-gemini-cli", "openai/codex-action",
+                    "actions/ai-inference")
+UNTRUSTED_TRIGGERS = ("issues", "issue_comment", "pull_request_target", "pull_request_review_comment", "discussion",
+                      "discussion_comment", "workflow_run")
+AUTHOR_GATE = re.compile(r"author_association|github\.(?:triggering_)?actor\b|github\.event\.sender\.login")
+# An `if:` that names the author but may let anyone through: a negation, an
+# `||`, or `!`. Not evaluated: such a condition is not verified, not a pass.
+LOOSE_GATE = re.compile(r"!=|\|\||!(?!=)")
+REGISTRY_TOKEN_SECRET = re.compile(r"\bsecrets(?:\.|\[\s*['\"])(PYPI\w*|TWINE_PASSWORD|NPM_TOKEN|NODE_AUTH_TOKEN|"
+                                   r"CARGO_REGISTRY_TOKEN)\b", re.IGNORECASE)
+SECRET_READ = re.compile(r"\bsecrets(?:\.|\[)")
+WF_KEY = re.compile(r"""^(\s*)(?:-\s+)?['"]?([\w-]+)['"]?\s*:(?:\s+(.*?))?\s*(?:#.*)?$""")
+
+
+def workflow_triggers(text: str) -> set[str] | None:
+    """The events a workflow's `on:` names, or None when it is in a form not
+    read here. Lines, as yaml_lines reads them."""
+    lines = list(yaml_lines(text))
+    for i, (_, indent, line) in enumerate(lines):
+        m = WF_KEY.match(line)
+        if indent or not m or m.group(2) not in ("on", "true"):
+            continue
+        value = (m.group(3) or "").strip()
+        if value:
+            if value[0] in "{[" and value.count(value[0]) != value.count("}" if value[0] == "{" else "]"):
+                return None   # a flow collection that goes on past this line
+            if value.startswith(("{", "[")) or re.fullmatch(r"[\w-]+", value):
+                return {re.split(r"\s*:", x.strip(" '\""))[0] for x in value.strip("{}[]").split(",") if x.strip()}
+            return None
+        events = set()
+        child = None
+        for _, ind, ln in lines[i + 1:]:
+            if ind == 0:
+                item = re.fullmatch(r"-\s+['\"]?([\w-]+)['\"]?\s*(?:#.*)?", ln)
+                if item and child is None:
+                    events.add(item.group(1))   # on:\n- issues (an indentless list)
+                    continue
+                if child is None and ln.lstrip().startswith("-"):
+                    return None
+                break
+            child = ind if child is None else child
+            km = WF_KEY.match(ln)
+            if ind == child:
+                item = re.fullmatch(r"\s*-\s+['\"]?([\w-]+)['\"]?\s*(?:#.*)?", ln)
+                if item:
+                    events.add(item.group(1))   # on:\n  - issues
+                elif not km or ln.lstrip().startswith("-"):
+                    return None
+                else:
+                    events.add(km.group(2))
+        return events
+    return None
+
+
+def key_block(raw: list[str], i: int) -> str:
+    """Line i of `raw` and the lines below it indented deeper: a key's whole value."""
+    indent = len(raw[i]) - len(raw[i].lstrip())
+    out = [raw[i]]
+    for ln in raw[i + 1:]:
+        if ln.strip() and len(ln) - len(ln.lstrip()) <= indent:
+            break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def workflow_jobs(text: str) -> list[tuple[str, int, int]]:
+    """(job id, first line index, end line index) of each job under `jobs:`."""
+    raw = text.splitlines()
+    syntax = [(n - 1, ind, ln) for n, ind, ln in yaml_lines(text)]
+    start = next((k for k, (_, ind, ln) in enumerate(syntax)
+                  if ind == 0 and (m := WF_KEY.match(ln)) and m.group(2) == "jobs" and not m.group(3)), None)
+    if start is None:
+        return []
+    jobs: list[tuple[str, int, int]] = []
+    job_indent = None
+    for idx, ind, ln in syntax[start + 1:]:
+        if ind == 0:
+            if jobs:
+                jobs[-1] = (jobs[-1][0], jobs[-1][1], idx)
+            return jobs
+        job_indent = ind if job_indent is None else job_indent
+        m = WF_KEY.match(ln)
+        if ind == job_indent and m:
+            if jobs:
+                jobs[-1] = (jobs[-1][0], jobs[-1][1], idx)
+            jobs.append((m.group(2), idx, len(raw)))
+    return jobs
+
+
+def agent_action(value: str) -> str | None:
+    """The AI agent action a `uses:` value names (any case, a subpath too), or None."""
+    v = value.lower()
+    return next((x for x in AI_AGENT_ACTIONS if v.startswith((x + "@", x + "/"))), None)
+
+
+def without_comments(text: str) -> str:
+    """`text` with each line's YAML comment (a `#` after a space, outside
+    quotes) taken off: a name in a comment is no condition."""
+    out = []
+    for ln in text.splitlines():
+        quote, cut = None, len(ln)
+        for i, ch in enumerate(ln):
+            if quote:
+                quote = None if ch == quote else quote
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "#" and (i == 0 or ln[i - 1] in " \t"):
+                cut = i
+                break
+        out.append(ln[:cut])
+    return "\n".join(out)
+
+
+def author_gate(conds: list[str]) -> str:
+    """"gate" when one of the `if:` texts names the author and reads as a
+    positive check, "loose" when one names it beside a negation or an `||`
+    (not evaluated, so not verified), "" when none names it. Comments are
+    not read."""
+    conds = [without_comments(c) for c in conds]
+    named = [c for c in conds if AUTHOR_GATE.search(c)]
+    if any(not LOOSE_GATE.search(c.split(":", 1)[1] if ":" in c else c) for c in named):
+        return "gate"
+    return "loose" if named else ""
+
+
+def check_agent_workflows(root: Path) -> None:
+    """FC-D09: an AI agent action in a workflow that untrusted text triggers,
+    in a job holding a write permission or a secret, with no author_association
+    or actor condition on the job or the agent's step. A job with no
+    `permissions:` (and none at the top) holds the default token, which the
+    repository's setting may make writable: that counts as holding write. A
+    secret in the workflow's top-level `env:` is every job's. An `if:` that
+    names the author beside a negation or an `||`, and a job that calls a
+    reusable workflow, are not verified: neither is followed here."""
+    files = workflow_files(root)
+    if not files:
+        emit("FC-D09", "info", "none")
+        return
+    found = unread = 0
+    for p in files:
+        rel = p.relative_to(root).as_posix()
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            unread += 1
+            emit("FC-D09", "unknown", "unread", {"rel": rel, "why": "the file could not be read"}, reason="unreadable")
+            continue
+        low = text.lower()
+        calls = re.search(r"^\s+uses:\s*['\"]?[^\s'\"#]+/\.github/workflows/", text, re.MULTILINE) \
+            or re.search(r"^\s+uses:\s*['\"]?\./", text, re.MULTILINE)
+        agent = any(a in low for a in AI_AGENT_ACTIONS)
+        if not agent and not calls:
+            continue
+        events = workflow_triggers(text)
+        if events is None and not agent:
+            continue   # a reusable-workflow call with no `on:` read: no agent of its own to name
+        if events is None:
+            unread += 1
+            emit("FC-D09", "unknown", "unread", {"rel": rel, "why": "its `on:` is in a form this checker does not read"},
+                 reason="on: not read")
+            continue
+        untrusted = sorted(events & set(UNTRUSTED_TRIGGERS))
+        if not untrusted:
+            continue
+        raw = text.splitlines()
+        syntax = {n - 1 for n, _, _ in yaml_lines(text)}
+        top = {m.group(2): n - 1 for n, ind, ln in yaml_lines(text) if ind == 0 and (m := WF_KEY.match(ln))}
+        top_perms = key_block(raw, top["permissions"]) if "permissions" in top else None
+        top_secret = "env" in top and SECRET_READ.search(key_block(raw, top["env"]))
+        for job, a, b in workflow_jobs(text):
+            body = raw[a:b]
+            child = next((len(ln) - len(ln.lstrip()) for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), 0)
+            keys = {m.group(2): k for k, ln in enumerate(body) if (m := WF_KEY.match(ln)) and len(m.group(1)) == child
+                    and not ln.lstrip().startswith("-")}
+            perms = key_block(body, keys["permissions"]) if "permissions" in keys else top_perms
+            holding = []
+            if perms is None:
+                holding.append("the default token (no permissions: set)")
+            elif re.search(r"\bwrite\b|write-all", perms):
+                holding.append("a write permission")
+            joined = "\n".join(body)
+            if top_secret or SECRET_READ.search(joined) or re.search(r"^\s+secrets:\s*inherit", joined, re.MULTILINE):
+                holding.append("a secret")
+            if not holding:
+                continue
+            job_if = [key_block(body, keys["if"])] if "if" in keys else []
+            if "uses" in keys:
+                if author_gate(job_if) != "gate":
+                    unread += 1
+                    emit("FC-D09", "unknown", "unread", {"rel": rel, "why": f"job {job} calls a reusable workflow, "
+                                                         "which this checker does not follow for an AI agent"},
+                         reason="reusable workflow not followed")
+                continue
+            for k, ln in enumerate(body):
+                if a + k not in syntax:
+                    continue
+                um = USES_LINE.match(ln)
+                if not um or not agent_action(um.group(2)):
+                    if any(x in ln.lower() for x in AI_AGENT_ACTIONS):
+                        unread += 1
+                        emit("FC-D09", "unknown", "unread", {"rel": rel, "why": f"line {a + k + 1} names an AI agent "
+                                                             "action in a form this checker does not read"},
+                             reason="uses not read")
+                    continue
+                step = k
+                while step > 0 and not body[step].lstrip().startswith("-"):
+                    step -= 1
+                # The step's own keys: syntax lines at its property indent, not a block scalar's text.
+                prop = len(cast("re.Match[str]", re.match(r"\s*-\s+", body[step] + " ")).group(0))
+                step_lines = key_block(body, step).splitlines()
+                ifs = [key_block(step_lines, j) for j, s in enumerate(step_lines)
+                       if a + step + j in syntax and re.match(r"""\s*(?:-\s+)?['"]?if['"]?\s*:""", s)
+                       and (j == 0 or len(s) - len(s.lstrip()) == prop)]
+                gate = author_gate(job_if + ifs)
+                if gate == "gate":
+                    continue
+                if gate == "loose":
+                    unread += 1
+                    emit("FC-D09", "unknown", "unread", {"rel": rel, "why": f"job {job}'s `if:` names the author beside a "
+                                                         "negation or an `||`, which this checker does not evaluate"},
+                         reason="author condition not evaluated")
+                    continue
+                found += 1
+                emit("FC-D09", "warn", "bad", {"rel": rel, "line": a + k + 1, "job": job,
+                                              "action": um.group(2).split("@", 1)[0], "triggers": ", ".join(untrusted),
+                                              "holding": " and ".join(holding)})
+                emit("FC-D09", "info", "hint", {"job": job})
+    if not found and not unread:
+        emit("FC-D09", "pass", "good", {"count": len(files), "s": "s" * (len(files) != 1)})
+
+
+def check_registry_token_workflows(root: Path) -> None:
+    """FC-D10: a registry token read as `secrets.*` in any workflow, not
+    only release.yml. A long-lived token publishes as long as it is valid;
+    the registry's trusted publisher (OIDC) needs none."""
+    files = workflow_files(root)
+    if not files:
+        emit("FC-D10", "info", "none")
+        return
+    found = unread = 0
+    for p in files:
+        rel = p.relative_to(root).as_posix()
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            unread += 1
+            emit("FC-D10", "unknown", "unread", {"rel": rel}, reason="unreadable")
+            continue
+        names: dict[str, int] = {}
+        # Every line but a comment: a `run: |` block reads secrets too.
+        for n, ln in enumerate(text.splitlines(), 1):
+            if ln.lstrip().startswith("#"):
+                continue
+            for m in REGISTRY_TOKEN_SECRET.finditer(ln):
+                names.setdefault(m.group(1), n)
+        for name, n in sorted(names.items(), key=lambda x: x[1]):
+            found += 1
+            emit("FC-D10", "warn", "bad", {"rel": rel, "line": n, "name": name})
+            emit("FC-D10", "info", "hint", {"name": shlex.quote(name)})
+    if not found and not unread:
+        emit("FC-D10", "pass", "good", {"count": len(files), "s": "s" * (len(files) != 1)})
 
 
 def md_front_matter_name(text: str) -> str:
@@ -2037,6 +2559,58 @@ def check_force_push_deny(deny: list) -> None:
 # a WARN, and promoting one to FAIL is a compatibility decision taken later.
 
 # Placeholder dotenv names: committed on purpose, values not real.
+# Every git call (#1119): no fsmonitor program, no hook, no system config, and
+# no lazy fetch from a promisor remote the checkout names (GIT_NO_LAZY_FETCH,
+# git 2.45 and later; #1278). With `git()`'s filter pairs, reading a
+# repository someone else wrote runs none of the programs it configures for
+# these reads.
+GIT_SAFE = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
+# The keys that make a filter driver run a program, emptied (#1278).
+FILTER_OFF = (("clean", ""), ("smudge", ""), ("process", ""), ("required", "false"))
+
+
+def filters_off(listing: bytes, env: dict[str, str]) -> dict[str, str]:
+    """GIT_CONFIG_KEY_n/VALUE_n pairs emptying every filter driver that a config
+    other than the person's own (global) and the machine's (system) names: the
+    checkout's local and worktree config and what they include. Environment
+    pairs, not `-c`, since a name may hold a `=`. `listing` is
+    `git config --show-scope --null --get-regexp ^filter\\.`."""
+    parts = listing.split(b"\0")
+    names = {kv.split(b"\n", 1)[0].decode("utf-8", "surrogateescape")[len("filter."):].rsplit(".", 1)[0]
+             for scope, kv in zip(parts[0::2], parts[1::2]) if scope not in (b"global", b"system")}
+    try:
+        n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    except ValueError:
+        n = 0
+    out: dict[str, str] = {}
+    for name in sorted(names):
+        for key, value in FILTER_OFF:
+            out[f"GIT_CONFIG_KEY_{n}"], out[f"GIT_CONFIG_VALUE_{n}"] = f"filter.{name}.{key}", value
+            n += 1
+    return {**out, "GIT_CONFIG_COUNT": str(n)} if out else {}
+
+
+def git(root: Path, *args: str, system_config: bool = False, filters: bool = True, **kw) -> subprocess.CompletedProcess:
+    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1 and
+    GIT_NO_LAZY_FETCH=1, and every
+    filter driver the checkout configures emptied (`filters_off`). When that
+    config cannot be read, git is not run: the result is exit 128.
+    `system_config` keeps the system level for a read whose subject is every
+    level git reads (FC-G07's credential helpers): the system file is the
+    machine's, not the repository's, and a `config` read runs no program."""
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    if not system_config:
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
+    if filters:
+        f = git(root, "config", "--show-scope", "--null", "--get-regexp", r"^filter\.", filters=False,
+                capture_output=True, timeout=30)
+        if f.returncode not in (0, 1):   # 1: no filter key
+            text = kw.get("text") or kw.get("encoding")
+            return subprocess.CompletedProcess(list(args), 128, "" if text else b"", "filter config not read")
+        env.update(filters_off(f.stdout, env))
+    return subprocess.run(["git", *GIT_SAFE, "-C", str(root), *args], env=env, check=False, **kw)
+
+
 DOTENV_PLACEHOLDERS = {".env.example", ".env.sample", ".env.template"}
 
 
@@ -2046,8 +2620,8 @@ def check_tracked_dotenv(root: Path) -> None:
     only; the contents are not read, and this is not a secret scanner (history,
     other file names and `.envrc` are outside it)."""
     try:
-        r = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, timeout=30, check=False,
-                           encoding="utf-8", errors="replace")  # a file name is any bytes; never a traceback
+        r = git(root, "ls-files", "-z", capture_output=True, timeout=30,
+                encoding="utf-8", errors="replace")  # a file name is any bytes; never a traceback
     except (OSError, subprocess.TimeoutExpired):
         r = None
     if r is None or r.returncode != 0:
@@ -4223,8 +4797,13 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
     if archetype is None:
         emit("FC-C03", "unknown", "none", reason="no archetype")
         return
+    # A project that calls Claude (plinth-template's `calls_claude`, #1071)
+    # names its key in .env.example, whatever its archetype.
+    claude_keys = ("ANTHROPIC_API_KEY",) if answered_true(answers, "calls_claude") else ()
     if archetype not in CONDITIONAL_ARCHETYPES:
-        emit("FC-C03", "info", "plain", {"archetype": archetype})
+        emit("FC-C03", "info", "claude" if claude_keys else "plain", {"archetype": archetype})
+        if claude_keys:
+            check_env_example(project, claude_keys)
         if on_render:
             check_render_yaml(project, archetype)
         if archetype in PACKAGE_ARCHETYPES:
@@ -4235,7 +4814,7 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
         return
     emit("FC-C03", "info", "service", {"archetype": archetype, "render": ", and render.yaml" if on_render else ""})
     check_dockerfile(project)
-    check_env_example(project)
+    check_env_example(project, claude_keys)
     check_json_logs(project)
     if on_render:
         check_render_yaml(project, archetype)
@@ -4737,7 +5316,9 @@ def gl_api(path: str, network: bool, raw: bool = False, paginate: bool = False):
     login (#544). JSON, or the text with raw; ABSENT on a 404; ERROR when
     offline, not logged in, or on any other failure. FLOOR_CHECK_GITLAB_API_DIR
     serves fixtures: <path>.json, or <path> as is with raw; a missing file is
-    a 404 and `<path>.error` an error."""
+    a 404 and `<path>.error` an error. A project the run does not audit
+    stops it first."""
+    guard_repository(path, "projects/")
     fixture_dir = os.environ.get("FLOOR_CHECK_GITLAB_API_DIR")
     if fixture_dir:
         f = Path(fixture_dir) / (path if raw else path + ".json")
@@ -4907,14 +5488,15 @@ def ruleset_for(data: dict, archetype: str | None, code_scanning: bool = True) -
     return data
 
 
-def check_env_example(project: Path) -> None:
+def check_env_example(project: Path, required: tuple[str, ...] = ()) -> None:
+    """`required`: names .env.example must list even where no line under src/ reads them."""
     e = project / ".env.example"
     if not verdict("FC-C27", e.is_file()):
         return
     pattern = re.compile(r"""os\.(?:environ\s*\[\s*|environ\.get\s*\(\s*|getenv\s*\(\s*)['"]([A-Z_][A-Z0-9_]*)['"]""")
     used = {m for f in (project / "src").rglob("*.py") for m in pattern.findall(read(f))} if (project / "src").is_dir() else set()
     documented = set(re.findall(r"^\s*#?\s*([A-Z_][A-Z0-9_]*)\s*=", read(e), re.MULTILINE))
-    missing = sorted(used - documented)
+    missing = sorted((used | set(required)) - documented)
     verdict("FC-C28", not missing, {"missing": missing})
 
 
@@ -6112,6 +6694,92 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
             emit("FC-E24", "unknown", "unread", {"rid": rid}, reason="bypass actors not read")
         else:
             verdict("FC-E24", actors == [], {"rid": rid, "actors": actors})
+    if "pull_request" in by_type:
+        check_approvals(repo, branch, pr, reserved, network, actions_token, root)
+
+
+def codeowner_logins(root: Path | None) -> tuple[set[str], set[str]] | None:
+    """The user logins and the teams (org/team) the CODEOWNERS file GitHub
+    reads names (.github/, the root, docs/, the first found), lowercased;
+    emails left out. None when there is no such file. A team's members are
+    not read here (#1235 review)."""
+    for rel in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+        f = (root or Path(".")) / rel
+        if f.is_file():
+            names: set[str] = set()
+            teams: set[str] = set()
+            for line in read(f).splitlines():
+                for tok in line.split("#", 1)[0].split()[1:]:
+                    if tok.startswith("@"):
+                        (teams if "/" in tok else names).add(tok[1:].lower())
+            return names, teams
+    return None
+
+
+def check_approvals(repo: str, branch: str, pr: dict, reserved: str | None, network: bool,
+                    actions_token: bool, root: Path | None = None) -> None:
+    """The approvals the pull-request rule requires against the people
+    (#1150), a WARN either way it does not fit. Two or more people can merge
+    and no approval is required, so neither has to look at the other's
+    change: who can merge is the admins where the merge ruleset stands (an
+    agent's own account is a collaborator with write, never the admin), and
+    everyone with write where it does not. Or an approval is required and
+    one person at most can give one that counts, so their own pull requests
+    cannot merge: GitHub counts an approval from anyone with write, and with
+    code owners' review on, only from a code owner, so there it is those
+    with write whom this checkout's CODEOWNERS names. Bots are not people."""
+    required = pr.get("required_approving_review_count")
+    if not isinstance(required, int):
+        return
+    got = api(f"repos/{repo}/collaborators?per_page=100", network, paginate=True)
+    if not isinstance(got, list) and actions_token:
+        emit("FC-E35", "review", "review", reader=ADMIN_READER)
+        return
+    if not isinstance(got, list):
+        emit("FC-E35", "info", "unread", {"branch": branch})
+        return
+    role = "admin" if reserved in ("stands", "never") else "push"
+    who = sorted(c.get("login", "?") for c in got if isinstance(c, dict) and c.get("type") != "Bot"
+                 and (c.get("permissions") or {}).get(role) is True)
+    writers = sorted(c.get("login", "?") for c in got if isinstance(c, dict) and c.get("type") != "Bot"
+                     and (c.get("permissions") or {}).get("push") is True)
+    # GitHub counts the approvals required from anyone with write, and with
+    # code owners' review on requires, besides, one from a code owner (#1235
+    # review): the two are counted apart. An author cannot approve their own
+    # pull request, so one of theirs needs `required` from the other writers,
+    # and a code owner's needs another code owner. A team in CODEOWNERS may
+    # hold code owners that are not read: then that count is not made.
+    owners_w: list[str] = []
+    teams: set[str] = set()
+    how = ""
+    co = pr.get("require_code_owner_review") is True
+    if co:
+        read_owners = codeowner_logins(root)
+        owners, teams = read_owners if read_owners is not None else (None, set())
+        owners_w = [w for w in writers if w.lower() in (owners or set())]
+        how = (" (code owners' review is on, and no CODEOWNERS file is here)" if owners is None else
+               " (code owners' review is on, and CODEOWNERS names no one else with write)")
+    count_short = required >= 1 and len(writers) <= required
+    owner_short = co and required >= 1 and len(owners_w) <= 1
+    values = {"branch": branch, "who": ", ".join(who) or "nobody", "how": "" if count_short else how,
+              "approvers": ", ".join(writers if count_short else owners_w) or "nobody",
+              "people": f"{len(who)} {'person' if len(who) == 1 else 'people'}",
+              "required": f"{required} approval{'' if required == 1 else 's'}", "repo": repo}
+    if count_short:
+        emit("FC-E35", "warn", "alone", values)
+        emit("FC-E35", "info", "hint", dict(values, preset="one-person" if len(writers) <= 1 else "two-people"))
+    elif owner_short and teams:
+        emit("FC-E35", "info", "teams", dict(values, teams=", ".join(f"@{t}" for t in sorted(teams))))
+    elif owner_short:
+        emit("FC-E35", "warn", "alone", values)
+        emit("FC-E35", "info", "hint", dict(values, preset="one-person"))
+    elif not who:
+        emit("FC-E35", "info", "nobody", dict(values, role="admin" if role == "admin" else "write"))
+    elif len(who) >= 2 and required == 0:
+        emit("FC-E35", "warn", "none", values)
+        emit("FC-E35", "info", "hint", dict(values, preset="two-people"))
+    else:
+        emit("FC-E35", "pass", "good", values)
 
 
 def bypass_key(actor: dict) -> tuple[str, str, str]:
@@ -6597,9 +7265,8 @@ def check_credentials(root: Path, host: str = "github") -> None:
 
     g: subprocess.CompletedProcess[str] | None
     try:
-        g = subprocess.run(["git", "-C", str(root), "config", "--null", "--get-regexp",
-                            r"^(credential\..*helper|http\..*extraheader)$"],
-                           capture_output=True, text=True, timeout=30, check=False)
+        g = git(root, "config", "--null", "--get-regexp", r"^(credential\..*helper|http\..*extraheader)$",
+                system_config=True, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         g = None
     if g is None or g.returncode not in (0, 1):   # 1: no such key
@@ -6849,6 +7516,9 @@ def main() -> int:
                     help="also report what else on this machine can push to github.com (gitlab.com with --host gitlab): "
                          "gh accounts, git helpers, ~/.netrc; and a production database URL in the environment, "
                          ".env* files or the env of .claude/settings*.json")
+    ap.add_argument("--experimental", action="store_true",
+                    help="also run the experimental reads of the workflows (#1114), which ci / floor-check does not "
+                         "run until they are shown not to be noise")
     ap.add_argument("--print-conditional-archetypes", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--print-adoption", action="store_true",
                     help="print .plinth-adoption.yml as JSON, in the shape of scripts/plinth-adoption.schema.json, and "
@@ -6889,6 +7559,8 @@ def main() -> int:
                     help="with --print-ruleset: leave the code_scanning rule out, as the door does for a private "
                          "repository without GitHub Code Security")
     a = ap.parse_args()
+    global audited
+    audited = a.repo
     if a.format == "json" and any(v for k, v in vars(a).items() if k.startswith("print_")):
         ap.error("--format json reports a run; a --print-* flag prints something else")
     global out_format
@@ -7040,6 +7712,9 @@ def main() -> int:
     if a.credentials:
         check_credentials(root, host)
         check_database_urls(root)
+    if a.experimental and host != "gitlab":
+        check_agent_workflows(root)
+        check_registry_token_workflows(root)
 
     if out_format == "json":
         # The verdicts file first: when it cannot be written, the one
@@ -7057,6 +7732,11 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except ForeignRepository as exc:
+        if out_format == "json":
+            print_json(results, {"after": results[-1]["id"] if results else None, "error": type(exc).__name__})
+        print(f"floor-check: stopped: {exc}. Nothing after it was read.", file=sys.stderr)
+        sys.exit(2)
     except Exception as exc:
         if out_format == "json":
             # The skill reads a document either way: one that says where the run stopped.
