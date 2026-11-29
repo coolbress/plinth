@@ -153,3 +153,6 @@ FC-R11 every completed task or bug has its ending
 FC-R12 every reference resolves, and every body is under GitHub's limit
 FC-R13 every merged pull request carries the AI trailer
 FC-R14 completed issues' unticked criteria, for a person to read
+FC-G13 no remote-tracking ref is left for a branch the remote deleted
+FC-G14 no local branch is left whose pull request was merged
+FC-G15 no worktree is left on a branch whose pull request was merged
