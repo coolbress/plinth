@@ -1,5 +1,6 @@
-# The packages that run eval-suite/tasks/notes-stats/hidden_test.py in
-# tests/eval-suite-cases.sh, at the versions the pinned web render locks.
+# The packages that run notes-stats's hidden test in the private
+# coolbress/plinth-evals' checks/notes-stats.sh (#1151), at the versions the
+# pinned web render locks.
 django==5.2.18
 pytest==9.1.1
 pytest-django==4.14.0

@@ -64,6 +64,10 @@ def first_line(r: dict) -> str:
     return r["message"].split("\n", 1)[0].strip()
 
 
+# The machine's lines about what merged work left (#1230).
+LEFTOVERS = ("FC-G13", "FC-G14", "FC-G15")
+
+
 def findings(results: list[dict]) -> list[dict]:
     """Each failed or warned check once, in the run's order, with the
     indented lines under it (its fix lines) and the parts that failed."""
@@ -294,13 +298,22 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
             if r["name"] not in names:
                 names.append(r["name"])
         out.append(f"Could not be read, and these are not failures: {'; '.join(names)}. What would read them: {reasons(unknowns)}.")
+    # A question the machine's leftovers put to the person (#1230): a dirty
+    # worktree, a branch the remote still has. Said, each in its own words.
+    asks = [r for r in machine if r["state"] == "review" and r["id"] in LEFTOVERS]
+    if asks:
+        out.append("For you to decide, on this machine: " + "; ".join(first_line(r) for r in asks) + ".")
     skipped = ["checks for another host, archetype or flag"] if doc["not_evaluated"] else []
     if any(r["state"] == "not_applicable" for r in res):
         skipped.append("the Python items, which do not apply: plinth has no checks for this repository's language")
     if any(r["id"] == "FC-G01" for r in machine):
         skipped.append("this machine's sandbox (`floor-check machine` says what it closes and breaks)")
-    if any(r["state"] == "unknown" and r["area"] == "machine" and r["id"] != "FC-G01" for r in machine):
+    if any(r["state"] == "unknown" and r["area"] == "machine" and r["id"] not in ("FC-G01", *LEFTOVERS)
+           for r in machine):
         skipped.append("what this machine's settings do not say (SSH keys among them)")
+    left = [r for r in machine if r["state"] == "unknown" and r["id"] in LEFTOVERS]
+    if left:
+        skipped.append("what merged work left on this machine: " + "; ".join(dict.fromkeys(first_line(r) for r in left)))
     if not any(r["area"] == "records" for r in res):
         skipped.append("the issue and pull-request records (`floor-check records` reads them, in minutes)")
     if skipped:

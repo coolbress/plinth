@@ -4957,6 +4957,165 @@ then ok "every record the cases wrote: the checker and the schema agree on each 
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
 
 
+echo "-- what merged work leaves on this machine (#1230), with --credentials"
+# --credentials reads this machine's logins: every run here gets an empty home and
+# none of the variables that move the gh or git configuration, so neither the
+# golden file nor CI sees the machine's own accounts.
+# A checkout with every leftover: a squash-merged branch, a fresh branch with
+# no commits and no pull request, a branch with commits after its merged
+# head, a clean worktree and a dirty one on merged branches, a worktree whose
+# folder was deleted, and two remote-tracking refs the remote no longer has.
+lo="$(cd "$work" && pwd -P)/leftovers"; lr="$lo/r"; lapi="$lo/api"; mkdir -p "$lr" "$lapi/repos/o/r"
+lg() { git -C "$lr" -c user.name=t -c user.email=t@t "$@"; }
+mkdir -p "$lo/home"
+lenv=(env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITLAB_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME \
+      -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_SYSTEM -u GIT_CONFIG_COUNT -u GIT_CONFIG_PARAMETERS HOME="$lo/home" GIT_CONFIG_NOSYSTEM=1)
+lg init -q -b main; echo a > "$lr/a"; lg add a; lg commit -qm init
+for b in squashed fresh beyond onremote wt-clean wt-dirty wt-gone; do lg branch "$b"; done
+lg checkout -q squashed; echo s > "$lr/s"; lg add s; lg commit -qm s; lg checkout -q main
+lg checkout -q beyond; echo b > "$lr/b"; lg add b; lg commit -qm b1; beyond1="$(lg rev-parse HEAD)"; echo c >> "$lr/b"; lg commit -qam b2; lg checkout -q main
+for w in wt-clean wt-dirty wt-gone; do lg worktree add -q "$lo/$w" "$w"; done
+echo x > "$lo/wt-dirty/new.txt"; mkdir -p "$lo/wt-clean/data"; for i in 1 2 3; do echo j > "$lo/wt-clean/data/$i"; done
+printf 'data/\n' >> "$lr/.git/info/exclude"
+rm -rf "$lo/wt-gone"
+for ref in main kept gone1 gone2; do lg update-ref "refs/remotes/origin/$ref" "$(lg rev-parse main)"; done
+printf '[{"name":"main"},{"name":"kept"},{"name":"onremote"}]' > "$lapi/repos/o/r/branches?per_page=100.json"
+lpr() { printf '[{"merged_at":"2026-01-01T00:00:00Z","head":{"sha":"%s"}}]' "$2" > "$lapi/repos/o/r/pulls?state=closed&head=o:$1&per_page=20.json"; }
+lpr squashed "$(lg rev-parse squashed)"; lpr beyond "$beyond1"; lpr onremote "$(lg rev-parse onremote)"
+for w in wt-clean wt-dirty wt-gone; do lpr "$w" "$(lg rev-parse "$w")"; done
+printf '[]' > "$lapi/repos/o/r/pulls?state=closed&head=o:fresh&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$lapi" "${lenv[@]}" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G13 warn && grep -q '2 remote-tracking refs for branches origin no longer has (fetch.prune not set)' <<<"$out" \
+  && ok "FC-G13: two refs the remote deleted, one count with the fetch.prune state" || bad "FC-G13 count"
+grep -qx '  INFO    git config fetch.prune true   (once; or git fetch --prune now)' <<<"$out" && ok "FC-G13: one fix line" || bad "FC-G13 fix"
+grep -qF 'local branch squashed: its pull request is merged at this tip, and the remote no longer has it: git branch -d squashed   (git refuses it while' <<<"$out" \
+  && ! grep -q 'git branch -D' <<<"$out" && ok "FC-G14: a squash-merged branch, by its pull request, its delete command in its own line, -d never -D" || bad "FC-G14 squashed"
+grep -q 'local branch onremote: its pull request is merged at this tip, and the remote still has the branch' <<<"$out" \
+  && ! grep -q 'git branch -[dD] onremote' <<<"$out" && ok "FC-G14: a branch the remote still has is a question, with no command" || bad "FC-G14 onremote"
+! grep -q 'local branch fresh' <<<"$out" && ok "FC-G14: a fresh branch with no commits and no pull request is never merged" || bad "FC-G14 fresh"
+is "$out" FC-G14 review && ! grep -q 'git branch -[dD] beyond' <<<"$out" \
+  && ok "FC-G14: commits after the merged head are a question, with no delete line" || bad "FC-G14 beyond"
+grep -q "worktree $lo/wt-clean (wt-clean): its pull request is merged, and it holds 1 ignored entry, which a remove deletes: check it first" <<<"$out" \
+  && ! grep -q "git worktree remove $lo/wt-clean" <<<"$out" \
+  && ok "FC-G15: ignored files go without git's refusal, so a question, never a remove line" || bad "FC-G15 ignored"
+is "$out" FC-G15 review && ! grep -q "git worktree remove $lo/wt-dirty" <<<"$out" \
+  && ok "FC-G15: a dirty worktree is a question, never a remove line" || bad "FC-G15 dirty"
+grep -q "worktree $lo/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first" <<<"$out" \
+  && ! grep -qE "git worktree (remove $lo/wt-gone|prune)" <<<"$out" \
+  && ok "FC-G15: a worktree whose folder was deleted is a question, with no remove or prune line" || bad "FC-G15 gone"
+! grep -qiE 'unused|remove all|worktree prune|--force|branch -[dD] [^ ]+ [^ (]' <<<"$out" && ok "no line says unused, and no command removes more than one item" || bad "a remove-all line"
+# The short report keeps each command, and puts each question to the person.
+rep="$(FLOOR_CHECK_API_DIR="$lapi" "${lenv[@]}" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials --format json 2>/dev/null \
+  | python3 "$root/scripts/floor-report.py" --root "$lr" --no-note 2>&1)"
+grep -q "For you to decide, on this machine: .*worktree $lo/wt-dirty (wt-dirty)" <<<"$rep" \
+  && grep -q "For you to decide, on this machine: .*local branch onremote" <<<"$rep" \
+  && ok "the short report puts each question to the person, in its own words" || { bad "the short report"; sed 's/^/        /' <<<"$rep"; }
+# No login: the request lines are not verified, with the reason.
+out="$("${lenv[@]}" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G14 unknown && is "$out" FC-G15 unknown && grep -q 'the merged requests could not be read (a gh or glab login reads them)' <<<"$out" \
+  && ok "FC-G14, FC-G15: without a login, not verified, with the reason" || bad "FC-G14 no login"
+# Nothing left: the remote-tracking line is an INFO, not a PASS.
+printf '[{"name":"main"},{"name":"kept"},{"name":"gone1"},{"name":"gone2"}]' > "$lapi/repos/o/r/branches?per_page=100.json"
+out="$(FLOOR_CHECK_API_DIR="$lapi" "${lenv[@]}" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
+grep -q 'INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)' <<<"$out" && ! is "$out" FC-G13 warn \
+  && ok "FC-G13: nothing to prune is an INFO, not a PASS" || bad "FC-G13 none"
+# A merged worktree with an untracked file, where status.showUntrackedFiles=no
+# would hide it: still a question, never a remove line (#1311 review).
+lu="$lo/untr"; lur="$lu/r"; mkdir -p "$lur" "$lu/api/repos/o/r"
+git -C "$lur" init -q -b main; git -C "$lur" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$lur" branch wt-u; git -C "$lur" worktree add -q "$lu/wt-u" wt-u; git -C "$lur" config status.showUntrackedFiles no
+echo keep > "$lu/wt-u/important.txt"
+printf '[{"name":"main"}]' > "$lu/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lur" rev-parse wt-u)" > "$lu/api/repos/o/r/pulls?state=closed&head=o:wt-u&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$lu/api" "${lenv[@]}" python3 "$checker" --root "$lur" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G15 review && ! grep -q "git worktree remove $lu/wt-u" <<<"$out" \
+  && ok "FC-G15: an untracked file is seen even with status.showUntrackedFiles=no, and no remove line" || bad "FC-G15 untracked hidden"
+# A merged worktree with a file marked skip-worktree, then assume-unchanged, and
+# changed: status hides it, so a question, never a remove line (#1311 review).
+lf="$lo/flag"; lfr="$lf/r"; mkdir -p "$lfr" "$lf/api/repos/o/r"
+git -C "$lfr" init -q -b main; echo a > "$lfr/conf"; git -C "$lfr" add conf; git -C "$lfr" -c user.name=t -c user.email=t@t commit -qm init
+git -C "$lfr" branch wt-f; git -C "$lfr" worktree add -q "$lf/wt-f" wt-f
+printf '[{"name":"main"}]' > "$lf/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lfr" rev-parse wt-f)" > "$lf/api/repos/o/r/pulls?state=closed&head=o:wt-f&per_page=20.json"
+for flag in --skip-worktree --assume-unchanged; do
+  git -C "$lf/wt-f" update-index --no-skip-worktree --no-assume-unchanged conf; git -C "$lf/wt-f" update-index "$flag" conf; echo local >> "$lf/wt-f/conf"
+  out="$(FLOOR_CHECK_API_DIR="$lf/api" "${lenv[@]}" python3 "$checker" --root "$lfr" --no-network --repo o/r --credentials 2>&1)"
+  is "$out" FC-G15 review && grep -q "worktree $lf/wt-f (wt-f): .*assume-unchanged or skip-worktree" <<<"$out" && ! grep -q "git worktree remove $lf/wt-f" <<<"$out" \
+    && ok "FC-G15: a file marked ${flag#--} hides its change, so a question, never a remove line" || bad "FC-G15 ${flag#--}"
+done
+# Each other thing git worktree remove would take, one fresh repository each:
+# a lock, refs of the worktree's own, an unfinished operation, an ignored
+# repository inside it. Each is a question, never a remove line (#1311 review).
+leftover_run() { # <name> <setup run in the worktree>; sets d and out
+  local r; d="$lo/left-$1"; r="$d/r"; mkdir -p "$r" "$d/api/repos/o/r"
+  git -C "$r" init -q -b main; printf 'ign/\n' > "$r/.gitignore"; echo a > "$r/a"; git -C "$r" add . && git -C "$r" -c user.name=t -c user.email=t@t commit -qm init
+  git -C "$r" branch wt-l; git -C "$r" worktree add -q "$d/wt-l" wt-l
+  printf '[{"name":"main"}]' > "$d/api/repos/o/r/branches?per_page=100.json"
+  printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$r" rev-parse wt-l)" > "$d/api/repos/o/r/pulls?state=closed&head=o:wt-l&per_page=20.json"
+  (cd "$d/wt-l" && eval "$2") >/dev/null 2>&1
+  out="$(FLOOR_CHECK_API_DIR="$d/api" "${lenv[@]}" python3 "$checker" --root "$r" --no-network --repo o/r --credentials 2>&1)"
+}
+leftover() { # <name> <setup run in the worktree> <message part>
+  leftover_run "$1" "$2"
+  is "$out" FC-G15 review && grep -q "worktree $d/wt-l (wt-l): its pull request is merged, and $3" <<<"$out" \
+    && ! grep -q "git worktree remove $d/wt-l" <<<"$out" && ok "FC-G15 $1: a question, never a remove line" || bad "FC-G15 $1"
+}
+leftover locked 'git worktree lock "$PWD"' "it is locked"
+leftover ownrefs 'git update-ref refs/worktree/keep HEAD' "it holds refs of its own"
+# The checkout has a private ref of the same name pointing elsewhere: names alone would cancel out.
+leftover samename 'git -C ../r update-ref refs/worktree/keep HEAD && git update-ref refs/worktree/keep "$(git -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -p HEAD -m only)"' "it holds refs of its own"
+leftover bisect 'git bisect start' "its git directory holds more than a quiet worktree's"
+leftover merge 'printf "%s\n" "$(git rev-parse HEAD)" > "$(git rev-parse --git-path MERGE_HEAD)"' "its git directory holds more than a quiet worktree's"
+leftover reflog 'git -c user.name=t -c user.email=t@t commit -q --allow-empty -m e && git reset -q --hard HEAD~1' "its history holds a commit no branch, tag or remote ref holds"
+leftover nested 'mkdir -p ign/sub && git -C ign/sub init -q && echo x > ign/sub/f' "it holds 1 ignored entry, which a remove deletes"
+# The clean twin of those: the same repository with nothing left is still a remove line.
+leftover_run clean ':'; grep -q "git worktree remove $lo/left-clean/wt-l" <<<"$out" \
+  && ok "FC-G15: the same worktree with nothing left is a remove line" || bad "FC-G15 clean twin"
+# A worktree whose folder is gone is always a question: its record may hold refs
+# and history no git call can list there, and removing a record is never refused
+# (#1311 review). First a detached one with a commit nothing else holds.
+ld="$lo/unheld"; ldr="$ld/r"; mkdir -p "$ldr" "$ld/api/repos/o/r"
+git -C "$ldr" init -q -b main; echo a > "$ldr/a"; git -C "$ldr" add a; git -C "$ldr" -c user.name=t -c user.email=t@t commit -qm init
+git -C "$ldr" worktree add -q --detach "$ld/det"; echo u > "$ld/det/u"; git -C "$ld/det" add u; git -C "$ld/det" -c user.name=t -c user.email=t@t commit -qm unique
+ldsha="$(git -C "$ld/det" rev-parse HEAD)"; rm -rf "$ld/det"; printf '[{"name":"main"}]' > "$ld/api/repos/o/r/branches?per_page=100.json"
+out="$(FLOOR_CHECK_API_DIR="$ld/api" "${lenv[@]}" python3 "$checker" --root "$ldr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G15 review && grep -q "worktree $ld/det: its folder is not where git recorded it, and its record may hold refs or history: check it first" <<<"$out" \
+  && ! grep -q "git worktree remove $ld/det" <<<"$out" && ok "FC-G15: a missing detached worktree whose commit nothing holds is a question" || bad "FC-G15 unheld"
+git -C "$ldr" branch keep "$ldsha"
+out="$(FLOOR_CHECK_API_DIR="$ld/api" "${lenv[@]}" python3 "$checker" --root "$ldr" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G15 review && ! grep -q "git worktree remove $ld/det" <<<"$out" \
+  && ok "FC-G15: still a question once a branch holds its HEAD (its own refs are not read)" || bad "FC-G15 held"
+# A merged worktree holding a submodule whose own config runs a clean filter:
+# the check never enters it, and asks the person (#1311 review).
+ls="$lo/sub"; lsr="$ls/r"; lsub="$ls/lib"; mkdir -p "$lsr" "$lsub" "$ls/api/repos/o/r"
+lsg() { git -C "$1" -c user.name=t -c user.email=t@t -c protocol.file.allow=always "${@:2}"; }
+lsg "$lsub" init -q -b main; echo f > "$lsub/f"; echo 'f filter=s' > "$lsub/.gitattributes"; lsg "$lsub" add f .gitattributes; lsg "$lsub" commit -qm i
+lsg "$lsr" init -q -b main; lsg "$lsr" commit -q --allow-empty -m init; lsg "$lsr" branch wt-sub
+lsg "$lsr" worktree add -q "$ls/wt-sub" wt-sub; lsg "$ls/wt-sub" submodule add -q "$lsub" lib >/dev/null 2>&1; lsg "$ls/wt-sub" commit -qm sub
+printf '#!/bin/sh\necho ran >> "%s/marker"\ncat\n' "$ls" > "$ls/filter"; chmod +x "$ls/filter"
+git -C "$ls/wt-sub/lib" config filter.s.clean "$ls/filter"; echo g > "$ls/wt-sub/lib/f"; rm -f "$ls/marker"
+printf '[{"name":"main"}]' > "$ls/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lsr" rev-parse wt-sub)" > "$ls/api/repos/o/r/pulls?state=closed&head=o:wt-sub&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$ls/api" "${lenv[@]}" python3 "$checker" --root "$lsr" --no-network --repo o/r --credentials 2>&1)"
+[ ! -e "$ls/marker" ] && is "$out" FC-G15 review && grep -q "worktree $ls/wt-sub (wt-sub): .*holds submodules" <<<"$out" \
+  && ! grep -q "git worktree remove $ls/wt-sub" <<<"$out" \
+  && ok "FC-G15: a worktree holding a submodule is a question, and the submodule's filter never runs" || bad "FC-G15 submodule (marker: $(cat "$ls/marker" 2>/dev/null | wc -l))"
+# A checkout with nothing left: an open branch and no worktree.
+lc="$lo/clean"; mkdir -p "$lc" "$lo/capi/repos/o/r"
+git -C "$lc" init -q -b main; git -C "$lc" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init; git -C "$lc" branch open
+printf '[{"name":"main"},{"name":"open"}]' > "$lo/capi/repos/o/r/branches?per_page=100.json"
+printf '[]' > "$lo/capi/repos/o/r/pulls?state=closed&head=o:open&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$lo/capi" "${lenv[@]}" python3 "$checker" --root "$lc" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G14 info && is "$out" FC-G15 info && ! grep -qE 'git branch -[dD]|git worktree remove' <<<"$out" \
+  && ok "FC-G14, FC-G15: nothing merged left is an INFO each, with no command" || bad "FC-G14, FC-G15 none"
+# GitLab: the merge requests, by source branch and state merged.
+gapi="$lo/glapi"; mkdir -p "$gapi/projects/o%2Fr/repository"
+printf '[{"name":"main"}]' > "$gapi/projects/o%2Fr/repository/branches?per_page=100.json"
+for b in squashed beyond onremote fresh wt-clean wt-dirty wt-gone; do printf '[]' > "$gapi/projects/o%2Fr/merge_requests?source_branch=$b&state=merged&per_page=20.json"; done
+printf '[{"sha":"%s"}]' "$(lg rev-parse squashed)" > "$gapi/projects/o%2Fr/merge_requests?source_branch=squashed&state=merged&per_page=20.json"
+out="$(FLOOR_CHECK_GITLAB_API_DIR="$gapi" "${lenv[@]}" python3 "$checker" --root "$lr" --no-network --host gitlab --repo o/r --credentials 2>&1)"
+grep -qF 'git branch -d squashed   (git refuses' <<<"$out" && is "$out" FC-G13 warn \
+  && ok "GitLab: the same lines, by the merge request's state" || bad "GitLab leftovers"
 echo "-- floor-check records: the records area, through records-check.py (#1108)"
 # A small set of records, served to records-check.py as the records cases do.
 rapi="$work/rec-api"; rroot="$work/rec-root"; rbare="$work/rec-bare"
