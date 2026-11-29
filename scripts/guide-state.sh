@@ -572,7 +572,7 @@ history_q='query($owner: String!, $name: String!, $lookq: String!) {
   lookBack: search(query: $lookq, type: ISSUE, first: 10) { nodes { ... on Issue { number title createdAt } } }
   viewer { login }
   repository(owner: $owner, name: $name) {
-  createdAt pushedAt
+  createdAt pushedAt viewerPermission
   owner { __typename login }
   assignableUsers(first: 20) { nodes { login } }
   mergedPulls: pullRequests(states: MERGED) { totalCount }
@@ -605,7 +605,8 @@ history_jq='def clean: gsub("[\t\n\r]"; " ");
        | ["lookback", (if . then .createdAt else "" end), (if . then "#\(.number)" else "" end), (now - 2592000 | todate)]),
      ["people", (.data.viewer.login // ""), ($r.owner.__typename // "User"), ($r.owner.login // ""),
        ([$r.assignableUsers.nodes[]?.login // empty] | join(",")),
-       ([$r.firstMerges.nodes[] | select(.author != null and .author.__typename != "Bot") | "\(.author.login)#\(.number)"] | join(","))])
+       ([$r.firstMerges.nodes[] | select(.author != null and .author.__typename != "Bot") | "\(.author.login)#\(.number)"] | join(",")),
+       ($r.viewerPermission // "")])
   | @tsv'
 prs_read=""
 # The read of GitHub's native issue dependencies (below), on its own so that
@@ -1482,30 +1483,54 @@ fi
 # can be assigned issues here (a collaborator: on a personal account every
 # collaborator has write access; in an organization a member with read can be
 # assigned too), or who opened a pull request, open or merged. Not counted:
-# bots, and the login this runs under, which is the agent's own account where
-# give-the-agent-its-own-account.md left only that login on the machine. On a
+# bots, and the login this runs under when it is the agent's own account. A
+# person may run plinth under their own login (#1276), so that login is a
+# person's when PLINTH_AGENT_LOGIN names another login as the agent's (none:
+# there is no agent account), or, with nothing set, when its permission here
+# is ADMIN: the agent's own account never is
+# (give-the-agent-its-own-account.md step 7). Otherwise, unless it is a
+# personal account's owner, it cannot tell: the login is counted as the
+# agent's, and where that changes the line, the line says so and how to say
+# otherwise. On a
 # personal account the owner is the one person; an organization is not a
 # person, so there it takes two. One line, and only until a CODEOWNERS file
 # is there: the page's second step adds one, and after it the line has done
 # its work.
 second_line() {
-  local row viewer kind owner assignable firsts who
+  local row viewer kind owner assignable firsts perm who skip unsure need n names page counted say_other settle
   row="$(awk -F '\t' '$1 == "people"' <<<"$history" | head -1)"
   [ -n "$row" ] || return 0
   # cut, not read: read folds an empty field between two tabs away.
   viewer="$(cut -f2 <<<"$row")"; kind="$(cut -f3 <<<"$row")"; owner="$(cut -f4 <<<"$row")"
-  assignable="$(cut -f5 <<<"$row")"; firsts="$(cut -f6 <<<"$row")"
+  assignable="$(cut -f5 <<<"$row")"; firsts="$(cut -f6 <<<"$row")"; perm="$(cut -f7 <<<"$row")"
   [ -n "$viewer" ] || return 0
+  # skip: the login left out as the agent's own account; unsure: it was left
+  # out by a guess the line has to say.
+  skip="$viewer"; unsure=""
+  if [ -n "${PLINTH_AGENT_LOGIN:-}" ]; then skip="$PLINTH_AGENT_LOGIN"; [ "$skip" != none ] || skip=""
+  elif [ "$perm" = ADMIN ]; then skip=""
+  elif [ "$kind" != User ] || { [ -n "$owner" ] && [ "$(tr 'A-Z' 'a-z' <<<"$viewer")" != "$(tr 'A-Z' 'a-z' <<<"$owner")" ]; }; then unsure=yes; fi
   who="$( { tr ',' '\n' <<<"$assignable" | awk 'NF { print $0 "\tcan be assigned here" }'
       awk -F '\t' '$2 == "person" && $13 != "" { print $13 "\topened #" $1 }' <<<"$prs"
       awk -F '\t' '$2 == "person" && $7 != "" { print $7 "\topened #" $1 }' <<<"$merged"
       tr ',' '\n' <<<"$firsts" | awk -F '#' 'NF == 2 && $1 != "" { print $1 "\topened #" $2 }'; } |
-    awk -F '\t' -v v="$viewer" -v o="$([ "$kind" = User ] && echo "$owner")" '
+    awk -F '\t' -v v="$skip" -v o="$([ "$kind" = User ] && echo "$owner")" '
       { l = tolower($1) }
-      l == tolower(v) || (o != "" && l == tolower(o)) || l ~ /\[bot\]$/ || l ~ /^app\// || seen[l]++ { next }
+      (v != "" && l == tolower(v)) || (o != "" && l == tolower(o)) || l ~ /\[bot\]$/ || l ~ /^app\// || seen[l]++ { next }
       { print $1 " (" $2 ")" }')"
-  [ "$(grep -c . <<<"$who" || true)" -ge "$([ "$kind" = User ] && echo 1 || echo 2)" ] || return 0
-  echo "a second person: $(head -3 <<<"$who" | paste -sd ',' - | sed 's/,/, /g')$([ "$(grep -c . <<<"$who")" -le 3 ] || echo ", and more"); before their first change, follow $plugin/docs/how-to/add-a-second-person.md: where the repository lives, CODEOWNERS, the two-person rules, a token for each person"
+  need="$([ "$kind" = User ] && echo 1 || echo 2)"; n="$(grep -c . <<<"$who" || true)"
+  names="$(head -3 <<<"$who" | paste -sd ',' - | sed 's/,/, /g')$([ "$n" -le 3 ] || echo ", and more")"
+  page="before their first change, follow $plugin/docs/how-to/add-a-second-person.md: where the repository lives, CODEOWNERS, the two-person rules, a token for each person"
+  counted="$viewer, the login this runs under, was counted as the agent's own account (its permission here: ${perm:-not read})"
+  settle="set PLINTH_AGENT_LOGIN to $viewer if it is, which ends this note, or, if $viewer is a person, to the agent's login (none when there is none)"
+  if [ "$n" -ge "$need" ]; then
+    say_other=""
+    [ -z "$unsure" ] || say_other="; $counted: $settle"
+    echo "a second person: $names; $page$say_other"
+  elif [ -n "$unsure" ] && [ $((n + 1)) -ge "$need" ]; then
+    # Counted as a person, the login would make the line: it says so.
+    echo "a second person, if $viewer is one: $counted, which leaves ${names:-nobody else}; $settle"
+  fi
 }
 if [ -n "$history_ok" ] && [ ! -f "$top/.github/CODEOWNERS" ] && [ ! -f "$top/CODEOWNERS" ] && [ ! -f "$top/docs/CODEOWNERS" ]; then
   second_line
