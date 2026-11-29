@@ -4993,6 +4993,19 @@ printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lur" rev-parse wt-u
 out="$(FLOOR_CHECK_API_DIR="$lu/api" python3 "$checker" --root "$lur" --no-network --repo o/r --credentials 2>&1)"
 is "$out" FC-G15 review && ! grep -q "git worktree remove $lu/wt-u" <<<"$out" \
   && ok "FC-G15: an untracked file is seen even with status.showUntrackedFiles=no, and no remove line" || bad "FC-G15 untracked hidden"
+# A merged worktree with a file marked skip-worktree, then assume-unchanged, and
+# changed: status hides it, so a question, never a remove line (#1311 review).
+lf="$lo/flag"; lfr="$lf/r"; mkdir -p "$lfr" "$lf/api/repos/o/r"
+git -C "$lfr" init -q -b main; echo a > "$lfr/conf"; git -C "$lfr" add conf; git -C "$lfr" -c user.name=t -c user.email=t@t commit -qm init
+git -C "$lfr" branch wt-f; git -C "$lfr" worktree add -q "$lf/wt-f" wt-f
+printf '[{"name":"main"}]' > "$lf/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lfr" rev-parse wt-f)" > "$lf/api/repos/o/r/pulls?state=closed&head=o:wt-f&per_page=20.json"
+for flag in --skip-worktree --assume-unchanged; do
+  git -C "$lf/wt-f" update-index --no-skip-worktree --no-assume-unchanged conf; git -C "$lf/wt-f" update-index "$flag" conf; echo local >> "$lf/wt-f/conf"
+  out="$(FLOOR_CHECK_API_DIR="$lf/api" python3 "$checker" --root "$lfr" --no-network --repo o/r --credentials 2>&1)"
+  is "$out" FC-G15 review && grep -q "worktree $lf/wt-f (wt-f): .*assume-unchanged or skip-worktree" <<<"$out" && ! grep -q "git worktree remove $lf/wt-f" <<<"$out" \
+    && ok "FC-G15: a file marked ${flag#--} hides its change, so a question, never a remove line" || bad "FC-G15 ${flag#--}"
+done
 # A merged worktree holding a submodule whose own config runs a clean filter:
 # the check never enters it, and asks the person (#1311 review).
 ls="$lo/sub"; lsr="$ls/r"; lsub="$ls/lib"; mkdir -p "$lsr" "$lsub" "$ls/api/repos/o/r"

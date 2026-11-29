@@ -1631,6 +1631,8 @@ def _machine() -> tuple[dict, ...]:
                                     "merged head",
                           "submodules": "worktree {path} ({branch}): its pull request is merged, and it holds "
                                         "submodules, which this check does not enter",
+                          "flagged": "worktree {path} ({branch}): its pull request is merged, and a file there is "
+                                     "marked assume-unchanged or skip-worktree, so its changes are not seen",
                           "kept": "worktree {path} ({branch}): its pull request is merged at this tip, and the remote "
                                   "still has the branch",
                           "gone": "worktree {path}: its folder is not where git recorded it: git worktree remove "
@@ -3459,6 +3461,13 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
         if subs:
             emit("FC-G15", "review", "submodules", where,
                  reader="the person: its submodules are not read here, and git worktree remove refuses them")
+            continue
+        # A file marked assume-unchanged (a lowercase tag) or skip-worktree (S) hides its
+        # changes from git status, and git worktree remove deletes them.
+        flags = git_lines(Path(w["worktree"]), "ls-files", "-v")
+        if flags is None or any(x[:1].islower() or x[:1] == "S" for x in flags):
+            emit("FC-G15", "review", "flagged", where,
+                 reader="the person: a file there is marked assume-unchanged or skip-worktree, whose changes status hides")
             continue
         # Untracked files always, whatever status.showUntrackedFiles says: they go with the worktree.
         status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignore-submodules=all",
