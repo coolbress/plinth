@@ -73,6 +73,8 @@ on a project made another way they are set by hand:
   considered successful" is off.
 - Squash is required and the merge method is fast-forward, so the default
   branch gains one commit per merge request.
+- A merged request's source branch is deleted
+  (`remove_source_branch_after_merge`, #1232).
 
 What it cannot hold: GitLab Free has no required checks by name. The merge
 check takes the pipeline as a whole, and the pipeline is built from the merge
