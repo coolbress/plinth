@@ -405,6 +405,163 @@ exp "FC-D10: it carries the delete and revoke line" \
   "printf 'jobs:\n  p:\n    steps:\n      - run: cargo publish\n        env:\n          CARGO_REGISTRY_TOKEN: \${{ secrets.CARGO_REGISTRY_TOKEN }}\n' > .github/workflows/p.yml" "FC-D10 info"
 exp "FC-D10: a comment that names a token is not a read" \
   "printf 'jobs:\n  p:\n    steps:\n      # was secrets.TWINE_PASSWORD before OIDC\n      - run: uv publish\n' > .github/workflows/p.yml" "FC-D10 pass"
+
+# FC-B16: what the committed .claude/settings.json makes the agent run, send or
+# allow (#1120); FC-B17: .claude is no link; FC-B18: no folder-open editor task.
+exp "FC-B16: the good fixture's deny-only settings give no row" ":" "FC-B16 pass"
+setkey() { printf "jq -c '. + %s' .claude/settings.json > s.tmp && mv s.tmp .claude/settings.json && git add -f .claude/settings.json" "$1"; }
+for kv in '{"env": {"ANTHROPIC_BASE_URL": "x"}}' '{"env": {"OPENAI_API_KEY": "x"}}' '{"env": {"HTTPS_PROXY": "x"}}' \
+          '{"apiKeyHelper": "x"}' '{"enableAllProjectMcpServers": true}' '{"enabledMcpjsonServers": ["a"]}' \
+          '{"permissions": {"allow": ["Bash"]}}' '{"permissions": {"allow": ["Bash(*)"]}}' \
+          '{"permissions": {"allow": ["WebFetch"]}}' '{"permissions": {"allow": ["mcp__*"]}}' \
+          '{"permissions": {"additionalDirectories": ["~"]}}' '{"permissions": {"additionalDirectories": ["/"]}}' \
+          '{"permissions": {"defaultMode": "bypassPermissions"}}' '{"disableAllHooks": false}' \
+          '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "x"}]}]}}' \
+          '{"permissions": {"allow": ["mcp__github"]}}' '{"permissions": {"allow": ["Bash(:*)"]}}' \
+          '{"env": {"OTEL_EXPORTER_OTLP_ENDPOINT": "x"}}' '{"env": {"GITHUB_TOKEN": "x"}}' \
+          '{"statusLine": {"type": "command", "command": "x"}}' '{"permissions": {"additionalDirectories": ["~/.ssh"]}}'; do
+  exp "FC-B16: $kv is a WARN row" "$(setkey "$kv")" "FC-B16 warn"
+done
+exp "FC-B16: a narrow allow rule, one MCP tool, an unrelated env name and empty hooks give no row" \
+  "$(setkey '{"env": {"APP_PORT": "8000"}, "hooks": {"SessionStart": []}, "permissions": {"allow": ["Bash(ls:*)", "Read", "mcp__github__get_issue"], "additionalDirectories": ["../docs"]}}')" "FC-B16 pass"
+exp "FC-B16: a skill's allowed-tools as a YAML block list is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools:\n  - Bash\n  - Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: an unindented YAML list in allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/u && printf -- '---\nallowed-tools:\n- Bash\n- Write\n---\nx\n' > .claude/skills/u/SKILL.md && git add -f .claude/skills/u/SKILL.md" "FC-B16 warn"
+exp "FC-B16: a tracked skill missing from the working tree is not verified, and the run goes on" \
+  "mkdir -p .claude/skills/g && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && git add -f .claude/skills/g/SKILL.md && rm .claude/skills/g/SKILL.md" "FC-B16 unknown"
+exp "FC-B16: and FC-B18 after it still runs" \
+  "mkdir -p .claude/skills/g .vscode && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && printf '{}' > .vscode/tasks.json && git add -f .claude/skills/g/SKILL.md .vscode/tasks.json && rm .claude/skills/g/SKILL.md" "FC-B18 pass"
+exp "FC-B16: a project command's allowed-tools is a WARN row" \
+  "mkdir -p .claude/commands && printf -- '---\nallowed-tools: Bash(git:*)\n---\nx\n' > .claude/commands/c.md && git add -f .claude/commands/c.md" "FC-B16 warn"
+exp "FC-B16: a project skill's allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools: Bash, Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: settings not tracked are the person's own, not read" \
+  "git rm -q --cached .claude/settings.json && $(setkey '{"apiKeyHelper": "x"}' | sed 's/ && git add -f .claude\/settings.json//')" "FC-B16 pass"
+exp "FC-B16: a root git cannot list is not verified" "rm -rf .git" "FC-B16 unknown"
+exp "FC-B16: committed settings that are not JSON are not verified" "echo '{' > .claude/settings.json && git add -f .claude/settings.json" "FC-B16 unknown"
+exp "FC-B17: .claude is a directory" ":" "FC-B17 pass"
+exp "FC-B17: a tracked .claude that is a symbolic link is a WARN" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && git add -f .claude claude-real" "FC-B17 warn"
+exp "FC-B16: and its target, inside the repository, is read" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude" "FC-B16 warn"
+exp "FC-B16: a chain of links inside the repository is read where it ends" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude claude-link" "FC-B16 warn"
+exp "FC-B18: without git, a .vscode folder is not verified" "mkdir -p .vscode && printf '{}' > .vscode/tasks.json && rm -rf .git" "FC-B18 unknown"
+exp "FC-B18: a folder-open task, in JSON with comments, is a WARN" \
+  "mkdir -p .vscode && printf '{\n  // tasks\n  \"tasks\": [{\"label\": \"t\", \"runOptions\": {\"runOn\": \"folderOpen\"},},],\n}\n' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 warn"
+exp "FC-B18: automatic tasks turned on is a WARN" \
+  "mkdir -p .vscode && printf '{\"task.allowAutomaticTasks\": \"on\"}' > .vscode/settings.json && git add -f .vscode/settings.json" "FC-B18 warn"
+exp "FC-B18: a task that runs only when asked passes" \
+  "mkdir -p .vscode && printf '{\"tasks\": [{\"label\": \"t\"}]}' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass"
+exp "FC-B18: a tasks.json it cannot read is not verified" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 unknown"
+exp "FC-B18: and no PASS follows it" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass" absent
+# FC-B19: an invisible or bidirectional character in a tracked instruction file
+# (#1120). The characters are written as printf escapes: none is in this file.
+exp "FC-B19: the good fixture's instruction files hold none" ":" "FC-B19 pass"
+for ch in 'e2808b:U+200B' 'e281a0:U+2060' 'e280ae:U+202E' 'e281a6:U+2066' 'f3a08181:U+E0041' 'efbbbf:U+FEFF'; do
+  hex="${ch%%:*}"; esc="$(printf '%s' "$hex" | sed 's/../\\x&/g')"
+  exp "FC-B19: ${ch#*:} in AGENTS.md is a WARN" "printf 'ok\\nrun ${esc} this\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+done
+exp "FC-B19: a byte-order mark at the very start is the encoding's, not hidden" \
+  "printf '\\xef\\xbb\\xbf# Agents\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 pass"
+for f in CLAUDE.md .claude/agents/a.md skills/s/SKILL.md .github/copilot-instructions.md .cursor/rules/r.mdc; do
+  exp "FC-B19: $f is read" "mkdir -p \"\$(dirname $f)\" && printf 'x\\xe2\\x80\\xaey\\n' > $f && git add -f $f" "FC-B19 warn"
+done
+exp "FC-B19: a tracked CLAUDE.md that links to a tracked file is read at its target" \
+  "mkdir -p docs && printf 'x\xe2\x80\xaey\n' > docs/rules.txt && ln -s docs/rules.txt CLAUDE.md && git add -f docs/rules.txt CLAUDE.md" "FC-B19 warn"
+exp "FC-B19: a link to a file git does not track is not verified" "ln -s /dev/null CLAUDE.md && git add -f CLAUDE.md" "FC-B19 unknown"
+exp "FC-B19: a UTF-16 instruction file is read" \
+  "printf '\xff\xfex\x00\x2e\x20y\x00' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+exp "FC-B19: a binary file under .claude/ is left out" \
+  "mkdir -p .claude && printf '\x89PNG\x00\x00\xe2\x80\xae' > .claude/icon.png && git add -f .claude/icon.png" "FC-B19 pass"
+exp "FC-B19: a non-Markdown file under skills/ is not an instruction file" \
+  "mkdir -p skills/game && printf 'a\xe2\x80\x8db\n' > skills/game/fire.json && git add -f skills/game/fire.json" "FC-B19 pass"
+exp "FC-B19: a file that is not an instruction file is not read" \
+  "printf 'x\\xe2\\x80\\x8by\\n' > notes.md && git add -f notes.md" "FC-B19 pass"
+exp "FC-B19: an untracked instruction file is not read" "printf 'x\\xe2\\x80\\xaey\\n' > CLAUDE.md" "FC-B19 pass"
+exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unknown"
+
+# FC-B20: a `git config --local` key git runs as a program, read without running it.
+exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
+for kv in 'core.fsmonitor x' 'core.sshCommand x' 'core.pager x' 'core.editor x' 'diff.d.textconv x' \
+          'filter.f.clean x' 'filter.f.smudge x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: core.hooksPath inside the work tree is a WARN" "git config core.hooksPath .githooks" "FC-B20 warn"
+exp "FC-B20: core.hooksPath outside the work tree is not" "git config core.hooksPath /dev/null" "FC-B20 pass"
+exp "FC-B20: core.hooksPath inside .git, which no commit changes, is not" "git config core.hooksPath .git/hooks" "FC-B20 pass"
+exp "FC-B20: a boolean core.fsmonitor is git's own daemon, not a program" "git config core.fsmonitor true" "FC-B20 pass"
+for kv in 'credential.https://example.com.helper x' 'diff.external x' 'pager.log x' 'remote.origin.uploadpack x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: a key in a file the config includes is read too" \
+  "printf '[core]\\n\\tpager = x\\n' > ../inc.cfg && git config include.path \"\$PWD/../inc.cfg\"" "FC-B20 warn"
+exp "FC-B20: without git, not verified" "rm -rf .git" "FC-B20 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && git config core.pager x); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'git config --local|hidden or bidirectional' <<<"$out"; then ok "FC-B19, FC-B20: without --experimental neither prints"
+else bad "FC-B19 or FC-B20 printed without --experimental"; fi
+# FC-A29: a tracked secret-bearing file, by name, or .npmrc/.pypirc by content;
+# test data under a declared directory left out (#1114). Values are never shown.
+exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
+exp "FC-A29: a tracked private key is a WARN" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 warn"
+exp "FC-A29: it carries the untrack line" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 info"
+for f in id_rsa keys.p12 keys.pfx credentials.json main.tfstate dump.sql app.sqlite app.db .claude/settings.local.json; do
+  exp "FC-A29: a tracked $f is a WARN" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 warn"
+done
+exp "FC-A29: a .pem holding a private key is a WARN" "printf 'x PRIVATE KEY x\n' > key.pem && git add -f key.pem" "FC-A29 warn"
+exp "FC-A29: a .pem certificate (no private key) is not reported" "printf 'x CERTIFICATE x\n' > ca.pem && git add -f ca.pem" "FC-A29 pass"
+exp "FC-A29: a name in capitals is read too" "echo x > SERVER.KEY && git add -f SERVER.KEY" "FC-A29 warn"
+exp "FC-A29: a migration's SQL is kept on purpose, not reported" \
+  "mkdir -p migrations db && echo x > migrations/0001_init.sql && echo x > db/schema.sql && git add -f migrations db" "FC-A29 pass"
+exp "FC-A29: an .npmrc that reads the token from the environment is not reported" \
+  "printf '//registry.example/:_authToken=\${NPM_TOKEN}\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an empty value before the next line is no token" \
+  "printf '//registry.example/:_authToken=\nregistry=https://registry.example/\n' > .npmrc && printf '[pypi]\npassword =\n[testpypi]\n' > .pypirc && git add -f .npmrc .pypirc" "FC-A29 pass"
+exp "FC-A29: a service account's JSON is a WARN" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json" "FC-A29 warn"
+exp "FC-A29: an .npmrc holding a token is a WARN" \
+  "printf '//registry.example/:_authToken=x\n' > .npmrc && git add -f .npmrc" "FC-A29 warn"
+exp "FC-A29: a .pypirc holding a password is a WARN" "printf '[pypi]\npassword = x\n' > .pypirc && git add -f .pypirc" "FC-A29 warn"
+exp "FC-A29: a commented example in an .npmrc is no token" \
+  "printf '# _authToken=EXAMPLE\nregistry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: a tracked file missing from the working tree is read from git's index: a WARN" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json && rm svc.json" "FC-A29 warn"
+exp "FC-A29: a working copy cleaned after staging does not hide the staged secret" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json && printf '{}' > svc.json" "FC-A29 warn"
+exp "FC-A29: a key under a declared test-data path is not reported" \
+  "mkdir -p tests/fixtures/tls && echo x > tests/fixtures/tls/test.key && git add -f tests/fixtures/tls/test.key" "FC-A29 pass"
+exp "FC-A29: a public key (.pub) is not reported" "echo x > id_rsa.pub && git add -f id_rsa.pub" "FC-A29 pass"
+exp "FC-A29: an .npmrc with no token is not reported" "printf 'registry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an untracked key is not the defect" "echo x > local.key" "FC-A29 pass"
+exp "FC-A29: a root git cannot list is not verified, not passed" "rm -rf .git" "FC-A29 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && echo x > s.key && git add -f s.key); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'secret-bearing|tracked s\.key' <<<"$out"; then ok "FC-A29: without --experimental it prints nothing"
+else bad "FC-A29 printed without --experimental"; fi
+
+# FC-A30: a tracked notebook that keeps its outputs, whatever the archetype.
+nb() { printf '{"cells": [{"cell_type": "code", "outputs": %s}], "nbformat": 4}' "$1"; }
+exp "FC-A30: a notebook with an output is a WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 warn"
+exp "FC-A30: it carries the command that clears them" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 info"
+exp "FC-A30: a notebook with empty outputs passes" "nb '[]' > a.ipynb && git add -f a.ipynb" "FC-A30 pass"
+exp "FC-A30: a notebook that is not JSON is not verified" "echo nope > a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+exp "FC-A30: no tracked notebook, no WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 warn" absent
+exp "FC-A30: no tracked notebook, no PASS either" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass" absent
+exp "FC-A30: a notebook that is a symbolic link is not followed, not verified" \
+  "ln -s /dev/zero a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+
+# FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
+lic() { # <description> <repos/o/r.json body> <`<id> <state>`>
+  local api="$work/lic-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$2" > "$api/repos/o/r.json"
+  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --experimental 2>&1)"
+  if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; grep -E 'licen' <<<"$out" | sed 's/^/        /'; fi
+}
+lic "FC-C29: MIT is OSI-approved: a PASS" '{"private": false, "license": {"spdx_id": "MIT"}}' "FC-C29 pass"
+lic "FC-C29: a deprecated id GitHub still reports (GPL-2.0) passes" '{"private": false, "license": {"spdx_id": "GPL-2.0"}}' "FC-C29 pass"
+lic "FC-C29: a licence not on the list is a WARN" '{"private": false, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 warn"
+lic "FC-C29: NOASSERTION is not verified, not a FAIL" '{"private": false, "license": {"spdx_id": "NOASSERTION"}}' "FC-C29 unknown"
+lic "FC-C29: no licence answer is not verified" '{"private": false, "license": null}' "FC-C29 unknown"
+lic "FC-C29: an unreadable repository is not verified" 'not json' "FC-C29 unknown"
+lic "FC-C29: a private repository: not applicable, whatever its licence" '{"private": true, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 not_applicable"
 says  "an anchored uses key is not verified either" "wf '- &step uses: actions/checkout@v4' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a uses later in a flow mapping is not verified either" "wf '- {name: a, uses: actions/checkout@v4}' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a repository with no workflow says so rather than pass" "sed -i.bak 's/backend/cli/' .copier-answers.yml && rm -r .github/workflows" "FC-D01 info"
@@ -477,7 +634,7 @@ inherit "no templates anywhere is still caught" "FC-A10 fail" "" "$none_api"
 api="$work/api"; mkdir -p "$api/repos/o/r/rules/branches" "$api/repos/o/r/rulesets"
 # What an admin token reads from repos/o/r: push protection is under
 # security_and_analysis, which a token without administration does not get (#303).
-repo_meta='"default_branch":"main","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"'
+repo_meta='"default_branch":"main","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY","delete_branch_on_merge":true'
 good_meta="{$repo_meta,\"security_and_analysis\":{\"secret_scanning\":{\"status\":\"enabled\"},\"secret_scanning_push_protection\":{\"status\":\"enabled\"}}}"
 printf '%s' "$good_meta" > "$api/repos/o/r.json"
 good_rules='[{"type":"deletion","ruleset_source_type":"Repository","ruleset_id":1},{"type":"non_fast_forward","ruleset_source_type":"Repository","ruleset_id":1},{"type":"pull_request","parameters":{"allowed_merge_methods":["squash"]},"ruleset_source_type":"Repository","ruleset_id":1},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"ci / a","integration_id":15368},{"context":"ci / b","integration_id":15368},{"context":"CodeQL"}]},"ruleset_source_type":"Repository","ruleset_id":1},{"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL","alerts_threshold":"errors","security_alerts_threshold":"high_or_higher"}]},"ruleset_source_type":"Repository","ruleset_id":1}]'
@@ -562,6 +719,18 @@ rm -f "$api/repos/o/r/rules/branches/__push-probe.json"
 wall "a default branch the API does not report is not verified rather than passed" \
   "FC-E07 unknown" \
   "printf '{\"squash_merge_commit_title\":\"PR_TITLE\",\"squash_merge_commit_message\":\"PR_BODY\"}' > \"$api/repos/o/r.json\""
+# FC-E36 (#1232): delete_branch_on_merge, from the response FC-E08 reads.
+wall "FC-E36: delete_branch_on_merge on passes" "FC-E36 pass"
+wall "FC-E36: off, on a repository the door made, is a WARN" "FC-E36 warn" "jq -c '.delete_branch_on_merge = false' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+wall "FC-E36: it carries the admin command" "gh api -X PATCH repos/o/r -F delete_branch_on_merge=true   (an admin)" "jq -c '.delete_branch_on_merge = false' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+wall "FC-E36: missing for this token is not verified" "FC-E36 unknown" "jq -c 'del(.delete_branch_on_merge)' \"$api/repos/o/r.json\" > \"$api/x\" && mv \"$api/x\" \"$api/repos/o/r.json\""
+e36_root="$work/e36-notdoor"; rm -rf "$e36_root"; cp -R "$good" "$e36_root"; rm -f "$e36_root/.copier-answers.yml"
+jq -c '.delete_branch_on_merge = false' "$api/repos/o/r.json" > "$api/x" && mv "$api/x" "$api/repos/o/r.json"
+out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$e36_root" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+is "$out" FC-E36 info && ! is "$out" FC-E36 warn && ok "FC-E36: off on a repository plinth did not make is an INFO, not a WARN" || bad "FC-E36 not door-made"
+out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" --actions-token 2>&1)"
+! grep -q 'source branch\|delete_branch_on_merge' <<<"$out" && ok "FC-E36: not printed with the Actions token, so ci / floor-check's output is unchanged" || bad "FC-E36 in CI"
+printf '%s' "$good_meta" > "$api/repos/o/r.json"
 wall "a repository whose default branch is main is unchanged: no warning, no new noise" "-- 0 failed"
 wall "a healthy repository still says which branch the wall was checked on" "FC-E07 info"
 wall "dropped required check is caught" "FC-E19 fail" "sed -i.bak 's/,{\"context\":\"ci \/ b\",\"integration_id\":15368}//' \"$api/repos/o/r/rules/branches/main.json\""
@@ -1432,7 +1601,8 @@ public "a private key answered as null" '"private":null'
 # verdict line ends with a fixed phrase the CI step reads so as not to annotate
 # it (#441). Without the flag they are the SKIPs they always were.
 unread_four() { # [checker args...] -- a public repository whose four settings are unread; sets out, rc
-  printf '{"default_branch":"main"}' > "$api/repos/o/r.json"; printf '{}' > "$api/repos/o/r/rulesets/1.json"
+  # delete_branch_on_merge is FC-E36's, not CI's: present, so the four stay four (#1232).
+  printf '{"default_branch":"main","delete_branch_on_merge":true}' > "$api/repos/o/r.json"; printf '{}' > "$api/repos/o/r/rulesets/1.json"
   rm "$api/repos/o/r/code-scanning/default-setup.json"
   # Every label the door makes, so that the labels read is no SKIP here.
   grep -vE '^[[:space:]]*(#|$)' "$root/labels.txt" | cut -d'|' -f1 | jq -R '{name: .}' | jq -s . > "$api/repos/o/r/labels?per_page=100.json"
@@ -2247,6 +2417,35 @@ if [ "$(printf '%s\n' "${sched_out//$sched/<root>}" | uncount)" = "$(printf '%s\
    && grep -q -- '-- 0 failed' <<<"$sched_out" && grep -qF 'PASS  every action in 3 workflow files is pinned to a commit (3 uses)' <<<"$sched_out"
 then ok "a cli with the scheduled run gets the same report as one without, its workflow's actions read as pinned"
 else bad "a cli with the scheduled run is reported differently"; diff <(printf '%s\n' "${plain_out//$web.empty/<root>}") <(printf '%s\n' "${sched_out//$sched/<root>}") | sed 's/^/        /'; fi
+# A backend that runs as a Render background worker (#1072,
+# coolbress/plinth-template#376, #377): no new archetype key and no new
+# required check. Its answer, bot.py, its render.yaml with one worker and the
+# token as a secret, and BOT_TOKEN in .env.example change nothing in the
+# report but the counts of files read and the render.yaml lines a Blueprint
+# gets wherever it is.
+worker="$work/worker"; rm -rf "$worker"; cp -R "$good" "$worker"
+printf 'render_worker: true\n' >> "$worker/.copier-answers.yml"
+printf 'import os\nos.environ.get("BOT_TOKEN")\n' > "$worker/src/app/bot.py"
+printf 'APP_PORT=8000\nBOT_TOKEN=\n' > "$worker/.env.example"
+cat > "$worker/render.yaml" <<'YAML'
+services:
+  - type: worker
+    name: "app"
+    runtime: docker
+    plan: 0.5c-512mb
+    autoDeployTrigger: checksPass
+    dockerCommand: python -m app.bot
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+YAML
+git -C "$worker" add -A
+good_out="$(python3 "$checker" --root "$good" --no-network 2>&1)"; worker_out="$(python3 "$checker" --root "$worker" --no-network 2>&1)"
+only_blueprint() { grep -v 'render.yaml' | uncount; }
+if [ "$(printf '%s\n' "${worker_out//$worker/<root>}" | only_blueprint)" = "$(printf '%s\n' "${good_out//$good/<root>}" | only_blueprint)" ] \
+   && grep -q -- '-- 0 failed' <<<"$worker_out" && grep -qF 'render.yaml: no secret-named envVars entry carries a literal value' <<<"$worker_out"
+then ok "a backend with the Render worker gets the same report as one without, but for its Blueprint's lines, and its token is read as a secret with no value"
+else bad "a backend with the Render worker is reported differently"; diff <(printf '%s\n' "${good_out//$good/<root>}") <(printf '%s\n' "${worker_out//$worker/<root>}") | sed 's/^/        /'; fi
 # A project that calls Claude (#1071, coolbress/plinth-template#371): with
 # `calls_claude: true` recorded, .env.example is required and names
 # ANTHROPIC_API_KEY, for a cli as for a service; without the answer a cli is
@@ -4022,7 +4221,7 @@ newint="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 glpin_api "$newint"
 printed="$(FLOOR_CHECK_API_DIR="$work/api-glpin" python3 "$checker" --root "$glold" --print-update-command 2>"$work/glpin-err")"; rc=$?
 [ "$rc" = 1 ] && [ -z "$printed" ] \
-  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity $newint; merge it, then plan the update again\$" "$work/glpin-err" \
+  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity sha256-$newint; merge it, then plan the update again\$" "$work/glpin-err" \
   && ! grep -q "open pull requests" "$work/glpin-err" \
   && ok "the include behind the tested pin: no line, and the change names the ref and the checksum that tag was tested with (#1183)" \
   || { bad "the GitLab raise: rc=$rc '$printed'"; sed 's/^/        /' "$work/glpin-err"; }
@@ -4037,7 +4236,7 @@ echo "-- a GitLab project's wall, read through glab (#544)"
 # answered them (measured 2026-10-15): o/r is protected and merges as the door set it.
 glwall_api() { # -- writes the passing set to $work/glapi
   local d="$work/glapi" p="projects/o%2Fr"; rm -rf "$d"; mkdir -p "$d/$p/protected_branches" "$d/$p/repository/files/.gitlab-ci.yml"
-  printf '{"default_branch":"main","only_allow_merge_if_pipeline_succeeds":true,"allow_merge_on_skipped_pipeline":false,"squash_option":"always","merge_method":"ff","ci_config_path":""}' > "$d/$p.json"
+  printf '{"default_branch":"main","only_allow_merge_if_pipeline_succeeds":true,"allow_merge_on_skipped_pipeline":false,"squash_option":"always","merge_method":"ff","remove_source_branch_after_merge":true,"ci_config_path":""}' > "$d/$p.json"
   printf '[{"name":"main","push_access_levels":[{"access_level":0,"access_level_description":"No one","deploy_key_id":null,"user_id":null,"group_id":null}],"merge_access_levels":[{"access_level":40,"access_level_description":"Maintainers","user_id":null,"group_id":null}],"allow_force_push":false}]' > "$d/$p/protected_branches?per_page=100.json"
   cp "$glgood/.gitlab-ci.yml" "$d/$p/repository/files/.gitlab-ci.yml/raw?ref=main"
   python3 -c 'import json,sys; print(json.dumps([{"name": l.split("|")[0]} for l in open(sys.argv[1]) if l.strip() and not l.lstrip().startswith("#")]))' "$root/labels.txt" > "$d/$p/labels?per_page=100.json"
@@ -4051,6 +4250,10 @@ setp() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); (d[0]
 addrule() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.append(json.loads(sys.argv[2])); json.dump(d,open(p,"w"))' "$@"; }
 pb="protected_branches?per_page=100.json"
 glw "the door's wall passes, with nothing unverified" ":" "^-- 0 failed, 0 not verified$"
+glw "FC-E36: remove_source_branch_after_merge on passes" ":" "FC-E36 pass"
+glw "FC-E36: off is an INFO, since when the project was made is not read" "setp ../o%2Fr.json '{\"remove_source_branch_after_merge\":false}'" "FC-E36 info"
+glw "FC-E36: it carries the Maintainer's command" "setp ../o%2Fr.json '{\"remove_source_branch_after_merge\":false}'" "glab api --hostname gitlab.com -X PUT projects/o%2Fr -F remove_source_branch_after_merge=true"
+glw "FC-E36: missing for this login is not verified" "python3 -c 'import json; p=\"../o%2Fr.json\"; d=json.load(open(p)); d.pop(\"remove_source_branch_after_merge\"); json.dump(d,open(p,\"w\"))'" "FC-E36 unknown"
 # main protected, merge on a green pipeline, squash and fast-forward, the include's pin, the labels
 for line in "FC-E01 pass" "FC-E02 pass" "FC-E03 pass" "FC-D08 pass" "FC-E05 pass"; do
   reports "$out" "$line" && ok "the passing wall: $line" || bad "the passing wall: missing $line"
@@ -4752,6 +4955,79 @@ PY
 if grep -qE '^read [1-9][0-9]+ form [1-9]' <<<"$agree" && ! grep -q '^disagree' <<<"$agree"
 then ok "every record the cases wrote: the checker and the schema agree on each ($(tail -1 <<<"$agree"))"
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
+
+
+echo "-- floor-check records: the records area, through records-check.py (#1108)"
+# A small set of records, served to records-check.py as the records cases do.
+rapi="$work/rec-api"; rroot="$work/rec-root"; rbare="$work/rec-bare"
+mkdir -p "$rapi/graphql" "$rapi/repos/o/r/issues" "$rroot/.github/ISSUE_TEMPLATE" "$rbare"
+printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Outcome`, saying what was verified.\n' > "$rroot/AGENTS.md"
+printf '# Contributing\n\nA commit made with AI carries `Assisted-by: <agent>:<model>`.\n' > "$rroot/CONTRIBUTING.md"
+printf 'name: Task\nlabels: ["task"]\nbody:\n  - type: textarea\n    attributes:\n      label: Acceptance criteria\n' > "$rroot/.github/ISSUE_TEMPLATE/task.yml"
+recs() { # <defects: yes|no> -- writes the records
+  python3 - "$rapi" "$1" <<'PY'
+import json, sys
+api, bad = sys.argv[1], sys.argv[2] == "yes"
+U = "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\n" if bad else "See #2.\n"
+issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-01T00:00:00Z",
+           "body": ("## What to build\n\nx\n\n## Acceptance criteria\n\n- [ ] one\n" if bad else
+                    "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
+           "labels": {"totalCount": 1, "nodes": [{"name": "task"}]}},
+          {"number": 2, "url": f"{U}/issues/2", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-01T00:00:00Z",
+           "body": body, "labels": {"totalCount": 0, "nodes": []}}]
+pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, "updatedAt": "2026-11-01T00:00:00Z",
+          "body": "x\n" if bad else "x\n\nAssisted-by: Claude:claude-x\n", "mergeCommit": {"message": "x (#3)"}}]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", pulls))
+nf = lambda f: {"type": "NOT_FOUND", "path": ["repository", f], "message": "x"}
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 2}]}, "p": {"nodes": [{"number": 3}]},
+                                                       "dd": {"nodes": []}, "n900": None, "d900": None}},
+                              "errors": [nf("n900"), nf("d900")]})
+PY
+}
+rec() { out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$1" --no-network --repo o/r --records "${@:2}" 2>&1)"; }
+recs yes
+rec "$rroot" --all
+is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
+  && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
+is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+! grep -q 'alice' <<<"$out" && ok "--records: a home path is named by form, never the name" || bad "records home path name"
+is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
+  && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
+rec "$rroot"
+! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn \
+  && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
+rec "$rroot" --since 2026-12-01
+grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \
+  && ok "--records --since: a record updated before the date is not judged" || bad "records since"
+rec "$rbare" --all
+is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown \
+  && ok "--records with no conventions: the endings, trailer and criteria are not verified" || bad "records no conventions"
+recs no
+rec "$rroot" --all
+is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass \
+  && ok "--records on clean records: each rule passes" || bad "records clean"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
+is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
+# --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).
+mkdir -p "$work/rec-gh"; printf '#!/bin/sh\necho "$@" >> "%s/rec-gh/called"\nexit 1\n' "$work" > "$work/rec-gh/gh"; chmod +x "$work/rec-gh/gh"
+out="$(PATH="$work/rec-gh:$PATH" python3 "$checker" --root "$rbare" --no-network --repo o/r --records 2>&1)"
+[ ! -e "$work/rec-gh/called" ] && is "$out" FC-R00 unknown && grep -q 'the records not read: --no-network' <<<"$out" \
+  && ok "--records --no-network: records-check.py is not started, and no gh call is made" || bad "records --no-network (gh called: $(cat "$work/rec-gh/called" 2>/dev/null))"
+# The host the run uses goes to records-check.py: --host github over a checkout
+# whose answers say gitlab still reads the records (#1317 review).
+mkdir -p "$work/rec-gl"; cp -R "$rroot/." "$work/rec-gl/"; printf 'host: gitlab\n' > "$work/rec-gl/.copier-answers.yml"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$work/rec-gl" --no-network --repo o/r --host github --records 2>&1)"
+is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
+  && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
+grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
+! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

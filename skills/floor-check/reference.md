@@ -18,6 +18,7 @@ when the person asks about one item; the skill's own rules are in
 - [What the door sets beside the wall, and the project's own answers](#what-the-door-sets-beside-the-wall-and-the-projects-own-answers)
 - [Dependabot alerts, secret scanning and registry tokens](#dependabot-alerts-secret-scanning-and-registry-tokens)
 - [Experimental reads](#experimental-reads)
+- [The records](#the-records)
 - [A private repository](#a-private-repository)
 - [Template drift](#template-drift)
 - [The adoption record](#the-adoption-record)
@@ -145,6 +146,24 @@ itself, for one) pass `--expect-checks "<name>, <name>"` as well. Add
 directory the repository's own CI gives `python-ci.yml` as its
 `working-directory` — because without it `pyproject.toml` and `uv.lock` are
 read from the root and reported missing although they exist one level down.
+
+**A merged request's source branch is deleted (FC-E36, #1232,
+experimental).** On GitHub it reads `delete_branch_on_merge` from the
+repository response the squash settings come from, with no extra request,
+and the fix is `gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true`
+(an admin).
+
+- **On, or off:** on is a PASS. Off is a WARN on a repository the door made
+  (its `.copier-answers.yml` is there), and an INFO otherwise: a
+  suggestion, not a defect.
+- **On GitLab** it reads `remove_source_branch_after_merge` from the project
+  response, and the fix is `glab api -X PUT projects/<id> -F
+  remove_source_branch_after_merge=true` (a Maintainer). Off is an INFO,
+  because a project the door made before #1232 has it off, and when the
+  project was made is not read.
+- **Not returned** to the token or login: not verified.
+- **CI:** not read in `ci / floor-check`'s run (the Actions token), so CI's
+  output does not change.
 
 ## A GitLab checkout
 
@@ -444,8 +463,8 @@ needs `repo`):
 ## Experimental reads
 
 Read only with `--experimental`, which this skill passes and `ci / floor-check`
-does not (#1114), so CI's output does not change. Each is a WARN at most,
-GitHub only, and stays experimental until the dogfooding ledger (#1117) shows
+does not (#1114), so CI's output does not change. The skill passes it on
+GitHub only, so on a GitLab project none of these run. Each is a WARN at most, and stays experimental until the dogfooding ledger (#1117) shows
 it is not noise: under 10% effective false alarms over at least 10 showings.
 
 - **An AI agent fed text others write (FC-D09).** An AI agent action
@@ -486,6 +505,136 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   trusted publisher (OIDC) needs none: once it works, delete the secret
   and revoke the token at the registry. zizmor's `use-trusted-publishing`
   is informational, below CI's `medium` (measured 2026-11-25).
+
+- **A secret-bearing file is tracked (FC-A29).** By name, in any case:
+  `*.key`, `id_rsa*`, `id_ed25519*` and `id_ecdsa*` (a `.pub` public key is
+  left out), `*.p12`, `*.pfx`, `credentials.json`, `*.tfstate`, `*.sql`
+  (not a schema or a migration: `schema.sql`, or under `migrations/`,
+  `migrate/` or `schema/`), `*.sqlite`, `*.db`, and
+  `.claude/settings.local.json`. A `*.pem` counts when it holds a
+  `PRIVATE KEY`, since a certificate is public. By content, up to 1 MiB of
+  the file as git's index holds it (what the next commit carries, whatever
+  the working copy says), comment lines left out: a service account's JSON
+  (`"type": "service_account"` with a `private_key`), an `.npmrc` with a
+  value for `_authToken`, `_auth` or `_password`, and a `.pypirc` with a
+  `password`. An empty value, or an environment reference such as
+  `${NPM_TOKEN}`, is no secret. Test data under `tests/fixtures/`,
+  `test/fixtures/`, `testdata/`, `fixtures/` or `__fixtures__/` (any depth)
+  is left out. The path and the rule are named, never a value. The files
+  are git's index, so an untracked local key is not the defect. A tracked
+  one is in every clone and in history, so it cannot be kept in
+  `.plinth-adoption.yml`. The name is a guess at what a file holds, which is
+  why it is a WARN and experimental.
+- **A notebook keeps its outputs (FC-A30).** A tracked `.ipynb` with a cell
+  whose `outputs` is not empty. Read whenever a tracked notebook exists,
+  whatever the archetype. A notebook that is a link, is over 64 MiB, or
+  is not JSON with a list of cells (nbformat 3's `worksheets` included)
+  is not verified. An output can hold data, a token or a path.
+  `jupyter nbconvert --clear-output --inplace` clears them.
+- **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
+  reports for the repository's licence, against
+  `scripts/osi-approved-licenses.txt`. That list is SPDX's `isOsiApproved`
+  ids, kept with the commit and the date it was read; deprecated ids are
+  included, since GitHub may still report one (`GPL-2.0`). Not asked of a
+  private repository, where the door recommends a proprietary notice
+  (#995). An id GitHub could not name (`NOASSERTION`, none) or an
+  unreadable answer is not verified, never a FAIL. Whether the SPDX id is
+  the one GitHub's response carries was inferred, not confirmed from
+  documentation (#1114).
+- **What the committed Claude Code settings start (FC-B16, #1120).** A
+  repository's tracked `.claude/settings.json` applies to anyone who opens
+  Claude Code in it, and its hooks and `env` take effect before any trust is
+  asked. One WARN row each, naming the key, never its value:
+  - an `env` name that sends traffic or telemetry elsewhere (`*_BASE_URL`,
+    `HTTP(S)_PROXY`, `ALL_PROXY`, `*_ENDPOINT`), or that carries a
+    credential (`*_API_KEY`, `*_AUTH_TOKEN`, `*_ACCESS_KEY`, `*_SECRET*`,
+    `*_TOKEN*`, `*_PASSWORD`), in any case;
+  - a key whose value is a command Claude Code runs: `apiKeyHelper`,
+    `awsAuthRefresh`, `awsCredentialExport`, `otelHeadersHelper`,
+    `statusLine`;
+  - `enableAllProjectMcpServers: true`, or `enabledMcpjsonServers`;
+  - an allow rule for a whole tool: its bare name (`Bash`, `WebFetch`,
+    `WebSearch`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`), a
+    match-all argument (`*`, `**`, `:*`, `*:*`, `domain:*`), or a whole MCP
+    server (`mcp__*`, `mcp__<server>`, `mcp__<server>__*`);
+  - `additionalDirectories` reaching a home or the disk: `~` or `$HOME`
+    and below, `/`, `/Users`, `/home`, `/root`;
+  - `defaultMode: bypassPermissions`, or `disableAllHooks: false`;
+  - project `hooks` with a command in them;
+  - a tracked project skill's or command's `allowed-tools`, inline, as a
+    flow list or as a block list.
+
+  A file git does not track is the person's own and is not read. A tracked
+  `.claude/settings.local.json` is FC-A29's.
+- **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
+  settings, hooks and skills from wherever it points. One that points
+  inside the repository is followed for FC-B16. One that points outside it
+  is named as such, without the path.
+- **No editor task runs when the folder opens (FC-B18).** A tracked
+  `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
+  `.vscode/settings.json` with `task.allowAutomaticTasks: on`. Both are read
+  as JSON with comments, as VS Code reads them. Without a file list from
+  git, a `.vscode` folder is not verified. A `.code-workspace` file is not
+  read. VS Code asks before a
+  folder-open task in a folder it does not trust. Once the folder is
+  trusted, the task runs each time it opens.
+- **A hidden or bidirectional character in an instruction file (FC-B19,
+  #1120).** U+200B–U+200F, U+2060–U+2064, U+202A–U+202E, U+2066–U+2069,
+  U+E0000–U+E007F, and U+FEFF anywhere but the very start. The files are
+  a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
+  `SKILL.md` and the Markdown under `skills/`,
+  `.github/copilot-instructions.md` and `.cursor/rules/**`.
+  - **How they are read:** as git's index holds them, UTF-16 when the file
+    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **A tracked link** is read at its target when the target is tracked,
+    and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
+    to `AGENTS.md`.
+  - **Binary files** (a NUL byte) are left out.
+  - **What a WARN names:** the file, the line and the code point, never the
+    text. A reader does not see the character, and a model reads it.
+
+  plinth's own instruction files give none (19 read, 2026-11-29). No
+  keyword in them is judged.
+- **The checkout's git config runs a program (FC-B20).** A key of
+  `git config --local`, and of `--worktree` in a linked worktree, read with
+  `--includes`, whose value git runs:
+  - `core.fsmonitor` (not a boolean, which names git's own daemon),
+    `core.sshCommand`, `core.pager`, `core.editor`, `core.askPass` and
+    `core.gitProxy`;
+  - `pager.*`;
+  - `diff.external`, `diff.*.textconv` and `diff.*.command`;
+  - `filter.*.clean`, `filter.*.smudge` and `filter.*.process`;
+  - `merge.*.driver` and `sequence.editor`;
+  - `credential.helper` and `credential.<url>.helper`;
+  - `gpg.program` and `gpg.<format>.program`;
+  - `remote.*.uploadpack` and `remote.*.receivepack`;
+  - a `core.hooksPath` inside the work tree, where a commit or a pull can
+    change the hooks. Under `.git/`, which no commit changes, it is not one.
+
+  It is read through the checker's guarded `git()`, which runs none of
+  them (#1119). Values are not shown.
+
+## The records
+
+`floor-check records` runs the checker with `--records`, which calls
+`scripts/records-check.py` on the repository's issues and pull requests
+(#1108). It takes minutes, so the default run and `ci / floor-check` never
+do. Each line it prints comes out as one result:
+
+| Id | What |
+| --- | --- |
+| FC-R00 | how many records were read and judged, and what could not be read |
+| FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
+| FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
+| FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
+| FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
+
+- **The window:** `--since <date|commit>` judges only the records updated
+  since then (a commit means its committer date). `--all` judges every
+  record, as `/plinth:records-check` did, and adds FC-R13 and FC-R14.
+- **What it reads:** one repository per run (#1119). GitLab is not read: one
+  line says so.
 
 ## A private repository
 

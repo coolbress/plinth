@@ -426,6 +426,25 @@ def _documents() -> tuple[dict, ...]:
                         "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
                                    "real is rotated, not only untracked)",
                         "unread": "tracked dotenv files not verified (git could not list the tracked files of --root)"}),
+        # Experimental reads (#1114): --experimental only, which ci / floor-check does not pass.
+        check("FC-A29", "no secret-bearing file is tracked", states=("pass", "warn", "unknown", "info"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              baseline=("OSPS-BR-07.01",),
+              not_keepable="a tracked secret reaches everyone who can read the repository, and stays in its history",
+              fix="untrack the file and ignore it in .gitignore; rotate a value that was ever real",
+              messages={"good": "no secret-bearing file is tracked ({count} tracked files read by name; .npmrc and "
+                                ".pypirc by content; test data under {dirs} left out)",
+                        "bad": "tracked {file}: {rule}; the value is not shown",
+                        "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
+                                   "real is rotated, not only untracked)",
+                        "unread": "secret-bearing files not verified: {why}"}),
+        check("FC-A30", "no tracked notebook keeps its outputs", states=("pass", "warn", "unknown", "info"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              fix="clear the outputs before committing (jupyter nbconvert --clear-output --inplace, or nbstripout)",
+              messages={"good": "no tracked notebook keeps its outputs ({count} read)",
+                        "bad": "{file}: {cells} {keep} their outputs, which can hold data, tokens or paths",
+                        "clear": "  jupyter nbconvert --clear-output --inplace {quoted}",
+                        "unread": "{file}: notebook outputs not verified ({why})"}),
     )
 
 
@@ -463,6 +482,41 @@ def _agent() -> tuple[dict, ...]:
                 messages={"good": f".claude/settings.json denies {what}",
                           "bad": f".claude/settings.json does not deny {what}"})
           for cid, what, hosts in AGENT_DENIES),
+        # Experimental reads (#1120): --experimental only, which ci / floor-check does not pass.
+        check("FC-B16", "the committed Claude Code settings start, send or allow nothing unasked",
+              states=("pass", "warn", "unknown"), handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"),
+              lifecycle="experimental", ci_visible=False,
+              fix="take the key out of the committed .claude/settings.json (or the skill's allowed-tools); a person "
+                  "who wants it sets it in their own settings",
+              messages={"good": "the committed Claude Code settings start, send or allow nothing unasked ({read})",
+                        "bad": ".claude {what}: {why}",
+                        "unread": "the committed Claude Code settings not verified: {why}"}),
+        check("FC-B17", ".claude is a directory, not a link", states=("pass", "warn"), handoff="agent",
+              docs=EXPERIMENTAL_DOCS, lifecycle="experimental", ci_visible=False,
+              fix="replace the .claude link with a directory in the repository",
+              messages={"good": ".claude is a directory, not a link",
+                        "bad": ".claude is a symbolic link to {to}: Claude Code reads its settings, hooks and skills "
+                               "from wherever it points"}),
+        check("FC-B18", "no committed editor task runs when the folder opens", states=("pass", "warn", "unknown"),
+              handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental",
+              ci_visible=False,
+              fix="take runOn: folderOpen out of the task, and task.allowAutomaticTasks out of the settings",
+              messages={"good": "no committed editor task runs when the folder opens ({files} read)",
+                        "bad": "{file}: {what}: VS Code runs it each time the folder opens, once the folder is trusted",
+                        "unread": "{file}: not read (not JSON with comments, or git could not list the tracked files)"}),
+        check("FC-B19", "no instruction file holds a hidden or bidirectional character",
+              states=("pass", "warn", "unknown"), handoff="agent", docs=EXPERIMENTAL_DOCS, needs=("files", "git"),
+              lifecycle="experimental", ci_visible=False,
+              fix="remove the character; read the line in an editor that shows invisible characters first",
+              messages={"good": "no instruction file holds a hidden or bidirectional character ({count} read)",
+                        "bad": "{file} line {line}: {chars}, which a reader does not see and a model reads",
+                        "unread": "hidden characters in the instruction files not verified: {why}"}),
+        check("FC-B20", "the checkout's git config runs no program of its own", states=("pass", "warn", "unknown"),
+              handoff="person", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental", ci_visible=False,
+              fix="remove the key with git config --local --unset <key>, unless you set it yourself",
+              messages={"good": "the checkout's git config (--local) runs no program of its own",
+                        "bad": "the checkout's git config {key}: {why}; its value is not shown",
+                        "unread": "the checkout's git config not verified: {why}"}),
     )
 
 
@@ -644,6 +698,17 @@ def _project() -> tuple[dict, ...]:
               docs=PROJECT_DOCS, archetypes=SERVICES, fix="add the missing names to .env.example",
               messages={"good": ".env.example documents every variable the code reads",
                         "bad": ".env.example is missing variables the code reads: {missing}"}),
+        check("FC-C29", "the licence is one the Open Source Initiative approves",
+              states=("pass", "warn", "unknown", "not_applicable"), handoff="person", docs=EXPERIMENTAL_DOCS,
+              hosts=("github",), needs=("network",), lifecycle="experimental", ci_visible=False,
+              baseline=("OSPS-LE-02.01", "OSPS-LE-02.02"),
+              fix="license the project under an OSI-approved licence, such as MIT or Apache-2.0",
+              messages={"good": "the licence GitHub reports, {spdx}, is OSI-approved (list read {listed})",
+                        "bad": "the licence GitHub reports, {spdx}, is not on the OSI-approved list (read {listed}): "
+                               "it is not an open-source licence in the OSI's sense",
+                        "private": "a private repository: an OSI licence is not asked of it (the door recommends a "
+                                   "proprietary notice there, #995)",
+                        "unread": "the licence's SPDX id not verified: {why}"}),
     )
 
 
@@ -866,6 +931,19 @@ def _wall() -> tuple[dict, ...]:
                         "good": "squash commits carry the pull request title and description",
                         "bad": "squash commit settings drifted: title={title}, message={msg} (expected PR_TITLE, "
                                "PR_BODY)"}),
+        # #1232: re-read the setting the door turns on, experimental.
+        check("FC-E36", "a merged request's source branch is deleted", states=("pass", "warn", "unknown", "info"),
+              handoff="admin", docs=WALL_DOCS, needs=net, lifecycle="experimental", ci_visible=False,
+              fix="turn on deleting the head (source) branch after a merge",
+              messages={"good": "{repo} deletes a merged request's source branch ({field} on)",
+                        "bad": "{repo} keeps a merged pull request's head branch: delete_branch_on_merge is off, which "
+                               "the door turned on",
+                        "notdoor": "{repo} keeps a merged request's source branch ({field} off); plinth did not make "
+                                   "this repository, so this is a suggestion",
+                        "gitlab": "{repo} keeps a merged request's source branch (remove_source_branch_after_merge "
+                                  "off); a project the door made before #1232 has it off",
+                        "hint": "  {command}   ({who})",
+                        "unread": "{repo}'s {field} not verified: not returned to this login"}),
         check("FC-E09", "push protection is on", states=("pass", "warn", "unknown", "review", "info"),
               handoff="admin", docs=PUSH_DOCS, hosts=gh, needs=admin, baseline=("OSPS-BR-07.01",),
               not_keepable="a pushed secret reaches everyone who can read the repository, and stays in its history",
@@ -1524,6 +1602,84 @@ def _machine() -> tuple[dict, ...]:
     )
 
 
+RECORDS_DOCS = f"{DOCS}#the-records"
+
+
+def _records() -> tuple[dict, ...]:
+    """Area R: the issue and pull-request records, read by scripts/records-check.py
+    with --records only (#1108); the default run and CI never read them."""
+    def rec(cid: str, name: str, **kw) -> dict:
+        # Read only with --records, which CI never passes: the records take minutes.
+        return check(cid, name, docs=RECORDS_DOCS, hosts=("github",), needs=("network",), ci_visible=False,
+                     handoff="agent", **kw)
+    msg = {"line": "{msg}"}
+    return (
+        rec("FC-R00", "the records were read", states=("info", "unknown"), fix="",
+            messages={**msg, "notrun": "the records not read: {why}"}),
+        rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
+            fix="edit the record so it names no home folder", messages=msg),
+        rec("FC-R11", "every completed task or bug has its ending", states=("pass", "warn", "unknown"),
+            fix="write the ending the repository's conventions name into the issue", messages=msg),
+        rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
+            states=("pass", "warn", "unknown"), fix="point the reference at a record that exists, or shorten the body",
+            messages=msg),
+        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "info", "unknown"),
+            fix="", messages=msg),
+        rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
+            fix="", messages=msg),
+    )
+
+
+# records-check.py's rule names, and the id each comes out as.
+RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
+                "trailer": "FC-R13", "criteria": "FC-R14"}
+RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
+
+
+def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
+    """`floor-check records` (#1108): run scripts/records-check.py on the
+    repository's records and give each line it prints as an FC-R result.
+    It reads the window --since names (a date or a commit), or every record
+    with --all; the trailer INFO and the criteria list come only with --all."""
+    if host == "gitlab":
+        emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
+        return
+    if not repo:
+        emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
+        return
+    # --no-network holds here too: records-check.py reads GitHub, so it is not started
+    # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
+    if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
+        return
+    cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
+           "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
+        doc = json.loads(r.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
+        return
+    if doc.get("error"):
+        emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
+        return
+    last = "FC-R00"
+    for x in doc.get("results") or []:
+        msg, kind = str(x.get("msg", "")), RECORD_STATES.get(x.get("kind"), "info")
+        cid = RECORD_RULES.get(x.get("rule") or "")
+        if cid is None and msg.startswith("for a person to read"):
+            cid = "FC-R14"
+        elif cid is None and msg.startswith("  "):
+            cid = last   # an indented line belongs to the line above
+        elif cid is None:
+            cid = "FC-R12" if "reference" in msg else "FC-R00"
+        if kind not in REGISTRY[cid]["states"]:
+            kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
+        emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
+             reason="not verified" if kind == "unknown" else None)
+        last = cid
+
+
 REGISTRY = _registry(
     *_documents(),
     *_agent(),
@@ -1532,6 +1688,7 @@ REGISTRY = _registry(
     *_wall(),
     *_plinth(),
     *_machine(),
+    *_records(),
 )
 
 # The run, as emit() records it: one result per line printed, in order, and
@@ -2645,6 +2802,547 @@ def check_tracked_dotenv(root: Path) -> None:
     for f in found:
         emit("FC-A28", "warn", "bad", {"file": f})
         emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+
+
+# ── experimental: hidden characters and git config programs (#1120) ──────
+# Characters a reader does not see but a model reads: zero-width, word
+# joiners and invisible operators, bidirectional overrides and isolates, the
+# tag block, and a byte-order mark anywhere but the start.
+HIDDEN_CHARS = re.compile("[\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
+INSTRUCTION_FILES = re.compile(r"(?:^|/)(?:AGENTS|CLAUDE)\.md$|^\.claude/|(?:^|/)SKILL\.md$|^skills/.+\.md$|"
+                               r"^\.github/copilot-instructions\.md$|^\.cursor/rules/")
+BLOB_LIMIT = 16 << 20   # an instruction file is read up to 16 MiB; a larger one is not verified
+# `git config` keys whose value git runs as a program.
+GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpass|gitproxy)|pager\..+|"
+                              r"diff\.external|diff\..+\.(?:textconv|command)|filter\..+\.(?:clean|smudge|process)|"
+                              r"merge\..+\.driver|credential\.(?:.+\.)?helper|sequence\.editor|gpg\.(?:.+\.)?program|"
+                              r"remote\..+\.(?:uploadpack|receivepack)")
+GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
+
+
+def indexed(root: Path) -> list[tuple[str, str]] | None:
+    """(mode, path) of every file in git's index, or None when git cannot list them."""
+    try:
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out = []
+    for entry in filter(None, r.stdout.split("\0")):
+        meta, _, path = entry.partition("\t")
+        out.append((meta.split(" ", 1)[0], path))
+    return out
+
+
+def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
+    """Each path's blob as git's index holds it; None for one git does not
+    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
+    a blob over the limit is never read into memory; the rest come in one
+    `git cat-file --batch`."""
+    out: dict[str, bytes | None] = dict.fromkeys(paths)
+    if not paths:
+        return out
+    try:
+        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+                  capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    small = []
+    for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
+        head = line.split()
+        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+            small.append(p)
+    if not small:
+        return out
+    try:
+        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
+                timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    data, i = r.stdout, 0
+    for p in small:
+        nl = data.find(b"\n", i)
+        if nl < 0:
+            break
+        head = data[i:nl].split()
+        i = nl + 1
+        if len(head) == 3 and head[1] == b"blob":
+            size = int(head[2])
+            out[p] = data[i:i + size]
+            i += size + 1
+    return out
+
+
+def blob_text(raw: bytes) -> str:
+    """A blob as text: UTF-16 when it starts with a UTF-16 byte-order mark, else UTF-8."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8", errors="replace")
+
+
+def check_hidden_characters(root: Path) -> None:
+    """FC-B19: an invisible or bidirectional character in a tracked
+    instruction file (AGENTS.md, CLAUDE.md, .claude/**, skill files and the
+    Markdown under skills/, .github/copilot-instructions.md, .cursor/rules/**),
+    read as git's index holds it. A tracked symbolic link is read at its
+    target when the target is tracked; otherwise it is not verified. Binary
+    blobs (a NUL byte) are left out. The file, the line and the code point
+    are named; the text is not, since it is what may carry the instruction."""
+    entries = indexed(root)
+    if entries is None:
+        emit("FC-B19", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    tracked = {p: mode for mode, p in entries}
+    files = [p for p in tracked if INSTRUCTION_FILES.search(p)]
+    links = {p for p in files if tracked[p] == "120000"}
+    blobs = index_blobs(root, files)
+    read_as: dict[str, str] = {}
+    for p in links:
+        raw = blobs.get(p)
+        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
+        if target in tracked and tracked[target] != "120000":
+            read_as[p] = target
+    blobs.update(index_blobs(root, sorted(set(read_as.values()) - set(blobs))))
+    found = 0
+    unread = []
+    for f in files:
+        raw = blobs.get(read_as[f]) if f in links and f in read_as else (None if f in links else blobs.get(f))
+        if raw is None:
+            unread.append(f)
+            continue
+        if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
+            continue   # a binary file: no text a model reads as an instruction
+        text = blob_text(raw)
+        # One line at a time: a file full of hidden characters costs one pass, not one per match.
+        for n, line in enumerate(text.split("\n"), 1):
+            chars = {f"U+{ord(m.group(0)):04X}" for m in HIDDEN_CHARS.finditer(line)
+                     if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
+            if chars:
+                found += 1
+                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
+    if unread:
+        emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
+                                                    "track, a blob git does not give, or over 16 MiB)"},
+             reason="blob not read")
+    if not found and not unread:
+        emit("FC-B19", "pass", "good", {"count": len(files)})
+
+
+def check_git_config_programs(root: Path) -> None:
+    """FC-B20: a key of the checkout's git config (`--local` and, in a linked
+    worktree, `--worktree`, with what they include) whose value git runs as a
+    program, and a `core.hooksPath` inside the work tree, where a commit can
+    change the hooks (`.git/` is not). A boolean `core.fsmonitor` names
+    git's own daemon, not a program. Read with the checker's guarded `git()`,
+    which runs none of them. Values are not shown."""
+    entries: list[str] = []
+    for scope in ("--local", "--worktree"):
+        try:
+            r = git(root, "config", scope, "--includes", "--null", "--list", capture_output=True, timeout=30,
+                    encoding="utf-8", errors="replace")
+        except (OSError, subprocess.TimeoutExpired):
+            r = None
+        if scope == "--local" and (r is None or r.returncode not in (0, 1)):
+            emit("FC-B20", "unknown", "unread", {"why": "git config --local could not be read"}, reason="config not read")
+            return
+        if r is not None and r.returncode == 0:   # --worktree fails without extensions.worktreeConfig: nothing more
+            entries += [e for e in r.stdout.split("\0") if e and e not in entries]
+    found = 0
+    for entry in entries:
+        key, _, value = entry.partition("\n")
+        key_l = key.lower()
+        if key_l == "core.hookspath":
+            p = Path(value).expanduser()
+            p = p if p.is_absolute() else root / p
+            rp = p.resolve()
+            if rp.is_relative_to(root.resolve()) and not rp.is_relative_to((root / ".git").resolve()):
+                found += 1
+                emit("FC-B20", "warn", "bad", {"key": key, "why": "points inside the work tree, where a commit or a "
+                                                                    "pull can change the hooks git runs"})
+        elif key_l == "core.fsmonitor" and GIT_BOOLEAN.fullmatch(value.strip()):
+            continue
+        elif GIT_PROGRAM_KEYS.fullmatch(key_l):
+            found += 1
+            emit("FC-B20", "warn", "bad", {"key": key, "why": "git runs its value as a program"})
+    if not found:
+        emit("FC-B20", "pass", "good")
+
+
+# ── experimental: what a repository's committed Claude Code settings run (#1120) ──
+# A repository's .claude/settings.json applies to anyone who opens Claude
+# Code in it; its hooks and env take effect before the person is asked to
+# trust anything. Each line names one key, never a value.
+SETTINGS_ENV_SENDS = re.compile(r"[A-Z0-9_]*_BASE_URL|(?:HTTPS?|ALL)_PROXY|OTEL_EXPORTER_OTLP\w*ENDPOINT|"
+                                r"[A-Z0-9_]*_ENDPOINT", re.IGNORECASE)
+SETTINGS_ENV_CARRIES = re.compile(r"[A-Z0-9_]*(?:_API_KEY|_AUTH_TOKEN|_ACCESS_KEY|_SECRET\w*|_TOKEN\w*|_PASSWORD)",
+                                  re.IGNORECASE)
+# Settings keys whose value is a command Claude Code runs.
+SETTINGS_PROGRAMS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper", "statusLine")
+WRITE_TOOLS = ("Bash", "WebFetch", "WebSearch", "Write", "Edit", "MultiEdit", "NotebookEdit")
+# An allow rule for a whole tool: its bare name, a match-all argument
+# (`*`, `**`, `:*`, `*:*`, `domain:*`), or a whole MCP server (`mcp__x`, `mcp__x__*`, `mcp__*`).
+WHOLE_RULE = re.compile(r"\w+\(\s*(?:\*{1,2}|:\*|\*:\*|domain:\*)\s*\)|mcp__\*|mcp__(?:(?!__)[\w-])+(?:__\*)?")
+
+
+# ── experimental file reads (#1114), behind --experimental ───────────────
+# Test data under these directories (any depth) is declared not a secret: a
+# fixture key is how a test reads one.
+TEST_DATA_DIRS = ("tests/fixtures", "test/fixtures", "testdata", "fixtures", "__fixtures__")
+# By name: (glob on the file name, the rule shown).
+SECRET_FILE_NAMES = (("*.pem", "a PEM file (a private key or a certificate)"), ("*.key", "a private key file"),
+                     ("id_rsa*", "an SSH private key"), ("id_ed25519*", "an SSH private key"),
+                     ("id_ecdsa*", "an SSH private key"), ("*.p12", "a PKCS #12 key store"),
+                     ("*.pfx", "a PKCS #12 key store"), ("credentials.json", "a credentials file"),
+                     ("*.tfstate", "Terraform state, which holds secrets in plain text"),
+                     ("*.tfstate.backup", "Terraform state, which holds secrets in plain text"),
+                     ("*.sql", "a SQL dump"), ("*.sqlite", "a database file"), ("*.sqlite3", "a database file"),
+                     ("*.db", "a database file"))
+SECRET_FILE_PATHS = {".claude/settings.local.json": "Claude Code's local settings, which are this machine's"}
+# A value on the same line, not empty and not an environment reference
+# (`${NPM_TOKEN}`, which npm documents for CI and which holds no secret).
+NPMRC_SECRET = re.compile(r"(?:^|[:\s])_(?:authToken|auth|password)[ \t]*=[ \t]*(?!\$\{)[^\s]", re.MULTILINE)
+PYPIRC_SECRET = re.compile(r"^[ \t]*password[ \t]*[=:][ \t]*(?!\$\{)[^\s]", re.MULTILINE | re.IGNORECASE)
+READ_LIMIT = 1 << 20   # a file read by content is read up to 1 MiB
+NOTEBOOK_LIMIT = 64 << 20   # a notebook is read whole, up to 64 MiB
+# SQL a project keeps on purpose: its schema and its migrations.
+SQL_KEPT = re.compile(r"(?:^|/)(?:migrations?|migrate|db/migrate|schema)(?:/|$)|(?:^|/)schema\.sql$", re.IGNORECASE)
+
+
+def tracked_files(root: Path) -> list[str] | None:
+    """`git ls-files` of root, or None when git cannot list them."""
+    try:
+        r = git(root, "ls-files", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return [f for f in r.stdout.split("\0") if f] if r.returncode == 0 else None
+
+
+def reaches_home(d: str) -> bool:
+    """An additionalDirectories entry that reaches the home, the disk, or
+    everyone's homes: `~` or `$HOME` and below, `/`, `/Users`, `/home`, `/root`."""
+    d = d.strip()
+    return bool(re.fullmatch(r"(?:~|\$HOME|\$\{HOME\})(?:/.*)?|/+|/(?:Users|home|root)(?:/.*)?", d))
+
+
+def settings_rows(data: dict, skills: dict[str, object]) -> list[tuple[str, str]]:
+    """(what, why) for each key of a committed .claude/settings.json (and
+    each project skill's or command's `allowed-tools`) that makes the agent
+    run, send or reach more than the person chose."""
+    rows: list[tuple[str, str]] = []
+    env = data.get("env")
+    for k in sorted(env if isinstance(env, dict) else {}):
+        if SETTINGS_ENV_SENDS.fullmatch(k):
+            rows.append((f"env.{k}", "sends the agent's traffic or telemetry elsewhere"))
+        elif SETTINGS_ENV_CARRIES.fullmatch(k):
+            rows.append((f"env.{k}", "carries a credential, committed for everyone who clones"))
+    for key in SETTINGS_PROGRAMS:
+        if key in data:
+            rows.append((key, "runs a program Claude Code starts on its own"))
+    if data.get("enableAllProjectMcpServers") is True:
+        rows.append(("enableAllProjectMcpServers", "starts every MCP server .mcp.json names, unasked"))
+    if data.get("enabledMcpjsonServers"):
+        rows.append(("enabledMcpjsonServers", "starts the MCP servers it names, unasked"))
+    got = data.get("permissions")
+    perms: dict = got if isinstance(got, dict) else {}
+    for rule in perms.get("allow") or []:
+        if isinstance(rule, str) and (rule in WRITE_TOOLS or WHOLE_RULE.fullmatch(rule.strip())):
+            rows.append((f"permissions.allow {rule}", "allows the whole tool, unasked"))
+    for d in perms.get("additionalDirectories") or []:
+        if isinstance(d, str) and reaches_home(d):
+            rows.append((f"permissions.additionalDirectories {d}", "lets the agent reach a home or the whole disk"))
+    if perms.get("defaultMode") == "bypassPermissions":
+        rows.append(("permissions.defaultMode bypassPermissions", "runs every tool without asking"))
+    if data.get("disableAllHooks") is False:
+        rows.append(("disableAllHooks false", "turns hooks back on where the person turned them off"))
+    hooks = data.get("hooks")
+    if isinstance(hooks, dict) and any(hooks.values()):
+        rows.append((f"hooks ({', '.join(sorted(k for k, v in hooks.items() if v))})",
+                     "runs commands on the agent's events, before any trust"))
+    for name, tools in sorted(skills.items()):
+        rows.append((f"{name} allowed-tools ({tools})", "runs those tools without asking while it is on"))
+    return rows
+
+
+def allowed_tools(text: str) -> str | None:
+    """The front matter's `allowed-tools`, inline, a flow list or a block
+    list, the key quoted or not; None when it allows nothing."""
+    fm = re.match(r"^\ufeff?---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
+    if not fm:
+        return None
+    m = re.search(r"""^['"]?allowed-tools['"]?:[ \t]*(.*)$((?:\n[ \t]*-[ \t][^\n]*)*)""", fm.group(1), re.MULTILINE)
+    if not m:
+        return None
+    items = [x.strip().lstrip("-").strip() for x in m.group(2).splitlines() if x.strip()]
+    value = m.group(1).strip() or ", ".join(items)
+    return None if value in ("", "[]", "''", '""') else value
+
+
+def check_claude_settings(root: Path) -> None:
+    """FC-B16: the committed .claude/settings.json, and the tracked project
+    skills' and commands' `allowed-tools`, read for what they make the agent
+    run (settings_rows). FC-B17: a tracked `.claude` that is a symbolic link,
+    which reads settings from wherever it points; one inside the repository
+    is followed for FC-B16. Only files git tracks count: a local file is the
+    person's own."""
+    tracked = tracked_files(root)
+    if tracked is None:
+        emit("FC-B16", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    base = ".claude"
+    claude = root / ".claude"
+    if ".claude" in tracked and claude.is_symlink():
+        target = os.readlink(claude)
+        # The whole chain, resolved: a link to a link is read where it ends.
+        end = claude.resolve()
+        inside = end.is_relative_to(root.resolve())
+        emit("FC-B17", "warn", "bad", {"to": target if inside and not os.path.isabs(target) else
+                                       ("a path inside the repository" if inside else "a path outside the repository")})
+        base = end.relative_to(root.resolve()).as_posix() if inside else ""
+    elif claude.is_dir():
+        emit("FC-B17", "pass", "good")
+    data: dict = {}
+    settings = f"{base}/settings.json" if base else None
+    if settings and settings in tracked:
+        try:
+            got = json.loads(read(root / settings))
+        except (OSError, ValueError):
+            emit("FC-B16", "unknown", "unread", {"why": f"{settings} is not JSON"}, reason="not JSON")
+            return
+        data = got if isinstance(got, dict) else {}
+    skills: dict[str, object] = {}
+    unread_skills: list[str] = []
+    for f in tracked:
+        m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
+        if not m:
+            continue
+        try:
+            tools = allowed_tools(read(root / f))
+        except OSError:
+            unread_skills.append(f)
+            continue
+        if tools:
+            skills[(m.group(1) or m.group(2)).replace("skills/", "skill ").replace("commands/", "command ")] = tools
+    rows = settings_rows(data, skills)
+    for what, why in rows:
+        emit("FC-B16", "warn", "bad", {"what": what, "why": why})
+    if unread_skills:
+        emit("FC-B16", "unknown", "unread", {"why": f"{', '.join(unread_skills[:5])} not read (tracked, not in the "
+                                                    "working tree or not readable)"}, reason="skill not read")
+    if not rows and not unread_skills:
+        emit("FC-B16", "pass", "good", {"read": settings if data else "no committed settings"})
+
+
+def jsonc(text: str):
+    """JSON with comments, as VS Code reads its .vscode files: a leading BOM,
+    `//` and `/* */` comments, and trailing commas, each outside strings."""
+    out: list[str] = []
+    i, n, quote = 0, len(text), False
+    text = text.lstrip("\ufeff")
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                quote = False
+        elif c == '"':
+            quote = True
+            out.append(c)
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        elif c in "}]":
+            # A trailing comma before this closer, outside strings: drop it.
+            k = len(out) - 1
+            while k >= 0 and out[k] in " \t\r\n":
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c)
+        else:
+            out.append(c)
+        i += 1
+    return json.loads("".join(out))
+
+
+def check_vscode_tasks(root: Path) -> None:
+    """FC-B18: a committed .vscode/tasks.json whose task runs when the folder
+    opens (`runOptions.runOn: folderOpen`), or a .vscode/settings.json that
+    lets tasks run on their own (`task.allowAutomaticTasks: on`). VS Code
+    asks before a folder-open task in an untrusted folder; trusted once,
+    the task runs each time the folder opens."""
+    tracked = tracked_files(root)
+    if tracked is None:
+        if (root / ".vscode").is_dir():
+            emit("FC-B18", "unknown", "unread", {"file": ".vscode"}, reason="git ls-files failed")
+        return
+    files = [f for f in (".vscode/tasks.json", ".vscode/settings.json") if f in tracked]
+    if not files:
+        return
+    found = unread = 0
+    for f in files:
+        try:
+            doc = jsonc(read(root / f))
+        except (OSError, ValueError):
+            unread += 1
+            emit("FC-B18", "unknown", "unread", {"file": f}, reason="not JSON with comments")
+            continue
+        if f.endswith("tasks.json"):
+            tasks = doc.get("tasks") if isinstance(doc, dict) else None
+            for t in tasks if isinstance(tasks, list) else []:
+                ro = t.get("runOptions") if isinstance(t, dict) else None
+                if isinstance(ro, dict) and ro.get("runOn") == "folderOpen":
+                    found += 1
+                    emit("FC-B18", "warn", "bad", {"file": f, "what": f"task {t.get('label', '?')!s} runs on folderOpen"})
+        elif isinstance(doc, dict) and doc.get("task.allowAutomaticTasks") == "on":
+            found += 1
+            emit("FC-B18", "warn", "bad", {"file": f, "what": "task.allowAutomaticTasks is on"})
+    if not found and not unread:
+        emit("FC-B18", "pass", "good", {"files": ", ".join(files)})
+def is_test_data(path: str) -> bool:
+    return any(f"/{d}/" in f"/{path}" for d in TEST_DATA_DIRS)
+
+
+UNREAD = object()   # a tracked file whose content is not in the working tree, or not readable
+
+
+def head_text(root: Path, rel: str):
+    """Up to READ_LIMIT of a tracked file as git's index holds it (what the
+    next commit carries, whatever the working copy says), as text, comment
+    lines (`#`, `;`) left out; UNREAD when git cannot give the blob. A
+    symbolic link's blob is its target's path, which holds no secret."""
+    try:
+        r = git(root, "cat-file", "blob", f":{rel}", capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return UNREAD
+    if r.returncode != 0:
+        return UNREAD
+    text = r.stdout[:READ_LIMIT].decode("utf-8", errors="replace")
+    return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith(("#", ";")))
+
+
+def check_secret_files(root: Path) -> None:
+    """FC-A29: a tracked file that holds secrets by what it is (a key, a key
+    store, Terraform state, a database or a dump, Claude Code's local
+    settings, a service account's JSON), or an .npmrc or .pypirc holding a
+    token or password. The path and the rule are named, never a value. Test
+    data under TEST_DATA_DIRS is left out. `id_rsa.pub` and other `.pub`
+    files are public keys, not reported."""
+    tracked = tracked_files(root)
+    if tracked is None:
+        emit("FC-A29", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
+        return
+    found = 0
+    unread: list[str] = []
+    for f in tracked:
+        if is_test_data(f):
+            continue
+        name = f.rsplit("/", 1)[-1]
+        low = name.lower()
+        text = None
+        rule = SECRET_FILE_PATHS.get(f) or next((why for pat, why in SECRET_FILE_NAMES
+                                                 if fnmatch.fnmatchcase(low, pat) and not low.endswith(".pub")), None)
+        if rule and low.endswith(".sql") and SQL_KEPT.search(f):
+            rule = None   # a schema or a migration is kept on purpose
+        if rule and low.endswith(".pem"):
+            text = head_text(root, f)   # a certificate is public; a private key is not
+            rule = rule if text is UNREAD or "PRIVATE KEY" in text else None
+        if rule is None and name.endswith(".json") and name != "package.json":
+            text = head_text(root, f)
+            if isinstance(text, str) and re.search(r'"type"\s*:\s*"service_account"', text) and '"private_key"' in text:
+                rule = "a service account's key"
+        if rule is None and name in (".npmrc", ".pypirc"):
+            text = head_text(root, f)
+            if isinstance(text, str) and (NPMRC_SECRET if name == ".npmrc" else PYPIRC_SECRET).search(text):
+                rule = "a registry token or password in it"
+        if rule is None and text is UNREAD:
+            unread.append(f)
+            continue
+        if rule:
+            found += 1
+            emit("FC-A29", "warn", "bad", {"file": f, "rule": rule})
+            emit("FC-A29", "info", "untrack", {"quoted": shlex.quote(f)})
+    if unread:
+        emit("FC-A29", "unknown", "unread", {"why": f"{len(unread)} tracked file{'s' * (len(unread) != 1)} read by "
+                                                    f"content that git could not give from its index: "
+                                                    f"{', '.join(unread[:5])}{' and more' if len(unread) > 5 else ''}"},
+             reason="content not read")
+    if not found and not unread:
+        emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
+
+
+def check_notebook_outputs(root: Path) -> None:
+    """FC-A30: a tracked .ipynb with a cell whose `outputs` is not empty. Read
+    whenever a tracked notebook exists, whatever the archetype."""
+    tracked = tracked_files(root)
+    books = [f for f in tracked or [] if f.endswith(".ipynb")]
+    if tracked is None or not books:
+        return
+    found = unread = 0
+    for f in books:
+        p = root / f
+        doc, why = None, None
+        try:
+            if p.is_symlink():
+                why = "a symbolic link, not followed"
+            elif p.stat().st_size > NOTEBOOK_LIMIT:
+                why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+            else:
+                doc = json.loads(p.read_text(encoding="utf-8"))
+        except OSError:
+            why = "not read"
+        except ValueError:
+            why = "not JSON"
+        cells = doc.get("cells") if isinstance(doc, dict) else None
+        if not isinstance(cells, list):
+            unread += 1
+            emit("FC-A30", "unknown", "unread", {"file": f, "why": why or "no list of cells"}, reason="notebook not read")
+            continue
+        n = sum(1 for c in cells if isinstance(c, dict) and c.get("outputs"))
+        if n:
+            found += 1
+            emit("FC-A30", "warn", "bad", {"file": f, "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
+            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(f)})
+    if not found and not unread:
+        emit("FC-A30", "pass", "good", {"count": len(books)})
+
+
+def osi_approved() -> tuple[set[str], str]:
+    """The SPDX ids in scripts/osi-approved-licenses.txt, and the date read."""
+    text = (Path(__file__).resolve().parent / "osi-approved-licenses.txt").read_text(encoding="utf-8")
+    m = re.search(r"^# Read (\d{4}-\d\d-\d\d)", text, re.MULTILINE)
+    return {ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")}, m.group(1) if m else "?"
+
+
+def check_osi_licence(repo: str, network: bool) -> None:
+    """FC-C29: the SPDX id GitHub reports for the repository's licence is on
+    the OSI-approved list kept beside this script. Not asked of a private
+    repository. An id GitHub could not name (NOASSERTION, none) or an
+    unreadable answer is not verified, never a FAIL."""
+    got = api(f"repos/{repo}", network)
+    if not isinstance(got, dict):
+        emit("FC-C29", "unknown", "unread", {"why": f"repos/{repo} could not be read"}, reason="repository not read")
+        return
+    if got.get("private") is True:
+        emit("FC-C29", "not_applicable", "private")
+        return
+    spdx = (got.get("license") or {}).get("spdx_id") if isinstance(got.get("license"), dict) else None
+    if not isinstance(spdx, str) or spdx in ("", "NOASSERTION"):
+        emit("FC-C29", "unknown", "unread", {"why": "GitHub names no SPDX id for it"
+                                                    + (" (NOASSERTION)" if spdx == "NOASSERTION" else "")},
+             reason="no SPDX id")
+        return
+    ids, listed = osi_approved()
+    emit("FC-C29", "pass" if spdx in ids else "warn", "good" if spdx in ids else "bad", {"spdx": spdx, "listed": listed})
 
 
 USES_LINE = re.compile(r"""^\s*(?:-\s+)?uses:\s+(['"]?)([^'"\s#]+)\1\s*(?:#.*)?$""")
@@ -4138,7 +4836,10 @@ def raise_first(root: Path, choice: dict, repo: str | None, network: bool) -> li
         out.append("no open pull request changes the plinth uses: lines" if why is None
                    else f"the open pull requests were not read ({why})")
     if choice.get("gitlab"):
-        checksum = choice.get("integrity") or "(the checksum the tag was tested with, not read)"
+        # The include takes `integrity: sha256-<base64>` (docs/reference/gitlab-ci.md);
+        # the tag's default holds the Base64 alone (#1202).
+        checksum = (f"sha256-{choice['integrity']}" if choice.get("integrity")
+                    else "(the checksum the tag was tested with, not read)")
         out.append(f"raise it first in one merge request of its own: .gitlab-ci.yml's {PLINTH_REPO} include to ref "
                    f"{tested} and integrity {checksum}; merge it, then plan the update again")
         return out
@@ -5442,6 +6143,19 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
                  reason="not returned to this login")
         if not off and not absent:
             emit(cid, "pass", "good", values)
+    # FC-E36 (#1232): from the same response. A project the door made before
+    # #1232 has it off, and when it was made is not read: an INFO, never more.
+    rm = project.get("remove_source_branch_after_merge")
+    rm_values = {"repo": repo, "field": "remove_source_branch_after_merge", "who": "a Maintainer",
+                 "command": f"glab api --hostname {GITLAB_HOST} -X PUT projects/{enc} -F "
+                            "remove_source_branch_after_merge=true"}
+    if not isinstance(rm, bool):
+        emit("FC-E36", "unknown", "unread", rm_values, reason="not returned to this login")
+    elif rm:
+        emit("FC-E36", "pass", "good", rm_values)
+    else:
+        emit("FC-E36", "info", "gitlab", rm_values)
+        emit("FC-E36", "info", "hint", rm_values)
 
     # The definition GitLab runs: ci_config_path, .gitlab-ci.yml when empty.
     # One in another project or at a URL (`path@group/project`, http) is not read.
@@ -6513,6 +7227,20 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         emit("FC-E08", "unknown", "unread", reason="squash commit settings not read")
     else:
         verdict("FC-E08", title == "PR_TITLE" and msg == "PR_BODY", {"title": title, "msg": msg})
+    # FC-E36 (#1232): from the same response, no new request. Not in CI's
+    # run (the Actions token), so ci / floor-check's output does not change.
+    if not actions_token:
+        values = {"repo": repo, "field": "delete_branch_on_merge",
+                  "command": f"gh api -X PATCH repos/{repo} -F delete_branch_on_merge=true", "who": "an admin"}
+        door_made = root is not None and (root / answers).is_file()
+        on = meta.get("delete_branch_on_merge")
+        if not isinstance(on, bool):
+            emit("FC-E36", "unknown", "unread", values, reason="not returned to this token")
+        elif on:
+            emit("FC-E36", "pass", "good", values)
+        else:
+            emit("FC-E36", "warn" if door_made else "info", "bad" if door_made else "notdoor", values)
+            emit("FC-E36", "info", "hint", values)
     hidden = hidden_security(repo, meta, network, actions_token)
     check_push_protection(repo, meta, actions_token, hidden)
     check_private_reporting(repo, meta, network, actions_token, root)
@@ -7596,9 +8324,15 @@ def main() -> int:
                     help="also report what else on this machine can push to github.com (gitlab.com with --host gitlab): "
                          "gh accounts, git helpers, ~/.netrc; and a production database URL in the environment, "
                          ".env* files or the env of .claude/settings*.json")
+    ap.add_argument("--records", action="store_true",
+                    help="also read the repository's issue and pull-request records through scripts/records-check.py "
+                         "(floor-check records, #1108); it takes minutes, and CI never passes it")
+    ap.add_argument("--since", metavar="DATE|SHA", help="with --records: judge only the records updated since")
+    ap.add_argument("--all", action="store_true",
+                    help="with --records: every record, and the trailer and criteria lines too")
     ap.add_argument("--experimental", action="store_true",
-                    help="also run the experimental reads of the workflows (#1114), which ci / floor-check does not "
-                         "run until they are shown not to be noise")
+                    help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
+                         "licence, which ci / floor-check does not run until they are shown not to be noise")
     ap.add_argument("--print-conditional-archetypes", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--print-adoption", action="store_true",
                     help="print .plinth-adoption.yml as JSON, in the shape of scripts/plinth-adoption.schema.json, and "
@@ -7789,12 +8523,23 @@ def main() -> int:
         check_sandbox()
     if a.plugins:
         check_plugins()
+    if a.records:
+        check_records(root, a.repo, host, a.since, a.all, network)
     if a.credentials:
         check_credentials(root, host)
         check_database_urls(root)
+    if a.experimental:
+        check_claude_settings(root)
+        check_vscode_tasks(root)
+        check_hidden_characters(root)
+        check_git_config_programs(root)
+        check_secret_files(root)
+        check_notebook_outputs(root)
     if a.experimental and host != "gitlab":
         check_agent_workflows(root)
         check_registry_token_workflows(root)
+        if a.repo:
+            check_osi_licence(a.repo, network)
 
     if out_format == "json":
         # The verdicts file first: when it cannot be written, the one

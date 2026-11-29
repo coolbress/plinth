@@ -9,6 +9,7 @@
 #                  [--custom-user-model|--no-custom-user-model]   (web only)
 #                  [--scheduled-run|--no-scheduled-run]   (cli only)
 #                  [--calls-claude|--no-calls-claude]   (cli, dashboard, backend)
+#                  [--render-worker|--no-render-worker]   (backend only)
 #                  [--force-defaults] [--host=github|gitlab]
 #                  [--hosting=render|railway|digitalocean|fly|vps|home]   (web)
 #                  [--hosting=local|render]   (dashboard)
@@ -42,6 +43,11 @@
 # the one module that calls it, tests that need no key and the README on the
 # key's spend limits (coolbress/plinth-template#371, #373). The key itself is
 # never asked: the person makes it later and puts it in .env.
+# --render-worker (backend only, #1072) runs the project all the time as a
+# Render background worker, a bot or a service: bot.py, its tests with fake
+# messages, render.yaml with the token as a secret, and a page each on
+# connecting Discord, Slack or Telegram (coolbress/plinth-template#376-#378).
+# The token is never asked: it goes into Render.
 # --code-of-conduct renders the Contributor
 # Covenant 3.0 naming <contact> for reports, unless the owner's `.github`
 # publishes a code of conduct, which then applies instead (#772). --third-party-review renders the caller of the `third-party /
@@ -210,9 +216,9 @@ case "$host" in
   *)      echo "--host is github or gitlab (got: $host)" >&2; exit 2 ;;
 esac
 
-usage="usage: new-project.sh [<owner>/]<name> [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--custom-user-model|--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--force-defaults] [--host=github|gitlab] [--hosting=<place>] [--preflight] [--check] [--readiness] [--where]"
+usage="usage: new-project.sh [<owner>/]<name> [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--custom-user-model|--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--force-defaults] [--host=github|gitlab] [--hosting=<place>] [--preflight] [--check] [--readiness] [--where]"
 preflight=0; target=""; lic=mit; arch=cli; dir=""; private=0; force_defaults=0; place=""; review=0; review_said=""; said_public=0
-coc=0; coc_contact=""; coc_said=""; desc=""; desc_said=""; lang=""; cum=""; cum_said=""; sched=0; sched_said=""; claude=0; claude_said=""
+coc=0; coc_contact=""; coc_said=""; desc=""; desc_said=""; lang=""; cum=""; cum_said=""; sched=0; sched_said=""; claude=0; claude_said=""; worker=0; worker_said=""
 for a in "$@"; do case "$a" in
   --code-of-conduct=*)  coc=1; coc_contact="${a#*=}"; coc_said="$coc_said+" ;;
   --code-of-conduct)    echo "--code-of-conduct needs the address reports go to: --code-of-conduct=<email or web page>"$'\n'"$usage" >&2; exit 2 ;;
@@ -226,6 +232,8 @@ for a in "$@"; do case "$a" in
   --no-scheduled-run)     sched=0; sched_said="$sched_said-" ;;
   --calls-claude)         claude=1; claude_said="$claude_said+" ;;
   --no-calls-claude)      claude=0; claude_said="$claude_said-" ;;
+  --render-worker)        worker=1; worker_said="$worker_said+" ;;
+  --no-render-worker)     worker=0; worker_said="$worker_said-" ;;
   --private)     private=1 ;;
   --public)      said_public=1 ;;
   --third-party-review)    review=1; review_said="$review_said+" ;;
@@ -250,6 +258,8 @@ case "$sched_said" in *+*-*|*-*+*) echo "--scheduled-run and --no-scheduled-run:
 [ -z "$sched_said" ] || [ "$arch" = cli ] || { echo "--scheduled-run and --no-scheduled-run are for --archetype=cli only"$'\n'"$usage" >&2; exit 2; }
 case "$claude_said" in *+*-*|*-*+*) echo "--calls-claude and --no-calls-claude: choose one"$'\n'"$usage" >&2; exit 2 ;; esac
 case "$arch" in cli|dashboard|backend) ;; *) [ -z "$claude_said" ] || { echo "--calls-claude and --no-calls-claude are for --archetype=cli, dashboard or backend only"$'\n'"$usage" >&2; exit 2; } ;; esac
+case "$worker_said" in *+*-*|*-*+*) echo "--render-worker and --no-render-worker: choose one"$'\n'"$usage" >&2; exit 2 ;; esac
+[ -z "$worker_said" ] || [ "$arch" = backend ] || { echo "--render-worker and --no-render-worker are for --archetype=backend only"$'\n'"$usage" >&2; exit 2; }
 # Not given, a web project gets its own user model (#1092).
 [ -n "$cum" ] || { [ "$arch" != web ] || cum=1; }
 # The contact is written into CODE_OF_CONDUCT.md: one line, so it is not
@@ -556,6 +566,13 @@ if [ "$claude" = 1 ]; then
     claude|anthropic) stop "the template refuses the name '$name' with --calls-claude: its package would collide with the shipped tests/test_claude.py or the Anthropic SDK's own package; nothing was created" "  fix: choose another name, for example '$name-app'" ;;
   esac
 fi
+# So with --render-worker for `bot` (#1072), whose own test would be the
+# shipped tests/test_bot.py.
+if [ "$worker" = 1 ]; then
+  case "$(printf '%s' "$name" | tr '. -' '___' | tr '[:upper:]' '[:lower:]')" in
+    bot) stop "the template refuses the name '$name' with --render-worker: its own test would collide with the shipped tests/test_bot.py; nothing was created" "  fix: choose another name, for example '$name-app'" ;;
+  esac
+fi
 # Where a web app runs (#677): `render`, or a place plinth lists and does not
 # deploy to or check, passed as copier's `hosting` and `hosting_elsewhere`.
 # A template without those questions renders for Render whatever it is given:
@@ -616,23 +633,26 @@ fi
 # The description, the records language (coolbress/plinth-template#331), a
 # web project's own user model (coolbress/plinth-template#332, #1092) and a
 # cli's scheduled run (coolbress/plinth-template#363, #1070) and a call to
-# Claude (coolbress/plinth-template#371, #1071), each to a template that asks it, as the reviewer above. A template that does not ask
+# Claude (coolbress/plinth-template#371, #1071) and a backend's Render worker
+# (coolbress/plinth-template#376, #1072), each to a template that asks it, as the reviewer above. A template that does not ask
 # would render without the answer, so one given stops here instead; an answer
 # that is the default (none, English, no) changes nothing and goes nowhere.
 answer_data=()
-for q in description records_language custom_user_model scheduled_run calls_claude; do
+for q in description records_language custom_user_model scheduled_run calls_claude render_worker; do
   case "$q" in
     description)       v="$desc"; flag="--description"; [ -n "$v" ] || continue ;;
     records_language)  v="$lang"; flag="--records-language"; [ -n "$v" ] || continue ;;
     custom_user_model) [ "$cum" = 1 ] || continue; v=true; flag="--custom-user-model" ;;
     scheduled_run)     [ "$sched" = 1 ] || continue; v=true; flag="--scheduled-run" ;;
     calls_claude)      [ "$claude" = 1 ] || continue; v=true; flag="--calls-claude" ;;
+    render_worker)     [ "$worker" = 1 ] || continue; v=true; flag="--render-worker" ;;
   esac
   if ! grep -q "^$q:" <<<"$copier_yml"; then
     [ "$q" != records_language ] || [ "$v" != English ] || continue
-    # Unread, the description, the default user model, a scheduled run and a
-    # call to Claude are passed anyway: copier ignores an answer it does not
-    # ask, and the render's answers file is read for the last three below,
+    # Unread, the description, the default user model, a scheduled run, a
+    # call to Claude and a Render worker are passed anyway: copier ignores an
+    # answer it does not ask, and the render's answers file is read for the
+    # last four below,
     # before the repository exists.
     [ -n "$arch_choices" ] || [ "$q" = records_language ] || { answer_data+=(--data "$q=$v"); continue; }
     [ "$q" != description ] || continue  # not asked, it still goes onto the repository's page, as before
@@ -787,6 +807,7 @@ case "$arch:${place:-render}" in *:render|dashboard:local) ;; *) arch_words="$ar
 [ "$cum" != 1 ] || arch_words="$arch_words, its own user model (accounts.User)"
 [ "$sched" != 1 ] || arch_words="$arch_words, run on GitHub on a schedule"
 [ "$claude" != 1 ] || arch_words="$arch_words, calls Claude (the API key later, never in this chat)"
+[ "$worker" != 1 ] || arch_words="$arch_words, runs as a Render background worker (the token later, never in this chat)"
 [ -z "$lang" ] || [ "$lang" = English ] || arch_words="$arch_words, records in $lang"
 echo "create $repo ($visibility, $spdx, $arch_words, as $role) from $template_repo@$template_ref in $dir; wall: $wall_words; then the first pull request. rollback: $rollback"
 
@@ -861,6 +882,11 @@ fi
 # keeps its tests off the real API, and no README on the key's spend limits.
 if [ "$claude" = 1 ] && ! grep -qx 'calls_claude: true' "$dir/.copier-answers.yml" 2>/dev/null; then
   echo "the template did not record calls_claude: true in $dir/.copier-answers.yml, so the project would not get the Anthropic SDK or the tests that keep it off the real API" >&2
+  exit 1
+fi
+# And a Render worker: without it there is nothing for Render to run.
+if [ "$worker" = 1 ] && ! grep -qx 'render_worker: true' "$dir/.copier-answers.yml" 2>/dev/null; then
+  echo "the template did not record render_worker: true in $dir/.copier-answers.yml, so the project would have no worker and no render.yaml for Render to run" >&2
   exit 1
 fi
 if [ "$coc" = 1 ] && ! [ -s "$dir/CODE_OF_CONDUCT.md" ]; then
@@ -1436,13 +1462,16 @@ place_line=""
 case "$arch:${place:-render}" in
   dashboard:local) place_line="  where it runs: this computer only; README.md under \"Run it on your computer\" has the command, and nothing is put online" ;;
   dashboard:render) place_line="  where it runs: Render, about US\$7 a month once set up as README.md under \"Where it runs\" says; the page has no login, so anyone with its address can read it" ;;
+  backend:*) [ "$worker" != 1 ] || place_line="  where it runs: a Render background worker, about US\$7 a month once set up as README.md under \"Runs as a Render background worker\" says, and only while that worker runs. Connect a platform's client first (docs/how-to/), then create the Blueprint; the bot token goes into Render, never into this chat or a commit" ;;
   cli:*) [ "$sched" != 1 ] || place_line="  where it runs: on GitHub every day at 06:17 UTC and by hand (Actions > Scheduled run > Run workflow), even while this computer is off; each run's results are a download under Artifacts on its page, kept 90 days by default. README.md under \"Runs on a schedule\" says what GitHub does not promise" ;;
   *:render) ;;
   *) place_line="  where it runs: $place_name. plinth did not deploy the app there and has not checked that place; the steps, and what they leave to you, are in README.md under \"Where it runs\"" ;;
 esac
 # The key is never asked here: where it comes from and where it goes (#1071).
+# A Render worker reads it from Render's Environment (#1072).
+key_place=.env; [ "$worker" != 1 ] || key_place="Render's Environment for the worker (.env to try it here)"
 [ "$claude" != 1 ] || place_line="${place_line:+$place_line
-}  calls Claude: before the first real call, make the API key in a workspace of its own and set its spend limit and the organization's (README.md under \"Calls Claude\"); put it in .env, never in this chat or a commit. The tests need no key"
+}  calls Claude: before the first real call, make the API key in a workspace of its own and set its spend limit and the organization's (README.md under \"Calls Claude\"); put it in $key_place, never in this chat or a commit. The tests need no key"
 private_lines=""
 [ "$private" = 0 ] || private_lines="  private: $private_note"$'\n'
 [ -z "$gaps" ] || private_lines="$private_lines$(printf '%s' "$gaps" | sed -e 's/^Not raised/  not raised/' -e 's/^Not verified/  not verified/')"$'\n'

@@ -279,6 +279,26 @@ grep -qx "For the description's review section: row answer: a how-to line that c
   && grep -q "do not push a fix" "$FX/out"; check "the row line is printed for the description, and no push for answer" $?
 rnd "round 7, --row irreversible: exit 0, says push" 0 --round --row irreversible "a check name consumers require"
 grep -q "Fix it and push" "$FX/out"; check "irreversible says fix and push" $?
+# #1315: from round 4, --row irreversible points at the fail-safe paragraph.
+failsafe='#a-first-row-finding-that-repeats-its-kind'
+[ "$(grep -cF -- "$failsafe" "$FX/out")" = 1 ] && s=0 || s=1; check "round 7, --row irreversible: one line points at the fail-safe paragraph" "$s"
+grep -qxF '### A first-row finding that repeats its kind' "$root/docs/how-to/configure-the-third-party-reviewer.md"; check "the how-to has the heading that line points at" $?
+rnd "round 7, --row issue: exit 0" 0 --round --row issue "a leftover branch"
+! grep -qF -- "$failsafe" "$FX/out"; check "round 7, another row: no fail-safe line" $?
+# at_round <case> <attest line>: --round --row irreversible with attest.py's line given
+at_round() {
+  setup "$1"; mkdir -p "$FX/bin"; printf '#!/bin/sh\necho "%s"\n' "$2" >"$FX/bin/python3"; chmod +x "$FX/bin/python3"
+  PATH="$FX/bin:$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --round --row irreversible "work could be lost" >"$FX/out" 2>&1
+}
+at_round fs3 "review round 3 on this pull request: 2 earlier commit(s). The review budget is spent"
+rc=$?; [ "$rc" = 0 ] && ! grep -qF -- "$failsafe" "$FX/out"; check "round 3, --row irreversible: no fail-safe line" $?
+at_round fs4 "review round 4 on this pull request: 3 earlier commit(s). The review budget is spent"
+rc=$?; [ "$rc" = 0 ] && grep -qF -- "$failsafe" "$FX/out"; check "round 4, --row irreversible: the fail-safe line" $?
+at_round fs4low "review round at least 4 on this pull request: at least 3 earlier commit(s)"
+rc=$?; [ "$rc" = 0 ] && grep -qF -- "$failsafe" "$FX/out"; check "a lower bound of 4: the fail-safe line" $?
+setup fsunread; mkdir -p "$FX/bin"; printf '#!/bin/sh\nexit 1\n' >"$FX/bin/python3"; chmod +x "$FX/bin/python3"
+PATH="$FX/bin:$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --round --row irreversible "work could be lost" >"$FX/out" 2>&1
+rc=$?; [ "$rc" = 0 ] && ! grep -qF -- "$failsafe" "$FX/out"; check "a round that cannot be read, --row irreversible: no fail-safe line" $?
 rnd "round 7, --row with an empty reason: exit 1" 1 --round --row issue "  "
 rnd "an unknown row: usage, exit 2" 2 --round --row wording "x"
 rnd "--row without --round: usage, exit 2" 2 --row answer "x"
