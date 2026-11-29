@@ -3447,7 +3447,9 @@ def check_merged_branches(root: Path, repo: str | None, host: str, network: bool
             emit("FC-G15", "review", "submodules", where,
                  reader="the person: its submodules are not read here, and git worktree remove refuses them")
             continue
-        status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignore-submodules=all")
+        # Untracked files always, whatever status.showUntrackedFiles says: they go with the worktree.
+        status = git_lines(Path(w["worktree"]), "status", "--porcelain", "--ignore-submodules=all",
+                           "--untracked-files=all")
         # Ignored files one by one, not a directory as one entry: they are deleted with the worktree.
         ignored_files = git_lines(Path(w["worktree"]), "ls-files", "--others", "--ignored", "--exclude-standard")
         ignored = len(ignored_files or [])

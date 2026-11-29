@@ -4965,6 +4965,17 @@ printf '[{"name":"main"},{"name":"kept"},{"name":"gone1"},{"name":"gone2"}]' > "
 out="$(FLOOR_CHECK_API_DIR="$lapi" python3 "$checker" --root "$lr" --no-network --repo o/r --credentials 2>&1)"
 grep -q 'INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)' <<<"$out" && ! is "$out" FC-G13 warn \
   && ok "FC-G13: nothing to prune is an INFO, not a PASS" || bad "FC-G13 none"
+# A merged worktree with an untracked file, where status.showUntrackedFiles=no
+# would hide it: still a question, never a remove line (#1311 review).
+lu="$lo/untr"; lur="$lu/r"; mkdir -p "$lur" "$lu/api/repos/o/r"
+git -C "$lur" init -q -b main; git -C "$lur" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$lur" branch wt-u; git -C "$lur" worktree add -q "$lu/wt-u" wt-u; git -C "$lur" config status.showUntrackedFiles no
+echo keep > "$lu/wt-u/important.txt"
+printf '[{"name":"main"}]' > "$lu/api/repos/o/r/branches?per_page=100.json"
+printf '[{"merged_at":"x","head":{"sha":"%s"}}]' "$(git -C "$lur" rev-parse wt-u)" > "$lu/api/repos/o/r/pulls?state=closed&head=o:wt-u&per_page=20.json"
+out="$(FLOOR_CHECK_API_DIR="$lu/api" python3 "$checker" --root "$lur" --no-network --repo o/r --credentials 2>&1)"
+is "$out" FC-G15 review && ! grep -q "git worktree remove $lu/wt-u" <<<"$out" \
+  && ok "FC-G15: an untracked file is seen even with status.showUntrackedFiles=no, and no remove line" || bad "FC-G15 untracked hidden"
 # A merged worktree holding a submodule whose own config runs a clean filter:
 # the check never enters it, and asks the person (#1311 review).
 ls="$lo/sub"; lsr="$ls/r"; lsub="$ls/lib"; mkdir -p "$lsr" "$lsub" "$ls/api/repos/o/r"

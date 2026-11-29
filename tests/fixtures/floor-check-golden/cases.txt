@@ -103317,6 +103317,66 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: local branch beyond: its pull request is merged, and this tip is not the merged head; left to /plinth:floor-check
 not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull request is merged, and it holds changed or untracked files: whether they are kept is the person's; left to /plinth:floor-check
+=== --root $WORK/leftovers/untr/r --no-network --repo o/r --credentials
+--- exit 1
+--- stdout
+floor check: root=$WORK/leftovers/untr/r project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  PASS  no dotenv file is tracked (0 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  FAIL  repos/o/r not found (404)
+  SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
+  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
+  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
+  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
+  INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
+  INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
+  INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
+  INFO  worktree $WORK/leftovers/untr/wt-u (wt-u): its pull request is merged, and it holds changed or untracked files: whether they are kept is the person's
+  INFO  no local branch is left whose pull request was merged
+-- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: worktree $WORK/leftovers/untr/wt-u (wt-u): its pull request is merged, and it holds changed or untracked files: whether they are kept is the person's; left to /plinth:floor-check
 === --root $WORK/leftovers/sub/r --no-network --repo o/r --credentials
 --- exit 1
 --- stdout
