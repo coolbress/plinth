@@ -23,6 +23,7 @@ api = sys.argv[1]
 U = "https://github.com/o/r"
 def issue(n, labels, body, state="CLOSED", reason="COMPLETED", total=None):
     return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": reason, "body": body,
+            "updatedAt": "2026-11-01T00:00:00Z" if n == 8 else "2026-01-01T00:00:00Z",
             "labels": {"totalCount": total if total is not None else len(labels), "nodes": [{"name": x} for x in labels]}}
 page1 = [
     issue(1, ["bug"], "## What happened\n\nit broke\n\n## Result\n\nfixed\n"),
@@ -121,7 +122,7 @@ other="$work/other"; mkdir -p "$other/docs/agents"
 printf '# Issue tracker\n\nA finished task ends in `## Result`, which says what was verified.\n' >"$other/docs/agents/issue-tracker.md"
 none="$work/none"; mkdir -p "$none"
 
-run() { out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r "$@" 2>&1)"; rc=$?; }
+run() { out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --all "$@" 2>&1)"; rc=$?; }
 
 # ---- plinth's shape.
 run --root "$plinthlike"
@@ -223,6 +224,29 @@ run --root "$plinthlike"
   && ok "a page whose whole list failed: exit 2, not an empty page" || bad "whole list failed: exit $rc: $out"
 mv "$work/pulls-1.json" "$api/graphql/pulls-1.json"
 
+# ---- floor-check records (#1108): the default window, --since, and JSON.
+dflt="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+if ! grep -qE '^  INFO  (trailer: .*no trailer|for a person to read)' <<<"$dflt"; then ok "without --all, the trailer INFO and the criteria list print 0 lines"
+else bad "without --all, a trailer or criteria line printed"; grep -E 'trailer|for a person' <<<"$dflt" | sed 's/^/        /'; fi
+grep -q 'home-path: ' <<<"$dflt" && grep -q 'ending: ' <<<"$dflt" && ok "without --all, the facts and the endings are still judged" || bad "default run judges nothing"
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-06-01 2>&1)"
+grep -q 'judged: 1 issues and 4 pull requests updated since 2026-06-01' <<<"$out" && grep -q "home-path: $U/issues/8 " <<<"$out" \
+  && ! grep -q "ending: $U/issues/2 " <<<"$out" && ok "--since a date: an issue updated before it is not judged, one after it is" || bad "--since date: $out"
+mkdir -p "$api/repos/o/r/commits"; printf '{"commit":{"committer":{"date":"2026-06-01T00:00:00Z"}}}' > "$api/repos/o/r/commits/abc1234.json"
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" --since abc1234 2>&1)"
+grep -q 'judged: 1 issues and 4 pull requests updated since 2026-06-01' <<<"$out" && ok "--since a commit: the window starts at its committer date" || bad "--since sha: $out"
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" --since deadbee 2>&1)"; rc=$?
+[ "$rc" = 2 ] && grep -q 'could not run: --since deadbee: the commit could not be read' <<<"$out" && ok "--since a commit that cannot be read: exit 2" || bad "--since bad sha: rc=$rc $out"
+out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-06-01 --all 2>&1)"
+! grep -q 'judged: ' <<<"$out" && grep -q "ending: $U/issues/2 " <<<"$out" && ok "--all judges every record, as today" || bad "--all with --since"
+js="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --repo o/r --root "$plinthlike" --format json 2>/dev/null)"
+if python3 -c 'import json,sys; d=json.loads(sys.argv[1]); r=d["results"]; assert d["exit"]==0 and d["summary"].startswith("-- ref ");
+assert any(x["rule"]=="home-path" and x["kind"]=="WARN" for x in r) and any(x["rule"]=="ref" for x in r)' "$js" 2>/dev/null
+then ok "--format json: every line as kind, rule and message, the summary and the exit code"; else bad "--format json: $js"; fi
+gj="$(python3 "$checker" --root "$gl" --format json 2>/dev/null)"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["results"]==[{"kind":"INFO","msg":"GitLab: not read","rule":None}] and d["exit"]==0' "$gj" 2>/dev/null \
+  && ok "--format json on GitLab: the one line" || bad "GitLab json: $gj"
+
 # ---- Could not run: non-zero, and only then.
 out="$(RECORDS_CHECK_API_DIR="$api" python3 "$checker" --root "$none" 2>&1)"; rc=$?
 [ "$rc" = 2 ] && ok "no repository named: exit 2" || bad "no --repo: exit $rc: $out"
@@ -230,6 +254,14 @@ mv "$api/graphql/issues-2.json" "$work/issues-2.json"
 run --root "$none"
 [ "$rc" = 2 ] && grep -q "could not run: the issues of o/r could not be read (page 2" <<<"$out" && ok "an unread page of issues: exit 2, not a partial count" || bad "unread page: exit $rc: $out"
 mv "$work/issues-2.json" "$api/graphql/issues-2.json"
+
+# CI never reads the records (#1108): neither pipeline names records-check.
+# The skill keeps its trailer INFO and criteria list until floor-check records
+# replaces it (#1108): its command passes --all.
+grep -q 'records-check.py" --root . --all ' "$root/skills/records-check/SKILL.md" \
+  && ok "/plinth:records-check passes --all, so its trailer and criteria lines still print" || bad "the skill's command lacks --all"
+n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
+[ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

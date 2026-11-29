@@ -4956,5 +4956,78 @@ if grep -qE '^read [1-9][0-9]+ form [1-9]' <<<"$agree" && ! grep -q '^disagree' 
 then ok "every record the cases wrote: the checker and the schema agree on each ($(tail -1 <<<"$agree"))"
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
 
+
+echo "-- floor-check records: the records area, through records-check.py (#1108)"
+# A small set of records, served to records-check.py as the records cases do.
+rapi="$work/rec-api"; rroot="$work/rec-root"; rbare="$work/rec-bare"
+mkdir -p "$rapi/graphql" "$rapi/repos/o/r/issues" "$rroot/.github/ISSUE_TEMPLATE" "$rbare"
+printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Outcome`, saying what was verified.\n' > "$rroot/AGENTS.md"
+printf '# Contributing\n\nA commit made with AI carries `Assisted-by: <agent>:<model>`.\n' > "$rroot/CONTRIBUTING.md"
+printf 'name: Task\nlabels: ["task"]\nbody:\n  - type: textarea\n    attributes:\n      label: Acceptance criteria\n' > "$rroot/.github/ISSUE_TEMPLATE/task.yml"
+recs() { # <defects: yes|no> -- writes the records
+  python3 - "$rapi" "$1" <<'PY'
+import json, sys
+api, bad = sys.argv[1], sys.argv[2] == "yes"
+U = "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\n" if bad else "See #2.\n"
+issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-01T00:00:00Z",
+           "body": ("## What to build\n\nx\n\n## Acceptance criteria\n\n- [ ] one\n" if bad else
+                    "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
+           "labels": {"totalCount": 1, "nodes": [{"name": "task"}]}},
+          {"number": 2, "url": f"{U}/issues/2", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-01T00:00:00Z",
+           "body": body, "labels": {"totalCount": 0, "nodes": []}}]
+pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, "updatedAt": "2026-11-01T00:00:00Z",
+          "body": "x\n" if bad else "x\n\nAssisted-by: Claude:claude-x\n", "mergeCommit": {"message": "x (#3)"}}]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", pulls))
+nf = lambda f: {"type": "NOT_FOUND", "path": ["repository", f], "message": "x"}
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 2}]}, "p": {"nodes": [{"number": 3}]},
+                                                       "dd": {"nodes": []}, "n900": None, "d900": None}},
+                              "errors": [nf("n900"), nf("d900")]})
+PY
+}
+rec() { out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$1" --no-network --repo o/r --records "${@:2}" 2>&1)"; }
+recs yes
+rec "$rroot" --all
+is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
+  && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
+is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+! grep -q 'alice' <<<"$out" && ok "--records: a home path is named by form, never the name" || bad "records home path name"
+is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
+  && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
+rec "$rroot"
+! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn \
+  && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
+rec "$rroot" --since 2026-12-01
+grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \
+  && ok "--records --since: a record updated before the date is not judged" || bad "records since"
+rec "$rbare" --all
+is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown \
+  && ok "--records with no conventions: the endings, trailer and criteria are not verified" || bad "records no conventions"
+recs no
+rec "$rroot" --all
+is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass \
+  && ok "--records on clean records: each rule passes" || bad "records clean"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
+is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
+# --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).
+mkdir -p "$work/rec-gh"; printf '#!/bin/sh\necho "$@" >> "%s/rec-gh/called"\nexit 1\n' "$work" > "$work/rec-gh/gh"; chmod +x "$work/rec-gh/gh"
+out="$(PATH="$work/rec-gh:$PATH" python3 "$checker" --root "$rbare" --no-network --repo o/r --records 2>&1)"
+[ ! -e "$work/rec-gh/called" ] && is "$out" FC-R00 unknown && grep -q 'the records not read: --no-network' <<<"$out" \
+  && ok "--records --no-network: records-check.py is not started, and no gh call is made" || bad "records --no-network (gh called: $(cat "$work/rec-gh/called" 2>/dev/null))"
+# The host the run uses goes to records-check.py: --host github over a checkout
+# whose answers say gitlab still reads the records (#1317 review).
+mkdir -p "$work/rec-gl"; cp -R "$rroot/." "$work/rec-gl/"; printf 'host: gitlab\n' > "$work/rec-gl/.copier-answers.yml"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$work/rec-gl" --no-network --repo o/r --host github --records 2>&1)"
+is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
+  && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
+grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
+! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

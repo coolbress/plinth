@@ -224,6 +224,23 @@ if [ -z "$(git -C "$repo" status --porcelain)" ]; then ok "git status --porcelai
 else bad "the runs changed the repository" "$(git -C "$repo" status --porcelain)"; fi
 shape "a re-run" "$out"
 
+# The records stay out of the note: a run with a narrower --since window, or the
+# default run with none, never counts a record finding as fixed (#1317 review).
+rc="$work/rc"; mkdir -p "$rc"
+doc recfull "$where"'
+r("FC-A03", "fail", "CHANGELOG.md missing or empty", area="files", handoff="agent")
+r("FC-R01", "warn", "home-path: 1 record", key="line", area="records", handoff="agent")
+'
+doc recnarrow "$where"'
+r("FC-A03", "fail", "CHANGELOG.md missing or empty", area="files", handoff="agent")
+r("FC-R01", "pass", "home-path: 0 records", key="line", area="records", handoff="agent")
+'
+XDG_CACHE_HOME="$rc" python3 "$report" --root "$repo" "$work/recfull.json" >/dev/null
+out="$(XDG_CACHE_HOME="$rc" python3 "$report" --root "$repo" "$work/recnarrow.json")"
+if grep -qF '0 fixed, 1 still missing, 0 new.' <<<"$out" && ! grep -q 'FC-R01' "$rc/plinth/github-o-r/floor.json"
+then ok "a record finding is never kept in the note, so a narrower run does not count it fixed"
+else bad "a record finding went into the note or was counted fixed" "$out"$'\n'"$(cat "$rc/plinth/github-o-r/floor.json")"; fi
+
 # A finding the next run cannot read is neither fixed nor dropped from the note.
 doc offline "$where"'
 r("FC-A02", "unknown", "README.md not verified", area="files", handoff="agent", reason="--no-network")
@@ -280,6 +297,16 @@ else bad "--no-note wrote the note"; fi
 python3 "$report" --root "$repo" "$work/empty.json" >/dev/null
 if [ "$(find "$XDG_CACHE_HOME/plinth" -name floor.json | wc -l | tr -d ' ')" = 1 ]; then ok "a run with no repository name writes no note"
 else bad "a run with no repository name wrote a note" "$(find "$XDG_CACHE_HOME/plinth" -name floor.json)"; fi
+
+# The records are read only by `floor-check records` (#1108): a run without
+# them names that in what was not checked, and a run with them does not.
+doc norecords 'r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")'
+doc withrecords 'r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")
+r("FC-R00", "info", "judged: 1 issues and 1 pull requests", key="line", area="records", handoff="agent")'
+if python3 "$report" --no-note "$work/norecords.json" | grep -q '^Not checked, and not a problem: .*the issue and pull-request records (`floor-check records` reads them, in minutes)' \
+   && ! python3 "$report" --no-note "$work/withrecords.json" | grep -q 'floor-check records` reads them'; then
+  ok "a run without the records names floor-check records in what was not checked, a run with them does not"
+else bad "the records line in what was not checked"; fi
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

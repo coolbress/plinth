@@ -18,6 +18,7 @@ when the person asks about one item; the skill's own rules are in
 - [What the door sets beside the wall, and the project's own answers](#what-the-door-sets-beside-the-wall-and-the-projects-own-answers)
 - [Dependabot alerts, secret scanning and registry tokens](#dependabot-alerts-secret-scanning-and-registry-tokens)
 - [Experimental reads](#experimental-reads)
+- [The records](#the-records)
 - [A private repository](#a-private-repository)
 - [Template drift](#template-drift)
 - [The adoption record](#the-adoption-record)
@@ -612,6 +613,28 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
 
   It is read through the checker's guarded `git()`, which runs none of
   them (#1119). Values are not shown.
+
+## The records
+
+`floor-check records` runs the checker with `--records`, which calls
+`scripts/records-check.py` on the repository's issues and pull requests
+(#1108). It takes minutes, so the default run and `ci / floor-check` never
+do. Each line it prints comes out as one result:
+
+| Id | What |
+| --- | --- |
+| FC-R00 | how many records were read and judged, and what could not be read |
+| FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
+| FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
+| FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
+| FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
+
+- **The window:** `--since <date|commit>` judges only the records updated
+  since then (a commit means its committer date). `--all` judges every
+  record, as `/plinth:records-check` did, and adds FC-R13 and FC-R14.
+- **What it reads:** one repository per run (#1119). GitLab is not read: one
+  line says so.
 
 ## A private repository
 

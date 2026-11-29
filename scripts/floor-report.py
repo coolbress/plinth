@@ -226,7 +226,9 @@ def unread_ids(doc: dict) -> set[str]:
 
 
 def note_of(doc: dict, root: str, prev: dict | None) -> dict:
-    fs = findings([r for r in doc["results"] if r["area"] != "machine"])
+    # Not the machine, and not the records: `floor-check records` reads a window (--since)
+    # or nothing at all (the default run), so a record finding absent from one run is not fixed.
+    fs = findings([r for r in doc["results"] if r["area"] not in ("machine", "records")])
     kept = {i: n for i, n in (prev or {}).get("findings", {}).items() if i in unread_ids(doc)}
     return {"schema": "floor-note/1", "when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "commit": git(root, "rev-parse", "HEAD"), "findings": {**kept, **{f["id"]: f["name"] for f in fs}}}
@@ -299,6 +301,8 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
         skipped.append("this machine's sandbox (`floor-check machine` says what it closes and breaks)")
     if any(r["state"] == "unknown" and r["area"] == "machine" and r["id"] != "FC-G01" for r in machine):
         skipped.append("what this machine's settings do not say (SSH keys among them)")
+    if not any(r["area"] == "records" for r in res):
+        skipped.append("the issue and pull-request records (`floor-check records` reads them, in minutes)")
     if skipped:
         out.append(f"Not checked, and not a problem: {'; '.join(skipped)}.")
     passed = sum(r["state"] == "pass" for r in res)

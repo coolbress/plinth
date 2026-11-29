@@ -1602,6 +1602,84 @@ def _machine() -> tuple[dict, ...]:
     )
 
 
+RECORDS_DOCS = f"{DOCS}#the-records"
+
+
+def _records() -> tuple[dict, ...]:
+    """Area R: the issue and pull-request records, read by scripts/records-check.py
+    with --records only (#1108); the default run and CI never read them."""
+    def rec(cid: str, name: str, **kw) -> dict:
+        # Read only with --records, which CI never passes: the records take minutes.
+        return check(cid, name, docs=RECORDS_DOCS, hosts=("github",), needs=("network",), ci_visible=False,
+                     handoff="agent", **kw)
+    msg = {"line": "{msg}"}
+    return (
+        rec("FC-R00", "the records were read", states=("info", "unknown"), fix="",
+            messages={**msg, "notrun": "the records not read: {why}"}),
+        rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
+            fix="edit the record so it names no home folder", messages=msg),
+        rec("FC-R11", "every completed task or bug has its ending", states=("pass", "warn", "unknown"),
+            fix="write the ending the repository's conventions name into the issue", messages=msg),
+        rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
+            states=("pass", "warn", "unknown"), fix="point the reference at a record that exists, or shorten the body",
+            messages=msg),
+        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "info", "unknown"),
+            fix="", messages=msg),
+        rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
+            fix="", messages=msg),
+    )
+
+
+# records-check.py's rule names, and the id each comes out as.
+RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
+                "trailer": "FC-R13", "criteria": "FC-R14"}
+RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
+
+
+def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
+    """`floor-check records` (#1108): run scripts/records-check.py on the
+    repository's records and give each line it prints as an FC-R result.
+    It reads the window --since names (a date or a commit), or every record
+    with --all; the trailer INFO and the criteria list come only with --all."""
+    if host == "gitlab":
+        emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
+        return
+    if not repo:
+        emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
+        return
+    # --no-network holds here too: records-check.py reads GitHub, so it is not started
+    # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
+    if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
+        return
+    cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
+           "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
+        doc = json.loads(r.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
+        return
+    if doc.get("error"):
+        emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
+        return
+    last = "FC-R00"
+    for x in doc.get("results") or []:
+        msg, kind = str(x.get("msg", "")), RECORD_STATES.get(x.get("kind"), "info")
+        cid = RECORD_RULES.get(x.get("rule") or "")
+        if cid is None and msg.startswith("for a person to read"):
+            cid = "FC-R14"
+        elif cid is None and msg.startswith("  "):
+            cid = last   # an indented line belongs to the line above
+        elif cid is None:
+            cid = "FC-R12" if "reference" in msg else "FC-R00"
+        if kind not in REGISTRY[cid]["states"]:
+            kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
+        emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
+             reason="not verified" if kind == "unknown" else None)
+        last = cid
+
+
 REGISTRY = _registry(
     *_documents(),
     *_agent(),
@@ -1610,6 +1688,7 @@ REGISTRY = _registry(
     *_wall(),
     *_plinth(),
     *_machine(),
+    *_records(),
 )
 
 # The run, as emit() records it: one result per line printed, in order, and
@@ -8245,6 +8324,12 @@ def main() -> int:
                     help="also report what else on this machine can push to github.com (gitlab.com with --host gitlab): "
                          "gh accounts, git helpers, ~/.netrc; and a production database URL in the environment, "
                          ".env* files or the env of .claude/settings*.json")
+    ap.add_argument("--records", action="store_true",
+                    help="also read the repository's issue and pull-request records through scripts/records-check.py "
+                         "(floor-check records, #1108); it takes minutes, and CI never passes it")
+    ap.add_argument("--since", metavar="DATE|SHA", help="with --records: judge only the records updated since")
+    ap.add_argument("--all", action="store_true",
+                    help="with --records: every record, and the trailer and criteria lines too")
     ap.add_argument("--experimental", action="store_true",
                     help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
                          "licence, which ci / floor-check does not run until they are shown not to be noise")
@@ -8438,6 +8523,8 @@ def main() -> int:
         check_sandbox()
     if a.plugins:
         check_plugins()
+    if a.records:
+        check_records(root, a.repo, host, a.since, a.all, network)
     if a.credentials:
         check_credentials(root, host)
         check_database_urls(root)
