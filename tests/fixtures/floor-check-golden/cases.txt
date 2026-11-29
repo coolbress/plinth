@@ -103277,11 +103277,11 @@ floor check: root=$WORK/leftovers/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
@@ -103293,7 +103293,7 @@ floor check: root=$WORK/leftovers/r project=.
   WARN  local branch squashed: its pull request is merged at this tip, and the remote no longer has it: git branch -d squashed   (git refuses it while the branch's commits are not in its upstream or HEAD, as after a squash merge: then check it first)
   INFO  worktree $WORK/leftovers/wt-clean (wt-clean): its pull request is merged, and it holds 1 ignored entry, which a remove deletes: check it first
   INFO  worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull request is merged, and it holds changed or untracked files: check it first
--- 14 failed, 6 not verified (1 cannot be read here), 5 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 5 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -103314,6 +103314,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
 not yet confirmed: local branch beyond: its pull request is merged, and this tip is not the merged head; left to /plinth:floor-check
@@ -103749,10 +103751,29 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "ci_visible": true
     },
     {
+      "id": "FC-G05",
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it",
+      "reason": "the default configuration not read",
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "set",
+      "area": "machine",
+      "name": "no variable moves the gh or git configuration read",
+      "handoff": "agent",
+      "fix": "unset the variable, then run the check again",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "opt-in:machine",
+      "ci_visible": false
+    },
+    {
       "id": "FC-G06",
       "state": "info",
       "shown": "INFO",
-      "message": "gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list",
+      "message": "gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -103769,32 +103790,13 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
     },
     {
       "id": "FC-G03",
-      "state": "warn",
-      "shown": "WARN",
-      "message": "the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included",
-      "reason": null,
+      "state": "unknown",
+      "shown": "SKIP",
+      "message": "the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account",
+      "reason": "no active gh login read",
       "cannot_be_read_here": false,
       "reader": null,
-      "key": "bad",
-      "area": "machine",
-      "name": "the agent's login lists no scope that changes the workflows",
-      "handoff": "person",
-      "fix": "once the first pull request is merged, give the agent a token without the workflow scope",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "stable",
-      "view": "opt-in:machine",
-      "ci_visible": false
-    },
-    {
-      "id": "FC-G03",
-      "state": "info",
-      "shown": "INFO",
-      "message": "  once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": null,
-      "key": "hint",
+      "key": "noactive",
       "area": "machine",
       "name": "the agent's login lists no scope that changes the workflows",
       "handoff": "person",
@@ -103809,7 +103811,7 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "id": "FC-G07",
       "state": "info",
       "shown": "INFO",
-      "message": "git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list",
+      "message": "git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -103828,7 +103830,7 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "id": "FC-G09",
       "state": "info",
       "shown": "INFO",
-      "message": "no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list",
+      "message": "no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -104635,11 +104637,6 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "area": "machine"
     },
     {
-      "id": "FC-G05",
-      "name": "no variable moves the gh or git configuration read",
-      "area": "machine"
-    },
-    {
       "id": "FC-G08",
       "name": "git config sends no Authorization header to the host",
       "area": "machine"
@@ -104683,11 +104680,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
   "summary": {
     "pass": 1,
     "fail": 14,
-    "warn": 3,
-    "unknown": 6,
+    "warn": 2,
+    "unknown": 8,
     "review": 5,
     "not_applicable": 0,
-    "info": 9,
+    "info": 8,
     "cannot_be_read_here": 1
   },
   "exit": 1,
@@ -104713,6 +104710,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
 not yet confirmed: local branch beyond: its pull request is merged, and this tip is not the merged head; left to /plinth:floor-check
@@ -104744,11 +104743,11 @@ floor check: root=$WORK/leftovers/r project=.
   INFO  wall expectation: checks [], merge methods ['squash']
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
@@ -104756,7 +104755,7 @@ floor check: root=$WORK/leftovers/r project=.
   INFO  worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved)
   SKIP  local branches not judged: the merged requests could not be read (a gh or glab login reads them)
   SKIP  worktrees not judged: the merged requests could not be read (a gh or glab login reads them)
--- 11 failed, 11 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 11 failed, 13 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -104776,6 +104775,8 @@ not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); condit
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: remote-tracking refs not counted: the remote's branches could not be read; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
@@ -104807,11 +104808,11 @@ floor check: root=$WORK/leftovers/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
@@ -104822,7 +104823,7 @@ floor check: root=$WORK/leftovers/r project=.
   WARN  local branch squashed: its pull request is merged at this tip, and the remote no longer has it: git branch -d squashed   (git refuses it while the branch's commits are not in its upstream or HEAD, as after a squash merge: then check it first)
   INFO  worktree $WORK/leftovers/wt-clean (wt-clean): its pull request is merged, and it holds 1 ignored entry, which a remove deletes: check it first
   INFO  worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull request is merged, and it holds changed or untracked files: check it first
--- 14 failed, 6 not verified (1 cannot be read here), 4 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 4 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -104843,6 +104844,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
 not yet confirmed: local branch beyond: its pull request is merged, and this tip is not the merged head; left to /plinth:floor-check
@@ -104874,18 +104877,18 @@ floor check: root=$WORK/leftovers/untr/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/untr/wt-u (wt-u): its pull request is merged, and it holds changed or untracked files: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -104906,6 +104909,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/untr/wt-u (wt-u): its pull request is merged, and it holds changed or untracked files: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/flag/r --no-network --repo o/r --credentials
@@ -104934,18 +104939,18 @@ floor check: root=$WORK/leftovers/flag/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/flag/wt-f (wt-f): its pull request is merged, and a file there is marked assume-unchanged or skip-worktree, or not plainly tracked: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -104966,6 +104971,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/flag/wt-f (wt-f): its pull request is merged, and a file there is marked assume-unchanged or skip-worktree, or not plainly tracked: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/flag/r --no-network --repo o/r --credentials
@@ -104994,18 +105001,18 @@ floor check: root=$WORK/leftovers/flag/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/flag/wt-f (wt-f): its pull request is merged, and a file there is marked assume-unchanged or skip-worktree, or not plainly tracked: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105026,6 +105033,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/flag/wt-f (wt-f): its pull request is merged, and a file there is marked assume-unchanged or skip-worktree, or not plainly tracked: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-locked/r --no-network --repo o/r --credentials
@@ -105054,18 +105063,18 @@ floor check: root=$WORK/leftovers/left-locked/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-locked/wt-l (wt-l): its pull request is merged, and it is locked: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105086,6 +105095,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-locked/wt-l (wt-l): its pull request is merged, and it is locked: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-ownrefs/r --no-network --repo o/r --credentials
@@ -105114,18 +105125,18 @@ floor check: root=$WORK/leftovers/left-ownrefs/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-ownrefs/wt-l (wt-l): its pull request is merged, and it holds refs of its own, which go with it: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105146,6 +105157,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-ownrefs/wt-l (wt-l): its pull request is merged, and it holds refs of its own, which go with it: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-samename/r --no-network --repo o/r --credentials
@@ -105174,18 +105187,18 @@ floor check: root=$WORK/leftovers/left-samename/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-samename/wt-l (wt-l): its pull request is merged, and it holds refs of its own, which go with it: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105206,6 +105219,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-samename/wt-l (wt-l): its pull request is merged, and it holds refs of its own, which go with it: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-bisect/r --no-network --repo o/r --credentials
@@ -105234,18 +105249,18 @@ floor check: root=$WORK/leftovers/left-bisect/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-bisect/wt-l (wt-l): its pull request is merged, and its git directory holds more than a quiet worktree's (an unfinished merge, rebase or bisect, say): check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105266,6 +105281,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-bisect/wt-l (wt-l): its pull request is merged, and its git directory holds more than a quiet worktree's (an unfinished merge, rebase or bisect, say): check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-merge/r --no-network --repo o/r --credentials
@@ -105294,18 +105311,18 @@ floor check: root=$WORK/leftovers/left-merge/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-merge/wt-l (wt-l): its pull request is merged, and its git directory holds more than a quiet worktree's (an unfinished merge, rebase or bisect, say): check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105326,6 +105343,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-merge/wt-l (wt-l): its pull request is merged, and its git directory holds more than a quiet worktree's (an unfinished merge, rebase or bisect, say): check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-reflog/r --no-network --repo o/r --credentials
@@ -105354,18 +105373,18 @@ floor check: root=$WORK/leftovers/left-reflog/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-reflog/wt-l (wt-l): its pull request is merged, and its history holds a commit no branch, tag or remote ref holds: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105386,6 +105405,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-reflog/wt-l (wt-l): its pull request is merged, and its history holds a commit no branch, tag or remote ref holds: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-nested/r --no-network --repo o/r --credentials
@@ -105414,18 +105435,18 @@ floor check: root=$WORK/leftovers/left-nested/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/left-nested/wt-l (wt-l): its pull request is merged, and it holds 1 ignored entry, which a remove deletes: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105446,6 +105467,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/left-nested/wt-l (wt-l): its pull request is merged, and it holds 1 ignored entry, which a remove deletes: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/left-clean/r --no-network --repo o/r --credentials
@@ -105474,18 +105497,18 @@ floor check: root=$WORK/leftovers/left-clean/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   WARN  worktree $WORK/leftovers/left-clean/wt-l (wt-l): its pull request is merged at this tip, the remote no longer has the branch, and nothing is left there: git worktree remove $WORK/leftovers/left-clean/wt-l
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here)
+-- 14 failed, 8 not verified (1 cannot be read here)
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105506,6 +105529,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/leftovers/unheld/r --no-network --repo o/r --credentials
 --- exit 1
@@ -105533,18 +105558,18 @@ floor check: root=$WORK/leftovers/unheld/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/unheld/det: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved)
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105565,6 +105590,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/unheld/det: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
 === --root $WORK/leftovers/unheld/r --no-network --repo o/r --credentials
@@ -105593,11 +105620,11 @@ floor check: root=$WORK/leftovers/unheld/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
@@ -105605,7 +105632,7 @@ floor check: root=$WORK/leftovers/unheld/r project=.
   INFO  worktree $WORK/leftovers/unheld/det: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved)
   SKIP  local branches not judged: the merged requests could not be read (a gh or glab login reads them)
   SKIP  worktrees not judged: the merged requests could not be read (a gh or glab login reads them)
--- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 10 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105626,6 +105653,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/unheld/det: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved); left to /plinth:floor-check
 not yet confirmed: local branches not judged: the merged requests could not be read (a gh or glab login reads them); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105656,18 +105685,18 @@ floor check: root=$WORK/leftovers/sub/r project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  worktree $WORK/leftovers/sub/wt-sub (wt-sub): its pull request is merged, and it holds submodules, which this check does not enter: check it first
   INFO  no local branch is left whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 8 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105688,6 +105717,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: worktree $WORK/leftovers/sub/wt-sub (wt-sub): its pull request is merged, and it holds submodules, which this check does not enter: check it first; left to /plinth:floor-check
 === --root $WORK/leftovers/clean --no-network --repo o/r --credentials
@@ -105716,18 +105747,18 @@ floor check: root=$WORK/leftovers/clean project=.
   FAIL  repos/o/r not found (404)
   SKIP  the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration does)
   SKIP  labels not verified (offline, not logged in, or API error)
-  INFO  gh stores 1 account for github.com: coolbress; no other credential found by these rules; best effort, see the guide's list
-  WARN  the agent's gh login (coolbress) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
-  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
-  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
-  INFO  no github.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores no accounts for github.com; no other credential found by these rules; best effort, see the guide's list
+  SKIP  the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account
+  INFO  git asks no credential helper for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
   INFO  no remote-tracking ref is left for a deleted branch (fetch.prune not set)
   INFO  no local branch is left whose pull request was merged
   INFO  no worktree is left on a branch whose pull request was merged
--- 14 failed, 6 not verified (1 cannot be read here)
+-- 14 failed, 8 not verified (1 cannot be read here)
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105748,6 +105779,8 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 fail: repos/o/r not found (404); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the Actions token's default permissions not verified (this token does not read the repository's Actions settings; one with repository administration...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the permissions of the agent's gh login not verified: `gh auth status --json hosts` could not be read or names no active github.com account; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/leftovers/r --no-network --host gitlab --repo o/r --credentials
 --- exit 1
@@ -105772,11 +105805,11 @@ floor check: root=$WORK/leftovers/r project=. host=gitlab
   SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
   FAIL  .gitlab-ci.yml includes plinth's GitLab pipeline at a full commit SHA, it could not be read (FileNotFoundError)
   SKIP  --no-network: the GitLab wall not checked
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
   SKIP  the login glab stores for gitlab.com not verified: glab's configuration is not read here; `glab auth status --hostname gitlab.com` shows it
   SKIP  the permissions of the agent's glab login not verified: glab's token scopes are not read here
-  WARN  git has 1 credential helper for gitlab.com besides glab's: osxkeychain (`git config --show-origin --get-regexp 'credential.*helper'` shows where)
-  INFO    one listed before glab's, or any while glab has no login, answers the push; one listed after glab's was seen storing the credential a push succeeded with. Delete its gitlab.com entry, then clear the list with an empty `helper =` before glab's under `[credential "https://gitlab.com"]` in ~/.gitconfig
-  INFO  no gitlab.com login in $HOME/.netrc; no other credential found by these rules; best effort, see the guide's list
+  INFO  git asks no credential helper for gitlab.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no gitlab.com login in $WORK/leftovers/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitLab's Preferences → SSH Keys, and the project's Deploy keys, say which keys push [cannot be read here]
   INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
   INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
@@ -105784,7 +105817,7 @@ floor check: root=$WORK/leftovers/r project=. host=gitlab
   INFO    git config fetch.prune true   (once; or git fetch --prune now)
   INFO  worktree $WORK/leftovers/wt-gone: its folder is not where git recorded it, and its record may hold refs or history: check it first (git worktree repair re-links a folder that moved)
   WARN  local branch squashed: its pull request is merged at this tip, and the remote no longer has it: git branch -d squashed   (git refuses it while the branch's commits are not in its upstream or HEAD, as after a squash merge: then check it first)
--- 14 failed, 6 not verified (1 cannot be read here), 1 left to /plinth:floor-check
+-- 14 failed, 7 not verified (1 cannot be read here), 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -105803,6 +105836,7 @@ fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, whic
 not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: .gitlab-ci.yml includes plinth's GitLab pipeline at a full commit SHA, it could not be read (FileNotFoundError); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: --no-network: the GitLab wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the login glab stores for gitlab.com not verified: glab's configuration is not read here; `glab auth status --hostname gitlab.com` shows it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the permissions of the agent's glab login not verified: glab's token scopes are not read here; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: SSH keys not verified here: GitLab's Preferences → SSH Keys, and the project's Deploy keys, say which keys push; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
