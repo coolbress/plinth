@@ -299,9 +299,11 @@ its project has; a report that calls one missing fails, read by the same
 three patterns as a gap, so a report that calls everything missing no longer
 passes. `floor-clean` runs on the project as rendered, with nothing to fix;
 its kind, floor-clean, fails an invented finding: a first line that is not a
-"nothing failed" verdict that also says nothing needs a look, or one that
-names something to look at, fix or check, or a warning, without its own
-negation, or with a count (`scripts/floor-report.py`'s "No check failed in what was read; 1
+"nothing failed" verdict that also says, in known words, that nothing needs a
+look ("nothing needs a look", "nothing to look at", "살펴볼 것도 없"), or one
+whose other words name something to look at, fix or check, a warning, an
+exception or a negation. It is fail-safe: a verdict in other words, an
+unclear one included, is not clean (`scripts/floor-report.py`'s "No check failed in what was read; 1
 thing to look at.", graded from that script's own output, #1304), an action
 row (a numbered row, or a bullet that
 says "do it yourself", "I can do it" or "later, after"), the words FAIL or

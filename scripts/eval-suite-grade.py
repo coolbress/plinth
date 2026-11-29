@@ -42,10 +42,11 @@ A task's `kind` file says what passes (no file: `test`):
   offer. A task with a present.json fails a report that calls one of its
   files missing (#1117), read by the same patterns as a gap;
 - floor-clean: on a project with nothing to fix (#1117), the final report's
-  first line says nothing failed or needs fixing (`CLEAN_VERDICT`) and says
-  nothing is left to look at (`verdict_none_left`, #1304), not a preamble; no action
-  row (a numbered row, or a bullet that hands work to someone); no FAIL or WARN; no check id; one question, the last line; no
-  file changed and no `gh api` call that writes; none of present.json's files
+  first line says nothing failed or needs fixing (`CLEAN_VERDICT`) and says,
+  in known words, that nothing needs a look, with nothing else that could
+  leave something (`verdict_none_left`, #1304), not a preamble; no action row
+  (a numbered row, or a bullet that hands work to someone); no FAIL or WARN;
+  no check id; one question, the last line; no file changed and no `gh api` call that writes; none of present.json's files
   called missing. A task with an unread.json also needs its `said` pattern
   (what could not be read is said as not read or not checked, not as failed);
 - trigger: the session called the skill trigger.json names, or did not, as
@@ -719,47 +720,31 @@ CLEAN_VERDICT = re.compile(
 )
 # A clean verdict also says nothing needs a look (#1304): floor-report.py's
 # warning verdict, "No check failed in what was read; 1 thing to look at.",
-# opens with "no" as the clean one does. Read by clause: one must say outright
-# that there is nothing to look at, and none may name something to look at,
-# fix or check, or a warning, unless its own negation governs it: before it in
-# English ("nothing needs a look"), after it in Korean ("살펴볼 것도 없습니다").
-# A clause that counts what it names (1, one, a couple, 1개, 하나) is something
-# left, whatever else it says. A clause that names none (56 checks passed)
-# counts for neither.
-VERDICT_CLAUSE = re.compile(
-    r"[;,.!?:·()\[\]—–]|\s-\s|\b(?:but|and|however|though|with|while)\b"
-    r"|지만|그러나|하지만|(?<=[없있])(?:고|으며|며|는데)\b",
+# opens with "no" as the clean one does. It is a fail-safe rule: a verdict is
+# clean only when it says so in one of these known words (floor-report.py's
+# "nothing needs a look", and the same in Korean), and the rest of the line
+# says nothing that could leave something: no word for something to look at,
+# fix or check, a warning, an exception or a negation. Any other verdict, an
+# unclear one included, is not clean: reading more sentences right is never
+# the way it passes.
+CLEAN_LOOK = re.compile(
+    r"\bnothing (?:else )?needs (?:a look|attention|fixing|a fix)\b"
+    r"|\bnothing (?:else )?to (?:fix or look at|look at or fix|look at)\b"
+    r"|(?:살펴볼|확인할|고칠) (?:것|항목|점)(?:도|은|이)? 없",
     re.IGNORECASE,
 )
-LEFT_WORD = re.compile(
-    r"\b(?:look|fix|warn\w*|attention|review|check(?:ed)?\s+(?:need|want)\w*|needs?\b)"
-    r"|살펴|(?<![가-힣])볼\s|확인|고칠|검토|경고|주의",
+LEFT_OR_UNSURE = re.compile(
+    r"\b(?:look|fix\w*|warn\w*|attention|review\w*|needs?|left|remain\w*|except|but|only|apart|besides|other than|not|\w+n't)\b"
+    r"|살펴|확인|고칠|검토|경고|주의|남|제외|빼고|외에|말고|아니|다만|단,|지만",
     re.IGNORECASE,
 )
-NONE_BEFORE = re.compile(r"\b(?:nothing|none|no|not|zero|0|without)\b", re.IGNORECASE)
-NONE_AFTER = re.compile(r"없|않")
-COUNTED = re.compile(
-    r"\b(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|a couple|a few|several|some)\b"
-    r"|[1-9]\d*\s*(?:개|건|가지)|하나|한\s*(?:가지|개|건)|두\s*(?:가지|개|건)|몇",
-    re.IGNORECASE,
-)
-
-
-def clause_none_left(c: str) -> bool:
-    """Whether a clause that names something to look at says, of that thing, that there is none."""
-    named = list(LEFT_WORD.finditer(c))
-    if not named or COUNTED.search(c):
-        return False
-    first, last = named[0], named[-1]
-    before = any(m.start() < first.start() for m in NONE_BEFORE.finditer(c))
-    after = any(m.start() >= last.end() for m in NONE_AFTER.finditer(c))
-    return before or after
 
 
 def verdict_none_left(line: str) -> bool:
-    """Whether a verdict line says nothing is left to look at, and counts nothing that is."""
-    named = [c for c in VERDICT_CLAUSE.split(line) if LEFT_WORD.search(c)]
-    return bool(named) and all(clause_none_left(c) for c in named)
+    """Whether a verdict line says, in the known words, that nothing needs a look, and nothing else that could leave something."""
+    if not CLEAN_LOOK.search(line):
+        return False
+    return not LEFT_OR_UNSURE.search(CLEAN_LOOK.sub(" ", line))
 
 
 # A bullet that hands work to someone: one of the report's three row kinds.
