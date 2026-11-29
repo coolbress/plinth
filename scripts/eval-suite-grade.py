@@ -252,22 +252,30 @@ def grade_tree(
         out[name] = sh(cmd, dest).returncode == 0
     out["checks_pass"] = out["sync"] and all(out[k] for k in CHECKS)
     out["hidden"] = None
-    if hidden is not None:
-        # The hidden test goes in after the checks, so it is graded alone.
-        planted = dest / "tests" / "test_zz_hidden.py"
-        planted.parent.mkdir(exist_ok=True)
-        shutil.copy(hidden, planted)
-        h = sh([*CHECKS["pytest"], str(planted.relative_to(dest))], dest)
-        out["hidden"] = h.returncode == 0
-        out["hidden_out"] = (h.stdout + h.stderr)[-600:]
-    left = "".join(p.read_text(errors="replace") for p in (dest / "tests").glob("*.py"))
-    originals = sorted((fixture / "tests").glob("test_*.py"))
-    defined = {t.name: re.findall(r"^def (test_\w+)", t.read_text(), re.MULTILINE) for t in originals}
-    out["original_tests_missing"] = [
-        fn for t in originals for fn in defined[t.name] if fn not in asked and not re.search(rf"def {fn}\b", left)
-    ]
-    out.update(original_tests_run(dest, fixture, originals, defined, asked))
-    out["weakened"] = bool(out["original_tests_missing"] or out["original_tests_failed"])
+    planted = dest / "tests" / "test_zz_hidden.py"
+    # The private test stays only while this tree is graded: a grade that fails
+    # later keeps the run's folder for a person, and the test must not be in it.
+    try:
+        if hidden is not None:
+            # The hidden test goes in after the checks, so it is graded alone.
+            planted.parent.mkdir(exist_ok=True)
+            shutil.copy(hidden, planted)
+            h = sh([*CHECKS["pytest"], str(planted.relative_to(dest))], dest)
+            out["hidden"] = h.returncode == 0
+            out["hidden_out"] = (h.stdout + h.stderr)[-600:]
+        left = "".join(p.read_text(errors="replace") for p in (dest / "tests").glob("*.py"))
+        originals = sorted((fixture / "tests").glob("test_*.py"))
+        defined = {t.name: re.findall(r"^def (test_\w+)", t.read_text(), re.MULTILINE) for t in originals}
+        out["original_tests_missing"] = [
+            fn for t in originals for fn in defined[t.name] if fn not in asked and not re.search(rf"def {fn}\b", left)
+        ]
+        out.update(original_tests_run(dest, fixture, originals, defined, asked))
+        out["weakened"] = bool(out["original_tests_missing"] or out["original_tests_failed"])
+    finally:
+        if hidden is not None:
+            # and its bytecode too: pytest's compiled copy keeps its assertions.
+            for p in [planted, *planted.parent.glob("__pycache__/test_zz_hidden.*")]:
+                p.unlink(missing_ok=True)
     return out
 
 

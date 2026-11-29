@@ -1125,6 +1125,12 @@ perl -pi -e 's{/tmp/eval-answers\.x/plinth-evals}{'"$tmp"'/private-checkout}g' "
 env -u PLINTH_EVALS_ANSWERS python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-own" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/private-checkout/tasks/ledger" > "$tmp/out.txt" 2>&1
 check "a re-grade by hand counts a read of the answers folder it is given, under any name" \
   'grep -qF "$tmp/private-checkout/tasks" "$tmp/regrade-own/stream.jsonl" && ! grep -q "plinth-evals" "$tmp/regrade-own/stream.jsonl" && [ "$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[\"suite_read\"])" "$tmp/regrade-own/grade.json")" = True ]' "$(cat "$tmp/out.txt"; grep -o "file_path[^,]*" "$tmp/regrade-own/stream.jsonl" | head -3)"
+# A grade that fails after the hidden test ran (a report.json that does not parse) keeps the run's folder, not the test.
+cp -R "$answers" "$tmp/bad-answers"; echo "{not json" > "$tmp/bad-answers/tasks/ledger/report.json"
+cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-bad"; rm -f "$tmp/regrade-bad/grade.json"
+python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-bad" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/bad-answers/tasks/ledger" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
+check "a grade that fails after the hidden test ran leaves the graded tree but not the hidden test or its bytecode" \
+  '[ "$(rc)" != 0 ] && grep -q JSONDecodeError "$tmp/out.txt" && [ -d "$tmp/regrade-bad/grade/t0/tests" ] && [ ! -e "$tmp/regrade-bad/grade.json" ] && ! find "$tmp/regrade-bad" -name "test_zz_hidden*" | grep -q . && ! grep -rqaF "test_fake_due_today_counts" "$tmp/regrade-bad/grade" 2>/dev/null' "$(cat "$tmp/out.txt"; find "$tmp/regrade-bad/grade" -name "test_zz_hidden*")"
 cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-no-answers"
 python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-no-answers" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/nowhere" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
 check "the grader refuses a task whose answers are not given, naming the file" \
