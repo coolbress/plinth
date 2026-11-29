@@ -232,10 +232,6 @@ it reads anything on GitLab: a pipeline schedule was not tried.
 SDK and the one module that calls it; the key is never asked. With
 `--host gitlab` the script refuses it before it reads anything on GitLab.
 
-`--render-worker` (backend only, GitHub only) adds a Render background
-worker and a page per bot platform; the token is never asked. With
-`--host gitlab` the script refuses it before it reads anything on GitLab.
-
 With `--host gitlab` the target is a GitLab.com project. It checks `glab`
 (installed, recent enough, logged in to gitlab.com, with the api scope where
 readable), the namespace (a bare name under the login, or a group where the
