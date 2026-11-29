@@ -504,17 +504,20 @@ is known to be unsafe (Saltzer and Schroeder's fail-safe defaults; OWASP's
 [positive security model](https://wiki.owasp.org/index.php/Positive_security_model)).
 For a recommendation that means:
 
-- recommend only the command the underlying tool itself refuses when it would
-  lose work (`git worktree remove` and `git branch -d` without a force flag),
-  or do not recommend it;
+- recommend a command only in the form the underlying tool itself refuses
+  when it sees work it would lose (`git worktree remove` and `git branch -d`
+  without a force flag), or do not recommend it. That form is safe only as
+  far as the tool refuses: what the tool does not look at (an ignored file,
+  a file marked `assume-unchanged`, a commit only a detached head reaches) is
+  shown as "check needed", not left to the command;
 - when a state cannot be read, show "check needed", never safe.
 
-After that, a later finding of the same kind names a case the tool refuses,
-so nothing is lost and it is no longer in the first row: it is answered by
-naming the design, with no change (`--row answer`). The exception is a
-finding that shows the design itself is wrong (the tool does not refuse that
-case, or the recommendation reaches past what the tool guards). That one is
-in the first row and is fixed.
+After that, a later finding of the same kind names a case the tool already
+refuses, or one the recommendation already shows as "check needed": it is
+answered by naming the design, with no change (`--row answer`). The
+exception is a finding that shows the design itself is wrong: a case the
+tool does not refuse and the recommendation does not show as "check needed".
+That one is in the first row and is fixed.
 
 Three places hold this, and the review itself does not change. At the start:
 a feature that recommends an irreversible command starts from this design; it
