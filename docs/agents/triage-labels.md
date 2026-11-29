@@ -19,4 +19,6 @@ column.
 The first four describe the state of an open issue, so closing an issue removes
 them: `scripts/merge-when-green.sh` takes them off each issue its merge closed,
 and whoever closes one by hand removes them too. `wontfix` stays, since it says
-how the issue ended.
+how the issue ended. The script removes these four strings by name
+(`triage_labels` in it), so a tracker that changes the right-hand column
+changes that line too.

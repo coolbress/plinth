@@ -506,9 +506,9 @@ echo "$after"
 # status as it was.
 triage_labels="needs-triage needs-info ready-for-agent ready-for-human"
 untriage() { # <owner/name> <number> <state> <the issue's label names, tab-separated>
-  local r="$1" n="$2" st="$3" l have="" left="" t0=$SECONDS
+  local r="$1" n="$2" st="$3" l t have="" left="" t0=$SECONDS
   while IFS= read -r l; do
-    case " $triage_labels " in *" $l "*) have="$have $l" ;; esac
+    for t in $triage_labels; do [ "$l" != "$t" ] || have="$have $t"; done
   done < <(tr '\t' '\n' <<<"$4")
   [ -n "$have" ] || return 0
   while [ "$st" != closed ] && [ $((SECONDS - t0)) -lt "${MERGE_CLOSE_WAIT:-10}" ]; do

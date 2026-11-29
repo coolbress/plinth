@@ -99,7 +99,10 @@ case "$1 $2" in
       *"-X DELETE "*"/issues/"[0-9]*"/labels/"*)
         # Removes the label from the fixture; unlabel_fail refuses, as a token without the write does.
         [[ "$*" =~ issues/([0-9]+)/labels/([^ ]+) ]]; f="$fx/issue-${BASH_REMATCH[1]}.json"
-        [ ! -f "$fx/unlabel_fail" ] || { echo "HTTP 403: Resource not accessible" >&2; exit 1; }
+        # unlabel_fail: empty refuses every removal, a label name refuses that one.
+        if [ -f "$fx/unlabel_fail" ] && { [ ! -s "$fx/unlabel_fail" ] || [ "$(cat "$fx/unlabel_fail")" = "${BASH_REMATCH[2]}" ]; }; then
+          echo "HTTP 403: Resource not accessible" >&2; exit 1
+        fi
         jq --arg l "${BASH_REMATCH[2]}" 'if any(.labels[]; .name == $l) then .labels |= map(select(.name != $l)) else error("Label does not exist") end' \
           "$f" >"$f.new" && mv "$f.new" "$f" || { echo "HTTP 404: Label does not exist" >&2; exit 1; } ;;
       *"/issues/"[0-9]*)
@@ -420,6 +423,17 @@ run merge "a label removal that fails still exits 0"
 [ "$(grep -c 'o/r#12' "$FX/out")" = 1 ] && grep -qx 'o/r#12: closed, and its triage labels could not be removed: ready-for-agent needs-info' "$FX/out"
 check "a failed removal prints one line naming the issue and the labels" $?
 [ "$(labels_of 12)" = "ready-for-agent needs-info bug" ] && s=0 || s=1; check "and the labels are as they were" $s
+
+named_pr untriagepart "12" $'Closes #12'; issue untriagepart 12 "$done_ac" "ready-for-agent needs-info bug"; printf needs-info >"$FX/unlabel_fail"
+run merge "one of two label removals fails"
+[ "$(labels_of 12)" = "needs-info bug" ] && grep -qx 'o/r#12: closed, and its triage labels could not be removed: needs-info' "$FX/out" && s=0 || s=1
+check "the one that worked is removed, and the line names only the one that failed" $s
+
+named_pr untriagejoined "12" $'Closes #12'; issue untriagejoined 12 "$done_ac" "bug"
+jq '.labels += [{name: "needs-info ready-for-agent"}]' "$FX/issue-12.json" >"$FX/i" && mv "$FX/i" "$FX/issue-12.json"
+run merge "a label whose name is two triage names joined by a space"
+! after_merge | grep -q -- '-X DELETE' && ! grep -q 'triage labels' "$FX/out" && s=0 || s=1
+check "a label is a triage label only by its whole name: no write" $s
 
 named_pr untriageopen "12" $'Closes #12'; issue untriageopen 12 "$done_ac" "ready-for-agent bug" open
 run merge "an issue in the closing references that still reads as open"
