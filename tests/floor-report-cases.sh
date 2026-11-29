@@ -224,6 +224,23 @@ if [ -z "$(git -C "$repo" status --porcelain)" ]; then ok "git status --porcelai
 else bad "the runs changed the repository" "$(git -C "$repo" status --porcelain)"; fi
 shape "a re-run" "$out"
 
+# The records stay out of the note: a run with a narrower --since window, or the
+# default run with none, never counts a record finding as fixed (#1317 review).
+rc="$work/rc"; mkdir -p "$rc"
+doc recfull "$where"'
+r("FC-A03", "fail", "CHANGELOG.md missing or empty", area="files", handoff="agent")
+r("FC-R01", "warn", "home-path: 1 record", key="line", area="records", handoff="agent")
+'
+doc recnarrow "$where"'
+r("FC-A03", "fail", "CHANGELOG.md missing or empty", area="files", handoff="agent")
+r("FC-R01", "pass", "home-path: 0 records", key="line", area="records", handoff="agent")
+'
+XDG_CACHE_HOME="$rc" python3 "$report" --root "$repo" "$work/recfull.json" >/dev/null
+out="$(XDG_CACHE_HOME="$rc" python3 "$report" --root "$repo" "$work/recnarrow.json")"
+if grep -qF '0 fixed, 1 still missing, 0 new.' <<<"$out" && ! grep -q 'FC-R01' "$rc/plinth/github-o-r/floor.json"
+then ok "a record finding is never kept in the note, so a narrower run does not count it fixed"
+else bad "a record finding went into the note or was counted fixed" "$out"$'\n'"$(cat "$rc/plinth/github-o-r/floor.json")"; fi
+
 # A finding the next run cannot read is neither fixed nor dropped from the note.
 doc offline "$where"'
 r("FC-A02", "unknown", "README.md not verified", area="files", handoff="agent", reason="--no-network")

@@ -226,7 +226,9 @@ def unread_ids(doc: dict) -> set[str]:
 
 
 def note_of(doc: dict, root: str, prev: dict | None) -> dict:
-    fs = findings([r for r in doc["results"] if r["area"] != "machine"])
+    # Not the machine, and not the records: `floor-check records` reads a window (--since)
+    # or nothing at all (the default run), so a record finding absent from one run is not fixed.
+    fs = findings([r for r in doc["results"] if r["area"] not in ("machine", "records")])
     kept = {i: n for i, n in (prev or {}).get("findings", {}).items() if i in unread_ids(doc)}
     return {"schema": "floor-note/1", "when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "commit": git(root, "rev-parse", "HEAD"), "findings": {**kept, **{f["id"]: f["name"] for f in fs}}}

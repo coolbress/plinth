@@ -1653,7 +1653,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
-           "--repo", repo, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
+           "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)

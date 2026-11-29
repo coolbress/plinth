@@ -5018,6 +5018,12 @@ mkdir -p "$work/rec-gh"; printf '#!/bin/sh\necho "$@" >> "%s/rec-gh/called"\nexi
 out="$(PATH="$work/rec-gh:$PATH" python3 "$checker" --root "$rbare" --no-network --repo o/r --records 2>&1)"
 [ ! -e "$work/rec-gh/called" ] && is "$out" FC-R00 unknown && grep -q 'the records not read: --no-network' <<<"$out" \
   && ok "--records --no-network: records-check.py is not started, and no gh call is made" || bad "records --no-network (gh called: $(cat "$work/rec-gh/called" 2>/dev/null))"
+# The host the run uses goes to records-check.py: --host github over a checkout
+# whose answers say gitlab still reads the records (#1317 review).
+mkdir -p "$work/rec-gl"; cp -R "$rroot/." "$work/rec-gl/"; printf 'host: gitlab\n' > "$work/rec-gl/.copier-answers.yml"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$work/rec-gl" --no-network --repo o/r --host github --records 2>&1)"
+is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
+  && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
 grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
