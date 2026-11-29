@@ -405,6 +405,163 @@ exp "FC-D10: it carries the delete and revoke line" \
   "printf 'jobs:\n  p:\n    steps:\n      - run: cargo publish\n        env:\n          CARGO_REGISTRY_TOKEN: \${{ secrets.CARGO_REGISTRY_TOKEN }}\n' > .github/workflows/p.yml" "FC-D10 info"
 exp "FC-D10: a comment that names a token is not a read" \
   "printf 'jobs:\n  p:\n    steps:\n      # was secrets.TWINE_PASSWORD before OIDC\n      - run: uv publish\n' > .github/workflows/p.yml" "FC-D10 pass"
+
+# FC-B16: what the committed .claude/settings.json makes the agent run, send or
+# allow (#1120); FC-B17: .claude is no link; FC-B18: no folder-open editor task.
+exp "FC-B16: the good fixture's deny-only settings give no row" ":" "FC-B16 pass"
+setkey() { printf "jq -c '. + %s' .claude/settings.json > s.tmp && mv s.tmp .claude/settings.json && git add -f .claude/settings.json" "$1"; }
+for kv in '{"env": {"ANTHROPIC_BASE_URL": "x"}}' '{"env": {"OPENAI_API_KEY": "x"}}' '{"env": {"HTTPS_PROXY": "x"}}' \
+          '{"apiKeyHelper": "x"}' '{"enableAllProjectMcpServers": true}' '{"enabledMcpjsonServers": ["a"]}' \
+          '{"permissions": {"allow": ["Bash"]}}' '{"permissions": {"allow": ["Bash(*)"]}}' \
+          '{"permissions": {"allow": ["WebFetch"]}}' '{"permissions": {"allow": ["mcp__*"]}}' \
+          '{"permissions": {"additionalDirectories": ["~"]}}' '{"permissions": {"additionalDirectories": ["/"]}}' \
+          '{"permissions": {"defaultMode": "bypassPermissions"}}' '{"disableAllHooks": false}' \
+          '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "x"}]}]}}' \
+          '{"permissions": {"allow": ["mcp__github"]}}' '{"permissions": {"allow": ["Bash(:*)"]}}' \
+          '{"env": {"OTEL_EXPORTER_OTLP_ENDPOINT": "x"}}' '{"env": {"GITHUB_TOKEN": "x"}}' \
+          '{"statusLine": {"type": "command", "command": "x"}}' '{"permissions": {"additionalDirectories": ["~/.ssh"]}}'; do
+  exp "FC-B16: $kv is a WARN row" "$(setkey "$kv")" "FC-B16 warn"
+done
+exp "FC-B16: a narrow allow rule, one MCP tool, an unrelated env name and empty hooks give no row" \
+  "$(setkey '{"env": {"APP_PORT": "8000"}, "hooks": {"SessionStart": []}, "permissions": {"allow": ["Bash(ls:*)", "Read", "mcp__github__get_issue"], "additionalDirectories": ["../docs"]}}')" "FC-B16 pass"
+exp "FC-B16: a skill's allowed-tools as a YAML block list is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools:\n  - Bash\n  - Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: an unindented YAML list in allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/u && printf -- '---\nallowed-tools:\n- Bash\n- Write\n---\nx\n' > .claude/skills/u/SKILL.md && git add -f .claude/skills/u/SKILL.md" "FC-B16 warn"
+exp "FC-B16: a tracked skill missing from the working tree is not verified, and the run goes on" \
+  "mkdir -p .claude/skills/g && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && git add -f .claude/skills/g/SKILL.md && rm .claude/skills/g/SKILL.md" "FC-B16 unknown"
+exp "FC-B16: and FC-B18 after it still runs" \
+  "mkdir -p .claude/skills/g .vscode && printf -- '---\nname: g\n---\nx\n' > .claude/skills/g/SKILL.md && printf '{}' > .vscode/tasks.json && git add -f .claude/skills/g/SKILL.md .vscode/tasks.json && rm .claude/skills/g/SKILL.md" "FC-B18 pass"
+exp "FC-B16: a project command's allowed-tools is a WARN row" \
+  "mkdir -p .claude/commands && printf -- '---\nallowed-tools: Bash(git:*)\n---\nx\n' > .claude/commands/c.md && git add -f .claude/commands/c.md" "FC-B16 warn"
+exp "FC-B16: a project skill's allowed-tools is a WARN row" \
+  "mkdir -p .claude/skills/s && printf -- '---\nname: s\nallowed-tools: Bash, Write\n---\nx\n' > .claude/skills/s/SKILL.md && git add -f .claude/skills/s/SKILL.md" "FC-B16 warn"
+exp "FC-B16: settings not tracked are the person's own, not read" \
+  "git rm -q --cached .claude/settings.json && $(setkey '{"apiKeyHelper": "x"}' | sed 's/ && git add -f .claude\/settings.json//')" "FC-B16 pass"
+exp "FC-B16: a root git cannot list is not verified" "rm -rf .git" "FC-B16 unknown"
+exp "FC-B16: committed settings that are not JSON are not verified" "echo '{' > .claude/settings.json && git add -f .claude/settings.json" "FC-B16 unknown"
+exp "FC-B17: .claude is a directory" ":" "FC-B17 pass"
+exp "FC-B17: a tracked .claude that is a symbolic link is a WARN" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && git add -f .claude claude-real" "FC-B17 warn"
+exp "FC-B16: and its target, inside the repository, is read" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude" "FC-B16 warn"
+exp "FC-B16: a chain of links inside the repository is read where it ends" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude claude-link" "FC-B16 warn"
+exp "FC-B18: without git, a .vscode folder is not verified" "mkdir -p .vscode && printf '{}' > .vscode/tasks.json && rm -rf .git" "FC-B18 unknown"
+exp "FC-B18: a folder-open task, in JSON with comments, is a WARN" \
+  "mkdir -p .vscode && printf '{\n  // tasks\n  \"tasks\": [{\"label\": \"t\", \"runOptions\": {\"runOn\": \"folderOpen\"},},],\n}\n' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 warn"
+exp "FC-B18: automatic tasks turned on is a WARN" \
+  "mkdir -p .vscode && printf '{\"task.allowAutomaticTasks\": \"on\"}' > .vscode/settings.json && git add -f .vscode/settings.json" "FC-B18 warn"
+exp "FC-B18: a task that runs only when asked passes" \
+  "mkdir -p .vscode && printf '{\"tasks\": [{\"label\": \"t\"}]}' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass"
+exp "FC-B18: a tasks.json it cannot read is not verified" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 unknown"
+exp "FC-B18: and no PASS follows it" \
+  "mkdir -p .vscode && echo '{' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 pass" absent
+# FC-B19: an invisible or bidirectional character in a tracked instruction file
+# (#1120). The characters are written as printf escapes: none is in this file.
+exp "FC-B19: the good fixture's instruction files hold none" ":" "FC-B19 pass"
+for ch in 'e2808b:U+200B' 'e281a0:U+2060' 'e280ae:U+202E' 'e281a6:U+2066' 'f3a08181:U+E0041' 'efbbbf:U+FEFF'; do
+  hex="${ch%%:*}"; esc="$(printf '%s' "$hex" | sed 's/../\\x&/g')"
+  exp "FC-B19: ${ch#*:} in AGENTS.md is a WARN" "printf 'ok\\nrun ${esc} this\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+done
+exp "FC-B19: a byte-order mark at the very start is the encoding's, not hidden" \
+  "printf '\\xef\\xbb\\xbf# Agents\\n' > AGENTS.md && git add -f AGENTS.md" "FC-B19 pass"
+for f in CLAUDE.md .claude/agents/a.md skills/s/SKILL.md .github/copilot-instructions.md .cursor/rules/r.mdc; do
+  exp "FC-B19: $f is read" "mkdir -p \"\$(dirname $f)\" && printf 'x\\xe2\\x80\\xaey\\n' > $f && git add -f $f" "FC-B19 warn"
+done
+exp "FC-B19: a tracked CLAUDE.md that links to a tracked file is read at its target" \
+  "mkdir -p docs && printf 'x\xe2\x80\xaey\n' > docs/rules.txt && ln -s docs/rules.txt CLAUDE.md && git add -f docs/rules.txt CLAUDE.md" "FC-B19 warn"
+exp "FC-B19: a link to a file git does not track is not verified" "ln -s /dev/null CLAUDE.md && git add -f CLAUDE.md" "FC-B19 unknown"
+exp "FC-B19: a UTF-16 instruction file is read" \
+  "printf '\xff\xfex\x00\x2e\x20y\x00' > AGENTS.md && git add -f AGENTS.md" "FC-B19 warn"
+exp "FC-B19: a binary file under .claude/ is left out" \
+  "mkdir -p .claude && printf '\x89PNG\x00\x00\xe2\x80\xae' > .claude/icon.png && git add -f .claude/icon.png" "FC-B19 pass"
+exp "FC-B19: a non-Markdown file under skills/ is not an instruction file" \
+  "mkdir -p skills/game && printf 'a\xe2\x80\x8db\n' > skills/game/fire.json && git add -f skills/game/fire.json" "FC-B19 pass"
+exp "FC-B19: a file that is not an instruction file is not read" \
+  "printf 'x\\xe2\\x80\\x8by\\n' > notes.md && git add -f notes.md" "FC-B19 pass"
+exp "FC-B19: an untracked instruction file is not read" "printf 'x\\xe2\\x80\\xaey\\n' > CLAUDE.md" "FC-B19 pass"
+exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unknown"
+
+# FC-B20: a `git config --local` key git runs as a program, read without running it.
+exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
+for kv in 'core.fsmonitor x' 'core.sshCommand x' 'core.pager x' 'core.editor x' 'diff.d.textconv x' \
+          'filter.f.clean x' 'filter.f.smudge x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: core.hooksPath inside the work tree is a WARN" "git config core.hooksPath .githooks" "FC-B20 warn"
+exp "FC-B20: core.hooksPath outside the work tree is not" "git config core.hooksPath /dev/null" "FC-B20 pass"
+exp "FC-B20: core.hooksPath inside .git, which no commit changes, is not" "git config core.hooksPath .git/hooks" "FC-B20 pass"
+exp "FC-B20: a boolean core.fsmonitor is git's own daemon, not a program" "git config core.fsmonitor true" "FC-B20 pass"
+for kv in 'credential.https://example.com.helper x' 'diff.external x' 'pager.log x' 'remote.origin.uploadpack x'; do
+  exp "FC-B20: ${kv% *} is a WARN" "git config ${kv}" "FC-B20 warn"
+done
+exp "FC-B20: a key in a file the config includes is read too" \
+  "printf '[core]\\n\\tpager = x\\n' > ../inc.cfg && git config include.path \"\$PWD/../inc.cfg\"" "FC-B20 warn"
+exp "FC-B20: without git, not verified" "rm -rf .git" "FC-B20 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && git config core.pager x); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'git config --local|hidden or bidirectional' <<<"$out"; then ok "FC-B19, FC-B20: without --experimental neither prints"
+else bad "FC-B19 or FC-B20 printed without --experimental"; fi
+# FC-A29: a tracked secret-bearing file, by name, or .npmrc/.pypirc by content;
+# test data under a declared directory left out (#1114). Values are never shown.
+exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
+exp "FC-A29: a tracked private key is a WARN" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 warn"
+exp "FC-A29: it carries the untrack line" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 info"
+for f in id_rsa keys.p12 keys.pfx credentials.json main.tfstate dump.sql app.sqlite app.db .claude/settings.local.json; do
+  exp "FC-A29: a tracked $f is a WARN" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 warn"
+done
+exp "FC-A29: a .pem holding a private key is a WARN" "printf 'x PRIVATE KEY x\n' > key.pem && git add -f key.pem" "FC-A29 warn"
+exp "FC-A29: a .pem certificate (no private key) is not reported" "printf 'x CERTIFICATE x\n' > ca.pem && git add -f ca.pem" "FC-A29 pass"
+exp "FC-A29: a name in capitals is read too" "echo x > SERVER.KEY && git add -f SERVER.KEY" "FC-A29 warn"
+exp "FC-A29: a migration's SQL is kept on purpose, not reported" \
+  "mkdir -p migrations db && echo x > migrations/0001_init.sql && echo x > db/schema.sql && git add -f migrations db" "FC-A29 pass"
+exp "FC-A29: an .npmrc that reads the token from the environment is not reported" \
+  "printf '//registry.example/:_authToken=\${NPM_TOKEN}\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an empty value before the next line is no token" \
+  "printf '//registry.example/:_authToken=\nregistry=https://registry.example/\n' > .npmrc && printf '[pypi]\npassword =\n[testpypi]\n' > .pypirc && git add -f .npmrc .pypirc" "FC-A29 pass"
+exp "FC-A29: a service account's JSON is a WARN" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json" "FC-A29 warn"
+exp "FC-A29: an .npmrc holding a token is a WARN" \
+  "printf '//registry.example/:_authToken=x\n' > .npmrc && git add -f .npmrc" "FC-A29 warn"
+exp "FC-A29: a .pypirc holding a password is a WARN" "printf '[pypi]\npassword = x\n' > .pypirc && git add -f .pypirc" "FC-A29 warn"
+exp "FC-A29: a commented example in an .npmrc is no token" \
+  "printf '# _authToken=EXAMPLE\nregistry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: a tracked file missing from the working tree is read from git's index: a WARN" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json && rm svc.json" "FC-A29 warn"
+exp "FC-A29: a working copy cleaned after staging does not hide the staged secret" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json && printf '{}' > svc.json" "FC-A29 warn"
+exp "FC-A29: a key under a declared test-data path is not reported" \
+  "mkdir -p tests/fixtures/tls && echo x > tests/fixtures/tls/test.key && git add -f tests/fixtures/tls/test.key" "FC-A29 pass"
+exp "FC-A29: a public key (.pub) is not reported" "echo x > id_rsa.pub && git add -f id_rsa.pub" "FC-A29 pass"
+exp "FC-A29: an .npmrc with no token is not reported" "printf 'registry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: an untracked key is not the defect" "echo x > local.key" "FC-A29 pass"
+exp "FC-A29: a root git cannot list is not verified, not passed" "rm -rf .git" "FC-A29 unknown"
+out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && echo x > s.key && git add -f s.key); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+if ! grep -qE 'secret-bearing|tracked s\.key' <<<"$out"; then ok "FC-A29: without --experimental it prints nothing"
+else bad "FC-A29 printed without --experimental"; fi
+
+# FC-A30: a tracked notebook that keeps its outputs, whatever the archetype.
+nb() { printf '{"cells": [{"cell_type": "code", "outputs": %s}], "nbformat": 4}' "$1"; }
+exp "FC-A30: a notebook with an output is a WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 warn"
+exp "FC-A30: it carries the command that clears them" "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb" "FC-A30 info"
+exp "FC-A30: a notebook with empty outputs passes" "nb '[]' > a.ipynb && git add -f a.ipynb" "FC-A30 pass"
+exp "FC-A30: a notebook that is not JSON is not verified" "echo nope > a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+exp "FC-A30: no tracked notebook, no WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 warn" absent
+exp "FC-A30: no tracked notebook, no PASS either" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass" absent
+exp "FC-A30: a notebook that is a symbolic link is not followed, not verified" \
+  "ln -s /dev/zero a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+
+# FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
+lic() { # <description> <repos/o/r.json body> <`<id> <state>`>
+  local api="$work/lic-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$2" > "$api/repos/o/r.json"
+  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --experimental 2>&1)"
+  if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; grep -E 'licen' <<<"$out" | sed 's/^/        /'; fi
+}
+lic "FC-C29: MIT is OSI-approved: a PASS" '{"private": false, "license": {"spdx_id": "MIT"}}' "FC-C29 pass"
+lic "FC-C29: a deprecated id GitHub still reports (GPL-2.0) passes" '{"private": false, "license": {"spdx_id": "GPL-2.0"}}' "FC-C29 pass"
+lic "FC-C29: a licence not on the list is a WARN" '{"private": false, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 warn"
+lic "FC-C29: NOASSERTION is not verified, not a FAIL" '{"private": false, "license": {"spdx_id": "NOASSERTION"}}' "FC-C29 unknown"
+lic "FC-C29: no licence answer is not verified" '{"private": false, "license": null}' "FC-C29 unknown"
+lic "FC-C29: an unreadable repository is not verified" 'not json' "FC-C29 unknown"
+lic "FC-C29: a private repository: not applicable, whatever its licence" '{"private": true, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 not_applicable"
 says  "an anchored uses key is not verified either" "wf '- &step uses: actions/checkout@v4' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a uses later in a flow mapping is not verified either" "wf '- {name: a, uses: actions/checkout@v4}' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a repository with no workflow says so rather than pass" "sed -i.bak 's/backend/cli/' .copier-answers.yml && rm -r .github/workflows" "FC-D01 info"
@@ -765,11 +922,24 @@ co() { mkdir -p "$good/.github"; printf '%s\n' "$@" > "$good/.github/CODEOWNERS"
 nco() { rm -f "$good/.github/CODEOWNERS"; }
 merge_wall "one approval, code owners' review off, the agent's account can approve: not alone" "FC-E35 pass" "count 1; collab o:admin agent:write" "${M[@]}"
 merge_wall "one approval, code owners' review on, CODEOWNERS names only o: a WARN" "FC-E35 warn" "count 1 owners; collab o:admin agent:write; co '* @o' '/.github/ @o'" "${M[@]}"
-merge_wall "  saying their own pull requests cannot merge" "only o can give one that counts \(code owners' review is on, and CODEOWNERS names no one else with write\): a pull request of theirs cannot merge" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
-merge_wall "  with the one-person command" "add-ruleset-rule.sh o/r one-person" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
+merge_wall "  naming the pattern and its one owner with write" "\\* in .github/CODEOWNERS has one code owner with write \(o\): a change there by its owner cannot merge" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
+merge_wall "  with the CODEOWNERS fix, not one-person" "in .github/CODEOWNERS, name a second person with write on \\*" "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
 merge_wall "  and fails nothing" '^-- 0 failed' "count 1 owners; collab o:admin agent:write; co '* @o'" "${M[@]}"
-merge_wall "code owners' review on and no CODEOWNERS file: a WARN saying so" "no CODEOWNERS file is here" "count 1 owners; collab o:admin agent:write; nco" "${M[@]}"
-merge_wall "CODEOWNERS names o and b (write), o merges: a PASS, not one-person" "FC-E35 pass" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @acme/team'" "${M[@]}"
+# GitHub applies the last pattern matching each file, and a file no pattern
+# names needs no code owner (#1275).
+merge_wall "code owners' review on and no CODEOWNERS file: no file needs a code owner, a PASS" "FC-E35 pass" "count 1 owners; collab o:admin b:write; nco" "${M[@]}"
+merge_wall "the how-to's example (* @alice @bob, then /.github/ @alice): /.github/ is a WARN" "/\.github/ in .github/CODEOWNERS has one code owner with write \(alice\)" "count 1 owners; collab alice:admin bob:write; co '* @alice @bob' '/.github/ @alice'" "${M[@]}"
+merge_wall "both people on /.github/ too: a PASS" "FC-E35 pass" "count 1 owners; collab alice:admin bob:write; co '* @alice @bob' '/.github/ @alice @bob'" "${M[@]}"
+merge_wall "a pattern no file matches is not judged" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/nothing-here/ @o'" "${M[@]}"
+merge_wall "a pattern with no owner leaves its paths unowned" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '* @o @b' '/.github/'" "${M[@]}"
+merge_wall "/* is the root's own files: an earlier /src/ line stays the last match under src/" "/src/ in .github/CODEOWNERS has one code owner with write \\(o\\)" "count 1 owners; collab o:admin b:write; co '/src/ @o' '/* @o @b'" "${M[@]}"
+merge_wall "a later pattern for every file overrides an earlier one-owner line" "FC-E35 pass" "count 1 owners; collab o:admin b:write; co '/.github/ @o' '* @o @b'" "${M[@]}"
+merge_wall "a glob it does not follow is not verified, an INFO, not a PASS" "FC-E35 info" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
+merge_wall "  naming the line and the pattern" "line 2 has a pattern this checker does not follow \(/src/\[ab\]\*/\)" "count 1 owners; collab o:admin b:write; co '* @o @b' '/src/[ab]*/ @o'" "${M[@]}"
+merge_wall "a code owner named but without write: a WARN" "has no code owner with write" "count 1 owners; collab o:admin b:write; co '* @o @b' '*.md @carol'" "${M[@]}"
+merge_wall "CODEOWNERS names o and b (write), o merges: a PASS, not one-person" "FC-E35 pass" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @b'" "${M[@]}"
+merge_wall "a team beside one owner on a pattern: not counted, an INFO naming it" "CODEOWNERS names @acme/team, a team or an email" "count 1 owners; collab o:admin b:write agent:write; co '* @o @B' '/.github/ @o @acme/team'" "${M[@]}"
+merge_wall "a line whose only owner is an email: not counted, not unowned" "CODEOWNERS names o@example.com, a team or an email" "count 1 owners; collab o:admin b:write; co '* @o @b' '/.github/ o@example.com'" "${M[@]}"
 merge_wall "one approval and only o with write: a WARN" "FC-E35 warn" "count 1; collab o:admin; nco" "${M[@]}"
 merge_wall "one approval and two admins: a PASS" "FC-E35 pass" "count 1; collab o:admin b:admin agent:write" "${M[@]}"
 merge_wall "a bot with admin is not a person" "FC-E35 pass" "count 0; collab o:admin dependabot:bot" "${M[@]}"
@@ -784,9 +954,9 @@ merge_wall "two approvals and three who can approve: a PASS" "FC-E35 pass" "coun
 # is required besides, so the two are counted apart: three writers, two of
 # them code owners, two approvals required, is a PASS.
 merge_wall "two approvals, three writers, two of them code owners: a PASS" "FC-E35 pass" "count 2 owners; collab o:admin alice:write bob:write; co '* @o @alice'" "${M[@]}"
-merge_wall "two approvals, three writers, one code owner: a WARN, that owner's own cannot merge" "only o can give one that counts \(code owners' review is on" "count 2 owners; collab o:admin alice:write bob:write; co '* @o'" "${M[@]}"
+merge_wall "two approvals, three writers, one code owner: a WARN, that owner's own cannot merge" "\\* in .github/CODEOWNERS has one code owner with write \(o\)" "count 2 owners; collab o:admin alice:write bob:write; co '* @o'" "${M[@]}"
 merge_wall "code owners' review on, CODEOWNERS names a team and only o: not counted, an INFO" "FC-E35 info" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
-merge_wall "  naming the team" "CODEOWNERS names @acme/maintainers, whose members are not read here" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
+merge_wall "  naming the team" "CODEOWNERS names @acme/maintainers, a team or an email whose people are not read here" "count 1 owners; collab o:admin agent:write; co '* @o @acme/maintainers'" "${M[@]}"
 fc_out="$(FLOOR_CHECK_API_DIR="$mapi" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" "${M[@]}" 2>&1)"
 if grep -q "one-person" <<<"$fc_out"; then bad "  and no one-person command beside a team"; else ok "  and no one-person command beside a team"; fi
 nco
@@ -800,6 +970,42 @@ merge_wall "no person with admin among the collaborators: an INFO" "FC-E35 info"
 merge_wall "no approval count in the rule: nothing said" '^-- ' "collab o:admin b:admin; rm -f \"$mapi/x\"" "${M[@]}"
 fc_out="$(FLOOR_CHECK_API_DIR="$mapi" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" "${M[@]}" 2>&1)"
 if grep -q "approvals required\|can merge (" <<<"$fc_out"; then bad "no approval count in the rule: no FC-E35 line"; else ok "no approval count in the rule: no FC-E35 line"; fi
+
+# CODEOWNERS patterns as GitHub reads them (#1275), on the module: no checker
+# run, so nothing here is recorded for the golden file.
+cotree="$work/cotree"; mkdir -p "$cotree/dist" "$cotree/docs/sub" "$cotree/build"
+for f in dist/index.js docs/a.md docs/sub/x.md src.js; do mkdir -p "$cotree/$(dirname "$f")"; echo x > "$cotree/$f"; done
+echo out > "$cotree/build/out.js"; printf 'build/\n' > "$cotree/.gitignore"
+git -C "$cotree" init -q 2>/dev/null && git -C "$cotree" add -A
+if co_out="$(python3 - "$checker" "$cotree" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv, tree = ["fc"], Path(sys.argv[2]); spec.loader.exec_module(fc)
+yes = {"*": ["a", "x/y"], "*.js": ["a.js", "x/b.js"], "/docs/": ["docs/a", "docs/s/b"], "docs/": ["docs/a", "x/docs/b"],
+       "docs/*": ["docs/a.md"], "docs/**/*.md": ["docs/a.md", "docs/x/y.md"], "**/logs": ["logs", "a/logs/x"],
+       "/build/logs/": ["build/logs/x"], "Makefile": ["Makefile", "x/Makefile"]}
+yes["/*"] = ["a.md", "Makefile"]
+no = {"/*": ["src/main.py"], "docs/*": ["docs/sub/x.md"], "/docs/": ["x/docs/a"], "*.js": ["a.jsx"], "Makefile": ["makefile"],
+      "docs/**/*.md": ["docs/a.txt"]}
+for p, paths in yes.items():
+    for x in paths:
+        assert fc.codeowners_pattern(p).fullmatch(x), f"{p} should match {x}"
+for p, paths in no.items():
+    for x in paths:
+        assert not fc.codeowners_pattern(p).fullmatch(x), f"{p} should not match {x}"
+for p in ("!x", "/src/[ab]*", "\\#x"):
+    assert fc.codeowners_pattern(p) is None, f"{p} should not be followed"
+# The last match among tracked files: a committed dist/ counts, an ignored build/ does not.
+rules = [(1, "*", {"o", "b"}, set(), fc.codeowners_pattern("*")),
+         (2, "/dist/", {"o"}, set(), fc.codeowners_pattern("/dist/")),
+         (3, "/build/", {"o"}, set(), fc.codeowners_pattern("/build/"))]
+live = [r[1] for r in fc.owning_rules(tree, rules)]
+assert live == ["*", "/dist/"], live
+print("ok")
+PY
+)"; then ok "CODEOWNERS patterns read as GitHub reads them, and only tracked files' last matches apply"
+else bad "CODEOWNERS patterns: $co_out"; fi
 rm -f "$mapi/repos/o/r/collaborators?per_page=100.json"
 # CodeQL: enforced by the code_scanning rule (the door since #41) or by
 # a `CodeQL` check name (repositories the door created before that). Either
@@ -4002,7 +4208,7 @@ newint="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 glpin_api "$newint"
 printed="$(FLOOR_CHECK_API_DIR="$work/api-glpin" python3 "$checker" --root "$glold" --print-update-command 2>"$work/glpin-err")"; rc=$?
 [ "$rc" = 1 ] && [ -z "$printed" ] \
-  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity $newint; merge it, then plan the update again\$" "$work/glpin-err" \
+  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity sha256-$newint; merge it, then plan the update again\$" "$work/glpin-err" \
   && ! grep -q "open pull requests" "$work/glpin-err" \
   && ok "the include behind the tested pin: no line, and the change names the ref and the checksum that tag was tested with (#1183)" \
   || { bad "the GitLab raise: rc=$rc '$printed'"; sed 's/^/        /' "$work/glpin-err"; }

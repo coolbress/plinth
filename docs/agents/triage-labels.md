@@ -15,3 +15,10 @@ no skill creates them. (mattpocock/skills seed, MIT.)
 When a skill names a role (for example "apply the AFK-ready triage label"), use
 the string in the right-hand column. To use different words, change only that
 column.
+
+The first four describe the state of an open issue, so closing an issue removes
+them: `scripts/merge-when-green.sh` takes them off each issue its merge closed,
+and whoever closes one by hand removes them too. `wontfix` stays, since it says
+how the issue ended. The script removes these four strings by name
+(`triage_labels` in it), so a tracker that changes the right-hand column
+changes that line too.
