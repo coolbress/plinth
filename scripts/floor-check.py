@@ -2704,15 +2704,22 @@ def is_test_data(path: str) -> bool:
     return any(f"/{d}/" in f"/{path}" for d in TEST_DATA_DIRS)
 
 
-def head_text(p: Path) -> str | None:
-    """Up to READ_LIMIT of a regular file; None for a link or what cannot be read."""
-    if p.is_symlink() or not p.is_file():
-        return None
+UNREAD = object()   # a tracked file whose content is not in the working tree, or not readable
+
+
+def head_text(p: Path):
+    """Up to READ_LIMIT of a regular file, as text, comment lines (`#`, `;`)
+    left out; "" for a link, whose content git does not hold; UNREAD when the
+    tracked file is missing from the working tree (a sparse checkout, a
+    deleted copy) or cannot be read."""
+    if p.is_symlink():
+        return ""
     try:
         with p.open("rb") as f:
-            return f.read(READ_LIMIT).decode("utf-8", errors="replace")
+            text = f.read(READ_LIMIT).decode("utf-8", errors="replace")
     except OSError:
-        return None
+        return UNREAD
+    return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith(("#", ";")))
 
 
 def check_secret_files(root: Path) -> None:
@@ -2727,31 +2734,41 @@ def check_secret_files(root: Path) -> None:
         emit("FC-A29", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
         return
     found = 0
+    unread: list[str] = []
     for f in tracked:
         if is_test_data(f):
             continue
         name = f.rsplit("/", 1)[-1]
         low = name.lower()
+        text = None
         rule = SECRET_FILE_PATHS.get(f) or next((why for pat, why in SECRET_FILE_NAMES
                                                  if fnmatch.fnmatchcase(low, pat) and not low.endswith(".pub")), None)
         if rule and low.endswith(".sql") and SQL_KEPT.search(f):
             rule = None   # a schema or a migration is kept on purpose
         if rule and low.endswith(".pem"):
             text = head_text(root / f)   # a certificate is public; a private key is not
-            rule = rule if text is None or "PRIVATE KEY" in text else None
+            rule = rule if text is UNREAD or "PRIVATE KEY" in text else None
         if rule is None and name.endswith(".json") and name != "package.json":
             text = head_text(root / f)
-            if text and re.search(r'"type"\s*:\s*"service_account"', text) and '"private_key"' in text:
+            if isinstance(text, str) and re.search(r'"type"\s*:\s*"service_account"', text) and '"private_key"' in text:
                 rule = "a service account's key"
         if rule is None and name in (".npmrc", ".pypirc"):
             text = head_text(root / f)
-            if text and (NPMRC_SECRET if name == ".npmrc" else PYPIRC_SECRET).search(text):
+            if isinstance(text, str) and (NPMRC_SECRET if name == ".npmrc" else PYPIRC_SECRET).search(text):
                 rule = "a registry token or password in it"
+        if rule is None and text is UNREAD:
+            unread.append(f)
+            continue
         if rule:
             found += 1
             emit("FC-A29", "warn", "bad", {"file": f, "rule": rule})
             emit("FC-A29", "info", "untrack", {"quoted": shlex.quote(f)})
-    if not found:
+    if unread:
+        emit("FC-A29", "unknown", "unread", {"why": f"{len(unread)} tracked file{'s' * (len(unread) != 1)} read by "
+                                                    f"content not in the working tree or not readable: "
+                                                    f"{', '.join(unread[:5])}{' and more' if len(unread) > 5 else ''}"},
+             reason="content not read")
+    if not found and not unread:
         emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
 
 

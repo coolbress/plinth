@@ -428,6 +428,10 @@ exp "FC-A29: a service account's JSON is a WARN" \
 exp "FC-A29: an .npmrc holding a token is a WARN" \
   "printf '//registry.example/:_authToken=x\n' > .npmrc && git add -f .npmrc" "FC-A29 warn"
 exp "FC-A29: a .pypirc holding a password is a WARN" "printf '[pypi]\npassword = x\n' > .pypirc && git add -f .pypirc" "FC-A29 warn"
+exp "FC-A29: a commented example in an .npmrc is no token" \
+  "printf '# _authToken=EXAMPLE\nregistry=https://registry.example/\n' > .npmrc && git add -f .npmrc" "FC-A29 pass"
+exp "FC-A29: a tracked file read by content but missing from the working tree is not verified, not passed" \
+  "printf '{\"type\": \"service_account\", \"private_key\": \"x\"}' > svc.json && git add -f svc.json && rm svc.json" "FC-A29 unknown"
 exp "FC-A29: a key under a declared test-data path is not reported" \
   "mkdir -p tests/fixtures/tls && echo x > tests/fixtures/tls/test.key && git add -f tests/fixtures/tls/test.key" "FC-A29 pass"
 exp "FC-A29: a public key (.pub) is not reported" "echo x > id_rsa.pub && git add -f id_rsa.pub" "FC-A29 pass"
