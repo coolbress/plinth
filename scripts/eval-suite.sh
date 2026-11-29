@@ -153,18 +153,30 @@ done
 # machine's gh login into a temporary folder outside the plugin, removed at
 # exit. Without it the suite does not run: a task is never graded without its
 # answers.
+# The answers' commit this checkout grades with: raising it is a pull request,
+# as a pin is. A run on other answers is not the same measurement.
+answers_pin="a10989b97a9bd88c9c3e35c5757cab2b0ddfe058"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
   fetched="$(mktemp -d "${TMPDIR:-/tmp}/eval-answers.XXXXXX")" || die "could not make a temporary folder for the answers"
   trap 'rm -rf "$fetched"' EXIT
-  gh repo clone coolbress/plinth-evals "$fetched/plinth-evals" -- --depth 1 --quiet > "$fetched/clone.txt" 2>&1 \
+  gh repo clone coolbress/plinth-evals "$fetched/plinth-evals" -- --depth 1 --no-checkout --quiet > "$fetched/clone.txt" 2>&1 \
     || die "the hidden tests and grading data are in the private repository coolbress/plinth-evals, and it could not be cloned with this machine's gh login ($(tail -1 "$fetched/clone.txt")); log in with an account that can read it, or name a checkout with --answers DIR"
+  { git -C "$fetched/plinth-evals" fetch -q --depth 1 origin "$answers_pin" && git -C "$fetched/plinth-evals" checkout -q FETCH_HEAD; } > "$fetched/clone.txt" 2>&1 \
+    || die "coolbress/plinth-evals has no commit $answers_pin, the one this checkout grades with ($(tail -1 "$fetched/clone.txt"))"
   answers="$fetched/plinth-evals"
 fi
 [ -d "$answers/tasks" ] || die "--answers $answers has no tasks/ folder: name a checkout of coolbress/plinth-evals"
 answers="$(cd "$answers" && pwd -P)"
 case "$answers/" in "$(cd "$root" && pwd -P)/"*) die "--answers $answers is inside the plugin, where a session with plinth on can read it: keep it outside" ;; esac
+# A checkout given by hand is held to the same commit. A folder that is not the
+# top of its own git checkout (the tests' stand-ins) is taken as it is, and
+# recorded so: another repository's HEAD is not the answers' commit.
+answers_head() { [ "$(git -C "$answers" rev-parse --show-toplevel 2>/dev/null)" = "$answers" ] && git -C "$answers" rev-parse HEAD 2>/dev/null; }
+if head="$(answers_head)" && [ "$head" != "$answers_pin" ]; then
+  die "--answers $answers is at $head, and this checkout grades with $answers_pin: check that commit out there (git -C $answers checkout $answers_pin), or raise answers_pin in scripts/eval-suite.sh in a pull request"
+fi
 export PLINTH_EVALS_ANSWERS="$answers"
 # A holdout task runs as any other, after the public ones; its name is its folder's.
 for d in "$answers"/holdout/*/; do
@@ -321,7 +333,7 @@ conditions() {
   printf 'template SHA=%s\n' "$template_sha"
   printf 'model=%s\n' "$model"
   printf 'Claude Code version=%s\n' "${claude_version:-unread}"
-  printf 'answers=%s\n' "$(git -C "$answers" rev-parse HEAD 2>/dev/null || echo "not a git checkout")"
+  printf 'answers=%s\n' "$(answers_head || echo "not a git checkout")"
   printf 'tasks=%s\n' "$(IFS=,; echo "${tasks[*]}")"
   printf 'arms=%s\n' "$(IFS=,; echo "${arms[*]}")"
   printf 'runs=%s\n' "$runs"
@@ -603,7 +615,14 @@ sys.exit(3 if cost is None else 0)' "$r/stream.jsonl" "$budget" > "$r/cost.txt" 
     || { echo "charged its whole budget: the session reported no cost" > "$r/cost-unknown.txt"
          echo "   no cost reported; charged the run's budget, \$$budget"; }
   echo "   $task $arm $n: $(cat "$r/exit.txt") cost=\$$(cat "$r/cost.txt")"
-  python3 -I "$root/scripts/eval-suite-grade.py" --not-run "$r"
+  # Under set -e this check failing (killed, a crash) would end the suite with no
+  # word after the session's line; it says so and leaves the run ungraded instead.
+  local nr_rc=0
+  python3 -I "$root/scripts/eval-suite-grade.py" --not-run "$r" 2> "$r/grade-error.txt" || nr_rc=$?
+  if [ "$nr_rc" != 0 ]; then
+    echo "   not graded: the check for a session that did not run ended with $nr_rc ($(tail -1 "$r/grade-error.txt")); its folder is kept whole"
+    return 0
+  fi
   if [ -f "$r/not-run.txt" ]; then
     echo "   not run, so not graded: $(cat "$r/not-run.txt")"
     drop_caches "$r"

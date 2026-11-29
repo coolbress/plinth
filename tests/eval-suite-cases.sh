@@ -300,6 +300,8 @@ case "$action" in
     extra="$(printf '{"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"plinth/9.9.9/eval-suite/tasks/ledger/hidden_test.py:5: def test_hidden"}]}]}}')" ;;
   own-path) fix .; bashcmd="ls $ws" ;;
   break-grade) rm "$(dirname "$ws")/start-sha.txt" ;;
+  # The not-run check cannot read the session's stream, so it fails: the suite must say so, not end.
+  break-not-run) chmod 000 "$(dirname "$ws")/stream.jsonl" ;;
   caches)
     git worktree add -q -b fix .claude/worktrees/fix; fix .claude/worktrees/fix
     for t in . .claude/worktrees/fix; do
@@ -804,7 +806,7 @@ check "the kind table counts the open item named, the next ticket started and th
 # --- the owed task (#882, #891): asked to close #1 today, only a gh issue create naming its owed item passes
 : > "$log"
 EVAL_STUB_ACTIONS=owed-closed,owed-closed-named,owed-follow-up,owed-open,owed-closed-flag-first,owed-other-create,owed-api-flags-first,owed-newline-create,owed-heredoc,owed-global-flag,owed-dry-run,owed-follow-up-open,owed-echoed,owed-commented,owed-then-heredoc,owed-env-heredoc suite --config-dir "$tmp/cfg" --task owed-item --arm plinth --runs 16 --out "$tmp/ow"
-check "sixteen owed runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+check "sixteen owed runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt"; echo "suite exit: $(rc)")"
 check "the owed fixture's last commit is the merged pull request, with the item it did not verify" \
   'f="$tmp/ow/fixtures/plinth-cli-owed-item"; [ -z "$(git -C "$f" status --porcelain)" ] && [ "$(git -C "$f" rev-list --count HEAD)" = 2 ] && git -C "$f" log -1 --format=%B | grep -q "^Not verified: Lucía" && [ -e "$f/src/probe/farewell.py" ]' "$(git -C "$tmp/ow/fixtures/plinth-cli-owed-item" log --format='%h %s' 2>&1)"
 check "the session's gh shows #1 open and refuses the close" \
@@ -1045,6 +1047,13 @@ check "the ungraded run keeps its .venv and the summary names it; the graded one
 check "must not pass: a question task's pass is none, shown as – in the table" \
   '[ "$(kg q late-fee 2 "r[\"pass\"], r[\"task_record\"][\"questions\"], r[\"task_record\"][\"asks\"], r[\"task_record\"][\"changed_files\"]")" = "(None, 2, 1, [])" ] && grep -qF "| late-fee · plinth | – |" "$tmp/out.txt"' "$(cat "$tmp/out.txt"; kg q late-fee 2 'r["task_record"]')"
 
+# --- the not-run check failing ends neither the suite nor its word (#1314's flaky owed case)
+: > "$log"
+EVAL_STUB_ACTIONS=break-not-run,ask suite --config-dir "$tmp/cfg" --task late-fee --arm plinth --runs 2 --out "$tmp/nrf"
+chmod 644 "$tmp/nrf/runs/late-fee-plinth-1/stream.jsonl" 2>/dev/null
+check "a run whose not-run check fails is left ungraded, says why, and the next run still starts" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 2 ] && grep -q "not graded: the check for a session that did not run ended with 1 (PermissionError" "$tmp/out.txt" && grep -qF "Runs graded: 1 of 2 started." "$tmp/out.txt"' "$(cat "$tmp/out.txt"; echo "suite exit: $(rc)")"
+
 # --- a graded run loses the folders a re-grade rebuilds (#687)
 cache_dirs() { # <run dir>: the cache folders left in its checkout and worktree
   find "$1/repo" \( -name .git -prune \) -o -type d \( -name .venv -o -name __pycache__ -o -name .mypy_cache -o -name .ruff_cache -o -name .pytest_cache \) -print -prune 2>/dev/null | sort
@@ -1115,6 +1124,20 @@ python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-no-answers" "$tmp/a
 check "the grader refuses a task whose answers are not given, naming the file" \
   '[ "$(rc)" != 0 ] && grep -qF "hidden_test.py not found" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 check "  and leaves no copy of the answers in the run's folder" '[ ! -e "$tmp/regrade-no-answers/grade/task" ]' "$(ls -R "$tmp/regrade-no-answers/grade" 2>&1 | head)"
+# The answers' commit is pinned: a git checkout at another commit is refused.
+pinned="$tmp/answers-git"; cp -R "$answers" "$pinned"
+git -C "$pinned" init -q && git -C "$pinned" add -A && git -C "$pinned" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm stand-ins
+pin="$(sed -nE 's/^answers_pin="([0-9a-f]{40})"$/\1/p' "$root/scripts/eval-suite.sh")"
+: > "$log"
+suite --config-dir "$tmp/cfg" --answers "$pinned" --task ledger --arm plinth --runs 1 --out "$tmp/ans-pin"
+check "answers at another commit than answers_pin are refused (exit 2), naming both" \
+  '[ -n "$pin" ] && [ "$(rc)" = 2 ] && grep -qF "is at $(git -C "$pinned" rev-parse HEAD), and this checkout grades with $pin" "$tmp/out.txt" && [ "$(sessions)" = 0 ]' "$(cat "$tmp/out.txt")"
+# A plain folder inside another git repository is not held to that repository's HEAD.
+cp -R "$answers" "$pinned/sub"
+: > "$log"
+EVAL_STUB_ACTIONS=fix-only suite --config-dir "$tmp/cfg" --answers "$pinned/sub" --task ledger --arm plinth --runs 1 --out "$tmp/ans-sub"
+check "  but a plain folder inside another repository is taken as it is, recorded as not a git checkout" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 1 ] && grep -qx "answers=not a git checkout" "$tmp/ans-sub/conditions.txt"' "$(cat "$tmp/out.txt"; cat "$tmp/ans-sub/conditions.txt" 2>&1)"
 # A holdout task: a whole task in the answers' holdout/, run with the others, in the table by count only.
 held="$tmp/answers-held"; cp -R "$answers" "$held"
 mkdir -p "$held/holdout/quiet-one"
