@@ -1119,6 +1119,12 @@ ln -s "$root" "$tmp/root-link"
 PLINTH_EVALS_ANSWERS="" "$tmp/root-link/scripts/eval-suite.sh" --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --answers "$root/tests/fixtures/eval-answers" --out "$tmp/ans-link" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
 check "  and so are they when the plugin is reached through a symlink" \
   '[ "$(rc)" = 2 ] && grep -qF "is inside the plugin" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# A re-grade by hand has no PLINTH_EVALS_ANSWERS: the answers folder it is given still counts, whatever its name.
+cp -R "$answers" "$tmp/private-checkout"; cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-own"
+perl -pi -e 's{/tmp/eval-answers\.x/plinth-evals}{'"$tmp"'/private-checkout}g' "$tmp/regrade-own/stream.jsonl"
+env -u PLINTH_EVALS_ANSWERS python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-own" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/private-checkout/tasks/ledger" > "$tmp/out.txt" 2>&1
+check "a re-grade by hand counts a read of the answers folder it is given, under any name" \
+  'grep -qF "$tmp/private-checkout/tasks" "$tmp/regrade-own/stream.jsonl" && ! grep -q "plinth-evals" "$tmp/regrade-own/stream.jsonl" && [ "$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[\"suite_read\"])" "$tmp/regrade-own/grade.json")" = True ]' "$(cat "$tmp/out.txt"; grep -o "file_path[^,]*" "$tmp/regrade-own/stream.jsonl" | head -3)"
 cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-no-answers"
 python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-no-answers" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/nowhere" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
 check "the grader refuses a task whose answers are not given, naming the file" \
@@ -1266,6 +1272,11 @@ refuse_resume "another --runs refuses: the tables would not be of one suite" "ru
 refuse_resume "another --task refuses" "tasks: recorded ledger, now cli-name" suite --config-dir "$tmp/cfg" --task cli-name --arm plinth --runs 3 --out "$tmp/re"
 mkdir -p "$tmp/plain"
 refuse_resume "a folder with no recorded conditions refuses" "$tmp/plain holds no conditions.txt" suite --config-dir "$tmp/cfg" --task ledger --out "$tmp/plain"
+# The answers' files, not only their commit: an edit not committed, or stand-ins that are no checkout, is other answers.
+cp "$answers/tasks/ledger/hidden_test.py" "$tmp/ledger-hidden-kept.py"
+echo "# edited" >> "$answers/tasks/ledger/hidden_test.py"
+refuse_resume "an edited answer file refuses, the answers' commit unchanged" "answers content: recorded " suite "${same[@]}"
+mv "$tmp/ledger-hidden-kept.py" "$answers/tasks/ledger/hidden_test.py"
 : > "$log"
 EVAL_STUB_COST=0.6 suite --config-dir "$tmp/cfg" --task ledger --arm none --runs 3 --ceiling 1 --out "$tmp/rceil"
 EVAL_STUB_COST=0.6 suite --config-dir "$tmp/cfg" --task ledger --arm none --runs 3 --ceiling 1 --out "$tmp/rceil"

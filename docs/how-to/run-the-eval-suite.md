@@ -211,8 +211,9 @@ At the start the suite clones that repository with your `gh` login into a
 temporary folder outside the plugin, and removes it at exit. `--answers DIR`
 names a checkout instead, which must be outside this repository. A task
 whose answer file is missing stops the suite before anything runs: no task
-is graded without its answers. The commit of the answers is recorded with
-the run's conditions, so a resume on other answers refuses. The commit the
+is graded without its answers. The commit of the answers, and a hash of
+their files, are recorded with the run's conditions, so a resume on other
+answers refuses, an edit not committed included. The commit the
 suite grades with is pinned in `scripts/eval-suite.sh` (`answers_pin`): the
 clone checks it out, a checkout named with `--answers` at another commit is
 refused, and raising it is a pull request, as any pin is.

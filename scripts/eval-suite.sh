@@ -326,6 +326,18 @@ for e in d.get("plugins", d)["plinth@plinth"] or sys.exit(1):
 print(h.hexdigest())
 PY
 }
+answers_content() { # a sha256 over the answers' file names and bytes, .git aside
+  python3 -I - "$answers" <<'PY'
+import hashlib, os, sys
+top, h = sys.argv[1], hashlib.sha256()
+for at, dirs, files in os.walk(top):
+    dirs[:] = sorted(d for d in dirs if d != ".git")
+    for f in sorted(files):
+        h.update(os.path.relpath(os.path.join(at, f), top).encode() + b"\0")
+        h.update(open(os.path.join(at, f), "rb").read())
+print(h.hexdigest())
+PY
+}
 claude_version="$(claude --version 2>/dev/null | head -1 || true)"
 conditions() {
   printf 'plinth commit=%s\n' "$(plinth_state)"
@@ -334,6 +346,9 @@ conditions() {
   printf 'model=%s\n' "$model"
   printf 'Claude Code version=%s\n' "${claude_version:-unread}"
   printf 'answers=%s\n' "$(answers_head || echo "not a git checkout")"
+  # The files themselves, so an uncommitted edit, or a folder that is not a
+  # checkout, is not resumed on as the same answers.
+  printf 'answers content=%s\n' "$(answers_content)"
   printf 'tasks=%s\n' "$(IFS=,; echo "${tasks[*]}")"
   printf 'arms=%s\n' "$(IFS=,; echo "${arms[*]}")"
   printf 'runs=%s\n' "$runs"

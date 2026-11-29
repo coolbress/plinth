@@ -1157,6 +1157,14 @@ def main() -> None:
         if Path(sys.argv[4]).is_dir():
             shutil.copytree(Path(sys.argv[4]), merged, dirs_exist_ok=True)
         task = merged
+        # A read of the answers counts whatever their folder is named, in a re-grade
+        # by hand too, where the runner's PLINTH_EVALS_ANSWERS is not set: the root
+        # is two up from tasks/<task> or holdout/<task>, as given and as resolved.
+        global SUITE
+        given = Path(sys.argv[4]).absolute()
+        if given.parent.name in ("tasks", "holdout") and len(given.parent.parent.parts) > 1:
+            root = given.parent.parent
+            SUITE = tuple(dict.fromkeys(SUITE + (f"{root}/", f"{root.resolve()}/")))
     # A task is not graded without its answers: each file its `answers` lists.
     wanted = (task / "answers").read_text().split() if (task / "answers").exists() else []
     missing = [f for f in wanted if not (task / f).exists()]
