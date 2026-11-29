@@ -247,7 +247,8 @@ What to keep to:
   session before `/clear`.
 - An `a second person:` line goes in part 4 as one sentence: who, and
   that the page it names comes before their first change. It stops once a
-  CODEOWNERS file is there.
+  CODEOWNERS file is there. When it says how it counted the login it runs
+  under, ask whether that login is a person, and give the setting it names.
 - When `command:` says to undo a pull request first (`main`'s latest CI run
   failed on its merge), say that `main` is broken by that merge and the
   undo comes before any fix: the project's `docs/how-to/undo-a-merged-change.md`
