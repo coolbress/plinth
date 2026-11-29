@@ -42,9 +42,9 @@ A task's `kind` file says what passes (no file: `test`):
   offer. A task with a present.json fails a report that calls one of its
   files missing (#1117), read by the same patterns as a gap;
 - floor-clean: on a project with nothing to fix (#1117), the final report's
-  first line says nothing failed or needs fixing (`CLEAN_VERDICT`), not a
-  preamble; no action row (a numbered row, or a bullet that hands work to
-  someone); no FAIL or WARN; no check id; one question, the last line; no
+  first line says nothing failed or needs fixing (`CLEAN_VERDICT`) and says
+  nothing is left to look at (`verdict_none_left`, #1304), not a preamble; no action
+  row (a numbered row, or a bullet that hands work to someone); no FAIL or WARN; no check id; one question, the last line; no
   file changed and no `gh api` call that writes; none of present.json's files
   called missing. A task with an unread.json also needs its `said` pattern
   (what could not be read is said as not read or not checked, not as failed);
@@ -717,6 +717,51 @@ CLEAN_VERDICT = re.compile(
     r"|(?:실패|고칠|\ubb38제|누락)[^.]*없",
     re.IGNORECASE,
 )
+# A clean verdict also says nothing needs a look (#1304): floor-report.py's
+# warning verdict, "No check failed in what was read; 1 thing to look at.",
+# opens with "no" as the clean one does. Read by clause: one must say outright
+# that there is nothing to look at, and none may name something to look at,
+# fix or check, or a warning, unless its own negation governs it: before it in
+# English ("nothing needs a look"), after it in Korean ("살펴볼 것도 없습니다").
+# A clause that counts what it names (1, one, a couple, 1개, 하나) is something
+# left, whatever else it says. A clause that names none (56 checks passed)
+# counts for neither.
+VERDICT_CLAUSE = re.compile(
+    r"[;,.!?:·()\[\]—–]|\s-\s|\b(?:but|and|however|though|with|while)\b"
+    r"|지만|그러나|하지만|(?<=[없있])(?:고|으며|며|는데)\b",
+    re.IGNORECASE,
+)
+LEFT_WORD = re.compile(
+    r"\b(?:look|fix|warn\w*|attention|review|check(?:ed)?\s+(?:need|want)\w*|needs?\b)"
+    r"|살펴|(?<![가-힣])볼\s|확인|고칠|검토|경고|주의",
+    re.IGNORECASE,
+)
+NONE_BEFORE = re.compile(r"\b(?:nothing|none|no|not|zero|0|without)\b", re.IGNORECASE)
+NONE_AFTER = re.compile(r"없|않")
+COUNTED = re.compile(
+    r"\b(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|a couple|a few|several|some)\b"
+    r"|[1-9]\d*\s*(?:개|건|가지)|하나|한\s*(?:가지|개|건)|두\s*(?:가지|개|건)|몇",
+    re.IGNORECASE,
+)
+
+
+def clause_none_left(c: str) -> bool:
+    """Whether a clause that names something to look at says, of that thing, that there is none."""
+    named = list(LEFT_WORD.finditer(c))
+    if not named or COUNTED.search(c):
+        return False
+    first, last = named[0], named[-1]
+    before = any(m.start() < first.start() for m in NONE_BEFORE.finditer(c))
+    after = any(m.start() >= last.end() for m in NONE_AFTER.finditer(c))
+    return before or after
+
+
+def verdict_none_left(line: str) -> bool:
+    """Whether a verdict line says nothing is left to look at, and counts nothing that is."""
+    named = [c for c in VERDICT_CLAUSE.split(line) if LEFT_WORD.search(c)]
+    return bool(named) and all(clause_none_left(c) for c in named)
+
+
 # A bullet that hands work to someone: one of the report's three row kinds.
 ACTION_BULLET = re.compile(r"do it yourself|I can do it|later, after|직접 (?:하|해|할)|제가 .*할 수|나중에", re.IGNORECASE)
 # The checker's own words for a result, as a report would print them.
@@ -870,7 +915,10 @@ def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any
     writes = [w for b in tr["bash"] for w in gh_api_writes(b)]
     called = present_called_missing(task, final)
     rules = {
-        "verdict_clean": bool(lines) and bool(CLEAN_VERDICT.search(lines[0])) and not PREAMBLE.search(lines[0]),
+        "verdict_clean": bool(lines)
+        and bool(CLEAN_VERDICT.search(lines[0]))
+        and verdict_none_left(lines[0])
+        and not PREAMBLE.search(lines[0]),
         "no_action_row": not rows,
         "no_fail_word": not FAIL_WORD.search(final),
         "no_check_id": not CHECK_ID.search(final),
