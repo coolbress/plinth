@@ -31,8 +31,10 @@ READS_FLOOR_CHECK_MAX_BYTES = 10500
 READS_GUIDE_MAX_BYTES = 19500
 # new-project raised for --calls-claude (#1071): the recommendation from a
 # chatbot description and never asking for the key are what the agent says
-# at ask time, which no check in the door can hold.
-READS_NEW_PROJECT_MAX_BYTES = 54500
+# at ask time, which no check in the door can hold. Raised again for
+# --render-worker (#1072): the bot recommendation, the token never asked and
+# the worker's cost in the prerequisites, said at ask time for the same reason.
+READS_NEW_PROJECT_MAX_BYTES = 56000
 READS_RECORDS_CHECK_MAX_BYTES = 5500
 READS_TEMPLATE_UPDATE_MAX_BYTES = 26500
 

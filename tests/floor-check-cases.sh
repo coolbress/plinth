@@ -2198,6 +2198,35 @@ if [ "$(printf '%s\n' "${sched_out//$sched/<root>}" | uncount)" = "$(printf '%s\
    && grep -q -- '-- 0 failed' <<<"$sched_out" && grep -qF 'PASS  every action in 3 workflow files is pinned to a commit (3 uses)' <<<"$sched_out"
 then ok "a cli with the scheduled run gets the same report as one without, its workflow's actions read as pinned"
 else bad "a cli with the scheduled run is reported differently"; diff <(printf '%s\n' "${plain_out//$web.empty/<root>}") <(printf '%s\n' "${sched_out//$sched/<root>}") | sed 's/^/        /'; fi
+# A backend that runs as a Render background worker (#1072,
+# coolbress/plinth-template#376, #377): no new archetype key and no new
+# required check. Its answer, bot.py, its render.yaml with one worker and the
+# token as a secret, and BOT_TOKEN in .env.example change nothing in the
+# report but the counts of files read and the render.yaml lines a Blueprint
+# gets wherever it is.
+worker="$work/worker"; rm -rf "$worker"; cp -R "$good" "$worker"
+printf 'render_worker: true\n' >> "$worker/.copier-answers.yml"
+printf 'import os\nos.environ.get("BOT_TOKEN")\n' > "$worker/src/app/bot.py"
+printf 'APP_PORT=8000\nBOT_TOKEN=\n' > "$worker/.env.example"
+cat > "$worker/render.yaml" <<'YAML'
+services:
+  - type: worker
+    name: "app"
+    runtime: docker
+    plan: 0.5c-512mb
+    autoDeployTrigger: checksPass
+    dockerCommand: python -m app.bot
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+YAML
+git -C "$worker" add -A
+good_out="$(python3 "$checker" --root "$good" --no-network 2>&1)"; worker_out="$(python3 "$checker" --root "$worker" --no-network 2>&1)"
+only_blueprint() { grep -v 'render.yaml' | uncount; }
+if [ "$(printf '%s\n' "${worker_out//$worker/<root>}" | only_blueprint)" = "$(printf '%s\n' "${good_out//$good/<root>}" | only_blueprint)" ] \
+   && grep -q -- '-- 0 failed' <<<"$worker_out" && grep -qF 'render.yaml: no secret-named envVars entry carries a literal value' <<<"$worker_out"
+then ok "a backend with the Render worker gets the same report as one without, but for its Blueprint's lines, and its token is read as a secret with no value"
+else bad "a backend with the Render worker is reported differently"; diff <(printf '%s\n' "${good_out//$good/<root>}") <(printf '%s\n' "${worker_out//$worker/<root>}") | sed 's/^/        /'; fi
 # A project that calls Claude (#1071, coolbress/plinth-template#371): with
 # `calls_claude: true` recorded, .env.example is required and names
 # ANTHROPIC_API_KEY, for a cli as for a service; without the answer a cli is

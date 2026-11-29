@@ -138,6 +138,11 @@ Ask only what decides between the kinds still open:
   `--calls-claude`. No interface named asks `Use`. Never ask for the API
   key. Not on GitLab.com. A check stopping with "does not ask
   calls_claude" means an older template: say so, offer `--no-calls-claude`.
+- A Discord, Slack or Telegram bot recommends `backend` with
+  `--render-worker`: it runs all the time as a Render background worker,
+  and `docs/how-to/run-a-<platform>-bot.md` connects it. Never ask for the
+  token. Not on GitLab.com. "does not ask render_worker" means an older
+  template: say so, offer `--no-render-worker`.
 
 ## 4. The archetype recommendation
 
@@ -157,11 +162,13 @@ For `cli` with a scheduled run, the recommendation names it: "I recommend
 `cli`, run on GitHub on a schedule (`--scheduled-run`): `REASON`", with
 `MAKES` and `NOT` from the table's `cli, on a schedule` row. With
 `--calls-claude`: "I recommend `ARCHETYPE`, calling Claude: `REASON`", the
-`calls Claude` row's `MAKES` added and its `NOT`.
+`calls Claude` row's `MAKES` added and its `NOT`. With `--render-worker`:
+"I recommend `backend`, as a Render background worker: `REASON`", naming
+the platform's page, with the `Render worker` row's `MAKES` and `NOT`.
 
 Until plinth has them, add one sentence for the gap the description falls
 into: `cli` runs only on the person's computer unless it runs on GitHub on
-a schedule; a bot needs a place to run, and that costs money. For `dashboard`, say also that it runs on their
+a schedule. For `dashboard`, say also that it runs on their
 computer, has no login, and that where it runs is asked next.
 
 | Kind | Makes | Does not make |
@@ -169,6 +176,7 @@ computer, has no login, and that where it runs is asked next.
 | cli | A command people install and run in a terminal; on GitHub a release only when a tag is pushed. | A server, a web page, or anything that runs by itself away from the person's computer. |
 | cli, on a schedule | The same command, also run on GitHub every day and by hand, even while your computer is off; each run's results are a download on the run's page, kept 90 days, never a commit. GitHub only. | A run at an exact time: a run can start late, or be dropped, when GitHub is busy. |
 | calls Claude | With `cli`, `dashboard` or `backend`: the Anthropic SDK, one module that calls it, tests needing no key, README steps for the key's spend limits. GitHub only. | The API key: you make it later. |
+| Render worker | With `backend`: a Render background worker that runs all the time, a bot's handler tested with no token, a page each on connecting Discord, Slack or Telegram. GitHub only. | The token or the platform's client: you add them. |
 | library | A package other code imports. | A command, a server or a web page. |
 | backend | A service in a container that keeps running and answers requests. | Web pages with logins, or a place to run it. |
 | data-ml | A model trained here, with a model card; on GitHub a `v*` tag publishes the model, its metrics and the card. | A server that answers with the model, or data collected on a schedule. |
@@ -217,6 +225,10 @@ the month's total, each figure with its link and the date it was read:
   US$27 in all; where it runs is asked next.
 - `backend`: no host cost until its image runs somewhere, which then costs
   what that place charges; US$20 a month until then.
+- With `--render-worker`: a bot token from the platform and a Render
+  account; the token goes into Render, never into this chat. About US$7 a
+  month more, a background worker with no free instance
+  ([Render pricing](https://render.com/pricing), read 2026-11-29).
 - With `--calls-claude`: an Anthropic API key later, billed per use up to
   its spend limits; never typed into this chat.
 
@@ -415,7 +427,7 @@ as written:
 | # | Row | Default when not asked | Flag |
 | --- | --- | --- | --- |
 | 1 | Repository and host | `owner/name` on GitHub, or on GitLab.com; a bare name is shown under the login | `--host=github` or `--host=gitlab`, and the name |
-| 2 | Kind | The archetype of step 4, for `web` or `dashboard` where it runs, for `cli` on GitHub whether it runs on GitHub on a schedule, and whether it calls Claude | `--archetype=`, `--hosting=` for `web` or `dashboard`, `--scheduled-run` or `--no-scheduled-run` for `cli` on GitHub, and `--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub |
+| 2 | Kind | The archetype of step 4, for `web` or `dashboard` where it runs, for `cli` on GitHub whether it runs on GitHub on a schedule, whether it calls Claude, and for `backend` whether it runs as a Render worker | `--archetype=`, `--hosting=` for `web` or `dashboard`, `--scheduled-run` or `--no-scheduled-run` for `cli` on GitHub, `--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub, and `--render-worker` or `--no-render-worker` for `backend` on GitHub |
 | 3 | Visibility | The answer of step 7 | `--public` or `--private` |
 | 4 | License | MIT for a public project, Proprietary for a private one | `--license=mit`, `--license=apache-2.0` or `--license=proprietary` |
 | 5 | Third-party reviewer | None | `--no-third-party-review` or `--third-party-review` |
@@ -558,7 +570,7 @@ before the run (below) asks nothing when typed again: the host
 as an absolute path, the description's, `--records-language=`, and on
 GitHub the reviewer's, the code of conduct's (none when the owner's
 applies), for `cli`, `--scheduled-run` or `--no-scheduled-run`, and for
-`cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`. For `web`, add `--custom-user-model` without asking, unless
+`cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`, and for `backend`, `--render-worker` or `--no-render-worker`. For `web`, add `--custom-user-model` without asking, unless
 the arguments give `--no-custom-user-model`: the new
 project starts with its own user model (`accounts.User`), which Django
 sets before the first `migrate` and which is changed later only by hand;
