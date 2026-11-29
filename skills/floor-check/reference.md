@@ -685,7 +685,7 @@ do. Each line it prints comes out as one result:
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
-| FC-R16 | a home path in a live revision of an issue's, a pull request's or a comment's edit history, or in a comment; experimental, with `--all` only |
+| FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 
 - **The window:** `--since <date|commit>` judges only the records updated
   since then (a commit means its committer date). `--all` judges every
@@ -693,9 +693,10 @@ do. Each line it prints comes out as one result:
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **The edit history (FC-R16, #1231):** with `--all`, every issue and pull
-  request is read again with its comments and the live revisions of each
-  one's edit history (GraphQL `userContentEdits`). A deleted revision is not
-  read. A revision equal to the current body is left to FC-R01. A line names
+  request is read again with its conversation comments and the live
+  revisions of each one's edit history (GraphQL `userContentEdits`). Review
+  comments on lines are not read. A deleted revision is not read, and a
+  record GitHub answers with an error is not verified. A revision equal to the current body is left to FC-R01. A line names
   the record, the revision's date and the form (`/Users/<name>`), never what
   followed it. A history past 20 revisions, or comments past 50, is not
   verified. Only a person can delete a revision, in the web UI (the edited

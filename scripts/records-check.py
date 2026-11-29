@@ -654,19 +654,26 @@ HISTORY_PULLS_Q = HISTORY_ISSUES_Q.replace("issues(", "pullRequests(")
 
 def check_history(owner: str, name: str, urls: set[str]) -> None:
     """`history` (#1231): a home path in a live revision of an issue's, a pull
-    request's or a comment's edit history, or in a comment's current body, by
+    request's or a conversation comment's edit history, or in such a comment's
+    current body (review comments on lines are not read), by
     record, revision date and form, never what followed the prefix. Deleted
     revisions are skipped, and so is a revision equal to the current body
     (FC-R01 judges that). A history or a comment list longer than one page is
     not verified. Only the records in `urls` (the --since window) are judged.
     Reads only: the check never deletes a revision; a person does, in the web UI."""
     try:
-        recs = (read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)[0]
-                + read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)[0])
+        issues, issues_unread = read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)
+        pulls, pulls_unread = read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)
     except CannotRun as e:
         line("SKIP", f"history: not verified: {e}")
         return
+    recs = issues + pulls
     found = unverified = 0
+    # A record GitHub answered with an error or null is not verified, never dropped (#1231 review).
+    for kind, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
+        for note in notes:
+            line("SKIP", f"history: {kind} {note}")
+            unverified += 1
     for rec in recs:
         if rec.get("url") not in urls:
             continue
@@ -693,7 +700,7 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
                          "history")
                     found += 1
     if not found and not unverified:
-        line("PASS", "history: no home path in a live revision or a comment")
+        line("PASS", "history: no home path in a live revision or a conversation comment (review comments not read)")
 
 
 def check(root: Path, repo: str) -> None:

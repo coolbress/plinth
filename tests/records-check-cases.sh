@@ -157,6 +157,14 @@ has "a comment's current body is read" "WARN  history: $U/issues/1#issuecomment-
 has "revisions past the first page are not verified" "SKIP  history: $U/issues/1#issuecomment-5: the revisions past the first 20 not verified"
 hasnt "a record outside the records read is not judged" "issues/99"
 for n in dave hank ivan; do hasnt "the history never prints what followed the prefix ($n)" "$n"; done
+# A history record GitHub answers with an error is not verified, never dropped into a PASS (#1231 review).
+cp "$api/graphql/history-pulls-1.json" "$work/history-pulls-1.json"
+printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"Something went wrong.","path":["repository","pullRequests","nodes",0,"userContentEdits"]}]}' \
+  > "$api/graphql/history-pulls-1.json"
+run --root "$plinthlike"
+has "a history record answered with an error is a SKIP" "SKIP  history: pull request record 1 on page 1 not verified: GitHub answered an error for it"
+cp "$work/history-pulls-1.json" "$api/graphql/history-pulls-1.json"
+run --root "$plinthlike"
 has "a completed task with no ending is named, with the file" "ending: $U/issues/2 closed completed with no ending section (\`outcome\`, from AGENTS.md)"
 has "a heading the sentence names before the ending is not an ending" "ending: $U/issues/13 closed completed"
 hasnt "an issue form's ### Outcome is an ending" "$U/issues/3 closed"

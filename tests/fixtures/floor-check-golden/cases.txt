@@ -107545,7 +107545,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
-  PASS  history: no home path in a live revision or a comment
+  PASS  history: no home path in a live revision or a conversation comment (review comments not read)
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
