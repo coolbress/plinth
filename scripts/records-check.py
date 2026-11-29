@@ -71,8 +71,11 @@ LIMIT = 65536
 # Invisible characters text can hide in (#1108): zero-width and joiners, word joiner and
 # invisible operators, bidirectional embeddings, overrides and isolates, the tag block.
 INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
-# An unclosed comment hides the rest of the body, as GitHub renders it.
+# An unclosed comment hides the rest of the body, as GitHub renders it; in code
+# (a fence, an indented block, an inline span) `<!--` is literal text.
 HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
+MASK = "\x00"   # stands in for a literal `<!--` in code while comments are removed
 OUTSIDE = {"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
 NEAR = int(LIMIT * 0.9)
 PAGE = 20
@@ -405,12 +408,19 @@ def home_paths(body: str) -> list[tuple[int, str]]:
 
 def clean(text: str) -> tuple[str, int, int]:
     """The text with invisible characters (and a U+FEFF not at the start) and
-    HTML comments removed, and how many of each were removed."""
+    HTML comments outside code removed, line numbers kept, and how many of
+    each were removed."""
     head, rest = (text[:1], text[1:]) if text[:1] == "\ufeff" else ("", text)
     n_inv = len(INVISIBLE.findall(rest)) + rest.count("\ufeff")
     rest = INVISIBLE.sub("", rest).replace("\ufeff", "")
+    # Mask `<!--` in code first; a removed comment leaves its newlines, so line numbers hold.
+    outside = {n for n, _ in outside_fences(rest)}
+    lines = rest.splitlines(keepends=True)
+    rest = "".join(INLINE_CODE.sub(lambda m: m.group(0).replace("<!--", MASK), ln) if n in outside
+                   else ln.replace("<!--", MASK) for n, ln in enumerate(lines, 1))
     n_com = len(HTML_COMMENT.findall(rest))
-    return head + HTML_COMMENT.sub("", rest), n_inv, n_com
+    rest = HTML_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), rest)
+    return head + rest.replace(MASK, "<!--"), n_inv, n_com
 
 
 def by(x: dict) -> str:

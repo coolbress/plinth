@@ -272,6 +272,11 @@ issues = [
     issue(30, "## What to build\n\nx\n\n<!--\n## Outcome\n\ndone in /Users/bob/x\n-->\n", "NONE"),
     # A zero-width space splits a reference: cleaned, it is #900, which resolves to nothing.
     issue(31, "See #\u200b900 and \u202eevil\u202c.\n", "MEMBER", state="OPEN", reason=None, labels=()),
+    # `<!--` in code is literal: inline, then fenced, each followed by a real ending.
+    issue(40, "## What to build\n\nThe template opens with `<!--` and so on.\n\n## Outcome\n\ndone\n", "OWNER"),
+    issue(42, "## What to build\n\n```html\n<!-- start\n```\n\n## Outcome\n\ndone\n", "OWNER"),
+    # A multi-line comment before the criteria keeps their line numbers (line 12).
+    issue(41, "## What to build\n\n<!--\nhelp\ntext\nhere\n-->\nx\n\n## Acceptance criteria\n\n- [ ] one\n\n## Outcome\n\ndone\n", "OWNER"),
     # A byte-order mark at the start is not hidden text.
     issue(32, "\ufeffplain\n", "OWNER", state="OPEN", reason=None, labels=()),
 ]
@@ -290,7 +295,10 @@ has "an outside author's record is marked as data, not instructions" "; author N
 has "a home path inside an HTML comment is still found" "home-path: $U/issues/30 line 8: a home path"
 has "invisible characters are a WARN, by count, with the author" "WARN  hidden: $U/issues/31: 3 invisible characters removed before judging; author MEMBER"
 has "a reference a zero-width space split is judged once cleaned" "ref: #900 resolves to nothing"
-has "the records with HTML comments are one INFO count" "INFO  hidden: 1 record carried HTML comments, removed before judging"
+has "the records with HTML comments are one INFO count" "INFO  hidden: 2 records carried HTML comments, removed before judging"
+hasnt "a literal <!-- in inline code hides nothing" "issues/40 closed completed"
+hasnt "a literal <!-- in a fence hides nothing" "issues/42 closed completed"
+has "a removed multi-line comment keeps the criteria's line numbers" "$U/issues/41 line 12; author OWNER"
 hasnt "a byte-order mark at the start is not hidden text" "issues/32: 1 invisible"
 hasnt "no hidden character reaches a line" "$(printf '\342\200\213')"
 # A record with no association read says so.
