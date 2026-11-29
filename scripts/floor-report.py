@@ -299,6 +299,8 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
         skipped.append("this machine's sandbox (`floor-check machine` says what it closes and breaks)")
     if any(r["state"] == "unknown" and r["area"] == "machine" and r["id"] != "FC-G01" for r in machine):
         skipped.append("what this machine's settings do not say (SSH keys among them)")
+    if not any(r["area"] == "records" for r in res):
+        skipped.append("the issue and pull-request records (`floor-check records` reads them, in minutes)")
     if skipped:
         out.append(f"Not checked, and not a problem: {'; '.join(skipped)}.")
     passed = sum(r["state"] == "pass" for r in res)

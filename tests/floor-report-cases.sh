@@ -281,5 +281,15 @@ python3 "$report" --root "$repo" "$work/empty.json" >/dev/null
 if [ "$(find "$XDG_CACHE_HOME/plinth" -name floor.json | wc -l | tr -d ' ')" = 1 ]; then ok "a run with no repository name writes no note"
 else bad "a run with no repository name wrote a note" "$(find "$XDG_CACHE_HOME/plinth" -name floor.json)"; fi
 
+# The records are read only by `floor-check records` (#1108): a run without
+# them names that in what was not checked, and a run with them does not.
+doc norecords 'r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")'
+doc withrecords 'r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")
+r("FC-R00", "info", "judged: 1 issues and 1 pull requests", key="line", area="records", handoff="agent")'
+if python3 "$report" --no-note "$work/norecords.json" | grep -q '^Not checked, and not a problem: .*the issue and pull-request records (`floor-check records` reads them, in minutes)' \
+   && ! python3 "$report" --no-note "$work/withrecords.json" | grep -q 'floor-check records` reads them'; then
+  ok "a run without the records names floor-check records in what was not checked, a run with them does not"
+else bad "the records line in what was not checked"; fi
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

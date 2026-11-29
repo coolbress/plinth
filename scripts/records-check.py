@@ -75,6 +75,12 @@ DOC_PATHS = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md
 counts: dict[str, int] = {}
 skips = 0
 unchecked = 0
+# floor-check records (#1108): the window judged (an ISO date; None is every
+# record), whether the trailer and criteria lines print (--all), and, under
+# --format json, the lines collected instead of printed.
+since: str | None = None
+show_all = False
+collected: list[dict] | None = None
 
 
 class CannotRun(Exception):
@@ -113,7 +119,11 @@ def repo_of(path: str) -> str:
 
 def line(kind: str, msg: str, rule: str | None = None) -> None:
     global skips, unchecked
-    print(f"  {kind:4}  {msg}")
+    if collected is not None:
+        head = re.match(r"\s*([a-z-]+):", msg)
+        collected.append({"kind": kind, "msg": msg, "rule": rule or (head.group(1) if head else None)})
+    else:
+        print(f"  {kind:4}  {msg}")
     # A rule with no convention read is not a record left unread.
     if kind == "SKIP" and "not checked: convention not read" in msg:
         unchecked += 1
@@ -211,11 +221,11 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
 
 ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state stateReason body labels(first:LABELS){totalCount nodes{name}}}}}}"""
+nodes{number url state stateReason updatedAt body labels(first:LABELS){totalCount nodes{name}}}}}}"""
 ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state merged body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+nodes{number url state merged updatedAt body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
 
 
 def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[list[dict], list[str]]:
@@ -639,8 +649,14 @@ def check(root: Path, repo: str) -> None:
     for what, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
             line("SKIP", f"{what} {note}")
+    # Every number the repository has used resolves a reference; only the
+    # window's records are judged (--since). One with no updatedAt is judged.
+    known = {x["number"] for x in issues + pulls if isinstance(x.get("number"), int)}
+    if since:
+        issues = [i for i in issues if not isinstance(i.get("updatedAt"), str) or i["updatedAt"] >= since]
+        pulls = [p for p in pulls if not isinstance(p.get("updatedAt"), str) or p["updatedAt"] >= since]
+        line("INFO", f"judged: {len(issues)} issues and {len(pulls)} pull requests updated since {since[:10]}")
     items = [(i, "issue") for i in issues] + [(p, "pull request") for p in pulls]
-    known = {x["number"] for x, _ in items if isinstance(x.get("number"), int)}
 
     # Facts.
     refs_by_repo: dict[str, dict[int, list[str]]] = {}
@@ -693,6 +709,8 @@ def check(root: Path, repo: str) -> None:
             line("PASS", f"ending: every completed task or bug has an ending section ({shown}, from {', '.join(ending_from)})")
 
     keys, trailer_from = trailer_convention(conv)
+    if not show_all:
+        return   # the trailer INFO and the criteria list are for --all (#1108)
     if not keys:
         line("SKIP", "trailer: not checked: convention not read (no file names an AI trailer; plinth's default is "
                      "`Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)")
@@ -728,29 +746,67 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", default=".")
     ap.add_argument("--repo")
     ap.add_argument("--host", choices=("github", "gitlab"))
+    ap.add_argument("--since", metavar="DATE|SHA", help="judge only the records updated since this date or commit")
+    ap.add_argument("--all", action="store_true", help="every record, and the trailer and criteria lines too")
+    ap.add_argument("--format", choices=("text", "json"), default="text")
     a = ap.parse_args(argv)
+    global show_all, collected
+    show_all = a.all
+    collected = [] if a.format == "json" else None
+    code = run(a)
+    if collected is not None:
+        print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code}))
+    return code
+
+
+summary: str | None = None
+error: str | None = None
+
+
+def run(a: argparse.Namespace) -> int:
+    global since, audited, summary, error
+    since, summary, error = None, None, None
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
-        print("  INFO  GitLab: not read")
+        line("INFO", "GitLab: not read")
         return 0
     if not a.repo or not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
-        print("records-check: could not run: no --repo owner/name", file=sys.stderr)
+        error = "could not run: no --repo owner/name"
+        print(f"records-check: {error}", file=sys.stderr)
         return 2
-    global audited
     audited = a.repo
     try:
+        if a.since and not a.all:
+            since = since_date(a.repo, a.since)
         check(root, a.repo)
     except ForeignRepository as e:
-        print(f"records-check: stopped: {e}", file=sys.stderr)
+        error = f"stopped: {e}"
+        print(f"records-check: {error}", file=sys.stderr)
         return 2
     except CannotRun as e:
-        print(f"records-check: could not run: {e}", file=sys.stderr)
+        error = f"could not run: {e}"
+        print(f"records-check: {error}", file=sys.stderr)
         return 2
     rules = ("ref", "home-path", "body-size", "ending", "trailer")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
-    print(f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
-          f"{unchecked} rules not checked; {skips} not verified")
+    summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
+               f"{unchecked} rules not checked; {skips} not verified")
+    if collected is None:
+        print(summary)
     return 0
+
+
+def since_date(repo: str, value: str) -> str:
+    """--since as an ISO timestamp: a date as given, or a commit's committer date."""
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+        return f"{value}T00:00:00Z"
+    if re.fullmatch(r"[0-9a-f]{7,40}", value):
+        status, data = rest(f"repos/{repo}/commits/{value}")
+        date = (((data or {}).get("commit") or {}).get("committer") or {}).get("date") if isinstance(data, dict) else None
+        if status == 200 and isinstance(date, str):
+            return date
+        raise CannotRun(f"--since {value}: the commit could not be read (status {status or 'no answer'})")
+    raise CannotRun(f"--since {value}: neither a date (YYYY-MM-DD) nor a commit")
 
 
 if __name__ == "__main__":

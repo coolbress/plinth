@@ -146,3 +146,9 @@ FC-B17 .claude is a directory, not a link
 FC-B18 no committed editor task runs when the folder opens
 FC-B19 no instruction file holds a hidden or bidirectional character
 FC-B20 the checkout's git config runs no program of its own
+FC-R00 the records were read
+FC-R01 no home path is in a record
+FC-R11 every completed task or bug has its ending
+FC-R12 every reference resolves, and every body is under GitHub's limit
+FC-R13 every merged pull request carries the AI trailer
+FC-R14 completed issues' unticked criteria, for a person to read
