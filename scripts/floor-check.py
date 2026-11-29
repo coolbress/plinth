@@ -3436,9 +3436,11 @@ def worktree_leftover(root: Path, w: dict) -> str:
         entries = None
     if entries is None or entries - QUIET_GIT_DIR:
         return "its git directory holds more than a quiet worktree's (an unfinished merge, rebase or bisect, say)"
-    # Refs only this worktree sees (refs/worktree, refs/bisect, refs/rewritten and any other).
-    mine = git_lines(wt, "for-each-ref", "--format=%(refname)")
-    shared = git_lines(root, "for-each-ref", "--format=%(refname)")
+    # Refs only this worktree sees (refs/worktree, refs/bisect, refs/rewritten and any other),
+    # compared by name and target: the checkout may have a private ref of the same name that
+    # points elsewhere, and a name alone would mask this one (#1311 review).
+    mine = git_lines(wt, "for-each-ref", "--format=%(refname) %(objectname)")
+    shared = git_lines(root, "for-each-ref", "--format=%(refname) %(objectname)")
     if mine is None or shared is None or set(mine) - set(shared):
         return "it holds refs of its own, which go with it"
     # A commit its HEAD history alone holds (one reset away, say) goes with it.

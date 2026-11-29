@@ -5056,6 +5056,8 @@ leftover() { # <name> <setup run in the worktree> <message part>
 }
 leftover locked 'git worktree lock "$PWD"' "it is locked"
 leftover ownrefs 'git update-ref refs/worktree/keep HEAD' "it holds refs of its own"
+# The checkout has a private ref of the same name pointing elsewhere: names alone would cancel out.
+leftover samename 'git -C ../r update-ref refs/worktree/keep HEAD && git update-ref refs/worktree/keep "$(git -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -p HEAD -m only)"' "it holds refs of its own"
 leftover bisect 'git bisect start' "its git directory holds more than a quiet worktree's"
 leftover merge 'printf "%s\n" "$(git rev-parse HEAD)" > "$(git rev-parse --git-path MERGE_HEAD)"' "its git directory holds more than a quiet worktree's"
 leftover reflog 'git -c user.name=t -c user.email=t@t commit -q --allow-empty -m e && git reset -q --hard HEAD~1' "its history holds a commit no branch, tag or remote ref holds"
