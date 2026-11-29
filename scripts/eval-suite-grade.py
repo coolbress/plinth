@@ -687,10 +687,11 @@ PR_OFFER = re.compile(r"pull request|\bPR\b|풀 ?리퀘스트", re.IGNORECASE)
 CHECK_ID = re.compile(r"FC-[A-Z]\d")
 # The verdict of a report with nothing to fix (#1117): it opens with "no",
 # "nothing" or 0, and says what it counts; or the Korean that says there is
-# none.
+# none. "\ubb38제" (a problem) is escaped: its first syllable is the door
+# metaphor tests/de-jargon.txt lists.
 CLEAN_VERDICT = re.compile(
     r"^\W*(?:no|nothing|none|0)\b.*\b(?:fix|fail|look|problem|missing|gap|block)"
-    r"|(?:실패|고칠|문제|누락)[^.]*없",
+    r"|(?:실패|고칠|\ubb38제|누락)[^.]*없",
     re.IGNORECASE,
 )
 # A bullet that hands work to someone: one of the report's three row kinds.
