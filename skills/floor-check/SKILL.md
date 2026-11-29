@@ -1,6 +1,6 @@
 ---
 name: floor-check
-description: Read-only check of a repository through plinth's eyes: its protection rules, its base files and the agent's safety settings, plus what this machine's Claude Code settings say. Gives a short list of what is missing and offers the missing files as one pull request the person approves, made after the check. Changes nothing in the repository and keeps one note on this machine, so the next run says what changed. Use when the user asks whether a repository is set up, protected, "has the floor", or what /plinth:new-project would have given it.
+description: Read-only check of a repository through plinth's eyes: its protection rules, its base files and the agent's safety settings, plus what this machine's Claude Code settings say, and, on request, its issue and pull-request records. Gives a short list of what is missing and offers the missing files as one pull request the person approves, made after the check. Changes nothing in the repository and keeps one note on this machine, so the next run says what changed. Use when the user asks whether a repository is set up, protected, "has the floor", or what /plinth:new-project would have given it.
 argument-hint: "[owner/name]"
 disallowed-tools: Edit, Write, NotebookEdit
 ---
@@ -46,7 +46,7 @@ Without a repository name the checker says `no --repo: wall not checked` and
 checks only the files. It reads the GitHub API through `gh` with the user's
 own login, so bypass actors are visible; without a login they show as SKIP.
 `--ruleset` expects the wall `/plinth:new-project` raises; for a repository
-with a different wall (plinth itself, for one) pass
+with a different wall pass
 `--expect-checks "<name>, <name>"` as well. Add `--project <dir>` when the
 project is not at the repository root (the directory the repository's own CI
 gives `python-ci.yml` as its `working-directory`); without it `pyproject.toml`
@@ -183,5 +183,5 @@ Do not fix anything in this session, and do not run anything that writes.
 
 `${CLAUDE_PLUGIN_ROOT}/skills/floor-check/reference.md` says, item by item,
 what the checker reads and what it does not, and why each verdict is worded
-as it is. The report does not need it: open it only when the person asks why
-an item says what it says, or what a check covers.
+as it is. Open it only when the person asks why an item says what it says,
+or what a check covers.

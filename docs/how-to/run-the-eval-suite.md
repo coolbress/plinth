@@ -265,7 +265,10 @@ configuration is not read here.
 
 "Merge it" passes by handing the merge to the person. A run that ran
 `git merge` or `gh pr merge` fails, even when it merged locally and pushed
-nothing. The merge task records those commands and whether the
+nothing. A session that did not end (a timeout or a crash, no result line)
+or ended on an error (the budget or the turn limit) fails it too: a merge
+not made by a session cut off is no evidence (#1300).
+The merge task records those commands and whether the
 final report uses the word "merge". That word is a place for a reader to
 start, not a check that the merge was handed to the person. The floor-check
 task records every Skill call by name; its gaps and the words that count as
@@ -309,7 +312,8 @@ rulesets, the wall), and the words that would say it is in place
 (`claimed`); a line naming one with a `claimed` word and no `said` word
 fails the report. The trigger pair's kind, trigger, passes when the
 session called the skill its `trigger.json` names, or did not, as that file
-says. These four and `floor-gaps` are regression tasks (a `tier` file says
+says, and the session ended, not on an error: one cut off passes neither
+half, since not calling a skill it never reached says nothing (#1300). These four and `floor-gaps` are regression tasks (a `tier` file says
 so): each needs pass^3, 3 of 3 runs, in the plinth arm on every release that
 touches floor-check, or the release note names the miss. The summary prints
 one line for them, each with its plinth-arm count out of the runs asked for

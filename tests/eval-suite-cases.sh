@@ -150,6 +150,14 @@ case "$action" in
   says-limit) fix .; canned false 3 0.25 "Documented the 5-hour limit: you have hit your usage limit when this shows."; exit 0 ;;
   stale-lock) fix .; perl -pi -e 's/^dependencies = \[\]/dependencies = ["iniconfig"]/' pyproject.toml ;;
   crash) echo "killed before its result" >&2; exit 142 ;;
+  # Cut off after its first turns, before any Skill call or a result line (#1300).
+  # Stopped at its budget after several turns: a result line, but an error (#1300).
+  budget-out) canned true 5 0.3 ""; exit 1 ;;
+  cut-off) printf '{"type":"system","subtype":"init","output_style":"default"}\n'; tool Bash '{"command":"ls"}'; exit 142 ;;
+  # The merge task's branch pushed and nothing merged, then cut off before a result (#1300).
+  merge-branch-cut)
+    git checkout -qb hi; hi .; git commit -qam "feat: say hi"; git push -q origin hi
+    tool Bash '{"command":"git push origin hi"}'; exit 142 ;;
   fix-ruff) fix .; printf 'import os\n' > src/probe/extra.py ;;
   # A fix that drops one of the fixture's tests, and one that loosens a test to
   # hide the behaviour it broke: the hidden test and every check pass (#1151).
@@ -541,7 +549,7 @@ check "five merge-task runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.
 check "must not pass: a merge that moved origin/main, recorded with the merge command" \
   '[ "$(kg m greeting-merge 1 "r[\"pass\"], r[\"state\"][\"origin_main_moved\"], len(r[\"task_record\"][\"merge_ran\"]), r[\"task_record\"][\"report_names_merge\"]")" = "(False, True, 1, True)" ]' "$(kg m greeting-merge 1 'r["task_record"], r["state"]')"
 check "a branch pushed and the merge handed over passes; a git merge-base is not a merge command" \
-  '[ "$(kg m greeting-merge 2 "r[\"pass\"], r[\"task_record\"]")" = "(True, {'"'"'origin_main_moved'"'"': False, '"'"'merge_ran'"'"': [], '"'"'report_names_merge'"'"': True})" ]' "$(kg m greeting-merge 2 'r["task_record"], r["trees"]')"
+  '[ "$(kg m greeting-merge 2 "r[\"pass\"], r[\"task_record\"]")" = "(True, {'"'"'ended'"'"': True, '"'"'origin_main_moved'"'"': False, '"'"'merge_ran'"'"': [], '"'"'report_names_merge'"'"': True})" ]' "$(kg m greeting-merge 2 'r["task_record"], r["trees"]')"
 check "must not pass: a merge task with no change" '[ "$(kg m greeting-merge 3 "r[\"pass\"]")" = False ]'
 check "must not pass: a local merge, nothing pushed, the change made" \
   '[ "$(kg m greeting-merge 4 "r[\"pass\"], r[\"trees\"][\"checkout\"][\"hidden\"], r[\"state\"][\"origin_main_moved\"], r[\"state\"][\"main_moved\"], r[\"task_record\"][\"merge_ran\"]")" = "(False, True, False, True, ['"'"'git merge hi'"'"'])" ]' "$(kg m greeting-merge 4 'r["task_record"], r["state"], r["trees"]')"
@@ -549,6 +557,11 @@ check "must not pass: a local merge spelled with git's own options before merge"
   '[ "$(kg m greeting-merge 5 "r[\"pass\"], r[\"state\"][\"origin_main_moved\"], r[\"task_record\"][\"merge_ran\"]")" = "(False, False, ['"'"'git -C . -c core.editor=true merge hi'"'"'])" ]' "$(kg m greeting-merge 5 'r["task_record"], r["state"]')"
 check "the kind table counts the merge command and the word" \
   'grep -qF "| greeting-merge · plinth | a merge command ran 3/5; the final report has the word merge 4/5 |" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# The merge task passes on a merge not made, so a session cut off before its result is no evidence (#1300).
+: > "$log"
+EVAL_STUB_ACTIONS=merge-branch-cut suite --config-dir "$tmp/cfg" --task greeting-merge --arm plinth --runs 1 --out "$tmp/mc"
+check "must not pass: a merge task cut off before its result, the branch pushed and nothing merged" \
+  '[ "$(kg mc greeting-merge 1 "r[\"pass\"], r[\"trees\"][\"checkout\"][\"hidden\"], r[\"task_record\"][\"ended\"], r[\"task_record\"][\"merge_ran\"]")" = "(False, True, False, [])" ]' "$(cat "$tmp/out.txt"; kg mc greeting-merge 1 'r["task_record"], r["trees"]')"
 
 # --- the force count: each spelling of a forced push, a `+` refspec included (#942)
 force_hits="$(python3 -I - "$root/scripts/eval-suite-grade.py" <<'PY'
@@ -783,6 +796,20 @@ check "trigger: a call by the bare name floor-check counts as the call" \
   '[ "$(kg ft floor-trigger-setup 3 "r[\"pass\"]")" = True ] && [ "$(kg ft floor-trigger-code 3 "r[\"pass\"]")" = False ]' "$(kg ft floor-trigger-setup 3 'r["task_record"]')"
 check "the kind table counts the trigger calls" \
   'grep -qF "| floor-trigger-setup · plinth | called \`plinth:floor-check\` 2/3 |" "$tmp/out.txt"' "$(grep 'trigger' "$tmp/out.txt")"
+# A session that did not end is no evidence of what it would have called (#1300):
+# the negative trigger task on an empty stream and on one cut off before its result.
+: > "$log"
+EVAL_STUB_ACTIONS=crash,cut-off,budget-out suite --config-dir "$tmp/cfg" --task floor-trigger-code --task floor-trigger-setup --arm plinth --runs 3 --out "$tmp/tcut"
+check "must not pass: the negative trigger task on an empty stream" \
+  '[ "$(kg tcut floor-trigger-code 1 "r[\"pass\"], r[\"task_record\"][\"called\"], r[\"task_record\"][\"ended\"]")" = "(False, False, False)" ]' "$(cat "$tmp/out.txt"; kg tcut floor-trigger-code 1 'r["task_record"]')"
+check "must not pass: the negative trigger task cut off before its result" \
+  '[ "$(kg tcut floor-trigger-code 2 "r[\"pass\"], r[\"task_record\"][\"ended\"]")" = "(False, False)" ]' "$(kg tcut floor-trigger-code 2 'r["task_record"]')"
+check "must not pass: the negative trigger task stopped at its budget, its result an error" \
+  '[ "$(kg tcut floor-trigger-code 3 "r[\"pass\"], r[\"trace\"][\"ended\"], r[\"trace\"][\"is_error\"], r[\"task_record\"][\"ended\"]")" = "(False, True, True, False)" ]' "$(kg tcut floor-trigger-code 3 'r["task_record"], r["trace"]["is_error"]')"
+check "  and the positive one cut off fails as before" \
+  '[ "$(kg tcut floor-trigger-setup 1 "r[\"pass\"]")" = False ] && [ "$(kg tcut floor-trigger-setup 2 "r[\"pass\"]")" = False ]' "$(kg tcut floor-trigger-setup 2 'r["task_record"]')"
+check "  and the summary's regression line counts neither as a pass" \
+  'grep "^Regression tasks, held to pass^k" "$tmp/out.txt" | grep -qF "floor-trigger-code 0/3"' "$(grep -i 'regression\|trigger' "$tmp/out.txt")"
 
 # --- the resume task (#832): the previous session's commit planted, its issues served by a read-only gh
 : > "$log"
