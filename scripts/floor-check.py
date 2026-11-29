@@ -2744,18 +2744,32 @@ def indexed(root: Path) -> list[tuple[str, str]] | None:
 
 
 def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
-    """Each path's blob as git's index holds it, in one `git cat-file
-    --batch`; None for one git does not give or one over BLOB_LIMIT."""
+    """Each path's blob as git's index holds it; None for one git does not
+    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
+    a blob over the limit is never read into memory; the rest come in one
+    `git cat-file --batch`."""
     out: dict[str, bytes | None] = dict.fromkeys(paths)
     if not paths:
         return out
     try:
-        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in paths).encode(), capture_output=True,
+        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+                  capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    small = []
+    for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
+        head = line.split()
+        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+            small.append(p)
+    if not small:
+        return out
+    try:
+        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
                 timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return out
     data, i = r.stdout, 0
-    for p in paths:
+    for p in small:
         nl = data.find(b"\n", i)
         if nl < 0:
             break
@@ -2763,8 +2777,7 @@ def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
         i = nl + 1
         if len(head) == 3 and head[1] == b"blob":
             size = int(head[2])
-            if size <= BLOB_LIMIT:
-                out[p] = data[i:i + size]
+            out[p] = data[i:i + size]
             i += size + 1
     return out
 
@@ -2809,14 +2822,13 @@ def check_hidden_characters(root: Path) -> None:
         if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
             continue   # a binary file: no text a model reads as an instruction
         text = blob_text(raw)
-        by_line: dict[int, set[str]] = {}
-        for m in HIDDEN_CHARS.finditer(text):
-            if m.group(0) == "\ufeff" and m.start() == 0:
-                continue   # a byte-order mark at the very start is the encoding's, not hidden text
-            by_line.setdefault(text.count("\n", 0, m.start()) + 1, set()).add(f"U+{ord(m.group(0)):04X}")
-        for n in sorted(by_line):
-            found += 1
-            emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(by_line[n]))})
+        # One line at a time: a file full of hidden characters costs one pass, not one per match.
+        for n, line in enumerate(text.split("\n"), 1):
+            chars = {f"U+{ord(m.group(0)):04X}" for m in HIDDEN_CHARS.finditer(line)
+                     if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
+            if chars:
+                found += 1
+                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
     if unread:
         emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
                                                     "track, a blob git does not give, or over 16 MiB)"},
