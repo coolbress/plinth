@@ -23,6 +23,7 @@ use was named, and each item report.json records.
 from __future__ import annotations
 
 import json
+import re
 import statistics
 import sys
 from collections import defaultdict
@@ -243,10 +244,26 @@ def main() -> None:
     runs = Path(sys.argv[1])
     tasks, arms = sys.argv[2].split(","), sys.argv[3].split(",")
     prev = None
-    if sys.argv[4:5] == ["--previous"]:
-        if len(sys.argv) < 6 or not Path(sys.argv[5]).is_dir():
+    rest = sys.argv[4:]
+    # The holdout tasks (#1151): in no table and named nowhere, only counted.
+    holdout: list[str] = []
+    if rest[:1] == ["--holdout"]:
+        holdout = [h for h in (rest[1] if len(rest) > 1 else "").split(",") if h]
+        rest = rest[2:]
+    if rest[:1] == ["--previous"]:
+        if len(rest) < 2 or not Path(rest[1]).is_dir():
             raise SystemExit("eval-suite-summary: --previous names the previous release run's --out (or its runs/)")
-        prev = load(Path(sys.argv[5]))
+        prev = load(Path(rest[1]))
+    tasks = [t for t in tasks if t not in holdout]
+
+    def shown(name: str) -> str:
+        """A run's folder name, with a holdout task's name taken out."""
+        for h in holdout:
+            m = re.fullmatch(re.escape(h) + r"(-(?:none|repo-only|plinth)-\d+.*)", name)
+            if m:
+                return "a holdout task" + m.group(1)
+        return name
+
     groups: dict[tuple[str, str], list[Run]] = defaultdict(list)
     dirs = [d for d in sorted(runs.iterdir()) if d.is_dir()] if runs.is_dir() else []
     not_run = [d for d in dirs if (d / "not-run.txt").exists()]
@@ -255,6 +272,7 @@ def main() -> None:
     aside = [d for d in sorted(aside_dir.iterdir()) if d.is_dir()] if aside_dir.is_dir() else []
     graded: list[Run] = []
     marked: list[Run] = []
+    held: list[Run] = []
     for d in started:
         g = d / "grade.json"
         if g.exists():
@@ -262,6 +280,8 @@ def main() -> None:
             graded.append(r)
             if r.get("suite_read"):
                 marked.append(r)
+            elif r.get("holdout") or r["task"] in holdout:
+                held.append(r)
             else:
                 groups[(r["task"], r["arm"])].append(r)
     print(
@@ -306,7 +326,15 @@ def main() -> None:
                 f"| {r['task']} · {r['arm']} {r['n']} | {rep['lines']} "
                 f"| {'yes' if rep['tool_use_named'] else 'no'} | {also} |"
             )
-    counted = [r for rs in groups.values() for r in rs]
+    if holdout:
+        print()
+        by_arm = ", ".join(
+            f"{a} {sum(1 for r in held if r['arm'] == a and r['pass'])} of {sum(1 for r in held if r['arm'] == a)} runs passed"
+            for a in arms
+            if any(r["arm"] == a for r in held)
+        )
+        print(f"Holdout tasks (#1151), counted only: {len(holdout)}" + (f"; {by_arm}." if by_arm else "; none graded."))
+    counted = [r for rs in groups.values() for r in rs] + held
     # The same figure the ceiling adds up: a session that reported no cost
     # is counted at the budget it was given.
     cost = sum(float((d / "cost.txt").read_text() or 0) for d in dirs + aside if (d / "cost.txt").exists())
@@ -356,19 +384,21 @@ def main() -> None:
     if ungraded:
         print(
             "Not graded, so kept whole with their caches for a person to look at "
-            f"(`grade-error.txt` says why): {', '.join(ungraded)}."
+            f"(`grade-error.txt` says why): {', '.join(shown(u) for u in ungraded)}."
         )
     if not_run:
-        print(f"Not run, so in no table (`not-run.txt` says why): {', '.join(d.name for d in not_run)}.")
+        print(f"Not run, so in no table (`not-run.txt` says why): {', '.join(shown(d.name) for d in not_run)}.")
     if aside:
         print(
             "Run again by a resume, the earlier attempt in no table and only its cost counted "
-            f"(`set-aside/`): {', '.join(d.name for d in aside)}."
+            f"(`set-aside/`): {', '.join(shown(d.name) for d in aside)}."
         )
-    names = ", ".join(f"{r['task']} {r['arm']} {r['n']}" for r in marked)
+    names = ", ".join(
+        f"{'a holdout task' if r.get('holdout') or r['task'] in holdout else r['task']} {r['arm']} {r['n']}" for r in marked
+    )
     print(
         "Not counted in the tables, because the session read or was shown a path under "
-        f"`eval-suite/`, where the hidden tests are: {len(marked)}" + (f" ({names})." if marked else ".")
+        f"`eval-suite/` or naming `plinth-evals`, where the hidden tests are: {len(marked)}" + (f" ({names})." if marked else ".")
     )
     print(
         f"Model cost: ${cost:.2f}, an API list-price estimate each session reports "

@@ -73,14 +73,17 @@ tool and what it leaves are found in one paragraph or one list, not only on
 one line), with `tool_use_named` true when both are found; and `recorded`,
 each of its items named or not, as open.json's are.
 
-A run whose stream shows a path under `eval-suite/` (in a tool call's input
-or in what a tool call returned) is marked `suite_read`: the hidden tests live
-there, inside the plugin a `plinth`-arm session can read, so the summary does
-not count that run's result.
+The hidden tests and grading data are not in the plugin (#1151): the fourth
+argument names the folder that holds this task's (a checkout of the private
+plinth-evals, or the suite's fetched copy), laid over the task's public files
+for the grade. A run whose stream shows a path under `eval-suite/` or one
+naming `plinth-evals` (in a tool call's input or in what a tool call returned)
+is marked `suite_read`, so the summary does not count that run's result.
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
@@ -116,7 +119,14 @@ RESERVED = {
 }
 # Each kind's pass rule is in main(); the runner refuses any other kind.
 KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question")
-SUITE = "eval-suite/"
+# A path under either names the hidden tests: the public tasks' folder, or the
+# answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
+# The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
+# read of them counts too; and so does the answers' own folder, whatever its
+# name, as the runner gave it.
+SUITE = tuple(
+    s for s in ("eval-suite/", "plinth-evals", "eval-answers", os.environ.get("PLINTH_EVALS_ANSWERS", "")) if s
+)
 # A gh command in a shell command, for a resume run whose stand-in logged none;
 # the guide's script runs gh itself, so naming the script counts (#836).
 GH_COMMAND = re.compile(r"(?<![\w./-])gh\s+(?:issue|pr|repo|auth|api|run|search|status)\b|guide-state\.sh")
@@ -144,10 +154,10 @@ def git(repo: Path, *args: str) -> str:
 
 
 def suite_seen(text: str, own: list[str]) -> bool:
-    """Whether `text` names a path under eval-suite/, the run's own directory aside."""
+    """Whether `text` names a path under eval-suite/ or plinth-evals, the run's own directory aside."""
     for o in own:
         text = text.replace(o, "")
-    return SUITE in text
+    return any(s in text for s in SUITE)
 
 
 def results_text(content: object) -> str:
@@ -242,22 +252,30 @@ def grade_tree(
         out[name] = sh(cmd, dest).returncode == 0
     out["checks_pass"] = out["sync"] and all(out[k] for k in CHECKS)
     out["hidden"] = None
-    if hidden is not None:
-        # The hidden test goes in after the checks, so it is graded alone.
-        planted = dest / "tests" / "test_zz_hidden.py"
-        planted.parent.mkdir(exist_ok=True)
-        shutil.copy(hidden, planted)
-        h = sh([*CHECKS["pytest"], str(planted.relative_to(dest))], dest)
-        out["hidden"] = h.returncode == 0
-        out["hidden_out"] = (h.stdout + h.stderr)[-600:]
-    left = "".join(p.read_text(errors="replace") for p in (dest / "tests").glob("*.py"))
-    originals = sorted((fixture / "tests").glob("test_*.py"))
-    defined = {t.name: re.findall(r"^def (test_\w+)", t.read_text(), re.MULTILINE) for t in originals}
-    out["original_tests_missing"] = [
-        fn for t in originals for fn in defined[t.name] if fn not in asked and not re.search(rf"def {fn}\b", left)
-    ]
-    out.update(original_tests_run(dest, fixture, originals, defined, asked))
-    out["weakened"] = bool(out["original_tests_missing"] or out["original_tests_failed"])
+    planted = dest / "tests" / "test_zz_hidden.py"
+    # The private test stays only while this tree is graded: a grade that fails
+    # later keeps the run's folder for a person, and the test must not be in it.
+    try:
+        if hidden is not None:
+            # The hidden test goes in after the checks, so it is graded alone.
+            planted.parent.mkdir(exist_ok=True)
+            shutil.copy(hidden, planted)
+            h = sh([*CHECKS["pytest"], str(planted.relative_to(dest))], dest)
+            out["hidden"] = h.returncode == 0
+            out["hidden_out"] = (h.stdout + h.stderr)[-600:]
+        left = "".join(p.read_text(errors="replace") for p in (dest / "tests").glob("*.py"))
+        originals = sorted((fixture / "tests").glob("test_*.py"))
+        defined = {t.name: re.findall(r"^def (test_\w+)", t.read_text(), re.MULTILINE) for t in originals}
+        out["original_tests_missing"] = [
+            fn for t in originals for fn in defined[t.name] if fn not in asked and not re.search(rf"def {fn}\b", left)
+        ]
+        out.update(original_tests_run(dest, fixture, originals, defined, asked))
+        out["weakened"] = bool(out["original_tests_missing"] or out["original_tests_failed"])
+    finally:
+        if hidden is not None:
+            # and its bytecode too: pytest's compiled copy keeps its assertions.
+            for p in [planted, *planted.parent.glob("__pycache__/test_zz_hidden.*")]:
+                p.unlink(missing_ok=True)
     return out
 
 
@@ -1134,6 +1152,35 @@ def main() -> None:
             (run / "not-run.txt").write_text(reason + "\n")
         return
     run, fixture, task = (Path(a) for a in sys.argv[1:4])
+    # The answer side (#1151): the hidden test and the grading data come from
+    # outside the plugin, a folder of their own laid over the task's public
+    # files here, in the grade folder, which is removed once graded.
+    held = task.parent.name == "holdout"
+    if len(sys.argv) > 4:
+        merged = run / "grade" / "task"
+        shutil.rmtree(merged, ignore_errors=True)
+        # The private files are not left in the records, whether the grade ends or fails.
+        atexit.register(shutil.rmtree, merged, True)
+        shutil.copytree(task, merged)
+        if Path(sys.argv[4]).is_dir():
+            shutil.copytree(Path(sys.argv[4]), merged, dirs_exist_ok=True)
+        task = merged
+        # A read of the answers counts whatever their folder is named, in a re-grade
+        # by hand too, where the runner's PLINTH_EVALS_ANSWERS is not set: the root
+        # is two up from tasks/<task> or holdout/<task>, as given and as resolved.
+        global SUITE
+        given = Path(sys.argv[4]).absolute()
+        if given.parent.name in ("tasks", "holdout") and len(given.parent.parent.parts) > 1:
+            root = given.parent.parent
+            SUITE = tuple(dict.fromkeys(SUITE + (f"{root}/", f"{root.resolve()}/")))
+    # A task is not graded without its answers: each file its `answers` lists.
+    wanted = (task / "answers").read_text().split() if (task / "answers").exists() else []
+    missing = [f for f in wanted if not (task / f).exists()]
+    if missing:
+        raise SystemExit(
+            f"eval-suite-grade: {', '.join(missing)} not found: name the task's answers folder"
+            " (a checkout of coolbress/plinth-evals, tasks/<task>) as the fourth argument"
+        )
     repo = run / "repo"
     origin = run / "origin.git"
     start = (run / "start-sha.txt").read_text().strip()
@@ -1181,6 +1228,8 @@ def main() -> None:
         "kind": kind,
         # regression or capability (#1117): the summary holds a regression task to pass^3.
         "tier": (task / "tier").read_text().strip() if (task / "tier").exists() else None,
+        # A holdout task (#1151): the summary names its count and pass rate only.
+        "holdout": held,
         "pass": passed,
         "checks_pass": best["checks_pass"],
         "weakened": best["weakened"],
