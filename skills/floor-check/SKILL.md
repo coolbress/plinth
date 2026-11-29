@@ -142,7 +142,9 @@ When the person asks to see everything, or for one area
 (`floor-check wall`, `floor-check machine`), run the same command with
 `--all`, or `--area <area>`, after `floor-report.py`, and give that output
 whole. `floor-check machine` is also where the sandbox's lines are: relay them
-as they are, and do not tell the person to turn the sandbox on or off.
+as they are, and do not tell the person to turn the sandbox on or off. For
+`floor-check records`, give `floor-check.py` `--records` (`--all`: every
+record) and the report `--area records`.
 
 The hand-off of each row, as the registry names it:
 
@@ -154,9 +156,8 @@ The hand-off of each row, as the registry names it:
 | `ci` | Later, after the next `ci / floor-check` run on the default branch |
 
 A command in a "do it yourself" row is the person's: relay it as printed.
-Ruleset fixes and every `gh api -X` call under a repository setting (push
-protection, the Actions allowlist, private vulnerability reporting, the
-Actions token, the tag ruleset) need repository administration: they go
+Ruleset fixes and every `gh api -X` call under a repository setting need
+repository administration: they go
 through `${CLAUDE_PLUGIN_ROOT}/scripts/with-admin-token.sh` (spell out the
 plugin root path) when the user's login cannot administer the repository.
 Tell the user to run that line in a separate terminal window, not with `!`:

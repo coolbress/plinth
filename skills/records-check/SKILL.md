@@ -18,7 +18,7 @@ the argument if the user gave one (`$ARGUMENTS`), otherwise the remote:
 
 ```bash
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)"   # or the argument
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/records-check.py" --root . ${repo:+--repo} ${repo:+"$repo"}
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/records-check.py" --root . --all ${repo:+--repo} ${repo:+"$repo"}
 ```
 
 It reads every issue and pull request with `gh`'s login, in pages of 20, so
