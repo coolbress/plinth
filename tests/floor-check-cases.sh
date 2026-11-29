@@ -4134,7 +4134,7 @@ newint="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 glpin_api "$newint"
 printed="$(FLOOR_CHECK_API_DIR="$work/api-glpin" python3 "$checker" --root "$glold" --print-update-command 2>"$work/glpin-err")"; rc=$?
 [ "$rc" = 1 ] && [ -z "$printed" ] \
-  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity $newint; merge it, then plan the update again\$" "$work/glpin-err" \
+  && grep -q "^raise it first in one merge request of its own: .gitlab-ci.yml's coolbress/plinth include to ref $tested and integrity sha256-$newint; merge it, then plan the update again\$" "$work/glpin-err" \
   && ! grep -q "open pull requests" "$work/glpin-err" \
   && ok "the include behind the tested pin: no line, and the change names the ref and the checksum that tag was tested with (#1183)" \
   || { bad "the GitLab raise: rc=$rc '$printed'"; sed 's/^/        /' "$work/glpin-err"; }
