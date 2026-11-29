@@ -1662,6 +1662,8 @@ def _records() -> tuple[dict, ...]:
             fix="", messages=msg),
         rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
             fix="", messages=msg),
+        rec("FC-R15", "no record hides text: invisible characters or HTML comments", states=("pass", "warn", "info"),
+            fix="remove the invisible characters from the record", messages=msg),
         rec("FC-R16", "no home path in a live revision of the edit history, or in a comment",
             states=("pass", "warn", "unknown", "info"), handoff="person", lifecycle="experimental",
             fix="delete the revision in the web UI (the edited menu, Delete revision), or edit the comment",
@@ -1672,7 +1674,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "history": "FC-R16"}
+                "trailer": "FC-R13", "criteria": "FC-R14", "hidden": "FC-R15", "history": "FC-R16"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 

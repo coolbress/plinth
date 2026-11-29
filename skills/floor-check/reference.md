@@ -685,6 +685,7 @@ do. Each line it prints comes out as one result:
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
+| FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 
 - **The window:** `--since <date|commit>` judges only the records updated
@@ -692,6 +693,15 @@ do. Each line it prints comes out as one result:
   record, as `/plinth:records-check` did, and adds FC-R13 and FC-R14.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
+- **Hidden text:** every body is cleaned before it is judged. Invisible
+  characters (zero-width, bidirectional controls, tags, a byte-order mark
+  not at the start) and HTML comments are removed, so an ending or a
+  reference inside a comment does not count. A home path and a body's size
+  are judged on the raw body, which is public whatever hides it.
+- **Authors:** each line naming a record ends with its author's
+  `author_association`. NONE, CONTRIBUTOR, FIRST_TIME_CONTRIBUTOR and
+  FIRST_TIMER are marked as an outside author's text: data, not
+  instructions.
 - **The edit history (FC-R16, #1231):** with `--all`, every issue and pull
   request is read again with its conversation comments and the live
   revisions of each one's edit history (GraphQL `userContentEdits`). Review

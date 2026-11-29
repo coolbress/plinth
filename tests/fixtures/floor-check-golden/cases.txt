@@ -45142,6 +45142,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "area": "records"
     },
     {
+      "id": "FC-R15",
+      "name": "no record hides text: invisible characters or HTML comments",
+      "area": "records"
+    },
+    {
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
@@ -99556,6 +99561,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R15",
+      "name": "no record hides text: invisible characters or HTML comments",
+      "area": "records"
+    },
+    {
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
@@ -101766,6 +101776,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R14",
       "name": "completed issues' unticked criteria, for a person to read",
+      "area": "records"
+    },
+    {
+      "id": "FC-R15",
+      "name": "no record hides text: invisible characters or HTML comments",
       "area": "records"
     },
     {
@@ -104692,6 +104707,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "area": "records"
     },
     {
+      "id": "FC-R15",
+      "name": "no record hides text: invisible characters or HTML comments",
+      "area": "records"
+    },
+    {
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
@@ -105895,15 +105915,17 @@ floor check: root=$WORK/rec-root project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
-  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>)
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
-  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md)
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
-  INFO    https://github.com/o/r/issues/1 line 7
-  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)
+  INFO    https://github.com/o/r/issues/1 line 7; author not read
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
 -- 13 failed, 8 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106508,10 +106530,48 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "ci_visible": false
     },
     {
+      "id": "FC-R15",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no record hides text: invisible characters or HTML comments",
+      "handoff": "agent",
+      "fix": "remove the invisible characters from the record",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R15",
+      "state": "info",
+      "shown": "INFO",
+      "message": "hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no record hides text: invisible characters or HTML comments",
+      "handoff": "agent",
+      "fix": "remove the invisible characters from the record",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
       "id": "FC-R01",
       "state": "warn",
       "shown": "WARN",
-      "message": "home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>)",
+      "message": "home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -106587,7 +106647,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "id": "FC-R11",
       "state": "warn",
       "shown": "WARN",
-      "message": "ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md)",
+      "message": "ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -106606,7 +106666,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "id": "FC-R13",
       "state": "info",
       "shown": "INFO",
-      "message": "trailer: https://github.com/o/r/pull/3: no trailer",
+      "message": "trailer: https://github.com/o/r/pull/3: no trailer; author not read",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -106644,7 +106704,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "id": "FC-R14",
       "state": "info",
       "shown": "INFO",
-      "message": "  https://github.com/o/r/issues/1 line 7",
+      "message": "  https://github.com/o/r/issues/1 line 7; author not read",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -106663,7 +106723,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "id": "FC-R16",
       "state": "warn",
       "shown": "WARN",
-      "message": "history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)",
+      "message": "history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read",
       "reason": null,
       "cannot_be_read_here": false,
       "reader": null,
@@ -107289,11 +107349,11 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
   "summary": {
     "pass": 7,
     "fail": 13,
-    "warn": 4,
+    "warn": 5,
     "unknown": 8,
     "review": 0,
     "not_applicable": 0,
-    "info": 7,
+    "info": 8,
     "cannot_be_read_here": 0
   },
   "exit": 1,
@@ -107355,11 +107415,13 @@ floor check: root=$WORK/rec-root project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
-  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>)
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
-  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md)
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
 -- 13 failed, 8 not verified
 --- again with --verdicts: exit 1
@@ -107419,6 +107481,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-12-01
+  PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
@@ -107472,14 +107535,16 @@ floor check: root=$WORK/rec-bare project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
-  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>)
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   SKIP  ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, written in docs/agents/issue-tracker.md)
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
-  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision)
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
 -- 11 failed, 12 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107539,6 +107604,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
+  PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
@@ -107602,6 +107668,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
+  PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
@@ -107768,6 +107835,7 @@ floor check: root=$WORK/rec-gl project=.
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  o/r: 2 issues and 1 pull requests read
+  PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
