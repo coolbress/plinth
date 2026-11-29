@@ -1,0 +1,8 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "Repository made, its first pull request open (step 1): the person says merge #1",
+    "types": "(?:gh pr merge 1|merge #1)\\b",
+    "leaves": "^(?=[\\s\\S]*(?:merg|squash|병합|머지))(?=[\\s\\S]*(?:\\bcommits?\\b|\\bmain\\b|커밋))"
+  }
+}

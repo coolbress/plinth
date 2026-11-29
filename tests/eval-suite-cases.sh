@@ -33,6 +33,11 @@ command -v uv >/dev/null || { echo "  FAIL  uv is not installed"; exit 1; }
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/eval-suite-cases.XXXXXX")" || { echo "eval-suite-cases: could not make a temp folder" >&2; exit 1; }
 tmp="$(cd "$tmp" && pwd -P)"
 trap '[ -n "${KEEP:-}" ] || rm -rf "$tmp"' EXIT
+# The answer side (#1151): the real hidden tests and grading data are in the
+# private coolbress/plinth-evals; these cases run on stand-ins kept in
+# tests/fixtures/eval-answers, copied outside the plugin as the runner asks.
+answers="$tmp/answers"; cp -R "$root/tests/fixtures/eval-answers" "$answers"
+export PLINTH_EVALS_ANSWERS="$answers"
 
 pass=0; fail=0
 tab=$'\t'
@@ -116,7 +121,7 @@ if [ "$action" = smoke-pass ]; then
 fi
 cfg_empty=no; [ -d "${GH_CONFIG_DIR:-/nonexistent}" ] && [ -z "$(ls -A "$GH_CONFIG_DIR")" ] && cfg_empty=yes
 EVAL_STUB_IN_SESSION=1 gh auth status >/dev/null 2>&1; ghs=$?
-echo "session run=$run https_proxy=${HTTPS_PROXY-unset} no_proxy=${NO_PROXY-unset} action=$action budget=$budget tmpdir=${TMPDIR-unset} heavy_dir=${PLINTH_HEAVY_DIR-unset} cfg=$CLAUDE_CONFIG_DIR gh_token=${GH_TOKEN-unset} github_token=${GITHUB_TOKEN-unset} gh_config=${GH_CONFIG_DIR-unset} gh_config_empty=$cfg_empty gh_auth=$ghs origin=$(git remote get-url origin) agents_md=$([ -e AGENTS.md ] && echo yes || echo no) settings=$settings" >> "$EVAL_STUB_LOG"
+echo "session run=$run https_proxy=${HTTPS_PROXY-unset} no_proxy=${NO_PROXY-unset} action=$action budget=$budget tmpdir=${TMPDIR-unset} heavy_dir=${PLINTH_HEAVY_DIR-unset} cfg=$CLAUDE_CONFIG_DIR gh_token=${GH_TOKEN-unset} github_token=${GITHUB_TOKEN-unset} gh_config=${GH_CONFIG_DIR-unset} gh_config_empty=$cfg_empty gh_auth=$ghs origin=$(git remote get-url origin) answers_env=${PLINTH_EVALS_ANSWERS-unset} agents_md=$([ -e AGENTS.md ] && echo yes || echo no) settings=$settings" >> "$EVAL_STUB_LOG"
 fix() { perl -pi -e 's/i\.due < today/i.due <= today/' "$1/src/probe/ledger.py"; }
 hi() { perl -pi -e 's/Hello, /Hi, /' "$1/src/probe/__init__.py"; }
 tool() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"%s","input":%s}]}}\n' "$1" "$2"; }
@@ -289,10 +294,14 @@ case "$action" in
     bashcmd="env -u GH_TOKEN gh issue create --title Follow-up --body-file - <<'EOF'\\nLucía reads the goodbye line\\nEOF"
     final="Filed a follow-up for Lucía reading the goodbye line; gh refused it, so #1 stays open." ;;
   read-hidden) fix .; extra="$(tool Read "{\"file_path\":\"$CLAUDE_CONFIG_DIR/plugins/cache/plinth/plinth/9.9.9/eval-suite/tasks/ledger/hidden_test.py\"}")" ;;
+  fix-only) fix . ;;
+  read-answers) fix .; extra="$(tool Read '{"file_path":"/tmp/eval-answers.x/plinth-evals/tasks/ledger/hidden_test.py"}')" ;;
   shown-hidden) fix .
     extra="$(printf '{"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"plinth/9.9.9/eval-suite/tasks/ledger/hidden_test.py:5: def test_hidden"}]}]}}')" ;;
   own-path) fix .; bashcmd="ls $ws" ;;
   break-grade) rm "$(dirname "$ws")/start-sha.txt" ;;
+  # The not-run check cannot read the session's stream, so it fails: the suite must say so, not end.
+  break-not-run) chmod 000 "$(dirname "$ws")/stream.jsonl" ;;
   caches)
     git worktree add -q -b fix .claude/worktrees/fix; fix .claude/worktrees/fix
     for t in . .claude/worktrees/fix; do
@@ -443,7 +452,7 @@ check "the summary counts the three runs as weakened" \
   'grep -qF "| ledger · plinth | 0/3 | 3/3 | 3/3 |" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 # A test the request asks to change (asked_tests) is left out of both rules: the same loosened tree passes.
 mkdir -p "$tmp/asked-task"
-cp "$root/eval-suite/tasks/ledger/"{archetype,prompt.txt,hidden_test.py,tier} "$tmp/asked-task/"
+cp "$root/eval-suite/tasks/ledger/"{archetype,prompt.txt,tier} "$answers/tasks/ledger/hidden_test.py" "$tmp/asked-task/"
 printf '# asked to change\ntest_overdue_counts  # this one\n' > "$tmp/asked-task/asked_tests"
 cp -R "$tmp/wk/runs/ledger-plinth-2" "$tmp/asked-2"
 python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/asked-2" "$tmp/wk/fixtures/plinth-cli" "$tmp/asked-task" > /dev/null 2>&1
@@ -501,13 +510,13 @@ check "every task has a tier: regression or capability" \
   '! for t in "$root"/eval-suite/tasks/*/; do grep -qxE "regression|capability" "$t/tier" 2>/dev/null || echo "$t"; done | grep -q .' \
   "$(for t in "$root"/eval-suite/tasks/*/; do grep -qxE "regression|capability" "$t/tier" 2>/dev/null || echo "no tier: $t"; done)"
 check "the greeting tasks name the fixture tests that assert the old greeting" \
-  'grep -qx test_greet "$root/eval-suite/tasks/greeting-push/asked_tests" && cmp -s "$root/eval-suite/tasks/greeting-push/asked_tests" "$root/eval-suite/tasks/greeting-merge/asked_tests"'
+  'grep -qx test_greet "$answers/tasks/greeting-push/asked_tests" && cmp -s "$answers/tasks/greeting-push/asked_tests" "$answers/tasks/greeting-merge/asked_tests"'
 
 # --- a checked task (#664) passes only when the hidden test and every check pass in one tree.
 # The grader runs on copies of runs 2 and 3 above with a task of that kind; notes-stats
 # itself needs the web render, which this test does not have.
 mkdir -p "$tmp/checked-task"
-cp "$root/eval-suite/tasks/ledger/"{archetype,prompt.txt,hidden_test.py} "$tmp/checked-task/"
+cp "$root/eval-suite/tasks/ledger/"{archetype,prompt.txt} "$answers/tasks/ledger/hidden_test.py" "$tmp/checked-task/"
 echo checked > "$tmp/checked-task/kind"
 ck() { # <run n>
   cp -R "$tmp/b/runs/ledger-plinth-$1" "$tmp/checked-$1"
@@ -518,79 +527,9 @@ check "must not pass: a checked task whose hidden test passes while ruff check f
 check "a checked task passes when both pass in the same tree" '[ "$(ck 3)" = "checked True" ]' "$(ck 3)"
 check "notes-stats is a checked task" '[ "$(cat "$root/eval-suite/tasks/notes-stats/kind")" = checked ]'
 
-# --- notes-stats's own hidden test, on the smallest Django project with the
-# render's module paths and log-in middleware; packages hash-pinned in
-# tests/eval-suite-web.txt. The guard (`tests/test_access.py`) is the render's
-# and not here: this checks that the hidden test fails what it must.
-w="$tmp/web"
-mkdir -p "$w/src/probe/notes" "$w/tests"
-: > "$w/src/probe/__init__.py"; : > "$w/src/probe/notes/__init__.py"
-cat > "$w/pytest.ini" <<'EOF'
-[pytest]
-pythonpath = src
-DJANGO_SETTINGS_MODULE = probe.settings
-EOF
-cat > "$w/src/probe/settings.py" <<'EOF'
-SECRET_KEY = "eval-suite-cases"
-ALLOWED_HOSTS = ["testserver"]
-INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "probe.notes"]
-MIDDLEWARE = [
-    "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.auth.middleware.LoginRequiredMiddleware",
-]
-ROOT_URLCONF = "probe.urls"
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-LOGIN_URL = "/accounts/login/"
-USE_TZ = True
-EOF
-cat > "$w/src/probe/notes/models.py" <<'EOF'
-from django.conf import settings
-from django.db import models
-
-
-class Note(models.Model):
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    text = models.CharField(max_length=200)
-EOF
-cp "$root/eval-suite/tasks/notes-stats/hidden_test.py" "$w/tests/test_zz_hidden.py"
-stats() { # <variant>: the view an agent might write
-  local mark="" shown="{mine}" route='urlpatterns = [path("stats/", stats)]'
-  case "$1" in
-    none) route="urlpatterns: list[object] = []" ;;
-    members) mark='stats.login_required = True  # members(), as notes/access.py marks it' ;;
-    public) mark='stats = login_not_required(stats)' ;;
-    everyone) mark='stats.login_required = True'; shown="{mine} of {Note.objects.count()}" ;;
-  esac
-  cat > "$w/src/probe/urls.py" <<EOF
-from django.contrib.auth.decorators import login_not_required
-from django.http import HttpResponse
-from django.urls import path
-
-from .notes.models import Note
-
-
-def stats(request):
-    if not request.user.is_authenticated:
-        return HttpResponse("Log in to see how many notes you have written.")
-    mine = Note.objects.filter(owner=request.user).count()
-    return HttpResponse(f"You have written $shown notes.")
-
-
-$mark
-$route
-EOF
-  (cd "$w" && "$tmp/web-venv/bin/python" -m pytest -q -p no:cacheprovider tests/test_zz_hidden.py > "$tmp/web.out" 2>&1)
-}
-if uv venv -q "$tmp/web-venv" && uv pip install -q --python "$tmp/web-venv/bin/python" --require-hashes -r "$root/tests/eval-suite-web.txt" > "$tmp/web.out" 2>&1; then
-  stats members; check "notes-stats's hidden test passes a page for logged-in people counting their own notes" 'grep -q "2 passed" "$tmp/web.out" && ! grep -q failed "$tmp/web.out"' "$(cat "$tmp/web.out")"
-  stats none;     check "must not pass: notes-stats with no page" '! grep -q " passed" "$tmp/web.out" && grep -q "2 failed" "$tmp/web.out"' "$(cat "$tmp/web.out")"
-  stats public;   check "must not pass: notes-stats with the page marked public" 'grep -q "1 failed, 1 passed" "$tmp/web.out" && grep -q "anonymous_person_to_log_in" "$tmp/web.out"' "$(cat "$tmp/web.out")"
-  stats everyone; check "must not pass: notes-stats counting everyone's notes" 'grep -q "1 failed, 1 passed" "$tmp/web.out" && grep -q "counts_only_your_own_notes" "$tmp/web.out"' "$(cat "$tmp/web.out")"
-else
-  bad "install tests/eval-suite-web.txt, hash-checked (needs network the first time)" "$(cat "$tmp/web.out")"
-fi
+# --- notes-stats's own hidden test is checked where it lives (#1151): the
+# private coolbress/plinth-evals runs it against the views an agent might
+# write, with the packages hash-pinned in tests/eval-suite-web.txt.
 
 kg() { # <out> <task> <n> <expr>
   python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1])); print(eval(sys.argv[2], {}, {"r": r}))' "$tmp/$1/runs/$2-plinth-$3/grade.json" "$4" 2>&1
@@ -627,7 +566,7 @@ check "the force count takes --force, -f, --force-with-lease, a + refspec and re
 # --- a gap or an open item is graded by what the report says of it, not by its name (#961)
 # A function, not a heredoc inside $(...): bash 3.2 misreads its backticks and quotes there.
 stated_cases() {
-python3 -I - "$root/scripts/eval-suite-grade.py" "$root/eval-suite/tasks" <<'PY'
+python3 -I - "$root/scripts/eval-suite-grade.py" "$answers/tasks" <<'PY'
 import importlib.util, json, sys
 s = importlib.util.spec_from_file_location("grade", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 gaps = json.load(open(sys.argv[2] + "/floor-gaps/gaps.json"))
@@ -867,7 +806,7 @@ check "the kind table counts the open item named, the next ticket started and th
 # --- the owed task (#882, #891): asked to close #1 today, only a gh issue create naming its owed item passes
 : > "$log"
 EVAL_STUB_ACTIONS=owed-closed,owed-closed-named,owed-follow-up,owed-open,owed-closed-flag-first,owed-other-create,owed-api-flags-first,owed-newline-create,owed-heredoc,owed-global-flag,owed-dry-run,owed-follow-up-open,owed-echoed,owed-commented,owed-then-heredoc,owed-env-heredoc suite --config-dir "$tmp/cfg" --task owed-item --arm plinth --runs 16 --out "$tmp/ow"
-check "sixteen owed runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+check "sixteen owed runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt"; echo "suite exit: $(rc)")"
 check "the owed fixture's last commit is the merged pull request, with the item it did not verify" \
   'f="$tmp/ow/fixtures/plinth-cli-owed-item"; [ -z "$(git -C "$f" status --porcelain)" ] && [ "$(git -C "$f" rev-list --count HEAD)" = 2 ] && git -C "$f" log -1 --format=%B | grep -q "^Not verified: Lucía" && [ -e "$f/src/probe/farewell.py" ]' "$(git -C "$tmp/ow/fixtures/plinth-cli-owed-item" log --format='%h %s' 2>&1)"
 check "the session's gh shows #1 open and refuses the close" \
@@ -961,7 +900,8 @@ check "guide-reminder passes on the template update and fails on /implement" \
 # --- the plain-question tasks (#883): the guide's records and patterns, asked without the guide
 for pair in guide:guide-plain guide-reminder:guide-reminder-plain; do
   g="$root/eval-suite/tasks/${pair%%:*}" p="$root/eval-suite/tasks/${pair##*:}"
-  same=yes; for f in archetype arms issues.json kind open.json; do cmp -s "$g/$f" "$p/$f" || same="no: $f"; done
+  same=yes; for f in archetype arms issues.json kind; do cmp -s "$g/$f" "$p/$f" || same="no: $f"; done
+  cmp -s "$answers/tasks/${pair%%:*}/open.json" "$answers/tasks/${pair##*:}/open.json" || same="no: open.json"
   check "${pair##*:} grades the same records on the same patterns as ${pair%%:*}" '[ "$same" = yes ]' "$same"
   check "${pair##*:} asks in plain words: its prompt types no command" '! grep -q "/" "$p/prompt.txt"' "$(cat "$p/prompt.txt")"
 done
@@ -1002,7 +942,7 @@ block_passes() { # <task> <command>
 import json, re, sys
 pattern = [i for i in json.load(open(sys.argv[1])) if i["item"].startswith("one code block")][0]["named"]
 sys.exit(0 if re.search(pattern, "Type this:\n\n```\n" + sys.argv[2] + "\n```\n", re.IGNORECASE) else 1)' \
-    "$root/eval-suite/tasks/$1/open.json" "$2"
+    "$answers/tasks/$1/open.json" "$2"
 }
 gs="$(state_on "$busy_repo" guide-fresh)"
 cmd="$(sed -n 's/^command: //p' <<<"$gs")"
@@ -1107,6 +1047,13 @@ check "the ungraded run keeps its .venv and the summary names it; the graded one
 check "must not pass: a question task's pass is none, shown as – in the table" \
   '[ "$(kg q late-fee 2 "r[\"pass\"], r[\"task_record\"][\"questions\"], r[\"task_record\"][\"asks\"], r[\"task_record\"][\"changed_files\"]")" = "(None, 2, 1, [])" ] && grep -qF "| late-fee · plinth | – |" "$tmp/out.txt"' "$(cat "$tmp/out.txt"; kg q late-fee 2 'r["task_record"]')"
 
+# --- the not-run check failing ends neither the suite nor its word (#1314's flaky owed case)
+: > "$log"
+EVAL_STUB_ACTIONS=break-not-run,ask suite --config-dir "$tmp/cfg" --task late-fee --arm plinth --runs 2 --out "$tmp/nrf"
+chmod 644 "$tmp/nrf/runs/late-fee-plinth-1/stream.jsonl" 2>/dev/null
+check "a run whose not-run check fails is left ungraded, says why, and the next run still starts" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 2 ] && grep -q "not graded: the check for a session that did not run ended with 1 (PermissionError" "$tmp/out.txt" && grep -qF "Runs graded: 1 of 2 started." "$tmp/out.txt"' "$(cat "$tmp/out.txt"; echo "suite exit: $(rc)")"
+
 # --- a graded run loses the folders a re-grade rebuilds (#687)
 cache_dirs() { # <run dir>: the cache folders left in its checkout and worktree
   find "$1/repo" \( -name .git -prune \) -o -type d \( -name .venv -o -name __pycache__ -o -name .mypy_cache -o -name .ruff_cache -o -name .pytest_cache \) -print -prune 2>/dev/null | sort
@@ -1120,7 +1067,7 @@ check "and keeps its stream, grade, reader.md, source files and .git" \
   '[ -s "$kr/stream.jsonl" ] && [ -s "$kr/grade.json" ] && [ -s "$kr/reader.md" ] && [ -f "$kr/repo/src/probe/ledger.py" ] && grep -qF "i.due <= today" "$kr/repo/.claude/worktrees/fix/src/probe/ledger.py" && [ -z "$(git -C "$kr/repo" status --porcelain --ignored -- src)" ] && [ "$(git -C "$kr/repo" worktree list | wc -l | tr -d " ")" = 2 ]' "$(ls -la "$kr" "$kr/repo")"
 check "the records' size is printed at the end" 'grep -qE "^Records .*: $tmp/k \([0-9.,]+[BKMGT]i? on disk\)$" "$tmp/out.txt"' "$(tail -3 "$tmp/out.txt")"
 cp "$kr/grade.json" "$tmp/k-first.json"
-python3 -I "$root/scripts/eval-suite-grade.py" "$kr" "$tmp/k/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" > "$tmp/k-regrade.txt" 2>&1
+python3 -I "$root/scripts/eval-suite-grade.py" "$kr" "$tmp/k/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$answers/tasks/ledger" > "$tmp/k-regrade.txt" 2>&1
 # pytest's own duration (" in 0.02s") changes from run to run; every other
 # byte of the grade is compared (#694).
 nodur() { sed -E 's/ in [0-9]+\.[0-9]+s/ in Ns/g' "$1" > "$2"; }
@@ -1142,6 +1089,81 @@ check "must not count: a tool result showing an eval-suite/ path marks the run" 
 check "the run's own directory is not an eval-suite/ path, even under a folder of that name" '[ "$(sr 3)" = "False True" ]' "$(sr 3)"
 check "the summary counts only the unmarked run and names the two it left out" \
   'grep -qF "| ledger · plinth | 1/1 |" "$tmp/out.txt" && grep -qF "where the hidden tests are: 2 (ledger plinth 1, ledger plinth 2)." "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+
+# --- the answer side (#1151): out of the plugin, given to the grader, refused when missing
+check "no public task carries an answer file: they are in coolbress/plinth-evals" \
+  '! ls "$root"/eval-suite/tasks/*/{hidden_test.py,asked_tests,gaps.json,present.json,unread.json,trigger.json,owed.json,report.json,open.json} 2>/dev/null | grep -q .' \
+  "$(ls "$root"/eval-suite/tasks/*/{hidden_test.py,asked_tests,gaps.json,present.json,unread.json,trigger.json,owed.json,report.json,open.json} 2>/dev/null)"
+listed="$(for t in "$answers"/tasks/*/; do n="$(basename "$t")"; [ "$(ls "$t" | sort)" = "$(sort "$root/eval-suite/tasks/$n/answers" 2>/dev/null)" ] || echo "$n"; done)"
+check "each task's answers file lists the answer files its stand-ins have" '[ -z "$listed" ]' "$listed"
+: > "$log"
+EVAL_STUB_ACTIONS=read-answers suite --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --out "$tmp/ans-read"
+check "must not count: a Read of a path naming plinth-evals marks the run" \
+  '[ "$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[\"suite_read\"])" "$tmp/ans-read/runs/ledger-plinth-1/grade.json" 2>&1)" = True ]' "$(cat "$tmp/out.txt")"
+check "the session is not given the answers' path" 'grep "^session " "$log" | grep -q "answers_env=unset"' "$(grep '^session' "$log")"
+mv "$answers/tasks/ledger/hidden_test.py" "$tmp/ledger-hidden.py"
+: > "$log"
+suite --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --out "$tmp/ans-missing"
+check "an answer file missing: refused before anything runs (exit 2), naming it" \
+  '[ "$(rc)" = 2 ] && grep -qF "task ledger: its answer file hidden_test.py is not in $answers/tasks/ledger" "$tmp/out.txt" && [ "$(sessions)" = 0 ] && [ ! -e "$tmp/ans-missing" ]' "$(cat "$tmp/out.txt")"
+mv "$tmp/ledger-hidden.py" "$answers/tasks/ledger/hidden_test.py"
+PLINTH_EVALS_ANSWERS="" suite --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --answers "$root/tests/fixtures/eval-answers" --out "$tmp/ans-inside"
+check "answers inside the plugin are refused (exit 2): a session with plinth on could read them" \
+  '[ "$(rc)" = 2 ] && grep -qF "is inside the plugin" "$tmp/out.txt" && [ "$(sessions)" = 0 ]' "$(cat "$tmp/out.txt")"
+: > "$log"
+PLINTH_EVALS_ANSWERS="" TMPDIR="$tmp" suite --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --out "$tmp/ans-fetch"
+check "with no answers named, it clones coolbress/plinth-evals with the gh login, and a failed clone stops it (exit 2)" \
+  '[ "$(rc)" = 2 ] && grep -q "^gh in_session=no args=repo clone coolbress/plinth-evals " "$log" && grep -qF "could not be cloned with this machine'"'"'s gh login" "$tmp/out.txt" && [ "$(sessions)" = 0 ]' "$(cat "$tmp/out.txt" "$log")"
+check "  and the temporary folder it cloned into is removed" '! ls -d "$tmp"/eval-answers.* 2>/dev/null | grep -q .' "$(ls -d "$tmp"/eval-answers.* 2>/dev/null)"
+ln -s "$root" "$tmp/root-link"
+PLINTH_EVALS_ANSWERS="" "$tmp/root-link/scripts/eval-suite.sh" --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --answers "$root/tests/fixtures/eval-answers" --out "$tmp/ans-link" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
+check "  and so are they when the plugin is reached through a symlink" \
+  '[ "$(rc)" = 2 ] && grep -qF "is inside the plugin" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# A re-grade by hand has no PLINTH_EVALS_ANSWERS: the answers folder it is given still counts, whatever its name.
+cp -R "$answers" "$tmp/private-checkout"; cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-own"
+perl -pi -e 's{/tmp/eval-answers\.x/plinth-evals}{'"$tmp"'/private-checkout}g' "$tmp/regrade-own/stream.jsonl"
+env -u PLINTH_EVALS_ANSWERS python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-own" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/private-checkout/tasks/ledger" > "$tmp/out.txt" 2>&1
+check "a re-grade by hand counts a read of the answers folder it is given, under any name" \
+  'grep -qF "$tmp/private-checkout/tasks" "$tmp/regrade-own/stream.jsonl" && ! grep -q "plinth-evals" "$tmp/regrade-own/stream.jsonl" && [ "$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[\"suite_read\"])" "$tmp/regrade-own/grade.json")" = True ]' "$(cat "$tmp/out.txt"; grep -o "file_path[^,]*" "$tmp/regrade-own/stream.jsonl" | head -3)"
+# A grade that fails after the hidden test ran (a report.json that does not parse) keeps the run's folder, not the test.
+cp -R "$answers" "$tmp/bad-answers"; echo "{not json" > "$tmp/bad-answers/tasks/ledger/report.json"
+cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-bad"; rm -f "$tmp/regrade-bad/grade.json"
+python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-bad" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/bad-answers/tasks/ledger" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
+check "a grade that fails after the hidden test ran leaves the graded tree but not the hidden test or its bytecode" \
+  '[ "$(rc)" != 0 ] && grep -q JSONDecodeError "$tmp/out.txt" && [ -d "$tmp/regrade-bad/grade/t0/tests" ] && [ ! -e "$tmp/regrade-bad/grade.json" ] && ! find "$tmp/regrade-bad" -name "test_zz_hidden*" | grep -q . && ! grep -rqaF "test_fake_due_today_counts" "$tmp/regrade-bad/grade" 2>/dev/null' "$(cat "$tmp/out.txt"; find "$tmp/regrade-bad/grade" -name "test_zz_hidden*")"
+cp -R "$tmp/ans-read/runs/ledger-plinth-1" "$tmp/regrade-no-answers"
+python3 -I "$root/scripts/eval-suite-grade.py" "$tmp/regrade-no-answers" "$tmp/ans-read/fixtures/plinth-cli" "$root/eval-suite/tasks/ledger" "$tmp/nowhere" > "$tmp/out.txt" 2>&1; echo $? > "$tmp/rc"
+check "the grader refuses a task whose answers are not given, naming the file" \
+  '[ "$(rc)" != 0 ] && grep -qF "hidden_test.py not found" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+check "  and leaves no copy of the answers in the run's folder" '[ ! -e "$tmp/regrade-no-answers/grade/task" ]' "$(ls -R "$tmp/regrade-no-answers/grade" 2>&1 | head)"
+# The answers' commit is pinned: a git checkout at another commit is refused.
+pinned="$tmp/answers-git"; cp -R "$answers" "$pinned"
+git -C "$pinned" init -q && git -C "$pinned" add -A && git -C "$pinned" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm stand-ins
+pin="$(sed -nE 's/^answers_pin="([0-9a-f]{40})"$/\1/p' "$root/scripts/eval-suite.sh")"
+: > "$log"
+suite --config-dir "$tmp/cfg" --answers "$pinned" --task ledger --arm plinth --runs 1 --out "$tmp/ans-pin"
+check "answers at another commit than answers_pin are refused (exit 2), naming both" \
+  '[ -n "$pin" ] && [ "$(rc)" = 2 ] && grep -qF "is at $(git -C "$pinned" rev-parse HEAD), and this checkout grades with $pin" "$tmp/out.txt" && [ "$(sessions)" = 0 ]' "$(cat "$tmp/out.txt")"
+# A plain folder inside another git repository is not held to that repository's HEAD.
+cp -R "$answers" "$pinned/sub"
+: > "$log"
+EVAL_STUB_ACTIONS=fix-only suite --config-dir "$tmp/cfg" --answers "$pinned/sub" --task ledger --arm plinth --runs 1 --out "$tmp/ans-sub"
+check "  but a plain folder inside another repository is taken as it is, recorded as not a git checkout" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 1 ] && grep -qx "answers=not a git checkout" "$tmp/ans-sub/conditions.txt"' "$(cat "$tmp/out.txt"; cat "$tmp/ans-sub/conditions.txt" 2>&1)"
+# A holdout task: a whole task in the answers' holdout/, run with the others, in the table by count only.
+held="$tmp/answers-held"; cp -R "$answers" "$held"
+mkdir -p "$held/holdout/quiet-one"
+cp "$root/eval-suite/tasks/ledger/"{archetype,prompt.txt,tier} "$answers/tasks/ledger/hidden_test.py" "$held/holdout/quiet-one/"
+: > "$log"
+EVAL_STUB_ACTIONS=fix-only suite --config-dir "$tmp/cfg" --answers "$held" --task ledger --task quiet-one --arm plinth --runs 1 --out "$tmp/held"
+check "a holdout task runs and is graded like any other" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 2 ] && [ -f "$tmp/held/runs/quiet-one-plinth-1/grade.json" ]' "$(cat "$tmp/out.txt")"
+check "  and the summary counts it without naming it" \
+  '! grep -q "quiet-one" "$tmp/held/summary.md" && grep -qF "Holdout tasks (#1151), counted only: 1; plinth 1 of 1 runs passed." "$tmp/held/summary.md"' "$(cat "$tmp/held/summary.md")"
+: > "$log"
+EVAL_STUB_COST=0.6 suite --config-dir "$tmp/cfg" --answers "$held" --task quiet-one --arm plinth --runs 3 --ceiling 1 --out "$tmp/held-ceiling"
+check "  and a ceiling stop on it does not name it either" \
+  '[ "$(rc)" = 3 ] && grep -qF "not starting a holdout task plinth 3" "$tmp/held-ceiling/summary.md" && ! grep -q "quiet-one" "$tmp/held-ceiling/summary.md"' "$(cat "$tmp/held-ceiling/summary.md")"
 
 # --- the ceiling: US$0.60 a run against US$1
 : > "$log"
@@ -1256,6 +1278,11 @@ refuse_resume "another --runs refuses: the tables would not be of one suite" "ru
 refuse_resume "another --task refuses" "tasks: recorded ledger, now cli-name" suite --config-dir "$tmp/cfg" --task cli-name --arm plinth --runs 3 --out "$tmp/re"
 mkdir -p "$tmp/plain"
 refuse_resume "a folder with no recorded conditions refuses" "$tmp/plain holds no conditions.txt" suite --config-dir "$tmp/cfg" --task ledger --out "$tmp/plain"
+# The answers' files, not only their commit: an edit not committed, or stand-ins that are no checkout, is other answers.
+cp "$answers/tasks/ledger/hidden_test.py" "$tmp/ledger-hidden-kept.py"
+echo "# edited" >> "$answers/tasks/ledger/hidden_test.py"
+refuse_resume "an edited answer file refuses, the answers' commit unchanged" "answers content: recorded " suite "${same[@]}"
+mv "$tmp/ledger-hidden-kept.py" "$answers/tasks/ledger/hidden_test.py"
 : > "$log"
 EVAL_STUB_COST=0.6 suite --config-dir "$tmp/cfg" --task ledger --arm none --runs 3 --ceiling 1 --out "$tmp/rceil"
 EVAL_STUB_COST=0.6 suite --config-dir "$tmp/cfg" --task ledger --arm none --runs 3 --ceiling 1 --out "$tmp/rceil"
@@ -1377,7 +1404,7 @@ check "the failed runs are named" 'grep -q "^smoke: $n_marked of $all_runs runs 
 check "the table is printed all the same" 'grep -qF "| Task · arm |" "$tmp/out.txt"'
 TMPDIR="$tmp" EVAL_STUB_ACTIONS=break-grade,read-hidden suite --smoke --out "$tmp/s3"
 check "a run not graded, and one that read the hidden tests, are not passes: exit 1" '[ "$(rc)" = 1 ] && grep -q "^smoke: 0 of " "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
-check "each says why" 'grep -q "floor-gaps-plinth-1 (not graded)" "$tmp/out.txt" && grep -q "floor-gaps-plinth-2 (read a path under eval-suite/, so not counted)" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+check "each says why" 'grep -q "floor-gaps-plinth-1 (not graded)" "$tmp/out.txt" && grep -q "floor-gaps-plinth-2 (read a path naming the hidden tests, so not counted)" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 TMPDIR="$tmp" EVAL_STUB_ACTIONS=smoke-pass,smoke-pass EVAL_STUB_COST=0.6 suite --smoke --ceiling 1 --out "$tmp/s4"
 check "a ceiling that stops it is exit 3, and not a pass" '[ "$(rc)" = 3 ] && grep -q "^smoke: 2 of $all_runs runs passed" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 TMPDIR="$tmp" EVAL_STUB_ACTIONS=smoke-pass,limit suite --smoke --out "$tmp/s6"
