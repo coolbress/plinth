@@ -281,7 +281,7 @@ rnd "round 7, --row irreversible: exit 0, says push" 0 --round --row irreversibl
 grep -q "Fix it and push" "$FX/out"; check "irreversible says fix and push" $?
 # #1315: from round 4, --row irreversible points at the fail-safe paragraph.
 failsafe='#a-first-row-finding-that-repeats-its-kind'
-[ "$(grep -cF -- "$failsafe" "$FX/out")" = 1 ]; check "round 7, --row irreversible: one line points at the fail-safe paragraph" $?
+[ "$(grep -cF -- "$failsafe" "$FX/out")" = 1 ] && s=0 || s=1; check "round 7, --row irreversible: one line points at the fail-safe paragraph" "$s"
 grep -qxF '### A first-row finding that repeats its kind' "$root/docs/how-to/configure-the-third-party-reviewer.md"; check "the how-to has the heading that line points at" $?
 rnd "round 7, --row issue: exit 0" 0 --round --row issue "a leftover branch"
 ! grep -qF -- "$failsafe" "$FX/out"; check "round 7, another row: no fail-safe line" $?
