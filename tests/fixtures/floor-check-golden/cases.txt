@@ -102764,6 +102764,54 @@ not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); condit
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the records not read: no --repo; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-bare --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-bare project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  SKIP  the records not read: --no-network
+-- 11 failed, 9 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r --host gitlab --records
 --- exit 1
 --- stdout

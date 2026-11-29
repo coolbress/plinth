@@ -1636,7 +1636,7 @@ RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "bod
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 
-def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool) -> None:
+def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
     """`floor-check records` (#1108): run scripts/records-check.py on the
     repository's records and give each line it prints as an FC-R result.
     It reads the window --since names (a date or a commit), or every record
@@ -1646,6 +1646,11 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         return
     if not repo:
         emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
+        return
+    # --no-network holds here too: records-check.py reads GitHub, so it is not started
+    # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
+    if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
            "--repo", repo, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
@@ -8519,7 +8524,7 @@ def main() -> int:
     if a.plugins:
         check_plugins()
     if a.records:
-        check_records(root, a.repo, host, a.since, a.all)
+        check_records(root, a.repo, host, a.since, a.all, network)
     if a.credentials:
         check_credentials(root, host)
         check_database_urls(root)
