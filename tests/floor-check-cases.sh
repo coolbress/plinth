@@ -5250,16 +5250,17 @@ recs yes
 rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
-is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R13 review && is "$out" FC-R14 info && ok "--records --all: the trailer question (review, #1109) and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
 # One cap for the run (#1109): CHANGELOG.md's questions come first, records-check gets the room left.
 cq="$work/rec-cap"; rm -rf "$cq"; cp -R "$rroot" "$cq"
 printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- (o/x#1, #2, #3)' > "$cq/CHANGELOG.md"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
-[ "$(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
-  && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 1 more for a later run (at most 3 a run)' <<<"$out" \
-  && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")"
+# The trailer question (FC-R13, --all) shares records-check's room too: the parent and unticked come first, in turn.
+[ "$(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
+  && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
+  && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out"); $(grep 'more for a later' <<<"$out")"
 # A question left for a later run keeps the window, so its record is read again (#1109 review).
 python3 - "$rapi/graphql/issues-1.json" "$work/rec-cap-issues.json" <<'PY'
 import json, shutil, sys
@@ -5310,7 +5311,7 @@ grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
 rec "$rroot"
-! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
+! is "$out" FC-R13 review && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
   && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
 rec "$rroot" --since 2026-12-01
 grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \

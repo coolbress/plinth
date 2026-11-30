@@ -690,7 +690,7 @@ do. Each line it prints comes out as one result:
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
-| FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
+| FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
@@ -722,11 +722,12 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
+- **Questions (FC-R03, FC-R04, FC-R13, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
-  taken in turn from each check; the rest are one "N more for a later run"
+  taken in turn from each check (FC-R13 asks whether a pull request with no
+  trailer was made without AI); the rest are one "N more for a later run"
   line, and while any are left the window is kept, so their records are read
   again. A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
