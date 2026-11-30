@@ -1019,6 +1019,11 @@ def check(root: Path, repo: str) -> None:
         if not miss:
             line("PASS", f"ending: every completed task or bug has an ending section ({shown}, from {', '.join(ending_from)})")
 
+    # Every issue continuity reads is cleaned, the ones outside the window too (#1331 review).
+    for i in read_issues:
+        if "raw" not in i:
+            i["raw"] = i.get("body") or ""
+            i["body"] = clean(i["raw"])[0]
     continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None)
 
     keys, trailer_from = trailer_convention(conv)

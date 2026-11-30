@@ -1653,7 +1653,7 @@ def _records() -> tuple[dict, ...]:
             messages={**msg, "notrun": "the records not read: {why}"}),
         rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
             fix="edit the record so it names no home folder", messages=msg),
-        rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review"),
+        rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review", "unknown"),
             handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
             messages=msg),
         rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",

@@ -456,6 +456,16 @@ PY
 out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
 hasnt "a child outside the window still counts: an open child means no question" "issues/20 is open and every"
 has "and the parent's check passes" "PASS  parent: every parent's state agrees with its children"
+# An issue outside the window is cleaned too: a reason to stay open hidden in a comment does not count.
+python3 - "$wcapi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+n[0].update(updatedAt="2026-10-01T00:00:00Z", body="x <!-- stays open -->\n")   # #20, old, its reason hidden
+n[2].update(state="CLOSED", stateReason="COMPLETED", updatedAt="2026-11-20T00:00:00Z")  # #22 now closed, in the window
+json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
+has "an old parent's hidden reason to stay open does not count: a question" "INFO  parent: $U/issues/20 is open and every one of its 2 children is closed"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The standalone skill is gone (#1108): floor-check records runs the script.

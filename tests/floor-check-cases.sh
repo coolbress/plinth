@@ -5164,6 +5164,16 @@ is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
+# A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
+rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
+python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["data"]["repository"]["issues"]["nodes"][1]["subIssues"]["totalCount"] = 60
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$work/rec-api2" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all 2>&1)"; rc=$?
+[ "$rc" != 2 ] && is "$out" FC-R03 unknown && ok "--records: a parent past one page of sub-issues is FC-R03 not verified, and the run does not stop" || bad "records partial parent: rc $rc"
+rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \
   && ok "--records: an invisible character is an FC-R15 WARN with its author, an HTML comment one INFO count" || bad "records hidden"
