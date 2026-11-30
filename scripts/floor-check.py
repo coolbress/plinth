@@ -1725,6 +1725,30 @@ RELEASE_HEADING = re.compile(r"^#{1,2}\s+\[?v?\d+\.\d+\.\d+")
 SECTION_HEADING = re.compile(r"^#{1,2}\s+(.*)$")
 
 
+def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
+    """The lines inside fenced code (fence lines included), by CommonMark's
+    rules in one place (#1338 review, the #1316 rule): an opening fence is up
+    to three spaces then three or more backticks or tildes (a backtick fence's
+    info string holds no backtick); a closing fence is the same character, at
+    least as long, followed by nothing but whitespace. Also whether a fence
+    was left open at the end, which leaves the rest of the file uncertain.
+    #1322 may read Markdown with a parser instead; this is the one place."""
+    inside: set[int] = set()
+    fence: str | None = None
+    for i, ln in enumerate(lines):
+        if fence is None:
+            m = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", ln)
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+                inside.add(i)
+            continue
+        inside.add(i)
+        m = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", ln)
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+            fence = None
+    return inside, fence is not None
+
+
 def check_changelog_records(root: Path) -> None:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
@@ -1738,14 +1762,16 @@ def check_changelog_records(root: Path) -> None:
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
         return
     sections: list[tuple[str, list[str]]] = [("top", [])]
-    fence: str | None = None   # the opening fence's character and length: only one as long closes it
     releases, other, titled = 0, 0, False
-    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        f = re.match(r"^\s{0,3}(`{3,}|~{3,})", ln)
-        if f and (fence is None or (f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence))):
-            fence = f.group(1) if fence is None else None
-            continue
-        if fence is not None:
+    all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    code, unclosed = code_fence_lines(all_lines)
+    if unclosed:
+        # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
+        for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
+            emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
+        return
+    for i, ln in enumerate(all_lines):
+        if i in code:
             continue
         m = SECTION_HEADING.match(ln)
         if m:

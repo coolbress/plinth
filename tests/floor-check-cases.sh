@@ -5299,6 +5299,16 @@ printf '%s\n' '# Changelog' '````' '```sh' 'x' '````' '## [1.0.0]' '- refs (othe
 out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
 is "$out" FC-R07 review && grep -q 'names #2 right after other/repo#' <<<"$out" \
   && ok "--records: a three-backtick line inside a four-backtick fence does not close it" || bad "records nested fence"
+# #1338 review, the third fence finding: the fence rules in one place (CommonMark). A marker with an
+# info string does not close a block; a fence that never closes leaves both checks not judged.
+printf '%s\n' '# Changelog' '```' '```sh' 'x' '```' '## [1.0.0]' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'names #2 right after other/repo#' <<<"$out" \
+  && ok "--records: a fence marker followed by text does not close the block" || bad "records fence with info string"
+printf '%s\n' '# Changelog' '## [1.0.0]' '```' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 info && is "$out" FC-R07 info && ! is "$out" FC-R06 pass && ! is "$out" FC-R07 pass \
+  && grep -q 'a code fence that never closes: not judged' <<<"$out" && ok "--records: a fence that never closes leaves both not judged, never a pass" || bad "records unclosed fence"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
