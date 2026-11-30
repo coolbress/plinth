@@ -93,8 +93,8 @@ if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *mergedPulls* ]]; then
     | .data.viewer //= {login: "someone"}' | jq -r "$jqf"
   exit
 fi
-# The repository's rulesets (#1113): rulesets.json, else none. MOCK_RULESETS_FAIL fails it.
-if [ "$1" = api ] && [ "$2" = repos/o/r/rulesets ]; then
+# The rules governing a branch (#1113): rulesets.json, else none. MOCK_RULESETS_FAIL fails it.
+if [ "$1" = api ] && [[ "$2" == repos/o/r/rules/branches/* ]]; then
   [ -n "${MOCK_RULESETS_FAIL:-}" ] && { echo "HTTP 403: Forbidden" >&2; exit 1; }
   set -o pipefail
   if [ -f "$MOCK_DIR/rulesets.json" ]; then cat "$MOCK_DIR/rulesets.json"; else echo '[]'; fi | jq -r "$jqf"
@@ -2556,12 +2556,19 @@ git -C "$d" add -A && git -C "$d" -c user.name=t -c user.email=t@t commit -qm ad
 git -C "$d" update-ref refs/remotes/origin/main HEAD && git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 state "adopted, no ruleset, no green run on main yet: waiting for the first run" "$d" \
   "where: An adopted repository, waiting for its first run on main (step 1)" "next: Waiting for the first run on main" \
-  "command: /plinth:floor-check wall"
+  "command: /plinth:guide"
+# The runs read asks for push runs on main, successful, since the record was added (#1113 review).
+since="$(git -C "$d" log -1 --format=%cs)"
+: > "$work/adopt-calls"; MOCK_CALLS_LOG="$work/adopt-calls" MOCK_DIR="$d" "$script" "$d" >/dev/null 2>&1
+grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&created=>=$since&per_page=1" "$work/adopt-calls" \
+  && ok "the green run read: push runs on main, successful, since the record was added" || bad "the runs read: $(grep runs "$work/adopt-calls")"
+out="$(MOCK_RUNS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
+grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the runs not read: the floor-check row, never a guess" || bad "runs unread: $(grep '^where' <<<"$out")"
 printf '{"total_count":1,"workflow_runs":[{"conclusion":"success"}]}' > "$d/runs.json"
 state "adopted, no ruleset, ci green on main: put the ruleset up, now possible" "$d" \
   "where: An adopted repository, its first run on main green (step 1)" "next: Put the ruleset up, now possible" \
   "command: /plinth:floor-check wall"
-printf '[{"id":1}]' > "$d/rulesets.json"
+printf '[{"type":"pull_request"}]' > "$d/rulesets.json"
 state "adopted with a ruleset up: the floor-check row, as before" "$d" "where: A repository plinth did not make (step 1)"
 rm -f "$d/rulesets.json"
 out="$(MOCK_RULESETS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
