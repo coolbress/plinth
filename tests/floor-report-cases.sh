@@ -312,5 +312,72 @@ if python3 "$report" --no-note "$work/norecords.json" | grep -q '^Not checked, a
   ok "a run without the records names floor-check records in what was not checked, a run with them does not"
 else bad "the records line in what was not checked"; fi
 
+# ---- #1225: four corrections from the review of #1215.
+# Labels are not a file: with an empty labels fixture the run names every
+# missing label, and the row that offers them keeps every command; the pull
+# request row does not hold them.
+mkdir -p "$work/lapi/repos/o/r" "$work/lempty"
+printf '{"default_branch":"main","private":false}' > "$work/lapi/repos/o/r.json"
+printf '[]' > "$work/lapi/repos/o/r/labels?per_page=100.json"
+FLOOR_CHECK_API_DIR="$work/lapi" python3 "$checker" --root "$work/lempty" --repo o/r --format json > "$work/labels.json" 2>/dev/null
+out="$(python3 "$report" --no-note "$work/labels.json")"
+want="$(python3 -c 'import json, sys; print(sum(r["id"] == "FC-E05" and r["state"] == "info" for r in json.load(open(sys.argv[1]))["results"]))' "$work/labels.json")"
+if grep -qE '^[0-9]+\. I can do it now, on your word, with these commands: labels the door creates that are missing' <<<"$out" \
+   && [ "$want" -gt 3 ] && [ "$(grep -c 'gh label create' <<<"$out")" = "$want" ] \
+   && ! grep -E '^[0-9]+\. I can do it in one pull request' <<<"$out" | grep -q 'label'
+then ok "missing labels are their own row, not the pull request's, and it keeps all $want commands"
+else bad "missing labels went into the pull request row or lost their commands ($want expected)" "$out"; fi
+shape "a run with missing labels" "$out"
+# A record finding is a live change too: an issue edited in place.
+doc recordfix 'r("FC-R01", "warn", "home-path: a home path in a record", area="records", handoff="agent")
+r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")'
+out="$(python3 "$report" --no-note "$work/recordfix.json")"
+if grep -qE '^[0-9]+\. I can do it now, on your word, with these commands: home-path' <<<"$out" \
+   && ! grep -E '^[0-9]+\. I can do it in one pull request' <<<"$out" | grep -q 'home-path'
+then ok "a record's fix is a live change, not in the pull request row"
+else bad "a record's fix went into the pull request row" "$out"; fi
+# The note's key keeps host, owner and repository apart, and floor-check's
+# records state and the guide's note read write the same folder name.
+if keys="$(python3 - "$report" "$checker" <<'PY'
+import importlib.util, sys
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); sys.argv = [n]; s.loader.exec_module(m); return m
+rep_path, chk_path = sys.argv[1], sys.argv[2]
+rep, chk = load("rep", rep_path), load("chk", chk_path)
+paths = {r: rep.note_path({"host": "github", "repo": r}) for r in ("a-b/c", "a/b-c", "o/r", "a%2Db/c")}
+assert len(set(paths.values())) == 4, paths
+for r, p in paths.items():
+    assert chk.records_state_path(r).parent.name == p.parent.name, (r, p)
+print("\n".join(f"{r}\t{p.parent.name}" for r, p in paths.items()))
+PY
+)"; then ok "a-b/c and a/b-c get two notes, and floor-check's records state sits beside each"
+else bad "the note's key is ambiguous, or the records state is elsewhere" "$keys"; fi
+# The guide's note path, from its own lines in guide-state.sh, run in bash.
+enc="$(grep -F 'o="${o//%/%25}"' "$root/scripts/guide-state.sh")"
+while IFS=$'\t' read -r r name; do
+  got="$(bash -c "repo_name=\"\$1\"; o=\"\${repo_name%%/*}\" n=\"\${repo_name#*/}\"; $enc; printf '%s' \"github-\$o-\$n\"" _ "$r")"
+  if [ "$got" = "$name" ]; then ok "the guide reads $r's note at the same folder ($name)"
+  else bad "the guide reads $r's note at $got, not $name"; fi
+done <<<"$keys"
+# --area counts only its area's results.
+doc areacount 'r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")
+r("FC-A02", "fail", "README.md missing or empty", area="files", handoff="agent")
+r("FC-A03", "unknown", "CHANGELOG.md not read", area="files", reason="x")
+r("FC-G01", "pass", "the sandbox is on", key="good", area="machine")'
+out="$(python3 "$report" --area machine "$work/areacount.json")"
+if [ "$(tail -1 <<<"$out")" = "-- 0 failed, 0 not verified in the area machine" ] \
+   && [ "$(python3 "$report" --all "$work/areacount.json" | tail -1)" = "-- 2 failed, 1 not verified" ]
+then ok "--area's last line counts only that area's results; --all counts the run's"
+else bad "--area's last line counts the whole run" "$out"; fi
+# --all and --area say first that the run stopped early.
+doc crashedarea 'd["crashed"] = {"after": None, "error": "PermissionError"}
+r("FC-A01", "fail", "LICENSE missing or empty", area="files", handoff="agent")'
+for flag in --all "--area files"; do
+  # shellcheck disable=SC2086
+  out="$(python3 "$report" $flag "$work/crashedarea.json" 2>&1)"
+  if head -1 <<<"$out" | grep -qF 'The check stopped early (PermissionError)'; then ok "$flag says first that the run stopped early"
+  else bad "$flag does not say the run stopped early" "$out"; fi
+done
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

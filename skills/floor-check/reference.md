@@ -697,7 +697,8 @@ do. Each line it prints comes out as one result:
   updated since then (a commit means its committer date), and leaves the
   state file as it is. Without it, the run reads from the start time of the
   last run without `--since` that read its whole window, kept in
-  `~/.cache/plinth/github-<owner>-<repo>/records.json` outside the
+  `~/.cache/plinth/github-<owner>-<repo>/records.json` (`%`, `-` and `/`
+  in a name written `%25`, `%2D` and `%2F`, as the note's folder) outside the
   repository; with no such file, or one naming another repository, the last
   90 days. `--all` judges every
   record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's

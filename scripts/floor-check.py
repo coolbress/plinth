@@ -1697,9 +1697,12 @@ RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknow
 
 
 def records_state_path(repo: str) -> Path:
-    """The records' state file (#1109), outside the repository, beside floor-report's note."""
+    """The records' state file (#1109), outside the repository, beside floor-report's note:
+    the same folder name, `%`, `-` and `/` percent-encoded in the owner and the repository (#1225)."""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-    return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
+    owner, _, name = repo.partition("/")
+    enc = lambda x: x.replace("%", "%25").replace("-", "%2D").replace("/", "%2F")
+    return Path(base) / "plinth" / f"github-{enc(owner)}-{enc(name)}" / "records.json"
 
 
 def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
