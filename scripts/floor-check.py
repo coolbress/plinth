@@ -2100,6 +2100,11 @@ class WriteRefused(Exception):
 
 
 OUTSIDE = "a link outside the audited repository"
+# The one boundary of every rule that matches a name, a path or a value (#1293):
+# a match may not continue a word of letters, digits or hyphens on either side.
+# Anything else beside it, Markdown emphasis (`_`, `*`), a code span, brackets,
+# a dot or a slash, is no boundary of the name, so it does not hide it.
+WRITE_LEFT, WRITE_RIGHT = r"(?<![A-Za-z0-9-])", r"(?![A-Za-z0-9-])"
 WRITE_RULES = (
     ("an image", re.compile(r"!\[", re.IGNORECASE)),
     ("an HTML comment", re.compile(r"<!--")),
@@ -2109,12 +2114,12 @@ WRITE_RULES = (
     (OUTSIDE, re.compile(r"\b(?:mailto|xmpp|javascript|data|vbscript|file|ftp|tel|irc):(?=\S)|www\.", re.IGNORECASE)),
     ("an email address", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*[A-Za-z]")),
     ("a token prefix", re.compile(r"(?<![A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-ant-|glpat-)")),
-    ("a home path", re.compile(r"(?<![\w.\-])(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/]|~/)[^\s/\\`'\"<>()\[\]]")),
+    ("a home path", re.compile(WRITE_LEFT + r"(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/]|~/)[^\s/\\`'\"<>()\[\]]")),
 )
 WRITE_URL = re.compile(r"[A-Za-z][\w+.-]*://[^\s<>()\[\]`'\"]*|(?<![:/\w])//[^\s<>()\[\]`'\"]+")
 # Another repository named the way GitHub or GitLab links it: owner/name (or a
 # GitLab group path) before #N, !N or @<sha>, or after github.com/.
-WRITE_SLUG = re.compile(r"(?<![\w.\-/])((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
+WRITE_SLUG = re.compile(WRITE_LEFT + r"((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
                         r"|github\.com/([A-Za-z0-9][\w-]*/[\w.-]+)", re.IGNORECASE)
 WRITE_WORD = re.compile(r"[^\s,;:()\[\]{}'\"`/\\]+")   # a path's parts, on Windows too
 LOCAL_NAMES_SKIPPED = {"root", "runner"}
@@ -2144,13 +2149,17 @@ def template_words() -> set[str]:
 # Placeholders that hold an identity: kept whole whatever their length or
 # words, since a login may be a common word or a number.
 IDENTITY_PLACEHOLDERS = {"login", "user", "account", "host"}
+MACHINE_MIN = 2   # the shortest machine value or word kept: see machine_values
 
 
 def machine_values(rs: list[dict]) -> set[str]:
     """What a machine-area result filled into its message: each captured
-    value whole (three characters or more, or any identity placeholder's),
-    and each of its words that the checker's fixed text does not hold (a
-    login inside a composite value, a path's parts). The values are what lies
+    value whole (two characters or more, or any identity placeholder's),
+    and each of its words of two characters or more that the checker's fixed
+    text does not hold (a login inside a composite value, a path's parts).
+    Two is the minimum (#1293): a one-character word ("a", "I", "x") would
+    refuse nearly every text, so a one-character folder of a machine path
+    (`/tmp/x/`) is let through; a two-character one (`/tmp/xy/`) is not. The values are what lies
     between the template's fixed words; when the message does not match the
     template, every word of it counts."""
     fixed = template_words()
@@ -2168,10 +2177,10 @@ def machine_values(rs: list[dict]) -> set[str]:
         names = re.findall(r"\{([^{}]*)\}", tpl)
         for name, v in (zip(names, m.groups()) if m and m.groups() else [("", msg)]):
             whole = v.strip().lower()
-            if whole and (len(whole) >= 3 or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
+            if whole and (len(whole) >= MACHINE_MIN or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
                 out.add(whole)
             out |= {w for w in (x.lower().strip(".") for x in WRITE_WORD.findall(v))
-                    if len(w) >= 3 and w not in fixed and not w.isdigit()}
+                    if len(w) >= MACHINE_MIN and w not in fixed and not w.isdigit()}
     return out
 
 
@@ -2196,7 +2205,9 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
         if not (u.startswith(own) and (rest == "" or rest[0] in "/?#")) \
                 or re.search(r"/\.\.?(?:[/?#]|$)|%2e", rest):
             at(m.start(), OUTSIDE)
-    for m in WRITE_SLUG.finditer(text):
+    # A URL is judged whole above; its path is no slug (`github.com/o/r#5` read
+    # from after `//` would name `github.com/o/r`). Blanked to the same length.
+    for m in WRITE_SLUG.finditer(WRITE_URL.sub(lambda u: " " * len(u.group(0)), text)):
         if (m.group(1) or m.group(2)).lower() != repo_l:
             at(m.start(), "another repository's slug")
     # The audited repository's own name is public: its owner may be this
@@ -2207,17 +2218,17 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
         return " " * len(m.group(0))   # same length: offsets still name the line
 
     owner = repo.split("/", 1)[0].lower()
-    plain = re.sub(rf"(?<![A-Za-z0-9-]){re.escape(repo)}(?![A-Za-z0-9-])", blank, text, flags=re.IGNORECASE)
+    plain = re.sub(WRITE_LEFT + re.escape(repo) + WRITE_RIGHT, blank, text, flags=re.IGNORECASE)
     names = {x for x in names if x.lower() != owner}
     machine = {v for v in machine if v not in (owner, repo.lower())}
     for x in names:
         # Bounded as machine values are: `_name_` emphasis does not hide it.
-        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(x)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+        for m in re.finditer(WRITE_LEFT + re.escape(x) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "this machine's user or host name")
     # Every machine value, wherever it stands: Markdown markers or punctuation
     # around it (`**login**`, `login!`) do not hide it.
     for v in sorted(machine):
-        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(v)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+        for m in re.finditer(WRITE_LEFT + re.escape(v) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "a value from the machine area")
     return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
 

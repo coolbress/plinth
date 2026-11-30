@@ -195,6 +195,38 @@ passes("the audited owner as the login is still public", "By octo-dev, in octo-d
 files = [{"id": "FC-A01", "key": "good", "state": "pass", "kept": None, "msg": "LICENSE present"}]
 passes("a result from another area may be written", "LICENSE present\n", rs=machine + files, names=set())
 
+print("-- one boundary (#1293)")
+# A home path, a slug and a machine value in Markdown emphasis, a code span or
+# parentheses: none of them is a letter, digit or hyphen, so none hides it.
+for shown in ("Checked in _~/private-work/_.", "Checked in **~/private-work/**.", "Checked in `~/private-work/`.",
+              "Checked in (~/private-work/).", "Checked in _/Users/alice/x_."):
+    refused(f"a home path in {shown.split(' in ', 1)[1][:3]}…", shown, "a home path", rs=[], names=set())
+refused("another repository's slug in emphasis", "Moved from _x/y#3_.", "another repository's slug", rs=[], names=set())
+passes("the audited repository's own link with a #N after it", "See https://github.com/o/r#5 and _o/r#6_.\n",
+       rs=[], names=set())
+tmp = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
+        "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="/tmp/xy/settings.json")}]
+refused("a two-character folder of a machine path", "Checked folder xy.", "a value from the machine area",
+        rs=tmp, names=set())
+one = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
+        "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="/tmp/q/settings.json")}]
+# The written minimum (machine_values): a one-character word would refuse nearly every text.
+passes("a one-character folder is below the written minimum, and let through", "Checked folder q.\n",
+       rs=one, names=set())
+# Every rule that matches a name, a path or a value uses the shared boundary.
+import inspect, re as _re
+src = inspect.getsource(fc.write_refusals)
+home = dict(fc.WRITE_RULES)["a home path"].pattern
+held = {"a home path": home.startswith(fc.WRITE_LEFT),
+        "another repository's slug": fc.WRITE_SLUG.pattern.startswith(fc.WRITE_LEFT),
+        "names, machine values and the audited name, in write_refusals": "(?<!" not in src and "(?!" not in src
+        and src.count("WRITE_LEFT + re.escape(") == 3 and src.count(") + WRITE_RIGHT") == 3,
+        "the boundary is letters, digits and hyphens": (fc.WRITE_LEFT, fc.WRITE_RIGHT) == (r"(?<![A-Za-z0-9-])", r"(?![A-Za-z0-9-])")}
+if all(held.values()):
+    ok("every rule that matches a name, a path or a value uses the one boundary")
+else:
+    bad(f"a rule uses another boundary: {[k for k, v in held.items() if not v]}")
+
 print(f"-- {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
 PY
