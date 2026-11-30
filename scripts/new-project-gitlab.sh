@@ -570,13 +570,14 @@ while [ -z "$b_line" ]; do
     case "${b_status:-}" in
       success) b_line="success: $b_url" ;;
       failed)
+        jobs_ok=""
         jobs="$(glab api --hostname "$gitlab" "projects/$project_id/pipelines/$b_id/jobs?scope[]=failed" 2>/dev/null \
-          | json '", ".join(j["name"] for j in d)')" || jobs=""
+          | json '", ".join(j["name"] for j in d)')" && jobs_ok=yes || jobs=""
         # No job failed, so none ran (#1349: GitLab.com refuses every pipeline of an
         # account that has not verified its identity): GitLab's own reason is said,
         # with what to do. Read through GraphQL, where a pipeline has failureReason.
         b_why=""
-        if [ -z "$jobs" ]; then
+        if [ -n "$jobs_ok" ] && [ -z "$jobs" ]; then   # the list was read, and no job failed
           b_why="$(glab api --hostname "$gitlab" graphql -f query="query { project(fullPath: \"$project\") { pipeline(id: \"gid://gitlab/Ci::Pipeline/$b_id\") { failureReason } } }" 2>/dev/null \
             | json '((d.get("data") or {}).get("project") or {}).get("pipeline", {}).get("failureReason") or ""')" || b_why=""
         fi

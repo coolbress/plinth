@@ -1853,12 +1853,13 @@ case "$all" in
                            case "${MOCK_GL_BASELINE:-success}" in
                              none)  echo '[]' ;;
                              error) echo '{"message":"500 Internal Server Error"}'; exit 1 ;;
-                             unverified) echo '[{"id": 77, "status": "failed", "web_url": "https://gitlab.com/tester/probe/-/pipelines/77"}]' ;;
+                             unverified|unverified-jobs-unread) echo '[{"id": 77, "status": "failed", "web_url": "https://gitlab.com/tester/probe/-/pipelines/77"}]' ;;
                              *)     echo "[{\"id\": 77, \"status\": \"${MOCK_GL_BASELINE:-success}\", \"web_url\": \"https://gitlab.com/tester/probe/-/pipelines/77\"}]" ;;
                            esac ;;
   "api --hostname gitlab.com projects/555/pipelines/77/jobs?scope[]=failed")
                            # An account GitLab.com has not verified: the pipeline fails with no job (#1349).
                            [ "${MOCK_GL_BASELINE:-}" = unverified ] && { echo '[]'; exit 0; }
+                           [ "${MOCK_GL_BASELINE:-}" = unverified-jobs-unread ] && { echo '{"message":"500 Internal Server Error"}'; exit 1; }
                            echo '[{"name": "test"}, {"name": "deps"}]' ;;
   "api --hostname gitlab.com graphql -f query="*"Ci::Pipeline/77"*)
                            echo '{"data": {"project": {"pipeline": {"failureReason": "The pipeline failed due to the user not being verified."}}}}' ;;
@@ -2236,6 +2237,8 @@ grep -q '/retry' "$work/home-gl-baseline-failed/calls.log" && bad gl-baseline-fa
 # step (#1349, measured on GitLab.com 2026-11-30 for an unverified account).
 E="MOCK_GL_BASELINE=unverified" gl_run gl-baseline-unverified ok yes no "first pipeline on main: failed before any job ran: GitLab answered \"The pipeline failed due to the user not being verified.\"; verify the account on GitLab.com (its identity verification), then run the pipeline again on main: https://gitlab.com/tester/probe/-/pipelines/77" -- probe --host gitlab
 grep -q '/retry' "$work/home-gl-baseline-unverified/calls.log" && bad gl-baseline-unverified "a pipeline with no job was re-run" || ok gl-baseline-unverified "a pipeline with no job is not re-run"
+# The job list not read is not "no job ran": the reason is not read, and the line stays as it was.
+E="MOCK_GL_BASELINE=unverified-jobs-unread" gl_run gl-baseline-jobs-unread ok yes no "first pipeline on main: failed (failed jobs: could not be read), not re-run: https://gitlab.com/tester/probe/-/pipelines/77" -- probe --host gitlab
 E="MOCK_GL_LABEL_FAIL=task" gl_run gl-label-fail ok yes no "could not create the label task: GitLab answered: {\"message\":\"400 Bad request\"}" -- probe --host gitlab
 E="MOCK_GL_SUBGROUP=1" gl_run gl-subgroup err no no "a subgroup already holds that path" -- someorg/probe --host gitlab
 if [ ! -e "$work/home-gl-bad-name/9lives" ]; then ok gl-bad-name "a name the template refuses stops before the render"
