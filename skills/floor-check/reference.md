@@ -775,11 +775,12 @@ On a plan that does not enforce rulesets for a private repository, GitHub
 answers the rules read with a 403 that names the upgrade ("make this
 repository public"), and the web settings page still saves a ruleset and
 shows it as Active, while a push to the default branch is accepted (#1222).
-The protection line (FC-E12) is then a WARN: no ruleset is enforced, one
-shown as Active included, with GitHub's words quoted and the two ways out,
-public or a plan that enforces rulesets (#1343). It names no plan GitHub's
-answer did not. A WARN, not a FAIL: `ci / floor-check` gets the same answer,
-and a FAIL there would stop every merge.
+The protection line (FC-E12) then says no ruleset is enforced, one shown
+as Active included, with GitHub's words quoted and the two ways out, public
+or a plan that enforces rulesets (#1343). It names no plan GitHub's answer
+did not. It is a FAIL, as no rules is, except in `ci / floor-check`, where it
+is a WARN: the Actions token gets the same answer, and a FAIL there would
+stop every merge.
 
 | The repository's security settings say | CodeQL rule missing | Push protection off |
 | --- | --- | --- |

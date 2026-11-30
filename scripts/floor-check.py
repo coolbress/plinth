@@ -2331,12 +2331,11 @@ def api(path: str, network: bool, paginate: bool = False):
         if r is not None and "HTTP 404" in r.stderr:
             return ABSENT
         if r is not None and "HTTP 403" in r.stderr:
-            # GitHub answered gh's login with a refusal: a plain request,
-            # with less, would not read more. Its words are kept (#1343).
+            # GitHub's words for the refusal are kept (#1343); the plain
+            # request below is still made, as for any answer but a 404.
             m = re.search(r"gh: (.+?) \(HTTP 403\)", r.stderr)
             if m:
                 REFUSALS.setdefault(path, m.group(1).strip())
-            return ERROR
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     url: str | None = f"https://api.github.com/{path}"
     pages: list = []
@@ -7719,12 +7718,16 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     # The merge line is printed on these two paths as well (#583): the skill's
     # summary relays it, and the role alone decides much of it.
     said = REFUSALS.get(rules_path, "")
-    if rules is ERROR and meta.get("private") is True and PLAN_REFUSAL in said.lower():
+    if rules in (ERROR, ABSENT) and meta.get("private") is True and PLAN_REFUSAL in said.lower():
         # A private repository on a plan that does not enforce rulesets
         # (#1222's measurement, #1343): GitHub's words are quoted, the plan
-        # is not named from here. A WARN, not a FAIL: ci / floor-check reads
-        # the same answer, and a FAIL there would stop every merge.
-        emit("FC-E12", "warn", "notenforced", {"branch": branch, "said": said.replace('"', "'")[:200].rstrip(".")})
+        # is not named from here. GitHub refused the read with those words;
+        # a plain request after it may answer 404, which is no ruleset read.
+        # The wall is down, a FAIL as "no rules" is, except in ci / floor-check
+        # (the Actions token), where a FAIL would stop every merge: a WARN.
+        due = wall_later()
+        state = "info" if due else ("warn" if actions_token else "fail")
+        emit("FC-E12", state, "notenforced", {"branch": branch, "said": said.replace('"', "'")[:200].rstrip(".")})
         if merge is not None:
             check_merge_setup(branch, meta, "unread", actions_token)
         return

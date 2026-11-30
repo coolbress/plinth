@@ -1661,21 +1661,28 @@ f="$api/\$(printf '%s' "\$2" | sed 's/?.*//').json"
 MOCK
 chmod +x "$work/gh403/gh"
 plan_said='Upgrade to GitHub Pro or make this repository public to enable this feature.'
-gh403() { # <private: true|false> <GitHub's message>
+gh403() { # <private: true|false> <GitHub's message> [flags]
   python3 - "$api/repos/o/r.json" "$1" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1])); d["private"] = sys.argv[2] == "true"; json.dump(d, open(sys.argv[1], "w"))
 PY
-  GH403_SAID="$2" PATH="$work/gh403:$PATH" python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1
+  # The plain request after gh's 403 goes to a proxy that refuses it: offline, an unread answer.
+  # shellcheck disable=SC2086
+  GH403_SAID="$2" PATH="$work/gh403:$PATH" HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
+    python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" ${3:-} 2>&1
   printf '%s' "$good_meta" > "$api/repos/o/r.json"
 }
 out="$(gh403 true "$plan_said")"
-if is "$out" FC-E12 warn && grep -qF "no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered \"${plan_said%.}\". Make the repository public, or move it to a plan that enforces rulesets" <<<"$out" \
-   && ! is "$out" FC-E12 fail
-then ok "private, rulesets refused by the plan: no ruleset is enforced, Active on the web included, and the two ways out"
+if is "$out" FC-E12 fail && grep -qF "no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered \"${plan_said%.}\". Make the repository public, or move it to a plan that enforces rulesets" <<<"$out" \
+   && ! grep -q 'the wall is down\|could not read the rules' <<<"$out"
+then ok "private, rulesets refused by the plan: no ruleset is enforced, Active on the web included, and the two ways out (a FAIL, as no rules is)"
 else bad "private, rulesets refused by the plan"; grep -iE 'rules|ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true "$plan_said" --actions-token)"
+if is "$out" FC-E12 warn && ! is "$out" FC-E12 fail && grep -qF "no ruleset is enforced on main" <<<"$out"
+then ok "--actions-token: the same line is a WARN, so ci / floor-check does not stop every merge"
+else bad "--actions-token: the plan's refusal"; grep -iE 'rules|ruleset' <<<"$out" | sed 's/^/        /'; fi
 out="$(gh403 true 'Upgrade to a paid plan or make this repository public to enable this feature.')"
-if is "$out" FC-E12 warn && ! grep -qiE 'GitHub (Pro|Team)|Enterprise' <<<"$(grep 'no ruleset is enforced' <<<"$out")"
+if is "$out" FC-E12 fail && ! grep -qiE 'GitHub (Pro|Team)|Enterprise' <<<"$(grep 'no ruleset is enforced' <<<"$out")"
 then ok "the line names no plan GitHub's answer did not name"
 else bad "the line names a plan the answer did not"; grep 'ruleset' <<<"$out" | sed 's/^/        /'; fi
 out="$(gh403 false "$plan_said")"
