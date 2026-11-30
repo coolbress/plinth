@@ -548,6 +548,15 @@ exp "FC-A30: no tracked notebook, no WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb" 
 exp "FC-A30: no tracked notebook, no PASS either" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass" absent
 exp "FC-A30: a notebook that is a symbolic link is not followed, not verified" \
   "ln -s /dev/zero a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+# Read as git's index holds it, what the next commit carries (#1306).
+exp "FC-A30: a notebook staged with outputs and cleared only in the working copy is a WARN" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && nb '[]' > a.ipynb" "FC-A30 warn"
+exp "FC-A30: a notebook staged clear and given outputs only in the working copy passes" \
+  "nb '[]' > a.ipynb && git add -f a.ipynb && nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass"
+exp "FC-A30: a notebook missing from the working tree is read from the index" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && rm a.ipynb" "FC-A30 warn"
+exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && o=\$(git rev-parse :a.ipynb) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A30 unknown"
 
 # FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
 lic() { # <description> <repos/o/r.json body> <`<id> <state>`>

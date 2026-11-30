@@ -3499,27 +3499,58 @@ def check_secret_files(root: Path) -> None:
         emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
 
 
+def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
+    """`git ls-files -s -z` of root, for the paths ending in <suffix>: each
+    path's mode and blob id as git's index holds them, or None when git
+    cannot list them."""
+    try:
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out: dict[str, tuple[str, str]] = {}
+    for entry in r.stdout.split("\0"):
+        meta, tab, path = entry.partition("\t")
+        parts = meta.split()
+        if tab and len(parts) == 3 and path.endswith(suffix):
+            out[path] = (parts[0], parts[1])
+    return out
+
+
 def check_notebook_outputs(root: Path) -> None:
     """FC-A30: a tracked .ipynb with a cell whose `outputs` is not empty. Read
-    whenever a tracked notebook exists, whatever the archetype."""
-    tracked = tracked_files(root)
-    books = [f for f in tracked or [] if f.endswith(".ipynb")]
-    if tracked is None or not books:
+    whenever a tracked notebook exists, whatever the archetype. Each notebook
+    is read as git's index holds it, what the next commit carries, as FC-A29
+    reads its files (#1306): a notebook staged with outputs and cleared only
+    in the working copy is still a WARN. Its size is read first, so one over
+    NOTEBOOK_LIMIT is never read into memory."""
+    books = index_entries(root, ".ipynb")
+    if not books:
         return
     found = unread = 0
-    for f in books:
-        p = root / f
+    for f, (mode, oid) in books.items():
         doc, why = None, None
         try:
-            if p.is_symlink():
+            if mode == "120000":
                 why = "a symbolic link, not followed"
-            elif p.stat().st_size > NOTEBOOK_LIMIT:
-                why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+            elif mode == "160000":
+                why = "a submodule, not read"
             else:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-        except OSError:
-            why = "not read"
-        except ValueError:
+                size = git(root, "cat-file", "-s", oid, capture_output=True, timeout=30, encoding="utf-8")
+                if size.returncode != 0 or not size.stdout.strip().isdigit():
+                    why = "not read from git's index"
+                elif int(size.stdout) > NOTEBOOK_LIMIT:
+                    why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+                else:
+                    blob = git(root, "cat-file", "blob", oid, capture_output=True, timeout=30)
+                    if blob.returncode != 0:
+                        why = "not read from git's index"
+                    else:
+                        doc = json.loads(blob.stdout.decode("utf-8"))
+        except (OSError, subprocess.TimeoutExpired):
+            why = "not read from git's index"
+        except ValueError:   # UnicodeDecodeError included
             why = "not JSON"
         cells = doc.get("cells") if isinstance(doc, dict) else None
         if not isinstance(cells, list):
