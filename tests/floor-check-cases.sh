@@ -566,6 +566,12 @@ a=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": [{\\\"
 b=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": []}], \\\"nbformat\\\": 4}\")
 s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\ta\\xfe.ipynb\\x00100644 \"+b+b\"\\ta\\xff.ipynb\\x00\",check=True)'"
 exp "FC-A30: two notebook names that differ only in bytes that are not UTF-8 are each read" "$nb_bytes_index" "FC-A30 warn"
+# A `git replace` ref does not change what is read (#1306 review): every git
+# read of the checker runs with GIT_NO_REPLACE_OBJECTS.
+exp "FC-A30: a replacement object does not hide a staged notebook's outputs" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && c=\$(nb '[]' | git hash-object -w --stdin) && git replace \$(git rev-parse :a.ipynb) \$c" "FC-A30 warn"
+exp "FC-B19: a replacement object does not hide a hidden character" \
+  "printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md && c=\$(printf 'clean\\n' | git hash-object -w --stdin) && git replace \$(git rev-parse :AGENTS.md) \$c" "FC-B19 warn"
 exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" \
   "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && o=\$(git rev-parse :a.ipynb) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A30 unknown"
 

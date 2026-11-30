@@ -2977,14 +2977,17 @@ def filters_off(listing: bytes, env: dict[str, str]) -> dict[str, str]:
 
 
 def git(root: Path, *args: str, system_config: bool = False, filters: bool = True, **kw) -> subprocess.CompletedProcess:
-    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1 and
-    GIT_NO_LAZY_FETCH=1, and every
+    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1,
+    GIT_NO_LAZY_FETCH=1 and GIT_NO_REPLACE_OBJECTS=1, and every
     filter driver the checkout configures emptied (`filters_off`). When that
     config cannot be read, git is not run: the result is exit 128.
     `system_config` keeps the system level for a read whose subject is every
     level git reads (FC-G07's credential helpers): the system file is the
     machine's, not the repository's, and a `config` read runs no program."""
-    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    # GIT_NO_REPLACE_OBJECTS: an object is read as it is, not as a `git replace`
+    # ref of the checkout says (#1306 review): every blob, tree and commit the
+    # checker reads is what a push or the next commit carries.
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
     if not system_config:
         env["GIT_CONFIG_NOSYSTEM"] = "1"
     if filters:
