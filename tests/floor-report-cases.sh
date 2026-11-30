@@ -324,8 +324,9 @@ out="$(python3 "$report" --no-note "$work/labels.json")"
 want="$(python3 -c 'import json, sys; print(sum(r["id"] == "FC-E05" and r["state"] == "info" for r in json.load(open(sys.argv[1]))["results"]))' "$work/labels.json")"
 if grep -qE '^[0-9]+\. I can do it now, on your word, with these commands: labels the door creates that are missing' <<<"$out" \
    && [ "$want" -gt 3 ] && [ "$(grep -c 'gh label create' <<<"$out")" = "$want" ] \
-   && ! grep -E '^[0-9]+\. I can do it in one pull request' <<<"$out" | grep -q 'label'
-then ok "missing labels are their own row, not the pull request's, and it keeps all $want commands"
+   && ! grep -E '^[0-9]+\. I can do it in one pull request' <<<"$out" | grep -q 'label' \
+   && [ "$(tail -1 <<<"$out")" = "Shall I prepare the file items as one pull request for you to approve, and run the commands of the row that waits for your word?" ]
+then ok "missing labels are their own row, not the pull request's, it keeps all $want commands, and the question asks for the word"
 else bad "missing labels went into the pull request row or lost their commands ($want expected)" "$out"; fi
 shape "a run with missing labels" "$out"
 # A record finding is a live change too: an issue edited in place.
@@ -336,6 +337,11 @@ if grep -qE '^[0-9]+\. I can do it now, on your word, with these commands: home-
    && ! grep -E '^[0-9]+\. I can do it in one pull request' <<<"$out" | grep -q 'home-path'
 then ok "a record's fix is a live change, not in the pull request row"
 else bad "a record's fix went into the pull request row" "$out"; fi
+doc recordonly 'r("FC-R01", "warn", "home-path: a home path in a record", area="records", handoff="agent")'
+out="$(python3 "$report" --no-note "$work/recordonly.json")"
+if [ "$(tail -1 <<<"$out")" = "Shall I run the commands of the row that waits for your word?" ]
+then ok "with only a row that waits for the word, the question asks for it"
+else bad "with only a row that waits for the word, the question does not ask for it" "$out"; fi
 # The note's key keeps host, owner and repository apart, and floor-check's
 # records state and the guide's note read write the same folder name.
 if keys="$(python3 - "$report" "$checker" <<'PY'

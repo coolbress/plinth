@@ -48,16 +48,12 @@ KIND_TEXT = {"pr": "I can do it in one pull request",
              "later": "Later, after the next `ci / floor-check` run on the default branch"}
 # An agent's fix that is a live change, not a file, so no pull request makes
 # it (#1225): the repository's labels, and the records (an issue or pull
-# request edited in place). Its row keeps every command. FC-G05's fix is the
-# person's own shell: a variable to unset.
+# request edited in place). Its row keeps every command.
 LIVE = {"FC-E05"}
 LIVE_AREAS = {"records"}
-NOT_A_FILE = {"FC-G05": "you"}
 
 
 def kind_of(f: dict) -> str:
-    if f["id"] in NOT_A_FILE:
-        return NOT_A_FILE[f["id"]]
     if f["handoff"] == "agent" and (f["id"] in LIVE or f["area"] in LIVE_AREAS):
         return "live"
     return KINDS[f["handoff"]]
@@ -361,8 +357,14 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
     if passed:
         out.append(f"Passed: {passed} check{'s' if passed != 1 else ''} (say \"show everything\" to see each).")
     out.append("Next: type `/plinth:guide`; it names in plain words the one command to type next.")
-    if any(row["kind"] == "pr" for row in rs):
+    pr, live = any(row["kind"] == "pr" for row in rs), any(row["kind"] == "live" for row in rs)
+    if pr and live:
+        out.append("Shall I prepare the file items as one pull request for you to approve, and run the commands "
+                   "of the row that waits for your word?")
+    elif pr:
         out.append("Shall I prepare the file items as one pull request for you to approve?")
+    elif live:
+        out.append("Shall I run the commands of the row that waits for your word?")
     elif rs:
         out.append("Which of these do you want to start with?")
     else:
