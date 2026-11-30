@@ -25,6 +25,7 @@ U = "https://github.com/o/r"
 def issue(n, labels, body, state="CLOSED", reason="COMPLETED", total=None):
     return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": reason, "body": body,
             "updatedAt": "2026-11-01T00:00:00Z" if n == 8 else "2026-01-01T00:00:00Z",
+            "closedAt": "2026-01-01T00:00:00Z" if state == "CLOSED" else None,
             "labels": {"totalCount": total if total is not None else len(labels), "nodes": [{"name": x} for x in labels]}}
 page1 = [
     issue(1, ["bug"], "## What happened\n\nit broke\n\n## Result\n\nfixed\n"),
@@ -58,7 +59,7 @@ pulls = [
      "body": "What\n\nAssisted-by: Claude Code:claude-opus-5-5\n", "mergeCommit": {"message": "x (#20)"}},
     {"number": 21, "url": f"{U}/pull/21", "state": "MERGED", "merged": True,
      "body": "The lock file was regenerated with uv.\n", "mergeCommit": {"message": "y (#21)\n\nAssisted-by: Claude:claude-x\n"}},
-    {"number": 22, "url": f"{U}/pull/22", "state": "MERGED", "merged": True,
+    {"number": 22, "url": f"{U}/pull/22", "state": "MERGED", "merged": True, "mergedAt": "2026-01-01T00:00:00Z",
      "body": "\U0001F916 Generated with Claude Code\n", "mergeCommit": {"message": "z (#22)"}},
     {"number": 23, "url": f"{U}/pull/23", "state": "CLOSED", "merged": False, "body": "nothing", "mergeCommit": None},
 ]
@@ -437,6 +438,19 @@ has "a completed task with criteria unticked and no reason in its ending is a qu
 hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
 hasnt "an issue not completed is not asked about" "issues/72 was completed"
 hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
+# The cut-off (#1109): an issue closed before both conventions it needs is old debt, one line.
+python3 - "$capi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
+for n in d["data"]["repository"]["issues"]["nodes"]:
+    n["closedAt"] = "2026-01-01T00:00:00Z" if n["state"] == "CLOSED" else None
+json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --cutoff ending=2026-03-01T00:00:00Z --cutoff criteria=2026-06-01T00:00:00Z 2>&1)"
+hasnt "an issue closed before the later of its two conventions is not asked about" "issues/69 was completed"
+has "it is old debt, one line, with the later cut-off" "INFO  unticked: old debt: 1 completed issues with criteria unticked from before the convention (2026-06-01), counted, not judged"
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --cutoff ending=2025-03-01T00:00:00Z 2>&1)"
+has "with one of its two cut-offs missing, the issue is judged" "INFO  unticked: $U/issues/69 was completed"
 out2="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 0 2>&1)"
 ! grep -qE '^  INFO  (parent|unticked): ' <<<"$out2" && grep -qE 'questions: [0-9]+ more for a later run \(0 left in this run\)' <<<"$out2" \
   && ok "--questions 0 (the run's room used up): no question printed, all counted for a later run" || bad "--questions 0: $out2"
@@ -620,6 +634,23 @@ grep -q 'updated since 2026-11-15' <<<"$out" && ok "--since takes a UTC time, as
 # The standalone skill is gone (#1108): floor-check records runs the script.
 [ ! -e "$root/skills/records-check" ] && ok "/plinth:records-check is removed; floor-check records runs this script" \
   || bad "skills/records-check still ships"
+# The cut-off (#1109): a record closed or merged before its convention entered is old debt.
+run --root "$plinthlike" --cutoff ending=2026-06-01T00:00:00Z --cutoff trailer=2026-06-01T00:00:00Z
+hasnt "an issue closed before the ending convention is not a WARN" "WARN  ending:"
+has "the issues closed before it are old debt, one line" "INFO  ending: old debt: 3 completed issues from before the convention (2026-06-01), counted, not judged"
+hasnt "a pull request merged before the trailer convention is not asked about" "pull/22"
+has "it is old debt, one line" "INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged"
+hasnt "old debt is not a pass of what it did not judge" "PASS  trailer: every merged pull request carries one"
+run --root "$plinthlike" --cutoff ending=2025-06-01T00:00:00Z
+has "an issue closed after the cut-off is judged" "WARN  ending: $U/issues/2 closed completed"
+hasnt "nothing is old debt then" "old debt"
+has "the references are a fact check: no cut-off touches them" "ref: #600 resolves to nothing"
+run --root "$plinthlike" --cutoff trailer=yesterday; [ "$rc" = 2 ] && ok "a --cutoff that is not a UTC time stops the run" || bad "bad cutoff: rc $rc"
+cj="$(python3 "$checker" --repo o/r --root "$plinthlike" --conventions 2>&1)"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1])["rules"]; sys.exit(not (any(x["text"] == "Assisted-by:" for x in d["trailer"]) and d.get("ending") and d.get("criteria")))' "$cj" \
+  && ok "--conventions prints each rule's text and file, from this checkout only" || bad "conventions: $cj"
+python3 "$checker" --repo o/r --root "$none" --conventions | grep -qx '{"rules": {}}' && ok "--conventions with no convention file: no rule" || bad "conventions none"
+
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"
 

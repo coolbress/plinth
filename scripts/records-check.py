@@ -254,12 +254,12 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
 
 ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state stateReason updatedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
+nodes{number url state stateReason updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
 parent{number url state} subIssues(first:50){totalCount nodes{number url state}}}}}}"""
 ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state merged updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+nodes{number url state merged mergedAt updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
 # A window (#1109): issues updated since a time, by GitHub's own filter; pull requests in
 # update order, newest first, read until a page reaches past the window. Never the search API.
 ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
@@ -604,8 +604,9 @@ def size(body: str) -> tuple[int, int]:
 # ── conventions ──────────────────────────────────────────────────────────
 
 
-def read_conventions(root: Path, owner: str) -> dict[str, str]:
-    """{shown path: text} of each convention file that applies."""
+def read_conventions(root: Path, owner: str, remote: bool = True) -> dict[str, str]:
+    """{shown path: text} of each convention file that applies; `remote` False reads
+    only this checkout's files (--conventions)."""
     out: dict[str, str] = {}
     forms = root / ".github" / "ISSUE_TEMPLATE"
     local = sorted(p for p in forms.iterdir() if p.is_file()) if forms.is_dir() else []
@@ -613,7 +614,7 @@ def read_conventions(root: Path, owner: str) -> dict[str, str]:
         for f in local:
             if f.suffix in ISSUE_TEMPLATE_SUFFIXES:
                 out[str(f.relative_to(root))] = f.read_text(encoding="utf-8", errors="replace")
-    else:
+    elif remote:
         status, listing = rest(f"repos/{owner}/.github/contents/.github/ISSUE_TEMPLATE")
         if status == 200 and isinstance(listing, list):
             for e in listing:
@@ -638,7 +639,7 @@ def read_conventions(root: Path, owner: str) -> dict[str, str]:
     if pr:
         for p in pr:
             out[p] = (root / p).read_text(encoding="utf-8", errors="replace")
-    else:
+    elif remote:
         for p in PR_TEMPLATE_PATHS:
             text = owner_file(owner, p)
             if text is not None:
@@ -781,6 +782,51 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
                     r"|\bdeferred\b|\bleft (?:for|to|out|open|as)\b|\binstead\b|\bskipped\b|\bout of scope\b"
                     r"|\bcancel(?:l)?ed\b|\bsuperseded\b|\bdropped\b", re.IGNORECASE)
 MAX_QUESTIONS = 3
+# A convention rule's cut-off (#1109): the time its text entered the repository, which
+# floor-check reads with `git log -S` (this script runs no git) and passes as --cutoff.
+# A record closed or merged before it is old debt, one line; with no cut-off every record
+# is judged. Fact checks (references, home paths, sizes) have none.
+CUTOFF: dict[str, str] = {}
+OLD_DEBT: dict[str, int] = {}
+
+
+def old(rule: str, when: object) -> bool:
+    """Closed or merged before the rule's cut-off: counted, not judged."""
+    cut = CUTOFF.get(rule)
+    if not isinstance(when, str) or not cut:
+        return False
+    if when < cut:
+        OLD_DEBT[rule] = OLD_DEBT.get(rule, 0) + 1
+        return True
+    return False
+
+
+def since_cut(rule: str) -> str:
+    """A pass's words when old debt was counted: it holds only since the cut-off."""
+    return f" since the convention ({CUTOFF[rule][:10]})" if OLD_DEBT.get(rule) else ""
+
+
+def old_debt(rule: str, what: str) -> None:
+    if OLD_DEBT.get(rule):
+        line("INFO", f"{rule}: old debt: {OLD_DEBT[rule]} {what} from before the convention ({CUTOFF[rule][:10]}), "
+                     "counted, not judged", "old-debt")
+
+
+def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
+    """For --conventions: each convention rule's text as it stands in this repository's own
+    files, for floor-check's `git log -S`. Another repository's file has no history here."""
+    out: dict[str, list[dict[str, str]]] = {}
+    for rule, (names, where) in (("ending", ending_convention(conv)), ("criteria", criteria_convention(conv)),
+                                 ("trailer", trailer_convention(conv))):
+        for path in where:
+            if path not in conv or ": " in path:
+                continue
+            for n in sorted(names):
+                rx = r"\s+".join(map(re.escape, n.split(" "))) + (":" if rule == "trailer" else "")
+                m = re.search(rx, conv[path], re.IGNORECASE)
+                if m:
+                    out.setdefault(rule, []).append({"path": path, "text": m.group(0)})
+    return out
 # The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
 # in turn at the run's end, at most MAX_QUESTIONS, so one cap holds for the run (#1109).
 ASKS: list[tuple[str, str]] = []
@@ -875,10 +921,12 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                     cut += 1   # labels cut before its kind is known: not verified
                 continue
             lns = unticked_criteria(i.get("body") or "", names)
-            if lns and not REASON.search(section(i.get("body") or "", ending)):
+            if lns and not REASON.search(section(i.get("body") or "", ending)) \
+                    and not old("unticked", i.get("closedAt")):
                 asks.append(("unticked", (f"unticked: {i.get('url')} was completed with criteria unticked (line "
                                           f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
     ASKS.extend(asks)   # printed by ask(), with the run's other questions
+    old_debt("unticked", "completed issues with criteria unticked")
     if records_unread:
         line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
     elif unread:
@@ -892,7 +940,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     elif cut:
         line("SKIP", f"unticked: {cut} completed issues whose labels were cut before their kind is known not verified")
     elif not any(r == "unticked" for r, _ in asks):
-        line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
+        line("PASS", f"unticked: every completed issue{since_cut('unticked')}'s unticked criteria have a reason in its ending")
 
 
 def ask() -> None:
@@ -1185,13 +1233,14 @@ def check(root: Path, repo: str) -> None:
             if not set(got) & set(KIND_LABELS):
                 continue
             hs = [h for _, _, h in headings(i.get("body") or "")]
-            if any(named(h, ending | {RECORD_HEADING}) for h in hs):
+            if any(named(h, ending | {RECORD_HEADING}) for h in hs) or old("ending", i.get("closedAt")):
                 continue
             line("WARN", f"ending: {i.get('url')} closed completed with no ending section ({shown}, "
                          f"from {', '.join(ending_from)}){by(i)}", "ending")
             miss += 1
+        old_debt("ending", "completed issues")
         if not miss:
-            line("PASS", f"ending: every completed task or bug has an ending section ({shown}, from {', '.join(ending_from)})")
+            line("PASS", f"ending: every completed task or bug{since_cut('ending')} has an ending section ({shown}, from {', '.join(ending_from)})")
 
     # Every issue continuity reads is cleaned, the ones outside the window too (#1331 review).
     for i in read_issues:
@@ -1214,13 +1263,15 @@ def check(root: Path, repo: str) -> None:
         for p in pulls:
             if not p.get("merged"):
                 continue
-            if has_trailer(p.get("body"), keys) or has_trailer((p.get("mergeCommit") or {}).get("message"), keys):
+            if has_trailer(p.get("body"), keys) or has_trailer((p.get("mergeCommit") or {}).get("message"), keys) \
+                    or old("trailer", p.get("mergedAt")):
                 continue
             # A judgement check (#1109): only the person knows whether AI made it, so a question.
             ASKS.append(("trailer", f"trailer: {p.get('url')}: no trailer: was it made without AI?{by(p)}"))
             none += 1
+        old_debt("trailer", "merged pull requests with no trailer")
         if not none:
-            line("PASS", f"trailer: every merged pull request carries one ({', '.join(sorted(keys))}, "
+            line("PASS", f"trailer: every merged pull request{since_cut('trailer')} carries one ({', '.join(sorted(keys))}, "
                          f"from {', '.join(trailer_from)})")
 
     names, crit_from = criteria_convention(conv)
@@ -1251,7 +1302,29 @@ def main(argv: list[str] | None = None) -> int:
     # floor-check records passes the run's room left (#1109): its own questions come first.
     ap.add_argument("--questions", type=int, default=3, metavar="N",
                     help="print at most N questions (default 3)")
+    ap.add_argument("--cutoff", action="append", default=[], metavar="RULE=TIME",
+                    help="a convention rule's cut-off (ending, criteria, trailer), a UTC time: older records are old debt")
+    ap.add_argument("--conventions", action="store_true",
+                    help="print each convention rule's text and file, as JSON, and judge nothing")
     a = ap.parse_args(argv)
+    CUTOFF.clear()
+    OLD_DEBT.clear()
+    for c in a.cutoff:
+        rule, _, when = c.partition("=")
+        if rule in ("ending", "criteria", "trailer") and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
+            CUTOFF[rule] = when
+        else:
+            print(f"records-check: --cutoff {c}: not RULE=YYYY-MM-DDTHH:MM:SSZ for ending, criteria or trailer",
+                  file=sys.stderr)
+            return 2
+    if CUTOFF.get("ending") and CUTOFF.get("criteria"):   # FC-R04 needs both conventions: the later one
+        CUTOFF["unticked"] = max(CUTOFF["ending"], CUTOFF["criteria"])
+    if a.conventions:
+        if not a.repo or not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
+            print("records-check: --conventions needs --repo owner/name", file=sys.stderr)
+            return 2
+        print(json.dumps({"rules": convention_texts(read_conventions(Path(a.root), a.repo.split("/")[0], remote=False))}))
+        return 0
     global show_all, collected, MAX_QUESTIONS
     show_all = a.all
     MAX_QUESTIONS = max(0, a.questions)
