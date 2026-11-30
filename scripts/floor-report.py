@@ -235,7 +235,17 @@ def note_of(doc: dict, root: str, prev: dict | None) -> dict:
     fs = findings([r for r in doc["results"] if r["area"] not in ("machine", "records")])
     kept = {i: n for i, n in (prev or {}).get("findings", {}).items() if i in unread_ids(doc)}
     return {"schema": "floor-note/1", "when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "commit": git(root, "rev-parse", "HEAD"), "findings": {**kept, **{f["id"]: f["name"] for f in fs}}}
+            "commit": git(root, "rev-parse", "HEAD"), "plinth": plinth_version(),
+            "findings": {**kept, **{f["id"]: f["name"] for f in fs}}}
+
+
+def plinth_version() -> str | None:
+    """The installed plinth's version, which /plinth:guide compares with the note's (#1113)."""
+    try:
+        v = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text()).get("version")
+    except (OSError, ValueError):
+        return None
+    return v if isinstance(v, str) else None
 
 
 def since(prev: dict, now: dict, doc: dict) -> str:

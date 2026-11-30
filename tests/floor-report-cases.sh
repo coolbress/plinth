@@ -217,6 +217,10 @@ note="$XDG_CACHE_HOME/plinth/github-o-r/floor.json"
 python3 "$report" --root "$repo" "$work/before.json" > "$work/out1"
 if [ -f "$note" ] && ! grep -q '^Since the last run' "$work/out1"; then ok "a first run on the default branch, clean: the note is written, nothing to compare"
 else bad "a first run did not write the note, or compared with nothing" "$(cat "$work/out1")"; fi
+ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -1)"
+if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("plinth") != sys.argv[2])' "$note" "$ver"
+then ok "the note records the plinth version it ran on, which /plinth:guide compares (#1113)"
+else bad "the note does not record plinth $ver" "$(cat "$note")"; fi
 out="$(python3 "$report" --root "$repo" "$work/after.json")"
 if grep -qF '1 fixed, 1 still missing, 1 new.' <<<"$out"; then ok "the run after: 1 fixed, 1 still missing, 1 new, by id"
 else bad "the run after does not count by id" "$out"; fi
