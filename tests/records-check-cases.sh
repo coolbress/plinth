@@ -374,6 +374,7 @@ then ok "every GraphQL document records-check sends is a query; none is a mutati
 # ---- Repository names (#1231): only this owner's are read, by name, never printed.
 napi="$work/napi"; mkdir -p "$napi/graphql" "$napi/repos/o"
 printf '{"private": false}' > "$napi/repos/o/r.json"; printf '{"private": true}' > "$napi/repos/o/secret-lab.json"
+printf '{"private": true, "full_name": "x/new-name"}' > "$napi/repos/o/old-name.json"
 python3 - "$napi" <<'PY'
 import json, sys
 api, U = sys.argv[1], "https://github.com/o/r"
@@ -388,7 +389,10 @@ w("graphql/issues-1.json", conn("issues", [
     issue(51, "See https://github.com/en/actions and https://github.com/settings/tokens.\n"),
     issue(52, "The shared forms live in o/.github#1.\n"),
     issue(53, "Upstream: x/y#2 and https://github.com/x/z.\n"),
-    issue(54, "<!-- from https://github.com/o/secret-lab -->\n")]))
+    issue(54, "<!-- from https://github.com/o/secret-lab -->\n"),
+    # An ellipsis or a dot name is no repository: never read, never a stop (#1231 review).
+    issue(55, "The owner's repositories are at https://github.com/o/... and o/..#3 and https://github.com/o/.git.\n"),
+    issue(56, "Moved: https://github.com/o/old-name\n")]))
 w("graphql/pulls-1.json", conn("pullRequests", []))
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 54}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
 PY
@@ -404,6 +408,9 @@ hasnt "github.com's own paths are not repositories" "issues/51"
 has "the owner's own .github that does not exist is an INFO, not a leak" "INFO  repo-name: the owner's .github repository, named in $U/issues/52, does not exist or is not visible to this login (not a leak)"
 has "other owners' repositories are counted, never read" "INFO  repo-name: 2 other owners' repositories named, not read (one repository per run)"
 hasnt "the word deleted is not used for a 404" "deleted"
+hasnt "an ellipsis or a dot name stops nothing" "stopped"
+! grep -q 'repo-name:.*issues/55' <<<"$out" && ok "nor is read by the repository-name rule" || bad "a dot name read as a repository"
+has "a repository that moved to another owner is not judged" "SKIP  repo-name: a repository named in $U/issues/56 not verified (it moved to another owner)"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 hasnt "a private audited repository may name its owner's private ones" "a private repository of this owner"

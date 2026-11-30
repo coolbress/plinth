@@ -199,7 +199,7 @@ def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
 def visibility(full: str) -> tuple[int, Any]:
     """GET repos/<owner>/<name> for a repository under the audited owner,
     the only read of another repository a run makes (#1231)."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+", full):
+    if not repo_name_ok(full):
         raise ForeignRepository(f"a request for {full}, which is not a repository name")
     return rest(f"repos/{full}", visibility=True)
 
@@ -411,6 +411,13 @@ RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "co
             "users", "watching"}
 
 
+def repo_name_ok(full: str) -> bool:
+    """A name GitHub could give a repository: no empty, `.` or `..` name, and
+    none starting with a dot but `.github` (#1231 review)."""
+    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9-]*)/([\w.-]+)", full)
+    return m is not None and (not m.group(2).startswith(".") or m.group(2).lower() == ".github")
+
+
 def repo_names(body: str) -> set[str]:
     """The owner/name of each repository a body names, outside code."""
     found: set[str] = set()
@@ -420,7 +427,7 @@ def repo_names(body: str) -> set[str]:
                 # A sentence's full stop is not part of the name; nor is `.git`.
                 found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
     found |= {r for r, _ in refs(body) if r}
-    return found
+    return {r for r in found if repo_name_ok(r)}
 
 
 repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
@@ -446,6 +453,11 @@ def judge_repo_names(repo: str) -> None:
             line("WARN", f"repo-name: a repository of this owner that does not exist or is not visible to this login "
                          f"is named in {where} (its name is in those records)", "repo-name")
             found += 1
+        elif st == 200 and isinstance(d, dict) and isinstance(d.get("full_name"), str) \
+                and d["full_name"].split("/", 1)[0].lower() != owner:
+            # Renamed or moved to another owner: GitHub answered through a redirect. Not judged.
+            line("SKIP", f"repo-name: a repository named in {where} not verified (it moved to another owner)")
+            unread += 1
         elif st == 200 and isinstance(d, dict) and isinstance(d.get("private"), bool):
             if d["private"] and public:
                 line("WARN", f"repo-name: a private repository of this owner is named in {where}, which anyone can "
