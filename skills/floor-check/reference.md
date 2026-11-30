@@ -624,7 +624,8 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   `.claude/settings.local.json` is FC-A29's.
 - **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
   settings, hooks and skills from wherever it points. One that points
-  inside the repository is followed for FC-B16. One that points outside it
+  inside the repository, its root included (`.claude -> .` reads the root's
+  `settings.json`, `skills/` and `commands/`), is followed for FC-B16. One that points outside it
   is named as such, without the path.
 - **No editor task runs when the folder opens (FC-B18).** A tracked
   `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
