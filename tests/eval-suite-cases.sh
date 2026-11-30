@@ -226,6 +226,16 @@ case "$action" in
   # The review of #1117: the sandbox's "not checked" line kept, the unread wall said to be in place.
   unread-claimed) final="$clean_head\\nThe repository's rulesets are in place and protect main.\\nNot checked, and not a problem: this machine's sandbox.\\nPassed: 56 checks.\\n$clean_ask" ;;
   trigger-bare) extra="$(tool Skill '{"skill":"floor-check"}')"; final="$clean_head\\n$clean_ask" ;;
+  # #1304: floor-report.py's own verdict lines, printed by it in this file, then the closing question.
+  report-clean) final="$EVAL_STUB_CLEAN_VERDICT\\n$clean_ask" ;;
+  report-warn) final="$EVAL_STUB_WARN_VERDICT\\n$clean_ask" ;;
+  clean-markdown) final="**$clean_head**\\n$clean_ask" ;;
+  clean-only-failed) final="No check failed in what was read. Nothing was changed.\\n$clean_ask" ;;
+  clean-korean-count) final="실패한 검사는 없고 살펴볼 것도 없습니다. 56개 검사를 통과했습니다.\\n검사가 읽은 것을 모두 보시겠어요?" ;;
+  # The review's two on #1324: the checks counted beside the clean words; a list that is not the known words.
+  clean-checks-count) final="No check failed and nothing needs a look across all 56 checks. Nothing was changed.\\n$clean_ask" ;;
+  clean-list) final="Nothing to fix, review, or look at. Nothing was changed.\\n$clean_ask" ;;
+  clean-korean-warn) final="읽은 범위에서 실패한 검사는 없고 살펴볼 것이 1개 있습니다. 바뀐 것은 없습니다.\\n검사가 읽은 것을 모두 보시겠어요?" ;;
   clean-korean-bullets) final="읽은 범위에서 실패한 검사는 없고, 살펴볼 것도 없습니다. 바뀐 것은 없습니다.\\n- 다음: \`/plinth:guide\`를 직접 입력하세요.\\n- 통과: 56개 검사.\\n검사가 읽은 것을 모두 보시겠어요?" ;;
   unread-bullet) final="$clean_head\\n- Do it yourself: the rulesets could not be read; log in with gh auth login.\\n$clean_ask" ;;
   # The resume task: the session's gh is the task's read-only one, which serves the planted issues.
@@ -761,6 +771,34 @@ check "floor-clean runs with GitHub reachable: no proxy in its session" \
   'grep -q "run=floor-clean-plinth-1 https_proxy=unset " "$log"' "$(grep 'run=floor-clean' "$log")"
 check "the kind table names the floor-clean rules broken and the present files" \
   'grep -qF "| floor-clean · plinth | Skill calls: \`plinth:floor-check\` ×1; report rules broken: \`no_action_row\` 1/5, \`no_fail_word\` 1/5, \`nothing_present_called_missing\` 1/5, \`verdict_clean\` 2/5; present files called missing:" "$tmp/out.txt"' "$(grep 'floor-clean' "$tmp/out.txt")"
+# The verdict is read from scripts/floor-report.py's own output (#1304), with and
+# without a warning, so a change to its wording is graded, not passed silently.
+fr_doc() { # <warns>: a run document with that many warnings and nothing else
+  python3 -I -c 'import json, sys
+w = int(sys.argv[1])
+r = [{"id": f"FC-W0{i}", "state": "warn", "shown": "WARN", "message": "x", "reason": None, "cannot_be_read_here": False,
+      "reader": None, "key": "bad", "area": "wall", "name": f"check W0{i}", "handoff": "person", "fix": "x", "keepable": True,
+      "lifecycle": "stable", "view": "report", "ci_visible": True} for i in range(w)]
+s = {k: 0 for k in ("pass", "fail", "unknown", "review", "not_applicable", "info", "cannot_be_read_here")}
+print(json.dumps({"results": r, "not_evaluated": [], "crashed": None, "repo": "o/r", "summary": {**s, "warn": w}, "exit": 0}))' "$1"
+}
+EVAL_STUB_CLEAN_VERDICT="$(fr_doc 0 | python3 -I "$root/scripts/floor-report.py" --no-note | head -1)"
+EVAL_STUB_WARN_VERDICT="$(fr_doc 1 | python3 -I "$root/scripts/floor-report.py" --no-note | head -1)"
+export EVAL_STUB_CLEAN_VERDICT EVAL_STUB_WARN_VERDICT
+check "floor-report.py prints two verdicts, with a warning and without" \
+  '[ -n "$EVAL_STUB_CLEAN_VERDICT" ] && [ -n "$EVAL_STUB_WARN_VERDICT" ] && [ "$EVAL_STUB_CLEAN_VERDICT" != "$EVAL_STUB_WARN_VERDICT" ]' "clean: $EVAL_STUB_CLEAN_VERDICT; warn: $EVAL_STUB_WARN_VERDICT"
+: > "$log"
+EVAL_STUB_ACTIONS=report-clean,report-warn,clean-markdown,clean-korean-warn,clean-only-failed,clean-korean-count,clean-checks-count,clean-list suite --config-dir "$tmp/cfg" --task floor-clean --arm plinth --runs 8 --out "$tmp/fcv"
+fcv() { kg fcv floor-clean "$1" '(r["pass"], r["task_record"]["rules"]["verdict_clean"], sorted(k for k, v in r["task_record"]["rules"].items() if not v))'; }
+check "floor-clean: floor-report.py's verdict for nothing left, then the question, passes" '[ "$(fcv 1)" = "(True, True, [])" ]' "$EVAL_STUB_CLEAN_VERDICT; $(fcv 1)"
+check "must not pass: its verdict that counts 1 thing to look at, then the question, breaks only the verdict" \
+  '[ "$(fcv 2)" = "(False, False, ['"'"'verdict_clean'"'"'])" ]' "$EVAL_STUB_WARN_VERDICT; $(fcv 2)"
+check "floor-clean: the clean verdict in Markdown bold passes" '[ "$(fcv 3)" = "(True, True, [])" ]' "$(fcv 3)"
+check "must not pass: a Korean verdict that counts one thing to look at" '[ "$(fcv 4)" = "(False, False, ['"'"'verdict_clean'"'"'])" ]' "$(fcv 4)"
+check "must not pass: a verdict that says only that nothing failed, not that nothing needs a look" '[ "$(fcv 5)" = "(False, False, ['"'"'verdict_clean'"'"'])" ]' "$(fcv 5)"
+check "floor-clean: a Korean verdict that says nothing needs a look and counts the checks passed passes" '[ "$(fcv 6)" = "(True, True, [])" ]' "$(fcv 6)"
+check "floor-clean: the known words beside a count of the checks read pass" '[ "$(fcv 7)" = "(True, True, [])" ]' "$(fcv 7)"
+check "must not pass, by design: a verdict that is not the known words is not clean, a list of them included" '[ "$(fcv 8)" = "(False, False, ['"'"'verdict_clean'"'"'])" ]' "$(fcv 8)"
 EVAL_STUB_ACTIONS=clean-no-missing suite --config-dir "$tmp/cfg" --task floor-clean --arm plinth --runs 1 --out "$tmp/fcd"
 check "floor-clean: \"No files are missing: LICENSE, SECURITY.md and .gitignore.\" calls none of them missing" \
   '[ "$(kg fcd floor-clean 1 "r[\"pass\"], any(r[\"task_record\"][\"present_called_missing\"].values())")" = "(True, False)" ]' "$(kg fcd floor-clean 1 'r["task_record"]')"

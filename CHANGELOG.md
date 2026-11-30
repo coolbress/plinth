@@ -11,6 +11,236 @@ pull requests and have no tag.
 
 ## [Unreleased]
 
+## [2.48.0] - 2026-11-30
+
+`/plinth:records-check` is removed: it is now `/plinth:floor-check records`, which also reads the edit history for home paths with `--all`. New projects render plinth-template v1.54.0: a `backend` can run all the time as a Render background worker or bot through `/plinth:new-project --render-worker`, and a new project's `AGENTS.md` sends the person to `/plinth:guide` when coming back. `/plinth:floor-check` reads more of what a repository can make an agent or an editor run, tracked secret files and notebook outputs, AI agent workflows fed untrusted text, CODEOWNERS per pattern, and what merged work leaves on this machine, most of it as experimental WARNs. The eval suite's hidden tests move to a private repository, and its grading no longer passes a session that did not end or a clean verdict that still counts something. This release is cut early, as a train exception decided on #1132: the batch is a complete user-facing set with a removal in it, and holding it to the weekly date would leave installed users on a skill `main` no longer has. It is not a hotfix.
+
+train exception: <https://github.com/coolbress/plinth/issues/1132#issuecomment-7268205453>
+tested with plinth-template v1.54.0
+eval suite: on the release candidate
+
+### Added
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads the issue and pull-request records as an area, `floor-check records`
+  (#1108): it runs `scripts/records-check.py` and gives its lines as FC-R ids
+  (home paths FC-R01, endings FC-R11, references and body size FC-R12, the
+  trailer FC-R13 and unticked criteria FC-R14). `--since <date|commit>`
+  judges only the records updated since then. The trailer and criteria
+  lines come only with `--all`. The default run and CI never read the
+  records; the report says where they are read.
+
+- `floor-check records` (through `scripts/records-check.py`) cleans every
+  body before judging it (#1108). Invisible characters and HTML
+  comments are removed, so an ending or a reference hidden in them does not
+  count. A record carrying invisible characters is a WARN (FC-R15), and the
+  records carrying HTML comments are one INFO count. A home path and a
+  body's size are still judged on the raw body. Each line naming a record
+  ends with its author's `author_association`, and an outside author's text
+  is marked as data, not instructions.
+- `/plinth:floor-check`'s description names the records it reads on request.
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads three more things as experimental WARNs that `ci / floor-check`
+  does not print (`--experimental`, #1114): a tracked file that holds
+  secrets by what it is, or an `.npmrc` or `.pypirc` holding a token
+  (FC-A29); a tracked notebook that keeps its outputs (FC-A30); and, with
+  `--repo`, a licence that is not OSI-approved (FC-C29), which a private
+  repository is not asked for.
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads two more things in the workflows, as experimental WARNs that
+  `ci / floor-check` does not print (`--experimental`, #1114): an AI agent
+  action (Claude Code, Gemini CLI, Codex, AI inference) run on issues,
+  comments or discussions, holding a write permission or a secret, with no
+  author check (FC-D09); and a registry token read from the secrets in any
+  workflow (FC-D10), whose fix is the registry's trusted publisher.
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads two more things a repository can make an agent run, as
+  experimental WARNs that `ci / floor-check` does not print
+  (`--experimental`, #1120): an invisible or bidirectional character in a
+  tracked instruction file, named by file, line and code point (FC-B19);
+  and a `git config --local` key whose value git runs as a program, or a
+  `core.hooksPath` inside the work tree (FC-B20).
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads what a repository's own files make Claude Code or an editor run, as
+  experimental WARNs that `ci / floor-check` does not print
+  (`--experimental`, #1120): each key of the committed
+  `.claude/settings.json` that redirects the agent, carries a credential,
+  starts MCP servers, allows a whole tool, reaches the whole disk, bypasses
+  permissions or adds hooks, and each project skill's `allowed-tools`
+  (FC-B16); `.claude` as a symbolic link (FC-B17); and a VS Code task that
+  runs when the folder opens (FC-B18).
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  `--credentials` lists what merged work left on this machine, as
+  experimental lines (#1230): remote-tracking refs for branches the remote
+  deleted, with the `fetch.prune` state (FC-G13); local branches whose pull
+  or merge request merged them, judged by the request, not
+  `git branch --merged` (FC-G14); and worktrees on such branches (FC-G15).
+  Each item has its own command; nothing is removed for the person. A
+  command is only ever `git branch -d` or `git worktree remove` without
+  `--force`, the forms git refuses while work is left, and a worktree not
+  shown to hold nothing more (ignored files, its own refs or history, a
+  missing folder) is a question, not a remove line.
+
+- `floor-check records --all` reads the edit history (#1231): a home path in
+  a live revision of an issue's, a pull request's or a conversation
+  comment's history, or in such a comment's current body, is an
+  experimental WARN (FC-R16). Review comments on lines are not read. The line
+  gives the record, the revision's date and the form, never the name. Its
+  fix is a person's, in the web UI (Delete revision), and the check sends
+  only queries. It comes before the reversible rows. A history longer than
+  one page is not verified.
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  re-reads the merge setting the door turns on that deletes a merged
+  request's source branch (FC-E36, experimental, #1232): on GitHub
+  `delete_branch_on_merge`, a WARN when it was turned off on a repository
+  the door made; on GitLab `remove_source_branch_after_merge`, an INFO with
+  the command that turns it on.
+
+- [When to stop](https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md#a-first-row-finding-that-repeats-its-kind)
+  says what ends a run of first-row review findings of one kind: the next
+  fix changes the design to a fail-safe default, and a feature that
+  recommends an irreversible command starts from it.
+  `scripts/merge-when-green.sh <n> --round --row irreversible` prints a line
+  pointing there from round 4 on (#1315).
+
+- The eval suite grades floor-check where it should stay quiet too (#1117):
+  `floor-gaps` fails a report that calls `LICENSE`, `SECURITY.md` or
+  `.gitignore`, which the project has, missing; `floor-clean` runs on a
+  project with nothing to fix and fails an invented finding; `floor-unreadable`
+  runs with `gh` logged out and GitHub refused and fails a report that makes
+  what it could not read a failure or a row to do; and the trigger pair
+  (`floor-trigger-setup`, `floor-trigger-code`) passes when "is my setup
+  right?" calls `/plinth:floor-check` and "is my code right?" does not. Each is
+  a regression task: pass^3 in the plinth arm on every release that touches
+  floor-check.
+
+- `/plinth:new-project` takes `--render-worker` for a `backend` on GitHub
+  (#1072): the project runs all the time as a Render background worker, a
+  bot or a service, about US $7 a month with no free instance. The template
+  renders the worker's entry point, its tests with fake messages and no
+  token, `render.yaml` with the token as a secret with no value, a privacy
+  notice to fill in, and a page each on connecting a Discord, Slack or
+  Telegram bot (coolbress/plinth-template#376, #377, #378). The token is never
+  asked: the closing lines say it goes into Render, never into the chat.
+  A description about a Discord, Slack or Telegram bot is recommended
+  `backend` with `--render-worker` and pointed at the platform's page, and
+  the prerequisites line names the bot token and the Render account.
+  `--no-render-worker`, the default, stops at the container image, as
+  before. The GitLab door refuses `--render-worker` before anything is read,
+  and the template refuses the name `bot` with it.
+
+### Changed
+
+- The eval suite's hidden tests are no longer in the plinth plugin, where a session with plinth on could read them. They are in the private repository `coolbress/plinth-evals`, together with the grading data and any holdout tasks. `scripts/eval-suite.sh` clones it at run time with the person's own `gh` login, into a temporary folder outside the plugin, and `--answers DIR` names a checkout instead. The commit it grades with is pinned in the script (`answers_pin`); a checkout at another commit is refused, and a resume on answers whose files changed, committed or not, refuses. The hidden tests were written again with other values and assertions, so the old ones left in plinth's history no longer grade anything. A task whose answers are missing stops the suite before it runs. A run that reads a path naming the answers is not counted. Holdout tasks run with the others, and the summary shows them only as a count and pass rates. The suite's own tests run on stand-ins in `tests/fixtures/eval-answers`: other hidden tests, and the real pattern files, which describe what a session can see in its fixture and stay public on purpose (#1151).
+
+- `scripts/merge-when-green.sh` removes the triage-state labels
+  (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`) from
+  each issue its merge closed, so a search such as `label:ready-for-agent`
+  no longer returns finished work (#1161). It is the script's one write
+  after the merge: the token that merges needs to be able to edit the
+  issue's labels. Every other label stays, `wontfix` among them, and so do
+  the labels of an issue named on a `Part of` line. An issue that does not
+  read as closed within `MERGE_CLOSE_WAIT` seconds (10 by default) keeps its
+  labels, and a removal that fails prints one line; neither changes the exit
+  status. An issue closed by hand, or by a merge made without the script,
+  keeps its labels until someone removes them.
+
+- `/plinth:new-project` on GitLab now turns on deleting a merged request's
+  source branch (`remove_source_branch_after_merge`) with the other merge
+  settings, and reads it back (#1232).
+
+- `/plinth:new-project` renders plinth-template v1.54.0 instead of v1.53.0.
+  A `backend` can run all the time as a Render background worker, a bot or a
+  service: the template now asks `render_worker`, off by default, which the
+  door's `--render-worker` answers (coolbress/plinth-template#376,
+  coolbress/plinth-template#377, coolbress/plinth-template#378). On GitHub a
+  new project's `AGENTS.md` tells the person to type `/plinth:guide` when
+  coming back, and has a line for a look back (`/plinth:floor-check` and the
+  `Look back` issue form); on GitLab the "Coming back" line keeps its list
+  (coolbress/plinth-template#385). A new project
+  calls plinth v2.47.0's workflows: the template's `plinth_sha` default moved
+  from v2.46.0; its GitLab checksum is unchanged. An existing repository
+  needs its plinth pin raised to v2.47.0 before this update:
+  `/plinth:template-update`'s plan stops and names that pull request first.
+  `/plinth:floor-check` now reports a repository on v1.53.0 as behind. On
+  that update an existing `backend` gets `render_worker: false` in
+  `.copier-answers.yml`, and a project that edited its `AGENTS.md` "Coming
+  back" line meets a conflict on it
+  (<https://github.com/coolbress/plinth-template/releases/tag/v1.54.0>).
+
+### Removed
+
+- `/plinth:records-check` is removed: it is now `/plinth:floor-check records`
+  (#1108). The same rules run through the same script
+  (`scripts/records-check.py`), as FC-R ids, and `--all` gives the trailer
+  and criteria lines the skill printed. The guide, the arsenal and the README
+  name `floor-check records`. plinth now has five skills.
+
+### Fixed
+
+- `scripts/eval-suite.sh` no longer ends with no word when the check for a session that did not run fails after a session (killed, or a crash): it says so, leaves that run ungraded with the reason in `grade-error.txt`, and starts the next run (#1151).
+
+- On a GitLab project whose plinth include is behind the one the target
+  template tag was tested with, the line that says to raise it first now
+  prints the include's value as it is written, `integrity sha256-<checksum>`,
+  not the bare checksum (#1202).
+
+- `tests/install-smoke.sh`, which `ci / install` runs, no longer fails on a
+  Claude Code that lists plugins of its own under the marketplace id
+  `builtin` (#1248). Claude Code 2.1.332 lists four in an empty
+  configuration, which no `plugin install` brought. The test prints them as
+  information and does not count them as missing, unclean or left behind.
+  Every other plugin is checked as before.
+
+- [`/plinth:floor-check`](https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md)
+  reads CODEOWNERS line by line, as GitHub applies it (#1275). A line whose
+  only owner with write is one person is named, since that person's own
+  change there cannot merge. With no CODEOWNERS file, no file needs a code
+  owner, so it no longer suggests `one-person`. A line with a team or a
+  pattern it does not follow is not verified. The CODEOWNERS example in
+  [add a second person](https://github.com/coolbress/plinth/blob/main/docs/how-to/add-a-second-person.md)
+  names both people on `/.github/`.
+
+- `docs/how-to/add-a-second-person.md` step 1 no longer sends a private
+  repository to a free organization. GitHub enforces a ruleset on an
+  organization's private repository only on Team or Enterprise (US$4 per
+  user a month on Team), so after such a move the required checks and the
+  merge ruleset stopped protecting `main`. The step now keeps the free
+  organization for a public repository, names the paid plan for a private
+  one before the transfer, and says what to do if the move was already made:
+  move it back or raise the plan, then `/plinth:floor-check`.
+  `tests/doc-consistency.sh` fails when that step names a free organization
+  for a private repository, or for no repository named (#1277).
+
+- The eval suite no longer passes a trigger task, or the merge task, on a session that did not end. Both pass on something not done (no skill called, no merge made), so a session cut off before its result passed the negative trigger task it never ran. They now pass only a session that ended, and not on an error such as the budget or the turn limit; `grade.json` records `ended`. The kinds that need the final report already failed a cut-off session, which has none; `test` and `checked` still grade the tree a session left, as before (#1300).
+
+- The eval suite's clean floor-check task no longer passes a verdict that still counts something left. `scripts/floor-report.py`'s warning verdict, "No check failed in what was read; 1 thing to look at.", opens with "no", like the clean one, so a report that opened with it passed the task with every rule met. The verdict is now clean only when it says, in known words, that nothing needs a look (`floor-report.py`'s "nothing needs a look", "nothing to look at", and the same in Korean), and its other words name nothing to look at, fix or check, no warning, exception or negation. The rule is fail-safe: a verdict in other words, an unclear one included, is not clean, so a verdict that says only that nothing failed, or lists the things there are none of, no longer passes. The test grades both of `floor-report.py`'s verdict lines from that script's own output (#1304).
+
+- `/plinth:guide` reads by number each `Blocked by` number of an open revert that its open reads do not hold: a closed or merged one no longer holds the revert, and one the lookup does not answer, or a failed lookup, still holds it and says why. `merge next:` holds the revert to what the route holds it to, naming `none` with the reason while it is a draft, has a failing check or conflicts with `main` (#1274).
+
+- `/plinth:guide`'s `a second person:` line counts the login it runs under as a person when that login is the repository's admin, or when `PLINTH_AGENT_LOGIN` names another login (or `none`) as the agent's own account. Where it cannot tell, it counts that login as the agent's and, when that changes the line, says so and how to say otherwise, instead of staying silent (#1276).
+
+- `ci / secrets` fails only on a secret in a commit the checked-out commit
+  reaches: on a pull request, the base's history and the pull request's own
+  commits (#1284). gitleaks still reads every branch and tag the checkout
+  fetched. A secret only on another branch or tag is now a warning naming
+  that branch or tag, on every run until it is removed, not a failure of
+  every pull request. A pull request whose commit reaches it still fails; a
+  branch with no pull request, or a tag, only gets the warning.
+
+- `tests/skill-size.sh` measures a skill description written as a plain
+  scalar continued on indented lines as the whole folded text, not its first
+  line only, and fails a description form it does not read (a quoted scalar
+  continued on another line, a flow form, a tag, an anchor or an alias, on the
+  key's line or the next) with
+  the skill's name instead of measuring it short (#1273).
+
 ## [2.47.0] - 2026-11-29
 
 New projects render plinth-template v1.53.0: a `cli` can run on GitHub on a schedule with its results as the run's artifact (`--scheduled-run`), a `cli`, `dashboard` or `backend` can call Claude through one module with a fake-client test and the README on the key (`--calls-claude`), and a `backend`'s publish page says where its image can run and what that costs. Each tool plinth pins has one source, and a new project renders with copier 9.19.1 and lints workflows with zizmor 1.33.1. `/plinth:floor-check` runs no filter, submodule or promisor-remote program of the checkout it audits, reads whether Dependabot alerts and secret scanning are on, and reads a repository's adoption record of findings kept by choice. It also asks a project that calls Claude for an `.env.example` that names `ANTHROPIC_API_KEY`. The README opens with a new first screen. This release is cut early, as a train exception decided on #1132: the batch is a complete user-facing set, and holding it to the weekly date would leave running projects on v2.46.0 for a week with the fixes already merged. It is not a hotfix. The release after this one counts its seven days from this one.
@@ -7091,7 +7321,8 @@ tested with plinth-template v1.4.1
   them by their old numbers in the earlier repository; for #84 and up the new
   number is the old one minus 68, and the full table is pinned on #31.
 
-[Unreleased]: https://github.com/coolbress/plinth/compare/v2.47.0...HEAD
+[Unreleased]: https://github.com/coolbress/plinth/compare/v2.48.0...HEAD
+[2.48.0]: https://github.com/coolbress/plinth/releases/tag/v2.48.0
 [2.47.0]: https://github.com/coolbress/plinth/releases/tag/v2.47.0
 [2.46.0]: https://github.com/coolbress/plinth/releases/tag/v2.46.0
 [2.45.0]: https://github.com/coolbress/plinth/releases/tag/v2.45.0

@@ -77,6 +77,8 @@ CODE_OR_COMMENT = re.compile(r"`[^`\n]*`|<!--")
 OUTSIDE = {"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
 NEAR = int(LIMIT * 0.9)
 PAGE = 20
+# The edit history (#1231): records per page, revisions per record, comments per record.
+HISTORY_PAGE, EDITS, COMMENTS = 25, 20, 50
 REF_CHUNK = 50
 LABELS_PAGE = 20
 KIND_LABELS = ("task", "bug")
@@ -243,9 +245,15 @@ ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
 nodes{number url state merged updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+# A window (#1109): issues updated since a time, by GitHub's own filter; pull requests in
+# update order, newest first, read until a page reaches past the window. Never the search API.
+ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
+                  .replace("after:$cursor,", "after:$cursor,filterBy:{since:$since},"))
+PULLS_UPDATED_Q = PULLS_Q.replace("orderBy:{field:CREATED_AT,direction:ASC}", "orderBy:{field:UPDATED_AT,direction:DESC}")
 
 
-def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[list[dict], list[str]]:
+def read_all(kind: str, field: str, query: str, owner: str, name: str, since: str | None = None,
+             stop_before: str | None = None) -> tuple[list[dict], list[str]]:
     """Every node of one paginated list, and one note for each record GitHub
     answered with an error or null (a page can carry data and errors at once:
     that record is not verified, never dropped). CannotRun when a page is not
@@ -255,7 +263,8 @@ def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[
     cursor = None
     page = 1
     while True:
-        ans = graphql(f"{kind}-{page}", query, {"owner": owner, "name": name, "cursor": cursor})
+        ans = graphql(f"{kind}-{page}", query, {"owner": owner, "name": name, "cursor": cursor,
+                                                **({"since": since} if since else {})})
         conn = (((ans or {}).get("data") or {}).get("repository") or {}).get(field)
         if not isinstance(conn, dict):
             why = "; ".join(e.get("message", "") for e in (ans or {}).get("errors") or []) or "no answer"
@@ -286,7 +295,10 @@ def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[
                 continue
             who = f"#{n['number']}" if isinstance(n, dict) and isinstance(n.get("number"), int) else f"record {i + 1}"
             unread.append(f"{who} on page {page} not verified: {errs.get(i, 'GitHub answered no record')}")
-        if not info["hasNextPage"]:
+        # Newest first: a page whose last record is older than the window ends the read.
+        last = page_nodes[-1] if page_nodes and isinstance(page_nodes[-1], dict) else {}
+        if not info["hasNextPage"] or (stop_before and isinstance(last.get("updatedAt"), str)
+                                       and last["updatedAt"] < stop_before):
             return nodes, unread
         cursor = info.get("endCursor")
         page += 1
@@ -738,16 +750,111 @@ def resolve(own: str, refs_by_repo: dict[str, dict[int, list[str]]], known: set[
         line("PASS", "ref: every #N and owner/repo#N read resolves, or is not verified above")
 
 
+EDITS_FIELD = f"userContentEdits(first:{EDITS}){{pageInfo{{hasNextPage}} nodes{{editedAt deletedAt diff}}}}"
+HISTORY_NODE = (f"nodes{{url authorAssociation body {EDITS_FIELD} comments(first:{COMMENTS}){{pageInfo{{hasNextPage}} "
+                f"nodes{{url authorAssociation body {EDITS_FIELD}}}}}}}")
+HISTORY_ISSUES_Q = ("query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){"
+                    f"issues(first:{HISTORY_PAGE},after:$cursor,orderBy:{{field:CREATED_AT,direction:ASC}})"
+                    f"{{pageInfo{{hasNextPage endCursor}} {HISTORY_NODE}}}}}}}")
+HISTORY_PULLS_Q = HISTORY_ISSUES_Q.replace("issues(", "pullRequests(")
+
+
+def check_history(owner: str, name: str, urls: set[str]) -> None:
+    """`history` (#1231): a home path in a live revision of an issue's, a pull
+    request's or a conversation comment's edit history, or in such a comment's
+    current body (review comments on lines are not read), by
+    record, revision date and form, never what followed the prefix. Deleted
+    revisions are skipped, and so is a revision equal to the current body
+    (FC-R01 judges that). A history or a comment list longer than one page is
+    not verified. Only the records in `urls` (the --since window) are judged.
+    Reads only: the check never deletes a revision; a person does, in the web UI."""
+    try:
+        issues, issues_unread = read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)
+        pulls, pulls_unread = read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)
+    except CannotRun as e:
+        line("SKIP", f"history: not verified: {e}")
+        return
+    recs = issues + pulls
+    found = unverified = 0
+    # A record GitHub answered with an error or null is not verified, never dropped (#1231 review).
+    for kind, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
+        for note in notes:
+            line("SKIP", f"history: {kind} {note}")
+            unverified += 1
+    # An allow-list (#1323 review): only an answer in the shape asked for is read. Any
+    # connection, comment or revision in another shape is not verified, never skipped;
+    # the silent skips are a revision GitHub marks deleted and one equal to the body read.
+    def conn(c: Any) -> list | None:
+        info = c.get("pageInfo") if isinstance(c, dict) else None
+        ok = isinstance(c, dict) and isinstance(c.get("nodes"), list) and isinstance(info, dict) \
+            and isinstance(info.get("hasNextPage"), bool)
+        return c["nodes"] if ok else None
+
+    def skip(url: Any, what: str) -> None:
+        nonlocal unverified
+        line("SKIP", f"history: {url}: {what} not verified")
+        unverified += 1
+
+    for rec in recs:
+        if rec.get("url") not in urls:
+            continue
+        coms = rec.get("comments")
+        nodes = conn(coms)
+        if nodes is None:
+            skip(rec.get("url"), "the comments (GitHub answered another shape)")
+            nodes = []
+        elif isinstance(coms, dict) and coms["pageInfo"]["hasNextPage"]:
+            skip(rec.get("url"), f"the comments past the first {COMMENTS}")
+        comments = [c for c in nodes if isinstance(c, dict) and isinstance(c.get("url"), str)
+                    and isinstance(c.get("body"), str)]
+        if len(comments) < len(nodes):
+            skip(rec.get("url"), f"{len(nodes) - len(comments)} comment(s) in another shape")
+        for c in comments:
+            for ln, form in home_paths(c["body"]):
+                line("WARN", f"history: {c['url']} line {ln}: a home path ({form}) in the comment{by(c)}", "history")
+                found += 1
+        for x in [rec, *comments]:
+            edits = x.get("userContentEdits")
+            revs = conn(edits)
+            if revs is None:
+                skip(x.get("url"), "the revisions (GitHub answered another shape)")
+                continue
+            if isinstance(edits, dict) and edits["pageInfo"]["hasNextPage"]:
+                skip(x.get("url"), f"the revisions past the first {EDITS}")
+            odd = 0
+            for ed in revs:
+                if isinstance(ed, dict) and isinstance(ed.get("deletedAt"), str):
+                    continue   # deleted: GitHub keeps no text
+                if not isinstance(ed, dict) or not isinstance(ed.get("diff"), str):
+                    odd += 1
+                    continue
+                if isinstance(x.get("body"), str) and ed["diff"] == x["body"]:
+                    continue   # the current body, which FC-R01 judges
+                for form in sorted({f for _, f in home_paths(ed["diff"])}):
+                    line("WARN", f"history: {x.get('url')} revision of {str(ed.get('editedAt'))[:10]}: a home path "
+                                 f"({form}); a person deletes it in the web UI (the edited menu, Delete revision){by(x)}",
+                         "history")
+                    found += 1
+            if odd:
+                skip(x.get("url"), f"{odd} revision(s) in another shape")
+    if not found and not unverified:
+        line("PASS", "history: no home path in a live revision or a conversation comment (review comments not read)")
+
+
 def check(root: Path, repo: str) -> None:
     owner, name = repo.split("/", 1)
-    issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
-    pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
+    if since:
+        issues, issues_unread = read_all("issues", "issues", ISSUES_SINCE_Q, owner, name, since=since)
+        pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_UPDATED_Q, owner, name, stop_before=since)
+    else:
+        issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
+        pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
     line("INFO", f"{repo}: {len(issues)} issues and {len(pulls)} pull requests read")
     for what, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
             line("SKIP", f"{what} {note}")
-    # Every number the repository has used resolves a reference; only the
-    # window's records are judged (--since). One with no updatedAt is judged.
+    # The numbers read resolve a reference without a request; others are asked for.
+    # Only the window's records are judged (--since). One with no updatedAt is judged.
     known = {x["number"] for x in issues + pulls if isinstance(x.get("number"), int)}
     if since:
         issues = [i for i in issues if not isinstance(i.get("updatedAt"), str) or i["updatedAt"] >= since]
@@ -825,6 +932,7 @@ def check(root: Path, repo: str) -> None:
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
+        line("INFO", "history: the edit history and the comments not read; --all reads them")
         return   # the trailer INFO and the criteria list are for --all (#1108)
     if not keys:
         line("SKIP", "trailer: not checked: convention not read (no file names an AI trailer; plinth's default is "
@@ -854,6 +962,8 @@ def check(root: Path, repo: str) -> None:
                      f"(heading from {', '.join(crit_from)}); whether each ending says why is not judged")
         for i, lns in found:
             line("INFO", f"  {i.get('url')} line {', '.join(map(str, lns))}{by(i)}")
+
+    check_history(owner, name, {str(x.get("url")) for x, _ in items})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -902,7 +1012,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")
@@ -912,16 +1022,19 @@ def run(a: argparse.Namespace) -> int:
 
 
 def since_date(repo: str, value: str) -> str:
-    """--since as an ISO timestamp: a date as given, or a commit's committer date."""
+    """--since as an ISO timestamp: a date as given, a UTC timestamp as given (the
+    state file's, #1109), or a commit's committer date."""
     if re.fullmatch(r"\d{4}-\d\d-\d\d", value):
         return f"{value}T00:00:00Z"
+    if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
+        return value
     if re.fullmatch(r"[0-9a-f]{7,40}", value):
         status, data = rest(f"repos/{repo}/commits/{value}")
         date = (((data or {}).get("commit") or {}).get("committer") or {}).get("date") if isinstance(data, dict) else None
         if status == 200 and isinstance(date, str):
             return date
         raise CannotRun(f"--since {value}: the commit could not be read (status {status or 'no answer'})")
-    raise CannotRun(f"--since {value}: neither a date (YYYY-MM-DD) nor a commit")
+    raise CannotRun(f"--since {value}: neither a date (YYYY-MM-DD), a UTC time nor a commit")
 
 
 if __name__ == "__main__":
