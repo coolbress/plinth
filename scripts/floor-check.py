@@ -2363,7 +2363,8 @@ def api(path: str, network: bool, paginate: bool = False):
         if e.code == 403:
             try:
                 said = json.loads(e.read().decode("utf-8", "replace")).get("message")
-            except (OSError, ValueError, AttributeError):
+            # A body cut short (http.client.IncompleteRead) is no words: the 403 stays an ERROR (#1343 review).
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
                 said = None
             if isinstance(said, str):
                 REFUSALS.setdefault(path, said.strip())

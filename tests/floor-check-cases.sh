@@ -1696,6 +1696,26 @@ if is "$out" FC-E24 fail && ! grep -q "bypass actors not visible" <<<"$out"; the
 else bad "gh path"; printf '%s\n' "$out" | grep -E 'FAIL|INFO' | sed 's/^/        /'; fi
 printf '{"bypass_actors":[]}' > "$api/repos/o/r/rulesets/1.json"
 
+# A 403 whose body is cut short is an unread answer, not a crash (#1343
+# review): the refusal's words are read only when the body reads whole.
+if ir="$(python3 - "$checker" <<'PY' 2>&1
+import http.client, importlib.util, io, sys, urllib.error
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+fc.audited = "o/r"
+fc.shutil.which = lambda *a, **k: None
+class Cut(io.BytesIO):
+    def read(self, *a):
+        raise http.client.IncompleteRead(b'{"message"', 89)
+def refuse(*a, **k):
+    raise urllib.error.HTTPError("https://api.github.com/x", 403, "Forbidden", {}, Cut())
+fc.urllib.request.urlopen = refuse
+got = fc.api("repos/o/r/rules/branches/main", True)
+print("error" if got is fc.ERROR and "repos/o/r/rules/branches/main" not in fc.REFUSALS else f"not error: {got!r}")
+PY
+)" && [ "$ir" = error ]
+then ok "a 403 whose body is cut short is an ERROR answer with no words kept, not a crash"
+else bad "a cut 403 body crashed or was kept"; printf '%s\n' "$ir" | tail -3 | sed 's/^/        /'; fi
 # A private repository on a plan that does not enforce rulesets (#1343, from
 # #1222's measurement): GitHub answers the rules read with a 403 naming the
 # upgrade. The protection line says no ruleset is enforced, one shown as
