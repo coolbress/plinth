@@ -1352,6 +1352,55 @@ tok "more environments than the page read is a SKIP, not a pass" "FC-E34 unknown
 tok "secret names not listed are a SKIP naming the permission" "FC-E34 unknown" 'x'
 tok "an environment's secrets not listed are a SKIP" "FC-E34 unknown" '{"secrets":[]}' '{"environments":[{"name":"pypi"}]}' 'x'
 tok "--actions-token: secret names not listed are left to the skill" "FC-E34 review" 'x' "" "" --actions-token
+# An environment named with a space (#1263): its name is one encoded path
+# segment, so the fixture under `Release%20Environment` is the one read, and
+# the delete line quotes it for the shell.
+mkdir -p "$api/repos/o/r/environments/Release%20Environment"
+sp_sec="$api/repos/o/r/environments/Release%20Environment/secrets?per_page=100.json"
+printf '%s' '{"secrets":[{"name":"TWINE_PASSWORD"}]}' > "$sp_sec"
+tok "an environment named with a space is read by its encoded name" "TWINE_PASSWORD (environment Release Environment)" \
+  '{"secrets":[]}' '{"environments":[{"name":"Release Environment"}]}'
+tok "the delete line quotes an environment named with a space" "--env 'Release Environment'" \
+  '{"secrets":[]}' '{"environments":[{"name":"Release Environment"}]}'
+# Through gh: the stand-in reads the path gh is given, as the fixtures do.
+mkdir -p "$work/gh-env-bin"
+cat > "$work/gh-env-bin/gh" <<MOCK
+#!/usr/bin/env bash
+printf '%s\n' "\$2" >> "$work/gh-env-calls.log"
+f="$api/\$2.json"
+[ -f "\$f" ] && cat "\$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+MOCK
+chmod +x "$work/gh-env-bin/gh"; : > "$work/gh-env-calls.log"
+printf '%s' "$oidc_rel" > "$rel"; printf '%s' '{"secrets":[]}' > "$sec_api"
+printf '%s' '{"environments":[{"name":"Release Environment"}]}' > "$env_api"
+out="$(PATH="$work/gh-env-bin:$PATH" python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+cp "$work/release.yml.keep2" "$rel"; rm -f "$sec_api" "$env_api" "$sp_sec"
+if is "$out" FC-E34 warn && grep -qx 'repos/o/r/environments/Release%20Environment/secrets?per_page=100' "$work/gh-env-calls.log"
+then ok "through gh, an environment named with a space is asked for by its encoded name"
+else bad "through gh, an environment named with a space"; sed 's/^/        /' "$work/gh-env-calls.log"; grep -i "secret" <<<"$out" | sed 's/^/        /'; fi
+# A request that cannot be built (a space left in a path, a control character)
+# is an ERROR answer, never a crash: http.client.InvalidURL is not a
+# ValueError, and a read that times out on Python 3.9 is an OSError.
+if iu="$(python3 - "$checker" <<'PY' 2>&1
+import http.client, importlib.util, shutil, sys, urllib.request
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+fc.audited = "o/r"
+fc.shutil.which = lambda *a, **k: None
+def refuse(*a, **k):
+    raise http.client.InvalidURL("URL can't contain control characters")
+fc.urllib.request.urlopen = refuse
+got = fc.api("repos/o/r/environments/a b/secrets?per_page=100", True)
+import socket
+def times_out(*a, **k):
+    raise socket.timeout("timed out")
+fc.urllib.request.urlopen = times_out
+late = fc.api("repos/o/r/environments/a/secrets?per_page=100", True)
+print("error" if got is fc.ERROR and late is fc.ERROR else f"not error: {got!r} {late!r}")
+PY
+)" && [ "$iu" = error ]
+then ok "a request the URL library refuses is an ERROR answer, not a crash"
+else bad "a refused request crashed or was not an ERROR"; printf '%s\n' "$iu" | tail -3 | sed 's/^/        /'; fi
 printf '%s' '{"secrets":[{"name":"PYPI_API_TOKEN"}]}' > "$sec_api"
 out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
 rm -f "$sec_api"
@@ -5173,6 +5222,35 @@ is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
+# One cap for the run (#1109): CHANGELOG.md's questions come first, records-check gets the room left.
+cq="$work/rec-cap"; rm -rf "$cq"; cp -R "$rroot" "$cq"
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- (o/x#1, #2, #3)' > "$cq/CHANGELOG.md"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+[ "$(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
+  && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 1 more for a later run (at most 3 a run)' <<<"$out" \
+  && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")"
+# A question left for a later run keeps the window, so its record is read again (#1109 review).
+python3 - "$rapi/graphql/issues-1.json" "$work/rec-cap-issues.json" <<'PY'
+import json, shutil, sys
+shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+for k in range(3, 6):   # three more open parents whose one child, #1, is closed: more questions than room
+    m = json.loads(json.dumps(n[1])); m["number"] = 100 + k; m["url"] = m["url"].rsplit("/", 1)[0] + f"/{100 + k}"; n.append(m)
+json.dump(d, open(sys.argv[1], "w"))
+PY
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
+  && grep -q '2026-09-02T00:00:00Z' "$rstate" && ok "--records: questions left for a later run keep the window" || bad "records pending keeps window"
+# --all left them too: the next run reads every record again, whatever the state file held (#1350 review).
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-30T00:00:00Z"}\n' > "$rstate"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads every record again' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && { out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"; true; } \
+  && grep -q 'window: every record again: the last run left questions or records for this one' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
+cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
+rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
 python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'
@@ -5306,7 +5384,7 @@ is "$out" FC-R07 info && ! is "$out" FC-R07 pass && grep -q 'tags: 2 sections an
 printf '%s\n' '# Changelog' '## [1.0.0] - 2026-01-01' '- one (o/x#1,' '  #2) and (o/x#3, #4, #5, #6)' > "$cl2/CHANGELOG.md"
 out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
 grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
-[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
+[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
   && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
 # #1338 review: an unknown level-one section is not a release, so the tags are not judged; a longer
 # fence is closed only by one as long, so what follows it is read.
