@@ -107424,7 +107424,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "message": "trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read",
       "reason": null,
       "cannot_be_read_here": false,
-      "reader": "the person, who knows whether the record says enough",
+      "reader": "the person, who knows whether AI made it",
       "key": "line",
       "area": "records",
       "name": "every merged pull request carries the AI trailer",

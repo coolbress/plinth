@@ -1873,7 +1873,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
         emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
              reason="not verified" if kind == "unknown" else None,
-             reader="the person, who knows whether the record says enough" if kind == "review" else None)
+             reader=(None if kind != "review" else "the person, who knows whether AI made it" if cid == "FC-R13"
+                     else "the person, who knows whether the record says enough"))
         last = cid
     # The next run starts where this one did, only when nothing in the window went unread:
     # a record not verified is read again next time (#1109). Ids and times only, no text.
