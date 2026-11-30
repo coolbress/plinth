@@ -5219,7 +5219,7 @@ recs yes
 rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
-is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R13 review && is "$out" FC-R14 info && ok "--records --all: the trailer question (review, #1109) and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
@@ -5250,7 +5250,7 @@ grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
 rec "$rroot"
-! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
+! is "$out" FC-R13 review && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
   && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
 rec "$rroot" --since 2026-12-01
 grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \

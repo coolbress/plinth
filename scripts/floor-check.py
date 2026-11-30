@@ -1671,7 +1671,7 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
             states=("pass", "warn", "unknown"), fix="point the reference at a record that exists, or shorten the body",
             messages=msg),
-        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "info", "unknown"),
+        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "review", "unknown"),
             fix="", messages=msg),
         rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
             fix="", messages=msg),
@@ -1867,7 +1867,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R03", "FC-R04") and kind == "info":
+        if cid in ("FC-R03", "FC-R04", "FC-R13") and kind == "info":
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"

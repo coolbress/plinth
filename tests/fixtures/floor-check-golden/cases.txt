@@ -106322,15 +106322,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106355,6 +106355,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -106402,13 +106403,13 @@ floor check: root=$WORK/rec-root project=.
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   SKIP  parent: 1 parents whose sub-issues were not all read not verified
   SKIP  unticked: 1 completed issues whose labels were cut before their kind is known not verified
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 11 not verified
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 11 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106434,6 +106435,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
 not yet confirmed: ending: https://github.com/o/r/issues/1 not verified: its labels were cut at 20; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: 1 parents whose sub-issues were not all read not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 completed issues whose labels were cut before their kind is known not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -106478,15 +106480,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106511,6 +106513,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all --format json
 --- exit 1
 --- stdout
@@ -107282,63 +107285,6 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
       "ci_visible": false
     },
     {
-      "id": "FC-R03",
-      "state": "review",
-      "shown": "INFO",
-      "message": "parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": "the person, who knows whether the record says enough",
-      "key": "line",
-      "area": "records",
-      "name": "every parent's state agrees with its sub-issues",
-      "handoff": "person",
-      "fix": "close the parent with its ending, or write why it stays open",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "experimental",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
-      "id": "FC-R04",
-      "state": "review",
-      "shown": "INFO",
-      "message": "unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": "the person, who knows whether the record says enough",
-      "key": "line",
-      "area": "records",
-      "name": "every completed issue's unticked criteria have a reason in its ending",
-      "handoff": "person",
-      "fix": "add the reason to the issue's ending",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "experimental",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
-      "id": "FC-R13",
-      "state": "info",
-      "shown": "INFO",
-      "message": "trailer: https://github.com/o/r/pull/3: no trailer; author not read",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": null,
-      "key": "line",
-      "area": "records",
-      "name": "every merged pull request carries the AI trailer",
-      "handoff": "agent",
-      "fix": "",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "stable",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
       "id": "FC-R14",
       "state": "info",
       "shown": "INFO",
@@ -107430,6 +107376,63 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
       "keepable": false,
       "kept": null,
       "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R03",
+      "state": "review",
+      "shown": "INFO",
+      "message": "parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether the record says enough",
+      "key": "line",
+      "area": "records",
+      "name": "every parent's state agrees with its sub-issues",
+      "handoff": "person",
+      "fix": "close the parent with its ending, or write why it stays open",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R04",
+      "state": "review",
+      "shown": "INFO",
+      "message": "unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether the record says enough",
+      "key": "line",
+      "area": "records",
+      "name": "every completed issue's unticked criteria have a reason in its ending",
+      "handoff": "person",
+      "fix": "add the reason to the issue's ending",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R13",
+      "state": "review",
+      "shown": "INFO",
+      "message": "trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether the record says enough",
+      "key": "line",
+      "area": "records",
+      "name": "every merged pull request carries the AI trailer",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
       "view": "report",
       "ci_visible": false
     }
@@ -108046,9 +108049,9 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
     "fail": 13,
     "warn": 6,
     "unknown": 8,
-    "review": 2,
+    "review": 3,
     "not_applicable": 0,
-    "info": 12,
+    "info": 11,
     "cannot_be_read_here": 0
   },
   "exit": 1,
@@ -108078,6 +108081,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -108123,11 +108127,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 8 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108258,12 +108262,12 @@ floor check: root=$WORK/rec-bare project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   SKIP  ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, written in docs/agents/issue-tracker.md)
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
 -- 11 failed, 12 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108287,9 +108291,9 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, wr...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task ...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -108533,11 +108537,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108675,11 +108679,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108748,15 +108752,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 7 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 7 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108780,6 +108784,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --since 2026-11-29
 --- exit 1
 --- stdout
@@ -108893,11 +108898,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108968,14 +108973,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-10T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109000,11 +109005,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -109051,14 +109056,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109083,11 +109088,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -109134,14 +109139,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109166,11 +109171,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-bare --no-network --repo o/r --records
 --- exit 1
 --- stdout
