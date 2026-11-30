@@ -425,6 +425,22 @@ if ! made_by_plinth "$answers" "$template_repo"; then
   if [ -f "$answers" ]; then echo "made by plinth: no (.copier-answers.yml names ${src:-no} template, not gh:$template_repo)"
   else echo "made by plinth: no (no .copier-answers.yml)"; fi
   set_mode full "the state was not read: pull requests are read only on a repository plinth made"
+  # Adopted (#1113): .plinth-adoption.yml on the default branch and no ruleset yet. The wall
+  # goes up after the first green run of ci on that branch, as floor-check's wall_due reads it;
+  # any read that fails keeps the floor-check row below, never a guess.
+  def="$(git_safe -C "$top" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
+  if [ -n "$def" ] && git_safe -C "$top" cat-file -e "$def:.plinth-adoption.yml" 2>/dev/null \
+     && repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
+     && [ "$(cd "$top" && gh api "repos/$repo/rulesets" --jq length 2>/dev/null)" = 0 ]; then
+    green="$(cd "$top" && gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=${def#origin/}&status=success&per_page=1" --jq .total_count 2>/dev/null)"
+    case "$green" in
+      ''|*[!0-9]*) ;;
+      0) echo "adopted: .plinth-adoption.yml on ${def#origin/}, no ruleset, no green run of ci there yet"; echo
+         say "An adopted repository, waiting for its first run on main" "/plinth:floor-check wall"; finish ;;
+      *) echo "adopted: .plinth-adoption.yml on ${def#origin/}, no ruleset, ci green there"; echo
+         say "An adopted repository, its first run on main green" "/plinth:floor-check wall"; finish ;;
+    esac
+  fi
   echo
   say "A repository plinth did not make" "/plinth:floor-check"
   finish
