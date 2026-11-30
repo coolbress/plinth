@@ -3091,14 +3091,17 @@ def filters_off(listing: bytes, env: dict[str, str]) -> dict[str, str]:
 
 
 def git(root: Path, *args: str, system_config: bool = False, filters: bool = True, **kw) -> subprocess.CompletedProcess:
-    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1 and
-    GIT_NO_LAZY_FETCH=1, and every
+    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1,
+    GIT_NO_LAZY_FETCH=1 and GIT_NO_REPLACE_OBJECTS=1, and every
     filter driver the checkout configures emptied (`filters_off`). When that
     config cannot be read, git is not run: the result is exit 128.
     `system_config` keeps the system level for a read whose subject is every
     level git reads (FC-G07's credential helpers): the system file is the
     machine's, not the repository's, and a `config` read runs no program."""
-    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    # GIT_NO_REPLACE_OBJECTS: an object is read as it is, not as a `git replace`
+    # ref of the checkout says (#1306 review): every blob, tree and commit the
+    # checker reads is what a push or the next commit carries.
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
     if not system_config:
         env["GIT_CONFIG_NOSYSTEM"] = "1"
     if filters:
@@ -3634,38 +3637,83 @@ def check_secret_files(root: Path) -> None:
         emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
 
 
+def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
+    """`git ls-files -s -z` of root, for the paths ending in <suffix>: each
+    path's mode and blob id as git's index holds them, or None when git
+    cannot list them. A path is kept by its bytes (surrogateescape), so two
+    names that differ only in bytes that are not UTF-8 stay two entries
+    (#1306 review); shown() gives the name to print."""
+    try:
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out: dict[str, tuple[str, str]] = {}
+    for entry in r.stdout.split("\0"):
+        meta, tab, path = entry.partition("\t")
+        parts = meta.split()
+        if tab and len(parts) == 3 and path.endswith(suffix):
+            # A path in a merge conflict is listed once per stage: what the
+            # next commit carries is not decided, so none is read (#1306 review).
+            out[path] = (parts[0], parts[1]) if parts[2] == "0" else ("conflict", "")
+    return out
+
+
+def shown(path: str) -> str:
+    """A path kept with surrogateescape, as text that prints: its bytes that
+    are not UTF-8 written as U+FFFD."""
+    return path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def check_notebook_outputs(root: Path) -> None:
     """FC-A30: a tracked .ipynb with a cell whose `outputs` is not empty. Read
-    whenever a tracked notebook exists, whatever the archetype."""
-    tracked = tracked_files(root)
-    books = [f for f in tracked or [] if f.endswith(".ipynb")]
-    if tracked is None or not books:
+    whenever a tracked notebook exists, whatever the archetype. Each notebook
+    is read as git's index holds it, what the next commit carries, as FC-A29
+    reads its files (#1306): a notebook staged with outputs and cleared only
+    in the working copy is still a WARN. Its size is read first, so one over
+    NOTEBOOK_LIMIT is never read into memory."""
+    books = index_entries(root, ".ipynb")
+    if not books:
         return
     found = unread = 0
-    for f in books:
-        p = root / f
+    for f, (mode, oid) in books.items():
         doc, why = None, None
         try:
-            if p.is_symlink():
+            if mode == "120000":
                 why = "a symbolic link, not followed"
-            elif p.stat().st_size > NOTEBOOK_LIMIT:
-                why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+            elif mode == "160000":
+                why = "a submodule, not read"
+            elif mode == "conflict":
+                why = "in a merge conflict, so what the next commit carries is not decided"
             else:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-        except OSError:
-            why = "not read"
-        except ValueError:
+                size = git(root, "cat-file", "-s", oid, capture_output=True, timeout=30, encoding="utf-8")
+                if size.returncode != 0 or not size.stdout.strip().isdigit():
+                    why = "not read from git's index"
+                elif int(size.stdout) > NOTEBOOK_LIMIT:
+                    why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+                else:
+                    blob = git(root, "cat-file", "blob", oid, capture_output=True, timeout=30)
+                    if blob.returncode != 0:
+                        why = "not read from git's index"
+                    else:
+                        doc = json.loads(blob.stdout.decode("utf-8"))
+        except (OSError, subprocess.TimeoutExpired):
+            why = "not read from git's index"
+        except ValueError:   # UnicodeDecodeError included
             why = "not JSON"
         cells = doc.get("cells") if isinstance(doc, dict) else None
         if not isinstance(cells, list):
             unread += 1
-            emit("FC-A30", "unknown", "unread", {"file": f, "why": why or "no list of cells"}, reason="notebook not read")
+            emit("FC-A30", "unknown", "unread", {"file": shown(f), "why": why or "no list of cells"},
+                 reason="notebook not read")
             continue
         n = sum(1 for c in cells if isinstance(c, dict) and c.get("outputs"))
         if n:
             found += 1
-            emit("FC-A30", "warn", "bad", {"file": f, "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
-            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(f)})
+            emit("FC-A30", "warn", "bad", {"file": shown(f), "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
+            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(shown(f))})
     if not found and not unread:
         emit("FC-A30", "pass", "good", {"count": len(books)})
 

@@ -583,8 +583,9 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   why it is a WARN and experimental.
 - **A notebook keeps its outputs (FC-A30).** A tracked `.ipynb` with a cell
   whose `outputs` is not empty. Read whenever a tracked notebook exists,
-  whatever the archetype. A notebook that is a link, is over 64 MiB, or
-  is not JSON with a list of cells (nbformat 3's `worksheets` included)
+  whatever the archetype, as git's index holds it: what the next commit
+  carries, not the working copy. A notebook that is a link, is over 64 MiB,
+  is in a merge conflict, is one git cannot give from its index, or is not JSON with a list of cells (nbformat 3's `worksheets` included)
   is not verified. An output can hold data, a token or a path.
   `jupyter nbconvert --clear-output --inplace` clears them.
 - **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
