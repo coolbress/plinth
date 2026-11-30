@@ -5181,11 +5181,12 @@ out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rr
 is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
 # The window (#1109): with no state file the last 90 days; a run that read everything
 # writes the state file outside the repository; the next run starts at its time.
+git -C "$rroot" init -q && git -C "$rroot" add -A && git -C "$rroot" -c user.name=t -c user.email=t@t commit -qm records
 rm -rf "$rcache"; recs yes; rec "$rroot"
 grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine)' <<<"$out" \
   && grep -q 'judged: .* updated since 2026-09-02' <<<"$out" && ok "--records with no state file: the last 90 days" || bad "records 90 days"
 [ -f "$rstate" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (set(d)=={"schema","repo","when"} and d["repo"]=="o/r"))' "$rstate" \
-  && [ -z "$(git -C "$rroot" status --porcelain 2>/dev/null)" ] \
+  && [ -n "$(git -C "$rroot" rev-parse HEAD 2>/dev/null)" ] && [ -z "$(git -C "$rroot" status --porcelain)" ] \
   && ok "--records writes its state file outside the repository: ids and a time, no text" || bad "records state file"
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
 grep -q 'window: records updated since the last run, 2026-11-15T00:00:00Z' <<<"$out" && grep -q 'judged: 0 issues and 0 pull requests updated since 2026-11-15' <<<"$out" \
@@ -5194,6 +5195,13 @@ printf 'not json' > "$rstate"; keep=1 rec "$rroot"
 grep -q 'the last 90 days' <<<"$out" && ok "--records with an unreadable state file: the 90-day window" || bad "records bad state"
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot" --all
 grep -q 'window: every record (--all)' <<<"$out" && is "$out" FC-R01 warn && ok "--records --all: every record, whatever the state file says" || bad "records all over state"
+# An explicit --since leaves the state file as it is: a chosen window would leave a gap before it.
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot" --since 2026-11-29
+grep -q '2026-09-10T00:00:00Z' "$rstate" && grep -q '(--since; the state file is left as it is)' <<<"$out" \
+  && ok "--records --since: the state file is not moved forward" || bad "records since moves state"
+# A state file naming another repository counts as none.
+printf '{"schema":"records-state/1","repo":"o-x/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'the last 90 days' <<<"$out" && ok "--records: a state file of another repository counts as none" || bad "records state of another repo"
 # A run with a record GitHub answered with an error keeps the window, so the next run reads it again.
 cp "$rapi/graphql/pulls-1.json" "$work/rec-pulls-1.json"
 printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"x","path":["repository","pullRequests","nodes",0]}]}' > "$rapi/graphql/pulls-1.json"

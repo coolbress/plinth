@@ -1679,22 +1679,25 @@ def records_state_path(repo: str) -> Path:
     return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
 
 
-def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str]:
-    """The window `floor-check records` judges, and where it came from: --all
-    (every record), --since, the last run's time from the state file, or with
-    none the last 90 days. A state file that cannot be read counts as none."""
+def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
+    """The window `floor-check records` judges, where it came from, and whether
+    the run may move the state file forward: --all (every record, yes), --since
+    (no: a window the person chose would leave a gap before it), the last run's
+    time from the state file, or with none the last 90 days. A state file that
+    cannot be read, or that names another repository, counts as none."""
     if every:
-        return None, "every record (--all)"
+        return None, "every record (--all)", True
     if since:
-        return since, f"records updated since {since} (--since)"
+        return since, f"records updated since {since} (--since; the state file is left as it is)", False
     try:
-        when = json.loads(records_state_path(repo).read_text()).get("when")
+        d = json.loads(records_state_path(repo).read_text())
+        when = d.get("when") if d.get("repo") == repo else None
     except (OSError, ValueError, AttributeError):
         when = None
     if isinstance(when, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
-        return when, f"records updated since the last run, {when}"
+        return when, f"records updated since the last run, {when}", True
     start = (today() - datetime.timedelta(days=90)).isoformat()
-    return start, f"records updated in the last 90 days, since {start} (no earlier run on this machine)"
+    return start, f"records updated in the last 90 days, since {start} (no earlier run on this machine)", True
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
@@ -1713,7 +1716,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
         emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
-    since, window = records_window(repo, since, every)
+    since, window, advance = records_window(repo, since, every)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
@@ -1747,6 +1750,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # Another repository's references are never read by design: they hold no window.
     unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
                  and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
+    if not advance:
+        return
     if unread:
         emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads this "
                                                "window again"})
