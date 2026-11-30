@@ -860,8 +860,8 @@ def _wall() -> tuple[dict, ...]:
                                     "include not verified",
                         "norepo": "no --repo: wall not checked",
                         "offline": "--no-network: the GitLab wall not checked",
-                        "rules": "the protection of {branch} not verified: protected branches are not readable with "
-                                 "this login (it needs the Maintainer role on GitLab.com), or an API error",
+                        "rules": "the protection of {branch} not verified: GitLab did not show the protected "
+                                 "branches to this login, or an API error",
                         "none": "{branch} is not a protected branch on {repo}: anyone with Developer can push to it",
                         "create": "  glab api --hostname {host} -X POST projects/{enc}/protected_branches -f "
                                   "name={branch} -F push_access_level=0 -F merge_access_level=40 -F "

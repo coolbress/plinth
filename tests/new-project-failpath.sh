@@ -1853,10 +1853,15 @@ case "$all" in
                            case "${MOCK_GL_BASELINE:-success}" in
                              none)  echo '[]' ;;
                              error) echo '{"message":"500 Internal Server Error"}'; exit 1 ;;
+                             unverified) echo '[{"id": 77, "status": "failed", "web_url": "https://gitlab.com/tester/probe/-/pipelines/77"}]' ;;
                              *)     echo "[{\"id\": 77, \"status\": \"${MOCK_GL_BASELINE:-success}\", \"web_url\": \"https://gitlab.com/tester/probe/-/pipelines/77\"}]" ;;
                            esac ;;
   "api --hostname gitlab.com projects/555/pipelines/77/jobs?scope[]=failed")
+                           # An account GitLab.com has not verified: the pipeline fails with no job (#1349).
+                           [ "${MOCK_GL_BASELINE:-}" = unverified ] && { echo '[]'; exit 0; }
                            echo '[{"name": "test"}, {"name": "deps"}]' ;;
+  "api --hostname gitlab.com graphql -f query="*"Ci::Pipeline/77"*)
+                           echo '{"data": {"project": {"pipeline": {"failureReason": "The pipeline failed due to the user not being verified."}}}}' ;;
   *"-X "*|*"--method"*)    echo "mock glab: an unexpected write: $all" >&2; exit 3 ;;
   *)                       echo "mock glab: unexpected call: $all" >&2; exit 4 ;;
 esac
@@ -1910,8 +1915,15 @@ then ok gl-plan "renders with host=gitlab and owner, points origin at gitlab.com
 else bad gl-plan "the render or its remote is not GitLab's"; grep -E '^uvx' "$work/home-gl-plan/calls.log" | sed 's/^/        /'; fi
 gl_run gl-plan-eq ok yes no "create gitlab.com/tester/probe" -- probe --host=gitlab
 gl_run gl-public ok yes no "(public, MIT, cli, as owner)" -- probe --host gitlab --public
+# The group cases assume a personal access token whose scopes are readable
+# (MOCK_GL_TOKEN unset: `api`), which is what makes the Owner's rollback `on`.
+# A browser login (`glab auth login --web`, an OAuth token) cannot read its
+# scopes, so the same Owner gets `best effort` (#1349, measured on GitLab.com
+# 2026-11-30): gl-group-owner-browser below.
 gl_run gl-group ok yes no "create gitlab.com/someorg/probe (private, Apache-2.0, library, as owner)" -- someorg/probe --host gitlab --license=apache-2.0 --archetype=library
-E="MOCK_GL_LEVEL=40" gl_run gl-group-maintainer ok yes no "rollback: off" -- someorg/probe --host gitlab
+gl_run gl-group-owner-token ok yes no "rollback: on" -- someorg/probe --host gitlab
+E="MOCK_GL_TOKEN=oauth" gl_run gl-group-owner-browser ok yes no "rollback: best effort (the token's scopes are not readable; it needs api to delete what it creates)" -- someorg/probe --host gitlab
+E="MOCK_GL_LEVEL=40" gl_run gl-group-maintainer ok yes no "rollback: off" -- someorg/probe --host gitlab   # a token whose scopes are readable
 P="$work/glbin-noglab" gl_run gl-no-glab err no no "glab (GitLab CLI) is not installed" -- probe --host gitlab
 E="MOCK_GLAB_VERSION=1.40.0" gl_run gl-glab-old err no no "glab 1.40.0 is below" -- probe --host gitlab
 # --preflight on GitLab: the tools, glab's login and token, no namespace (#771).
@@ -2220,6 +2232,10 @@ E="MOCK_GL_BASELINE=none PLINTH_FIRST_PR_WAIT=08" gl_run gl-wait-leading-zero ok
 E="MOCK_GL_BASELINE=error PLINTH_FIRST_PR_WAIT=0" gl_run gl-baseline-error ok yes no "first pipeline on main: not confirmed: could not be read (500 Internal Server Error)" -- probe --host gitlab
 E="MOCK_GL_BASELINE=failed" gl_run gl-baseline-failed ok yes no "first pipeline on main: failed (failed jobs: test, deps), not re-run: https://gitlab.com/tester/probe/-/pipelines/77" -- probe --host gitlab
 grep -q '/retry' "$work/home-gl-baseline-failed/calls.log" && bad gl-baseline-failed "a red baseline was re-run" || ok gl-baseline-failed "a red baseline is not re-run"
+# A pipeline that failed before any job ran says GitLab's reason and the next
+# step (#1349, measured on GitLab.com 2026-11-30 for an unverified account).
+E="MOCK_GL_BASELINE=unverified" gl_run gl-baseline-unverified ok yes no "first pipeline on main: failed before any job ran: GitLab answered \"The pipeline failed due to the user not being verified.\"; verify the account on GitLab.com (its identity verification), then run the pipeline again on main: https://gitlab.com/tester/probe/-/pipelines/77" -- probe --host gitlab
+grep -q '/retry' "$work/home-gl-baseline-unverified/calls.log" && bad gl-baseline-unverified "a pipeline with no job was re-run" || ok gl-baseline-unverified "a pipeline with no job is not re-run"
 E="MOCK_GL_LABEL_FAIL=task" gl_run gl-label-fail ok yes no "could not create the label task: GitLab answered: {\"message\":\"400 Bad request\"}" -- probe --host gitlab
 E="MOCK_GL_SUBGROUP=1" gl_run gl-subgroup err no no "a subgroup already holds that path" -- someorg/probe --host gitlab
 if [ ! -e "$work/home-gl-bad-name/9lives" ]; then ok gl-bad-name "a name the template refuses stops before the render"
