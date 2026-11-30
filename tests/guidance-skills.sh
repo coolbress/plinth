@@ -334,8 +334,8 @@ case("must fail: a Tool cell names two tools for one job, side by side",
      problems(arsenal.replace("`/grilling`: an interview", "`/grilling`, `/grill-with-docs` (listed): an interview"), howto, guide),
      "two tools for one job")
 case("must fail: a job with no class",
-     problems(arsenal.replace("| platform; installed; installed; built in; built in |", "| platform; installed; installed; built in |"), howto, guide),
-     "5 jobs in Tool and 4 classes")
+     problems(arsenal.replace("| installed; platform; installed; installed; built in; built in |", "| installed; platform; installed; installed; built in |"), howto, guide),
+     "6 jobs in Tool and 5 classes")
 case("must fail: a class outside the four",
      problems(arsenal.replace("| `/grilling`: an interview before any code | installed |", "| `/grilling`: an interview before any code | bundled |"), howto, guide),
      "the class 'bundled'")
