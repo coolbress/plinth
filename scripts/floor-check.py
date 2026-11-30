@@ -147,6 +147,7 @@ import ipaddress
 import json
 import math
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -2130,6 +2131,11 @@ class WriteRefused(Exception):
 
 
 OUTSIDE = "a link outside the audited repository"
+# The one boundary of every rule that matches a name, a path or a value (#1293):
+# a match may not continue a word of letters, digits or hyphens on either side.
+# Anything else beside it, Markdown emphasis (`_`, `*`), a code span, brackets,
+# a dot or a slash, is no boundary of the name, so it does not hide it.
+WRITE_LEFT, WRITE_RIGHT = r"(?<![A-Za-z0-9-])", r"(?![A-Za-z0-9-])"
 WRITE_RULES = (
     ("an image", re.compile(r"!\[", re.IGNORECASE)),
     ("an HTML comment", re.compile(r"<!--")),
@@ -2139,12 +2145,21 @@ WRITE_RULES = (
     (OUTSIDE, re.compile(r"\b(?:mailto|xmpp|javascript|data|vbscript|file|ftp|tel|irc):(?=\S)|www\.", re.IGNORECASE)),
     ("an email address", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*[A-Za-z]")),
     ("a token prefix", re.compile(r"(?<![A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-ant-|glpat-)")),
-    ("a home path", re.compile(r"(?<![\w.\-])(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/]|~/)[^\s/\\`'\"<>()\[\]]")),
+    # After the prefix, Markdown or quotes before the name (`~/`x`/`, `/Users/(x)`), or a
+    # line break, do not hide it (#1293 review); the prefix is read in any case.
+    # A prefix that starts with `/` is its own boundary, so it is read anywhere, after a
+    # letter too (`/mnt/c/Users/x`, `/var/home/x`); `~/` and `C:\Users\` take WRITE_LEFT.
+    ("a home path", re.compile(r"(?:(?i:/Users/|/home/)|" + WRITE_LEFT + r"(?:[A-Za-z]:[\\/](?i:Users)[\\/]|~/))"
+                               r"[\s`'\"<>()\[\]*_]*?[^\s/\\`'\"<>()\[\]]")),
+    # Text GitHub renders as another character: an entity (`&#126;` is `~`) or an
+    # escape (`\#` is `#`) can spell what the rules read, so neither is written.
+    ("an HTML entity", re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)),
+    ("a backslash escape", re.compile(r"\\[!-/:-@\[-`{-~]")),
 )
 WRITE_URL = re.compile(r"[A-Za-z][\w+.-]*://[^\s<>()\[\]`'\"]*|(?<![:/\w])//[^\s<>()\[\]`'\"]+")
 # Another repository named the way GitHub or GitLab links it: owner/name (or a
 # GitLab group path) before #N, !N or @<sha>, or after github.com/.
-WRITE_SLUG = re.compile(r"(?<![\w.\-/])((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
+WRITE_SLUG = re.compile(WRITE_LEFT + r"((?:[A-Za-z0-9][\w.-]*/)+[\w.-]+?)(?=[#!]\d|@[0-9a-f]{7})"
                         r"|github\.com/([A-Za-z0-9][\w-]*/[\w.-]+)", re.IGNORECASE)
 WRITE_WORD = re.compile(r"[^\s,;:()\[\]{}'\"`/\\]+")   # a path's parts, on Windows too
 LOCAL_NAMES_SKIPPED = {"root", "runner"}
@@ -2165,6 +2180,11 @@ def local_names() -> set[str]:
     return {n for n in names if len(n) >= 2 and n.lower() not in LOCAL_NAMES_SKIPPED}
 
 
+def template_chars() -> set[str]:
+    """The characters outside printable ASCII that the checker's fixed message text uses."""
+    return {ch for e in REGISTRY.values() for t in e["messages"].values() for ch in t if not " " <= ch <= "~"}
+
+
 def template_words() -> set[str]:
     """Every word of the checker's fixed message text, lowercased."""
     return {w.lower().strip(".") for e in REGISTRY.values() for t in e["messages"].values()
@@ -2174,13 +2194,17 @@ def template_words() -> set[str]:
 # Placeholders that hold an identity: kept whole whatever their length or
 # words, since a login may be a common word or a number.
 IDENTITY_PLACEHOLDERS = {"login", "user", "account", "host"}
+MACHINE_MIN = 2   # the shortest machine value or word kept: see machine_values
 
 
 def machine_values(rs: list[dict]) -> set[str]:
     """What a machine-area result filled into its message: each captured
-    value whole (three characters or more, or any identity placeholder's),
-    and each of its words that the checker's fixed text does not hold (a
-    login inside a composite value, a path's parts). The values are what lies
+    value whole (two characters or more, or any identity placeholder's),
+    and each of its words of two characters or more that the checker's fixed
+    text does not hold (a login inside a composite value, a path's parts).
+    Two is the minimum (#1293): a one-character word ("a", "I", "x") would
+    refuse nearly every text, so a one-character folder of a machine path
+    (`/tmp/x/`) is let through; a two-character one (`/tmp/xy/`) is not. The values are what lies
     between the template's fixed words; when the message does not match the
     template, every word of it counts."""
     fixed = template_words()
@@ -2198,11 +2222,17 @@ def machine_values(rs: list[dict]) -> set[str]:
         names = re.findall(r"\{([^{}]*)\}", tpl)
         for name, v in (zip(names, m.groups()) if m and m.groups() else [("", msg)]):
             whole = v.strip().lower()
-            if whole and (len(whole) >= 3 or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
+            if whole and (len(whole) >= MACHINE_MIN or name.split(".")[0].split("!")[0] in IDENTITY_PLACEHOLDERS):
                 out.add(whole)
             out |= {w for w in (x.lower().strip(".") for x in WRITE_WORD.findall(v))
-                    if len(w) >= 3 and w not in fixed and not w.isdigit()}
+                    if len(w) >= MACHINE_MIN and w not in fixed and not w.isdigit()}
     return out
+
+
+def as_shown(text: str) -> str:
+    """`text` as GitHub shows its words: emphasis and code markers taken out,
+    and a doubled `/` in a path made one (not a URL's `://`)."""
+    return re.sub(r"(?<![:/])/{2,}", "/", re.sub(r"[*_`]", "", text))
 
 
 def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = frozenset(),
@@ -2220,13 +2250,28 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for why, rx in WRITE_RULES:
         for m in rx.finditer(text):
             at(m.start(), why)
+    # Only printable ASCII and the characters the checker's own text uses are
+    # written (#1293 review): an invisible, a fullwidth or a look-alike character
+    # can spell a name no rule reads, and no list of them is ever whole.
+    allowed = template_chars()
+    for m in re.finditer(r"[^\x20-\x7e\n]", text):
+        if m.group(0) not in allowed:
+            at(m.start(), "a character outside the checker's own text")
     for m in WRITE_URL.finditer(text):
         u = m.group(0).lower()
         rest = u[len(own):]
         if not (u.startswith(own) and (rest == "" or rest[0] in "/?#")) \
                 or re.search(r"/\.\.?(?:[/?#]|$)|%2e", rest):
             at(m.start(), OUTSIDE)
-    for m in WRITE_SLUG.finditer(text):
+    # A URL is judged whole above; its path is no slug (`github.com/o/r#5` read
+    # from after `//` would name `github.com/o/r`). Blanked to the same length.
+    # Only a URL's scheme and host are blanked: its path, query and fragment are
+    # read for a slug like any text (#1293 review: `github.com/o/r?x/y#3`).
+    def host_only(u: re.Match) -> str:
+        head = re.match(r"[^/]*//[^/?#]*", u.group(0))
+        n = len(head.group(0)) if head else 0
+        return " " * n + u.group(0)[n:]
+    for m in WRITE_SLUG.finditer(WRITE_URL.sub(host_only, text)):
         if (m.group(1) or m.group(2)).lower() != repo_l:
             at(m.start(), "another repository's slug")
     # The audited repository's own name is public: its owner may be this
@@ -2237,19 +2282,26 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
         return " " * len(m.group(0))   # same length: offsets still name the line
 
     owner = repo.split("/", 1)[0].lower()
-    plain = re.sub(rf"(?<![A-Za-z0-9-]){re.escape(repo)}(?![A-Za-z0-9-])", blank, text, flags=re.IGNORECASE)
+    plain = re.sub(WRITE_LEFT + re.escape(repo) + WRITE_RIGHT, blank, text, flags=re.IGNORECASE)
     names = {x for x in names if x.lower() != owner}
     machine = {v for v in machine if v not in (owner, repo.lower())}
     for x in names:
         # Bounded as machine values are: `_name_` emphasis does not hide it.
-        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(x)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+        for m in re.finditer(WRITE_LEFT + re.escape(x) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "this machine's user or host name")
     # Every machine value, wherever it stands: Markdown markers or punctuation
     # around it (`**login**`, `login!`) do not hide it.
     for v in sorted(machine):
-        for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(v)}(?![A-Za-z0-9-])", plain, re.IGNORECASE):
+        for m in re.finditer(WRITE_LEFT + re.escape(v) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "a value from the machine area")
-    return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    out = [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    # Read again as GitHub shows it (#1293 review): emphasis and code markers
+    # inside a word (`ali**c**e`, `/Us**er**s/`) and a doubled `/` in a path do
+    # not hide what they split. What that adds is refused too.
+    shown = as_shown(text)
+    if shown != text:
+        out += [r for r in write_refusals(shown, repo, machine, names) if r not in out]
+    return out
 
 
 def public_write(kind: str, text: str, *, plan: bytes, repo: str, public: bool, send,
@@ -3073,10 +3125,14 @@ GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpa
 GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 
-def indexed(root: Path) -> list[tuple[str, str]] | None:
-    """(mode, path) of every file in git's index, or None when git cannot list them."""
+def indexed(root: Path) -> list[tuple[str, str, str]] | None:
+    """(mode, blob id, path) of every file in git's index, or None when git
+    cannot list them. A path in a merge conflict has an empty id. A path is
+    kept by its bytes (surrogateescape), so two names that differ only in
+    bytes that are not UTF-8 stay two paths (#1310 review)."""
     try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
@@ -3084,32 +3140,40 @@ def indexed(root: Path) -> list[tuple[str, str]] | None:
     out = []
     for entry in filter(None, r.stdout.split("\0")):
         meta, _, path = entry.partition("\t")
-        out.append((meta.split(" ", 1)[0], path))
+        parts = meta.split(" ")
+        # A path in a merge conflict (a stage other than 0) has no one blob the
+        # next commit carries: no id, so it is read as not given (#1310 review).
+        oid = parts[1] if len(parts) > 2 and parts[2] == "0" else ""
+        out.append((parts[0], oid, path))
     return out
 
 
-def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
-    """Each path's blob as git's index holds it; None for one git does not
-    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
-    a blob over the limit is never read into memory; the rest come in one
-    `git cat-file --batch`."""
-    out: dict[str, bytes | None] = dict.fromkeys(paths)
+def index_blobs(root: Path, ids: dict[str, str]) -> dict[str, bytes | None]:
+    """Each path's blob, asked for by the blob id git's index gives it
+    (<ids>: path to id); None for one git does not give or one over
+    BLOB_LIMIT. An id holds no newline, so a path that does cannot add a
+    request of its own and shift the answers onto other paths (#1310). Sizes
+    are asked first (`--batch-check`), so a blob over the limit is never read
+    into memory; the rest come in one `git cat-file --batch`."""
+    out: dict[str, bytes | None] = dict.fromkeys(ids)
+    paths = [p for p, oid in ids.items() if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", oid)]
     if not paths:
         return out
     try:
-        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+        chk = git(root, "cat-file", "--batch-check", input="".join(f"{ids[p]}\n" for p in paths).encode(),
                   capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return out
     small = []
     for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
         head = line.split()
-        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+        if len(head) == 3 and head[0] == ids[p] and head[1] == "blob" and head[2].isdigit() \
+                and int(head[2]) <= BLOB_LIMIT:
             small.append(p)
     if not small:
         return out
     try:
-        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
+        r = git(root, "cat-file", "--batch", input="".join(f"{ids[p]}\n" for p in small).encode(), capture_output=True,
                 timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return out
@@ -3122,7 +3186,8 @@ def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
         i = nl + 1
         if len(head) == 3 and head[1] == b"blob":
             size = int(head[2])
-            out[p] = data[i:i + size]
+            if head[0].decode() == ids[p]:   # each answer names the id asked for
+                out[p] = data[i:i + size]
             i += size + 1
     return out
 
@@ -3146,23 +3211,27 @@ def check_hidden_characters(root: Path) -> None:
     if entries is None:
         emit("FC-B19", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
         return
-    tracked = {p: mode for mode, p in entries}
+    tracked = {p: mode for mode, _, p in entries}
+    oids = {p: oid for _, oid, p in entries}
     files = [p for p in tracked if INSTRUCTION_FILES.search(p)]
     links = {p for p in files if tracked[p] == "120000"}
-    blobs = index_blobs(root, files)
+    blobs = index_blobs(root, {p: oids[p] for p in files})
     read_as: dict[str, str] = {}
     for p in links:
         raw = blobs.get(p)
-        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
+        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "surrogateescape"))) if raw else ""
         if target in tracked and tracked[target] != "120000":
             read_as[p] = target
-    blobs.update(index_blobs(root, sorted(set(read_as.values()) - set(blobs))))
+    blobs.update(index_blobs(root, {p: oids[p] for p in sorted(set(read_as.values()) - set(blobs))}))
     found = 0
     unread = []
+    # A path kept by its bytes, printed with each byte that is not UTF-8 as U+FFFD.
+    def printed(p: str) -> str:
+        return p.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
     for f in files:
         raw = blobs.get(read_as[f]) if f in links and f in read_as else (None if f in links else blobs.get(f))
         if raw is None:
-            unread.append(f)
+            unread.append(printed(f))
             continue
         if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
             continue   # a binary file: no text a model reads as an instruction
@@ -3173,7 +3242,7 @@ def check_hidden_characters(root: Path) -> None:
                      if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
             if chars:
                 found += 1
-                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
+                emit("FC-B19", "warn", "bad", {"file": printed(f), "line": n, "chars": ", ".join(sorted(chars))})
     if unread:
         emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
                                                     "track, a blob git does not give, or over 16 MiB)"},
@@ -3355,7 +3424,11 @@ def check_claude_settings(root: Path) -> None:
     elif claude.is_dir():
         emit("FC-B17", "pass", "good")
     data: dict = {}
-    settings = f"{base}/settings.json" if base else None
+    # Every path built below is normalized before it is matched against the
+    # tracked files, so a link to the repository's root (`.claude -> .`,
+    # base `.`) reads `settings.json`, not `./settings.json` (#1307).
+    prefix = "" if base == "." else f"{base}/"
+    settings = posixpath.normpath(f"{base}/settings.json") if base else None
     if settings and settings in tracked:
         try:
             got = json.loads(read(root / settings))
@@ -3366,7 +3439,7 @@ def check_claude_settings(root: Path) -> None:
     skills: dict[str, object] = {}
     unread_skills: list[str] = []
     for f in tracked:
-        m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
+        m = re.fullmatch(rf"{re.escape(prefix)}(skills/[^/]+)/SKILL\.md|{re.escape(prefix)}(commands/.+)\.md", f) if base else None
         if not m:
             continue
         try:

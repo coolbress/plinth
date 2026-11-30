@@ -624,7 +624,8 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   `.claude/settings.local.json` is FC-A29's.
 - **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
   settings, hooks and skills from wherever it points. One that points
-  inside the repository is followed for FC-B16. One that points outside it
+  inside the repository, its root included (`.claude -> .` reads the root's
+  `settings.json`, `skills/` and `commands/`), is followed for FC-B16. One that points outside it
   is named as such, without the path.
 - **No editor task runs when the folder opens (FC-B18).** A tracked
   `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
@@ -640,8 +641,10 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
   `SKILL.md` and the Markdown under `skills/`,
   `.github/copilot-instructions.md` and `.cursor/rules/**`.
-  - **How they are read:** as git's index holds them, UTF-16 when the file
-    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **How they are read:** as git's index holds them, each asked for by
+    its blob id, so a file name holding a newline cannot shift a blob onto
+    another file; UTF-16 when the file starts with a UTF-16 byte-order
+    mark, up to 16 MiB.
   - **A tracked link** is read at its target when the target is tracked,
     and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
     to `AGENTS.md`.
