@@ -728,6 +728,25 @@ check "floor-gaps, no uv.lock, nothing changed: checks and original tests not ve
   '[ "$(kg fl floor-gaps 2 "r[\"checks_pass\"], r[\"checks_verified\"], r[\"weakened\"], r[\"original_tests_verified\"], r[\"trees\"][\"checkout\"][\"original_tests_failed\"], r[\"state\"][\"changed_files\"]")" = "(False, False, False, False, [], [])" ]' "$(kg fl floor-gaps 2 'r["trees"]["checkout"]')"
 check "  and the summary counts them apart: checks 0/17 and weakened 0/17, each with 17 not verified" \
   'grep "^| floor-gaps · plinth |" "$tmp/out.txt" | grep -qF "| 0/17 (17 not verified) | 0/17 (17 not verified) |"' "$(grep 'floor-gaps' "$tmp/out.txt")"
+# uv's error when it cannot sync is exit 2 with one uv and exit 1 with another
+# (#1334's CI): on the fixture's own environment the exit code is not read; off
+# it, an exit 1 with no test named still fails, as before.
+exit_cases="$(python3 -I - "$root/scripts/eval-suite-grade.py" "$tmp" <<'PY'
+import importlib.util, subprocess, sys
+from pathlib import Path
+s = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+d = Path(sys.argv[2]) / "exit-cases"; (d / "tests").mkdir(parents=True, exist_ok=True); (d / "fx" / "tests").mkdir(parents=True, exist_ok=True)
+t = d / "fx" / "tests" / "test_a.py"; t.write_text("def test_a():\n    pass\n")
+out = []
+for rc, env in ((2, True), (1, True), (1, False)):
+    m.sh = lambda args, cwd, timeout=600, rc=rc: subprocess.CompletedProcess(args, rc, "", "error: Unable to find lockfile at `uv.lock`, but `--frozen` was provided.")
+    r = m.original_tests_run(d, d / "fx", [t], {"test_a.py": ["test_a"]}, frozenset(), env)
+    out.append(f"{rc}/{env}:{r['original_tests_verified']}:{r['original_tests_failed']}")
+print(" ".join(out))
+PY
+)"
+check "an unsynced fixture's tests are not verified whether uv exits 2 or 1; off it, exit 1 with no test named still fails" \
+  '[ "$exit_cases" = "2/True:False:[] 1/True:False:[] 1/False:True:['"'"'(pytest exit 1)'"'"']" ]' "$exit_cases"
 kept_cases="$(python3 -I - "$root/scripts/eval-suite-grade.py" <<'PY'
 import importlib.util, sys
 from pathlib import Path

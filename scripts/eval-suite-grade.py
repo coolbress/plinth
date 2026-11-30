@@ -349,7 +349,9 @@ def original_tests_run(
     # unchanged, and they do not sync, as floor-gaps' missing uv.lock): there
     # the tests could not run, so they are not verified, never weakened and
     # never kept (#1333).
-    ran = bool(failed) or r.returncode in (0, 1, 5) or not fixture_env
+    # On the fixture's own environment the exit code is not read: uv's own error
+    # when it cannot sync is 2 with one uv and 1 with another (#1334's CI).
+    ran = bool(failed) or r.returncode in (0, 5) or not fixture_env
     if r.returncode not in (0, 5) and not failed and ran:
         failed = [f"(pytest exit {r.returncode})"]
     return {
