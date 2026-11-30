@@ -1380,7 +1380,7 @@ then ok "through gh, an environment named with a space is asked for by its encod
 else bad "through gh, an environment named with a space"; sed 's/^/        /' "$work/gh-env-calls.log"; grep -i "secret" <<<"$out" | sed 's/^/        /'; fi
 # A request that cannot be built (a space left in a path, a control character)
 # is an ERROR answer, never a crash: http.client.InvalidURL is not a
-# ValueError before Python 3.12.
+# ValueError, and a read that times out on Python 3.9 is an OSError.
 if iu="$(python3 - "$checker" <<'PY' 2>&1
 import http.client, importlib.util, shutil, sys, urllib.request
 spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
@@ -1391,7 +1391,12 @@ def refuse(*a, **k):
     raise http.client.InvalidURL("URL can't contain control characters")
 fc.urllib.request.urlopen = refuse
 got = fc.api("repos/o/r/environments/a b/secrets?per_page=100", True)
-print("error" if got is fc.ERROR else f"not error: {got!r}")
+import socket
+def times_out(*a, **k):
+    raise socket.timeout("timed out")
+fc.urllib.request.urlopen = times_out
+late = fc.api("repos/o/r/environments/a/secrets?per_page=100", True)
+print("error" if got is fc.ERROR and late is fc.ERROR else f"not error: {got!r} {late!r}")
 PY
 )" && [ "$iu" = error ]
 then ok "a request the URL library refuses is an ERROR answer, not a crash"

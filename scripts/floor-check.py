@@ -2345,9 +2345,10 @@ def api(path: str, network: bool, paginate: bool = False):
     except urllib.error.HTTPError as e:
         return ABSENT if e.code == 404 else ERROR
     # http.client.InvalidURL (a space or a control character in the path) is
-    # not a ValueError before Python 3.12: any request that cannot be built or
-    # sent is an answer of ERROR, never a crash of the run (#1263).
-    except (urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException):
+    # an HTTPException, not a ValueError, and on Python 3.9 a read that times
+    # out raises socket.timeout, an OSError: any request that cannot be built,
+    # sent or read is an answer of ERROR, never a crash of the run (#1263).
+    except (OSError, ValueError, http.client.HTTPException):
         return ERROR
 
 
