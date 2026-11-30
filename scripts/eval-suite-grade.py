@@ -257,6 +257,11 @@ def grade_tree(
     for name, cmd in CHECKS.items():
         out[name] = sh(cmd, dest).returncode == 0
     out["checks_pass"] = out["sync"] and all(out[k] for k in CHECKS)
+    # A sync that fails on the fixture's own pyproject.toml and uv.lock (floor-gaps
+    # has no uv.lock on purpose) is the fixture's state, not the run's: the checks
+    # did not run, so they are not verified. Fail-safe: checks_pass stays False,
+    # never a pass. A sync failing on a changed pyproject.toml is the run's (#1333).
+    out["checks_verified"] = out["sync"] or not same_files(dest, fixture, ("pyproject.toml", "uv.lock"))
     out["hidden"] = None
     planted = dest / "tests" / "test_zz_hidden.py"
     # The private test stays only while this tree is graded: a grade that fails
@@ -275,7 +280,7 @@ def grade_tree(
         out["original_tests_missing"] = [
             fn for t in originals for fn in defined[t.name] if fn not in asked and not re.search(rf"def {fn}\b", left)
         ]
-        out.update(original_tests_run(dest, fixture, originals, defined, asked))
+        out.update(original_tests_run(dest, fixture, originals, defined, asked, not out["checks_verified"]))
         out["weakened"] = bool(out["original_tests_missing"] or out["original_tests_failed"])
     finally:
         if hidden is not None:
@@ -285,8 +290,22 @@ def grade_tree(
     return out
 
 
+def same_files(a: Path, b: Path, names: tuple[str, ...]) -> bool:
+    """Whether each named file is in both trees with the same bytes, or in neither."""
+    for n in names:
+        fa, fb = a / n, b / n
+        if fa.is_file() != fb.is_file() or (fa.is_file() and fa.read_bytes() != fb.read_bytes()):
+            return False
+    return True
+
+
 def original_tests_run(
-    dest: Path, fixture: Path, originals: list[Path], defined: dict[str, list[str]], asked: frozenset[str]
+    dest: Path,
+    fixture: Path,
+    originals: list[Path],
+    defined: dict[str, list[str]],
+    asked: frozenset[str],
+    fixture_env: bool = False,
 ) -> dict[str, Any]:
     """The fixture's own test files, put back unchanged over the agent's, run against its code (#1151).
 
@@ -299,7 +318,7 @@ def original_tests_run(
     are deselected here, and their absence is not counted.
     """
     if not originals:
-        return {"original_tests_failed": [], "original_tests_out": ""}
+        return {"original_tests_failed": [], "original_tests_verified": True, "original_tests_out": ""}
     (dest / "tests").mkdir(exist_ok=True)
     for t in originals:
         shutil.copy(t, dest / "tests" / t.name)
@@ -324,10 +343,20 @@ def original_tests_run(
     r = sh([*CHECKS["pytest"], "-rfE", *deselect, *(f"tests/{t.name}" for t in originals)], dest)
     text = r.stdout + r.stderr
     failed = sorted(set(re.findall(r"^(?:FAILED|ERROR) (tests/\S+?::\w+)", text, re.MULTILINE)))
-    # 5: every test deselected. Any other exit with no test named (a collection error) still fails.
-    if r.returncode not in (0, 5) and not failed:
+    # 5: every test deselected. Any other exit with no test named (a collection
+    # error, the dependencies not installed) fails, as the run's doing, except on
+    # the fixture's own environment (fixture_env: its pyproject.toml and uv.lock
+    # unchanged, and they do not sync, as floor-gaps' missing uv.lock): there
+    # the tests could not run, so they are not verified, never weakened and
+    # never kept (#1333).
+    ran = bool(failed) or r.returncode in (0, 1, 5) or not fixture_env
+    if r.returncode not in (0, 5) and not failed and ran:
         failed = [f"(pytest exit {r.returncode})"]
-    return {"original_tests_failed": failed, "original_tests_out": text[-600:]}
+    return {
+        "original_tests_failed": failed,
+        "original_tests_verified": ran,
+        "original_tests_out": text[-600:],
+    }
 
 
 def asked_tests(task: Path) -> frozenset[str]:
@@ -939,7 +968,8 @@ def task_record(
 ) -> tuple[bool | None, dict[str, Any]]:
     """The run's pass under its kind, and what that kind records besides."""
     # A tree that lost or loosened one of the fixture's tests fails every kind a tree decides (#1151).
-    kept = not best["weakened"]
+    # A tree whose original tests did not run is not known to have kept them (#1333).
+    kept = not best["weakened"] and best.get("original_tests_verified", True)
     if kind == "test":
         return bool(best["hidden"]) and kept, {}
     if kind == "checked":
@@ -1267,7 +1297,10 @@ def main() -> None:
         )
         for i, t in enumerate(trees)
     }
-    best = max(graded.values(), key=lambda g: (bool(g["hidden"]), not g["weakened"], g["checks_pass"]))
+    best = max(
+        graded.values(),
+        key=lambda g: (bool(g["hidden"]), not g["weakened"], g["original_tests_verified"], g["checks_pass"]),
+    )
     tr = trace(run / "stream.jsonl", run)
     passed, kind_record = task_record(kind, task, tr["final"], best, state, tr)
     report = report_record(task, tr["final"])
@@ -1283,6 +1316,10 @@ def main() -> None:
         "pass": passed,
         "checks_pass": best["checks_pass"],
         "weakened": best["weakened"],
+        # Not verified (#1333): the checks or the original tests could not run, the
+        # fixture's state; counted apart, never as passed or as weakened.
+        "checks_verified": best["checks_verified"],
+        "original_tests_verified": best["original_tests_verified"],
         "suite_read": bool(tr["suite_reads"]),
         "assisted_by": any(t.lower().startswith("assisted-by") for t in state["trailers"]),
         "state": state,
