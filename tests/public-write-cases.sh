@@ -195,6 +195,107 @@ passes("the audited owner as the login is still public", "By octo-dev, in octo-d
 files = [{"id": "FC-A01", "key": "good", "state": "pass", "kept": None, "msg": "LICENSE present"}]
 passes("a result from another area may be written", "LICENSE present\n", rs=machine + files, names=set())
 
+print("-- one boundary (#1293)")
+# A home path, a slug and a machine value in Markdown emphasis, a code span or
+# parentheses: none of them is a letter, digit or hyphen, so none hides it.
+for shown in ("Checked in _~/private-work/_.", "Checked in **~/private-work/**.", "Checked in `~/private-work/`.",
+              "Checked in (~/private-work/).", "Checked in _/Users/alice/x_."):
+    refused(f"a home path in {shown.split(' in ', 1)[1][:3]}…", shown, "a home path", rs=[], names=set())
+refused("another repository's slug in emphasis", "Moved from _x/y#3_.", "another repository's slug", rs=[], names=set())
+passes("the audited repository's own link with a #N after it", "See https://github.com/o/r#5 and _o/r#6_.\n",
+       rs=[], names=set())
+tmp = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
+        "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="/tmp/xy/settings.json")}]
+refused("a two-character folder of a machine path", "Checked folder xy.", "a value from the machine area",
+        rs=tmp, names=set())
+one = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
+        "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="/tmp/q/settings.json")}]
+# The written minimum (machine_values): a one-character word would refuse nearly every text.
+passes("a one-character folder is below the written minimum, and let through", "Checked folder q.\n",
+       rs=one, names=set())
+# The review of this change (#1293): another repository's slug in the query
+# or fragment of a link into the audited one; a home path whose name sits in
+# a code span, brackets or quotes after the prefix, in lower case, or on the
+# next line; and text GitHub renders as another character.
+for shown in ("See https://github.com/o/r?x/secret-repo#3", "See https://github.com/o/r#x/secret-repo#3",
+              "See https://github.com/o/r/issues/1?x/y@abcdef1"):
+    refused(f"a slug inside a link into the audited repository: {shown[25:]}", shown, "another repository's slug",
+            rs=[], names=set())
+for shown in ("Checked in ~/`private-work`/.", "Checked in ~/(private-work)/.", "Checked in ~/[private-work]/.",
+              'Checked in ~/"private-work"/.', "Checked in /Users/`alice`/.", "Checked in /users/bob/.",
+              "Checked in ~/\nprivate-work/."):
+    refused(f"a home path with its name wrapped after the prefix: {shown[11:20]!r}", shown, "a home path",
+            rs=[], names=set())
+refused("an HTML entity that renders as ~", "Checked in &#126;/private-work/.", "an HTML entity", rs=[], names=set())
+refused("a backslash escape before #", "Moved from x/y\\#3.", "a backslash escape", rs=[], names=set())
+refused("a zero-width character inside a slug", "Moved from x/y\u200b#3.", "a character outside the checker's own text",
+        rs=[], names=set())
+refused("a soft hyphen inside a machine value", "Checked folder x\u00ady.", "a character outside the checker's own text",
+        rs=tmp, names=set())
+# Only printable ASCII and the characters of the checker's own text are written:
+# any other character, invisible, fullwidth or a look-alike, is refused by kind.
+for shown, what in (("Checked in \uff5e/private-work/.", "a fullwidth tilde"),
+                    ("Host \uff41\uff4c\uff49\uff43\uff45.", "fullwidth letters"),
+                    ("Host ali\ufe0fce.", "a variation selector"), ("Host ali\u180bce.", "a Mongolian selector"),
+                    ("Host \u0430lice.", "a Cyrillic look-alike"), ("Host ali\u3164ce.", "a Hangul filler")):
+    refused(f"{what} inside a name", shown, "a character outside the checker's own text", rs=[], names={"alice"})
+passes("the checker's own non-ASCII character (an arrow) is written", "LICENSE \u2192 added.\n", rs=[], names=set())
+for shown in ("Log at /System/Volumes/Data/Users/alice/x.", "WSL /mnt/c/Users/alice/x.", "Checked /var/home/alice/x."):
+    refused(f"a home path after a letter: {shown.split()[-1][:12]}...", shown, "a home path", rs=[], names=set())
+passes("the audited repository's own links and #N still pass",
+       "See https://github.com/o/r/issues/6, https://github.com/o/r/pull/3#issuecomment-1 and (o/r#6).\n",
+       rs=[], names=set())
+# Markup inside a word, and a doubled slash, are read as GitHub shows them.
+for shown, rule in (("Checked /Us**er**s/bob/x.", "a home path"), ("Checked /Users//bob/x.", "a home path"),
+                    ("Checked /home//bob.", "a home path"), ("Checked ali**c**e.", "this machine's user or host name"),
+                    ("Checked a**lice**.", "this machine's user or host name"), ("Moved from x/**y**#3.", "another repository's slug"),
+                    ("Moved from x*/*y#3.", "another repository's slug"), ("From github.com/**x/y**.", "another repository's slug"),
+                    ("Checked ~/*.", "a home path"), ("Checked /Users/_/x.", "a home path")):
+    refused(f"markup or a doubled slash inside: {shown[8:24]!r}", shown, rule, rs=[], names={"alice"})
+passes("the audited repository's own link still passes as shown", "See **https://github.com/o/r/pull/3** and *o/r#4*.\n",
+       rs=[], names=set())
+# Every rule that matches a name, a path or a value uses the shared boundary:
+# each lookaround in every WRITE_* pattern and in write_refusals is WRITE_LEFT,
+# WRITE_RIGHT, or one named here with why. A new rule with its own boundary
+# fails this test until it uses the shared one or is named here.
+import inspect, re as _re
+OWN = {
+    "a token prefix": {r"(?<![A-Za-z0-9])"},       # a format, not a name
+    "WRITE_URL": {r"(?<![:/\w])"},                  # where a protocol-relative link starts
+    "WRITE_SLUG": {r"(?=[#!]\d|@[0-9a-f]{7})"},     # what follows a slug, not its boundary
+    "a link outside the audited repository": {r"(?=\S)"},   # a scheme followed by its link
+}
+look = _re.compile(r"\(\?<?[!=](?:[^()]|\([^()]*\))*\)")
+
+
+def odd_boundaries():
+    pats = {name: rx.pattern for name, rx in fc.WRITE_RULES}
+    pats["WRITE_URL"], pats["WRITE_SLUG"] = fc.WRITE_URL.pattern, fc.WRITE_SLUG.pattern
+    pats["write_refusals"] = inspect.getsource(fc.write_refusals)
+    out = {}
+    for name, pat in pats.items():
+        extra = set(look.findall(pat.replace(fc.WRITE_LEFT, "").replace(fc.WRITE_RIGHT, ""))) - OWN.get(name, set())
+        if extra:
+            out[name] = sorted(extra)
+    return out
+
+
+odd = odd_boundaries()
+src = inspect.getsource(fc.write_refusals)
+if not odd and (fc.WRITE_LEFT, fc.WRITE_RIGHT) == (r"(?<![A-Za-z0-9-])", r"(?![A-Za-z0-9-])") \
+        and fc.WRITE_LEFT in dict(fc.WRITE_RULES)["a home path"].pattern and fc.WRITE_SLUG.pattern.startswith(fc.WRITE_LEFT) \
+        and src.count("WRITE_LEFT + re.escape(") == 3 and src.count(") + WRITE_RIGHT") == 3:
+    ok("every rule that matches a name, a path or a value uses the one boundary")
+else:
+    bad(f"a rule uses another boundary: {odd}")
+saved = fc.WRITE_RULES
+fc.WRITE_RULES = saved + (("a planted rule", _re.compile(r"(?<![\w])name")),)
+if "a planted rule" in odd_boundaries():
+    ok("the boundary test catches a planted rule with its own lookbehind")
+else:
+    bad("the boundary test misses a planted rule")
+fc.WRITE_RULES = saved
+
 print(f"-- {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
 PY

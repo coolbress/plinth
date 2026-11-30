@@ -11524,6 +11524,477 @@ floor check: root=$WORK/case project=.
 pass: the floor, no FAIL in what this run read
 not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  FAIL  .claude/settings.json does not deny force push
+  FAIL  .claude/settings.json does not deny rm -rf
+  FAIL  .claude/settings.json does not deny gh auth token
+  FAIL  .claude/settings.json does not deny .env reads
+  FAIL  .claude/settings.json does not deny `. ./.env`
+  FAIL  .claude/settings.json does not deny `source .env`
+  FAIL  .claude/settings.json does not deny `cat .env`
+  FAIL  .claude/settings.json does not deny `grep KEY .env`
+  FAIL  .claude/settings.json does not deny gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to claude-real: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude apiKeyHelper: runs a program Claude Code starts on its own
+  PASS  no instruction file holds a hidden or bidirectional character (1 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (22 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 9 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json does not deny force push; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny rm -rf; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh auth token; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny .env reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `. ./.env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `source .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `cat .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `grep KEY .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh config reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 6 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to claude-real: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude skill r allowed-tools (Bash): runs those tools without asking while it is on
+  PASS  no instruction file holds a hidden or bidirectional character (2 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (22 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 1 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  FAIL  .claude/settings.json does not deny force push
+  FAIL  .claude/settings.json does not deny rm -rf
+  FAIL  .claude/settings.json does not deny gh auth token
+  FAIL  .claude/settings.json does not deny .env reads
+  FAIL  .claude/settings.json does not deny `. ./.env`
+  FAIL  .claude/settings.json does not deny `source .env`
+  FAIL  .claude/settings.json does not deny `cat .env`
+  FAIL  .claude/settings.json does not deny `grep KEY .env`
+  FAIL  .claude/settings.json does not deny gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (23 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to claude-link: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude apiKeyHelper: runs a program Claude Code starts on its own
+  PASS  no instruction file holds a hidden or bidirectional character (1 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (23 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 9 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json does not deny force push; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny rm -rf; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh auth token; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny .env reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `. ./.env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `source .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `cat .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `grep KEY .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh config reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 6 markdown files resolve
+  PASS  no dotenv file is tracked (23 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to claude-link: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude skill r allowed-tools (Bash): runs those tools without asking while it is on
+  PASS  no instruction file holds a hidden or bidirectional character (2 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (23 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 1 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  FAIL  .claude/settings.json does not deny force push
+  FAIL  .claude/settings.json does not deny rm -rf
+  FAIL  .claude/settings.json does not deny gh auth token
+  FAIL  .claude/settings.json does not deny .env reads
+  FAIL  .claude/settings.json does not deny `. ./.env`
+  FAIL  .claude/settings.json does not deny `source .env`
+  FAIL  .claude/settings.json does not deny `cat .env`
+  FAIL  .claude/settings.json does not deny `grep KEY .env`
+  FAIL  .claude/settings.json does not deny gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to .: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude apiKeyHelper: runs a program Claude Code starts on its own
+  PASS  no instruction file holds a hidden or bidirectional character (1 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (22 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 9 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json does not deny force push; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny rm -rf; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh auth token; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny .env reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `. ./.env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `source .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `cat .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny `grep KEY .env`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json does not deny gh config reads; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 6 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  .claude is a symbolic link to .: Claude Code reads its settings, hooks and skills from wherever it points
+  WARN  .claude skill r allowed-tools (Bash): runs those tools without asking while it is on
+  PASS  no instruction file holds a hidden or bidirectional character (2 read)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (22 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 1 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
 --- exit 0
 --- stdout
 floor check: root=$WORK/case project=.
@@ -13674,6 +14145,244 @@ not yet confirmed: the committed Claude Code settings not verified: git could no
 not yet confirmed: hidden characters in the instruction files not verified: git could not list the tracked files; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the checkout's git config not verified: git config --local could not be read; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: secret-bearing files not verified: git could not list the tracked files; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (23 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  .claude is a directory, not a link
+  PASS  the committed Claude Code settings start, send or allow nothing unasked (.claude/settings.json)
+  SKIP  hidden characters in the instruction files not verified: AGENTS.md not read (a link to a file git does not track, a blob git does not give, or over 16 MiB)
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (23 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 0 failed, 2 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: hidden characters in the instruction files not verified: AGENTS.md not read (a link to a file git does not track, a blob git does not give, or over ...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (23 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  .claude is a directory, not a link
+  PASS  the committed Claude Code settings start, send or allow nothing unasked (.claude/settings.json)
+  WARN  .claude/� line 2: U+202E, which a reader does not see and a model reads
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (23 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --experimental
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (24 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  .claude is a directory, not a link
+  PASS  the committed Claude Code settings start, send or allow nothing unasked (.claude/settings.json)
+  WARN  AGENTS.md line 2: U+202E, which a reader does not see and a model reads
+  PASS  the checkout's git config (--local) runs no program of its own
+  PASS  no secret-bearing file is tracked (24 tracked files read by name; .npmrc and .pypirc by content; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  no AI agent action in 2 workflow files runs on text others write with a write permission or a secret and no author check
+  PASS  no workflow in 2 files reads a registry token from the secrets
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/case --no-network --experimental
 --- exit 0
 --- stdout
@@ -51940,6 +52649,436 @@ floor check: root=$WORK/good project=.
 --- again with --verdicts: exit 1
 not yet confirmed: main: CodeQL alert thresholds not compared (no --ruleset); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: ruleset 1: bypass actors present: [{'actor_id': 5, 'actor_type': 'RepositoryRole'}]; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
+--- exit 1
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (the tag was not found)
+  INFO  template: the latest plinth release was not read (not found); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job on the default branch calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / a', 'ci / b'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  INFO  private vulnerability reporting is not offered on a private repository
+  FAIL  no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered "Upgrade to GitHub Pro or make this repository public to enable this feature". Make the repository public, or move it to a plan that enforces rulesets
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  WARN  no tag ruleset: for a backend, which releases from a v* tag, anyone with write access can move or delete a released tag
+  INFO    gh api -X POST repos/o/r/rulesets --input - <<<'{"name": "tags: v* and *-v* not moved or deleted", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*", "refs/tags/*-v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "update"}]}'   (needs repository administration)
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 1 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered "Upgrade to GitHub Pro or make this repository public to enable this feature". Make the repository public, or move it to a plan that enforces rulesets; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b --actions-token
+--- exit 0
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (the tag was not found)
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job on the default branch calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / a', 'ci / b'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  INFO  private vulnerability reporting is not offered on a private repository
+  WARN  no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered "Upgrade to GitHub Pro or make this repository public to enable this feature". Make the repository public, or move it to a plan that enforces rulesets
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  WARN  no tag ruleset: for a backend, which releases from a v* tag, anyone with write access can move or delete a released tag
+  INFO    gh api -X POST repos/o/r/rulesets --input - <<<'{"name": "tags: v* and *-v* not moved or deleted", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*", "refs/tags/*-v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "update"}]}'   (needs repository administration)
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
+--- exit 1
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (the tag was not found)
+  INFO  template: the latest plinth release was not read (not found); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job on the default branch calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / a', 'ci / b'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  INFO  private vulnerability reporting is not offered on a private repository
+  FAIL  no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered "Upgrade to a paid plan or make this repository public to enable this feature". Make the repository public, or move it to a plan that enforces rulesets
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  WARN  no tag ruleset: for a backend, which releases from a v* tag, anyone with write access can move or delete a released tag
+  INFO    gh api -X POST repos/o/r/rulesets --input - <<<'{"name": "tags: v* and *-v* not moved or deleted", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*", "refs/tags/*-v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "update"}]}'   (needs repository administration)
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 1 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered "Upgrade to a paid plan or make this repository public to enable this feature". Make the repository public, or move it to a plan that enforces rulesets; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
+--- exit 0
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (the tag was not found)
+  INFO  template: the latest plinth release was not read (not found); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job on the default branch calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / a', 'ci / b'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  SKIP  could not read the rules of main (API error)
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  WARN  no tag ruleset: for a backend, which releases from a v* tag, anyone with write access can move or delete a released tag
+  INFO    gh api -X POST repos/o/r/rulesets --input - <<<'{"name": "tags: v* and *-v* not moved or deleted", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*", "refs/tags/*-v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "update"}]}'   (needs repository administration)
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 0 failed, 2 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: could not read the rules of main (API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
+--- exit 0
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.54.0)
+  INFO    not verified that v1.54.0 still names bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79, the commit plinth was tested with (the tag was not found)
+  INFO  template: the latest plinth release was not read (not found); going on with the template tag this plinth targets, v1.54.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job on the default branch calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / a', 'ci / b'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  INFO  private vulnerability reporting is not offered on a private repository
+  SKIP  could not read the rules of main (API error)
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  WARN  no tag ruleset: for a backend, which releases from a v* tag, anyone with write access can move or delete a released tag
+  INFO    gh api -X POST repos/o/r/rulesets --input - <<<'{"name": "tags: v* and *-v* not moved or deleted", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*", "refs/tags/*-v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "update"}]}'   (needs repository administration)
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 0 failed, 2 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: could not read the rules of main (API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/good --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
 --- exit 0
@@ -106322,15 +107461,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106355,6 +107494,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-cap --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -106399,15 +107539,15 @@ floor check: root=$WORK/rec-cap project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
-  INFO  questions: 1 more for a later run (at most 3 a run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  questions: 2 more for a later run (at most 3 a run)
+  INFO  window kept: 1 questions left for a later run, so the next run reads every record again
 -- 12 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106484,11 +107624,11 @@ floor check: root=$WORK/rec-cap project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  questions: 4 more for a later run (at most 3 a run)
   INFO  window kept: 3 questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again
 -- 12 failed, 8 not verified, 3 left to /plinth:floor-check
@@ -106566,16 +107706,15 @@ floor check: root=$WORK/rec-cap project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
-  INFO  questions: 4 more for a later run (at most 3 a run)
-  INFO  window kept: 3 questions left for a later run, so the next run reads every record again
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  questions: 5 more for a later run (at most 3 a run)
+  INFO  window kept: 4 questions left for a later run, so the next run reads every record again
 -- 12 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106651,11 +107790,11 @@ floor check: root=$WORK/rec-cap project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  questions: 4 more for a later run (at most 3 a run)
   INFO  window kept: 3 questions left for a later run, so the next run reads every record again
 -- 12 failed, 8 not verified, 3 left to /plinth:floor-check
@@ -106727,15 +107866,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106760,6 +107899,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -106807,14 +107947,14 @@ floor check: root=$WORK/rec-root project=.
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   SKIP  parent: 1 parents whose sub-issues were not all read not verified
   SKIP  unticked: 1 completed issues whose labels were cut before their kind is known not verified
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
   INFO  window kept: 3 not verified, so the next run reads every record again
--- 13 failed, 11 not verified
+-- 13 failed, 11 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106840,6 +107980,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
 not yet confirmed: ending: https://github.com/o/r/issues/1 not verified: its labels were cut at 20; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: 1 parents whose sub-issues were not all read not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 completed issues whose labels were cut before their kind is known not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -106884,15 +108025,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106917,6 +108058,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all --format json
 --- exit 1
 --- stdout
@@ -107688,63 +108830,6 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
       "ci_visible": false
     },
     {
-      "id": "FC-R03",
-      "state": "review",
-      "shown": "INFO",
-      "message": "parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": "the person, who knows whether the record says enough",
-      "key": "line",
-      "area": "records",
-      "name": "every parent's state agrees with its sub-issues",
-      "handoff": "person",
-      "fix": "close the parent with its ending, or write why it stays open",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "experimental",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
-      "id": "FC-R04",
-      "state": "review",
-      "shown": "INFO",
-      "message": "unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": "the person, who knows whether the record says enough",
-      "key": "line",
-      "area": "records",
-      "name": "every completed issue's unticked criteria have a reason in its ending",
-      "handoff": "person",
-      "fix": "add the reason to the issue's ending",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "experimental",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
-      "id": "FC-R13",
-      "state": "info",
-      "shown": "INFO",
-      "message": "trailer: https://github.com/o/r/pull/3: no trailer; author not read",
-      "reason": null,
-      "cannot_be_read_here": false,
-      "reader": null,
-      "key": "line",
-      "area": "records",
-      "name": "every merged pull request carries the AI trailer",
-      "handoff": "agent",
-      "fix": "",
-      "keepable": true,
-      "kept": null,
-      "lifecycle": "stable",
-      "view": "report",
-      "ci_visible": false
-    },
-    {
       "id": "FC-R14",
       "state": "info",
       "shown": "INFO",
@@ -107836,6 +108921,63 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
       "keepable": false,
       "kept": null,
       "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R03",
+      "state": "review",
+      "shown": "INFO",
+      "message": "parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether the record says enough",
+      "key": "line",
+      "area": "records",
+      "name": "every parent's state agrees with its sub-issues",
+      "handoff": "person",
+      "fix": "close the parent with its ending, or write why it stays open",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R04",
+      "state": "review",
+      "shown": "INFO",
+      "message": "unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether the record says enough",
+      "key": "line",
+      "area": "records",
+      "name": "every completed issue's unticked criteria have a reason in its ending",
+      "handoff": "person",
+      "fix": "add the reason to the issue's ending",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R13",
+      "state": "review",
+      "shown": "INFO",
+      "message": "trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": "the person, who knows whether AI made it",
+      "key": "line",
+      "area": "records",
+      "name": "every merged pull request carries the AI trailer",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
       "view": "report",
       "ci_visible": false
     }
@@ -108452,9 +109594,9 @@ not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with 
     "fail": 13,
     "warn": 6,
     "unknown": 8,
-    "review": 2,
+    "review": 3,
     "not_applicable": 0,
-    "info": 12,
+    "info": 11,
     "cannot_be_read_here": 0
   },
   "exit": 1,
@@ -108484,6 +109626,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -108529,11 +109672,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 8 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108664,12 +109807,12 @@ floor check: root=$WORK/rec-bare project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   SKIP  ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, written in docs/agents/issue-tracker.md)
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
 -- 11 failed, 12 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108693,9 +109836,9 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, wr...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task ...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -108940,11 +110083,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -109082,11 +110225,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -109155,15 +110298,15 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
--- 13 failed, 7 not verified, 2 left to /plinth:floor-check
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+-- 13 failed, 7 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -109187,6 +110330,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --since 2026-11-29
 --- exit 1
 --- stdout
@@ -109300,11 +110444,11 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
 -- 13 failed, 7 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -109375,14 +110519,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-10T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109407,11 +110551,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -109458,14 +110602,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109490,11 +110634,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -109541,14 +110685,14 @@ floor check: root=$WORK/rec-root project=.
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
 -- 13 failed, 11 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -109573,11 +110717,11 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-bare --no-network --repo o/r --records
 --- exit 1
 --- stdout
