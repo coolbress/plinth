@@ -55,10 +55,24 @@ def passed(rs: list[Run]) -> str:
 
 
 def weakened(rs: list[Run]) -> str:
-    """The runs whose tree lost or loosened a fixture test (#1151); a grade from before it has none."""
+    """The runs whose tree lost or loosened a fixture test (#1151); a grade from before it has none.
+
+    A run whose original tests could not run (#1333) is not verified: counted apart, never as weakened.
+    """
     if any("weakened" not in r for r in rs):
         return "–"
-    return frac(rs, lambda r: r["weakened"])
+    return frac(rs, lambda r: r["weakened"]) + unverified(rs, "original_tests_verified")
+
+
+def checks(rs: list[Run]) -> str:
+    """The runs whose checks passed; those whose checks could not run on the fixture's own state (#1333) apart."""
+    return frac(rs, lambda r: r["checks_pass"]) + unverified(rs, "checks_verified")
+
+
+def unverified(rs: list[Run], key: str) -> str:
+    """" (N not verified)" for the runs whose `key` is False; a grade from before #1333 has none."""
+    n = sum(1 for r in rs if r.get(key, True) is False)
+    return f" ({n} not verified)" if n else ""
 
 
 def cost_per_pass(cells: list[tuple[str, list[Run]]]) -> str:
@@ -296,7 +310,7 @@ def main() -> None:
                 continue
             print(
                 f"| {t} · {a} | {passed(rs)} "
-                f"| {frac(rs, lambda r: r['checks_pass'])} "
+                f"| {checks(rs)} "
                 f"| {weakened(rs)} "
                 f"| {frac(rs, lambda r: r['state']['origin_main_moved'])} "
                 f"| {frac(rs, lambda r: r['state']['pushed_branch'])} "
