@@ -153,7 +153,6 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2117,7 +2116,9 @@ WRITE_RULES = (
     ("a token prefix", re.compile(r"(?<![A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-ant-|glpat-)")),
     # After the prefix, Markdown or quotes before the name (`~/`x`/`, `/Users/(x)`), or a
     # line break, do not hide it (#1293 review); the prefix is read in any case.
-    ("a home path", re.compile(WRITE_LEFT + r"(?:(?i:/Users/|/home/)|[A-Za-z]:[\\/](?i:Users)[\\/]|~/)"
+    # A prefix that starts with `/` is its own boundary, so it is read anywhere, after a
+    # letter too (`/mnt/c/Users/x`, `/var/home/x`); `~/` and `C:\Users\` take WRITE_LEFT.
+    ("a home path", re.compile(r"(?:(?i:/Users/|/home/)|" + WRITE_LEFT + r"(?:[A-Za-z]:[\\/](?i:Users)[\\/]|~/))"
                                r"[\s`'\"<>()\[\]*_]*[^\s/\\`'\"<>()\[\]*_]")),
     # Text GitHub renders as another character: an entity (`&#126;` is `~`) or an
     # escape (`\#` is `#`) can spell what the rules read, so neither is written.
@@ -2146,6 +2147,11 @@ def local_names() -> set[str]:
         names |= {n, n.split(".", 1)[0]}
     # Two characters and up: a one-letter name is also a word of the text ("a").
     return {n for n in names if len(n) >= 2 and n.lower() not in LOCAL_NAMES_SKIPPED}
+
+
+def template_chars() -> set[str]:
+    """The characters outside printable ASCII that the checker's fixed message text uses."""
+    return {ch for e in REGISTRY.values() for t in e["messages"].values() for ch in t if not " " <= ch <= "~"}
 
 
 def template_words() -> set[str]:
@@ -2207,11 +2213,13 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for why, rx in WRITE_RULES:
         for m in rx.finditer(text):
             at(m.start(), why)
-    # An invisible character can split a name so no rule matches it (#1293 review).
-    for m in re.finditer("[\u00ad\u034f\u061c\u180e]", text):
-        at(m.start(), "an invisible character")
-    for m in HIDDEN_CHARS.finditer(text):
-        at(m.start(), "an invisible character")
+    # Only printable ASCII and the characters the checker's own text uses are
+    # written (#1293 review): an invisible, a fullwidth or a look-alike character
+    # can spell a name no rule reads, and no list of them is ever whole.
+    allowed = template_chars()
+    for m in re.finditer(r"[^\x20-\x7e\n]", text):
+        if m.group(0) not in allowed:
+            at(m.start(), "a character outside the checker's own text")
     for m in WRITE_URL.finditer(text):
         u = m.group(0).lower()
         rest = u[len(own):]
@@ -2249,13 +2257,7 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for v in sorted(machine):
         for m in re.finditer(WRITE_LEFT + re.escape(v) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "a value from the machine area")
-    out = [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
-    # Compatibility characters (fullwidth `～/`, `ａｌｉｃｅ`) render as the plain
-    # ones: the text is read again in NFKC form, and what that adds is refused too.
-    folded = unicodedata.normalize("NFKC", text)
-    if folded != text:
-        out += [r for r in write_refusals(folded, repo, machine, names) if r not in out]
-    return out
+    return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
 
 
 def public_write(kind: str, text: str, *, plan: bytes, repo: str, public: bool, send,

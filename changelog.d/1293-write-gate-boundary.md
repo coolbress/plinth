@@ -9,7 +9,9 @@
   - A value from the machine area is kept from two characters, so a
     two-character folder of a machine path is refused.
   - Text GitHub renders as another character is refused: an HTML entity, a
-    backslash escape, an invisible character, and what compatibility
-    characters (fullwidth letters) spell once folded.
+    backslash escape, and any character outside printable ASCII and the
+    checker's own text (invisible, fullwidth or look-alike characters).
+  - A home path whose prefix starts with `/` is read after a letter too
+    (`/mnt/c/Users/…`, `/var/home/…`).
   - A slug in the query or fragment of a link into the audited repository is
     read.
