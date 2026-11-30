@@ -430,11 +430,14 @@ if ! made_by_plinth "$answers" "$template_repo"; then
   # push run of ci on that branch since the record was added: an older run, or a fork's pull
   # request from a branch of the same name, is not that. Any read that fails keeps the
   # floor-check row below, never a guess.
-  def="$(git_safe -C "$top" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
-  # The record's commit time in UTC, to the second: a date alone lets a run from earlier that day count.
-  since="$(TZ=UTC git_safe -C "$top" log -1 --diff-filter=A --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$def" -- .plinth-adoption.yml 2>/dev/null)"
-  if [ -n "$def" ] && [ -n "$since" ] && git_safe -C "$top" cat-file -e "$def:.plinth-adoption.yml" 2>/dev/null \
+  # git: rev-parse only (#1278), so the record's commit time comes from GitHub, to the second:
+  # a date alone lets a run from earlier that day count (#1342 review).
+  def="$(git_safe -C "$top" rev-parse --abbrev-ref origin/HEAD 2>/dev/null)"
+  if [ -n "$def" ] && [ "$def" != origin/HEAD ] \
+     && git_safe -C "$top" rev-parse --verify --quiet "$def:.plinth-adoption.yml" >/dev/null 2>&1 \
      && repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
+     && since="$(cd "$top" && gh api "repos/$repo/commits?path=.plinth-adoption.yml&sha=${def#origin/}&per_page=100" --jq '.[-1].commit.committer.date // empty' 2>/dev/null)" \
+     && [ -n "$since" ] \
      && [ "$(cd "$top" && gh api "repos/$repo/rules/branches/${def#origin/}" --jq length 2>/dev/null)" = 0 ]; then
     green="$(cd "$top" && gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=${def#origin/}&event=push&status=success&created=>=$since&per_page=1" --jq .total_count 2>/dev/null)"
     case "$green" in

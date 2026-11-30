@@ -93,6 +93,13 @@ if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *mergedPulls* ]]; then
     | .data.viewer //= {login: "someone"}' | jq -r "$jqf"
   exit
 fi
+# The commits that touched the adoption record (#1342 review): from the fixture's own git, oldest last.
+if [ "$1" = api ] && [[ "$2" == "repos/o/r/commits?path=.plinth-adoption.yml"* ]]; then
+  set -o pipefail
+  TZ=UTC git -C "$MOCK_DIR" log --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd origin/main -- .plinth-adoption.yml 2>/dev/null |
+    jq -R . | jq -s 'map({commit: {committer: {date: .}}})' | jq -r "$jqf"
+  exit
+fi
 # The rules governing a branch (#1113): rulesets.json, else none. MOCK_RULESETS_FAIL fails it.
 if [ "$1" = api ] && [[ "$2" == repos/o/r/rules/branches/* ]]; then
   [ -n "${MOCK_RULESETS_FAIL:-}" ] && { echo "HTTP 403: Forbidden" >&2; exit 1; }
