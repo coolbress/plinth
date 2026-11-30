@@ -105,7 +105,15 @@ fi
 if [ "$1" = api ] && [[ "$2" == repos/o/r/actions/workflows/ci.yml/runs* ]]; then
   [ -n "${MOCK_RUNS_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   set -o pipefail
-  if [ -f "$MOCK_DIR/runs.json" ]; then cat "$MOCK_DIR/runs.json"; else echo '{"total_count":0,"workflow_runs":[]}'; fi | jq -r "$jqf"
+  # The adoption read's query (created=>=, with event and status) filters the runs as GitHub does (#1342 review).
+  q="${2#*\?}"; [ "$q" = "$2" ] && q=""
+  ev="$(sed -nE 's/(^|.*&)event=([^&]*).*/\2/p' <<<"$q")"; st="$(sed -nE 's/(^|.*&)status=([^&]*).*/\2/p' <<<"$q")"
+  since="$(sed -nE 's/(^|.*&)created=>=([^&]*).*/\2/p' <<<"$q")"
+  if [ -f "$MOCK_DIR/runs.json" ]; then cat "$MOCK_DIR/runs.json"; else echo '{"total_count":0,"workflow_runs":[]}'; fi |
+    jq --arg ev "$ev" --arg st "$st" --arg since "$since" 'if $since == "" then . else
+      .workflow_runs |= map(select(($ev == "" or .event == $ev) and ($st == "" or .conclusion == $st)
+                                   and ($since == "" or (.created_at // "") >= $since)))
+      | .total_count = (.workflow_runs | length) end' | jq -r "$jqf"
   exit
 fi
 if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *issueOrPullRequest* ]]; then
@@ -2558,13 +2566,18 @@ state "adopted, no ruleset, no green run on main yet: waiting for the first run"
   "where: An adopted repository, waiting for its first run on main (step 1)" "next: Waiting for the first run on main" \
   "command: /plinth:guide"
 # The runs read asks for push runs on main, successful, since the record was added (#1113 review).
-since="$(git -C "$d" log -1 --format=%cs)"
+since="$(TZ=UTC git -C "$d" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)"
 : > "$work/adopt-calls"; MOCK_CALLS_LOG="$work/adopt-calls" MOCK_DIR="$d" "$script" "$d" >/dev/null 2>&1
 grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&created=>=$since&per_page=1" "$work/adopt-calls" \
   && ok "the green run read: push runs on main, successful, since the record was added" || bad "the runs read: $(grep runs "$work/adopt-calls")"
 out="$(MOCK_RUNS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
 grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the runs not read: the floor-check row, never a guess" || bad "runs unread: $(grep '^where' <<<"$out")"
-printf '{"total_count":1,"workflow_runs":[{"conclusion":"success"}]}' > "$d/runs.json"
+# A green push run earlier than the record's commit, even the same day, is not the first run (#1342 review).
+early="$(date -u -r $(( $(git -C "$d" log -1 --format=%ct) - 3600 )) +%Y-%m-%dT%H:%M:%SZ)"
+printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$early" > "$d/runs.json"
+state "a green run an hour before the record was added: still waiting" "$d" "next: Waiting for the first run on main"
+late="$(date -u -r $(( $(git -C "$d" log -1 --format=%ct) + 60 )) +%Y-%m-%dT%H:%M:%SZ)"
+printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$late" > "$d/runs.json"
 state "adopted, no ruleset, ci green on main: put the ruleset up, now possible" "$d" \
   "where: An adopted repository, its first run on main green (step 1)" "next: Put the ruleset up, now possible" \
   "command: /plinth:floor-check wall"

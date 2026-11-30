@@ -431,7 +431,8 @@ if ! made_by_plinth "$answers" "$template_repo"; then
   # request from a branch of the same name, is not that. Any read that fails keeps the
   # floor-check row below, never a guess.
   def="$(git_safe -C "$top" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
-  since="$(git_safe -C "$top" log -1 --diff-filter=A --format=%cs "$def" -- .plinth-adoption.yml 2>/dev/null)"
+  # The record's commit time in UTC, to the second: a date alone lets a run from earlier that day count.
+  since="$(TZ=UTC git_safe -C "$top" log -1 --diff-filter=A --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$def" -- .plinth-adoption.yml 2>/dev/null)"
   if [ -n "$def" ] && [ -n "$since" ] && git_safe -C "$top" cat-file -e "$def:.plinth-adoption.yml" 2>/dev/null \
      && repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
      && [ "$(cd "$top" && gh api "repos/$repo/rules/branches/${def#origin/}" --jq length 2>/dev/null)" = 0 ]; then
