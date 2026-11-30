@@ -437,6 +437,9 @@ has "a completed task with criteria unticked and no reason in its ending is a qu
 hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
 hasnt "an issue not completed is not asked about" "issues/72 was completed"
 hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
+out2="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 0 2>&1)"
+! grep -qE '^  INFO  (parent|unticked): ' <<<"$out2" && grep -qE 'questions: [0-9]+ more for a later run \(0 left in this run\)' <<<"$out2" \
+  && ok "--questions 0 (the run's room used up): no question printed, all counted for a later run" || bad "--questions 0: $out2"
 has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 children is closed"
 ! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
 # A Parent section in its qualified form (#1337): `o/r#N` during an `o/r`

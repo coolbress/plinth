@@ -907,7 +907,8 @@ def ask() -> None:
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(ASKS) > len(shown):
-        line("INFO", f"questions: {len(ASKS) - len(shown)} more for a later run (at most {MAX_QUESTIONS} a run)")
+        room = "at most 3 a run" if MAX_QUESTIONS == 3 else f"{MAX_QUESTIONS} left in this run"
+        line("INFO", f"questions: {len(ASKS) - len(shown)} more for a later run ({room})")
 
 
 # ── the check ────────────────────────────────────────────────────────────
@@ -1247,9 +1248,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--since", metavar="DATE|SHA", help="judge only the records updated since this date or commit")
     ap.add_argument("--all", action="store_true", help="every record, and the trailer and criteria lines too")
     ap.add_argument("--format", choices=("text", "json"), default="text")
+    # floor-check records passes the run's room left (#1109): its own questions come first.
+    ap.add_argument("--questions", type=int, default=3, metavar="N",
+                    help="print at most N questions (default 3)")
     a = ap.parse_args(argv)
-    global show_all, collected
+    global show_all, collected, MAX_QUESTIONS
     show_all = a.all
+    MAX_QUESTIONS = max(0, a.questions)
     collected = [] if a.format == "json" else None
     code = run(a)
     if collected is not None:
