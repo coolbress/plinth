@@ -96,8 +96,18 @@ fi
 # The commits that touched the adoption record (#1342 review): from the fixture's own git, oldest last.
 if [ "$1" = api ] && [[ "$2" == "repos/o/r/commits?path=.plinth-adoption.yml"* ]]; then
   set -o pipefail
-  TZ=UTC git -C "$MOCK_DIR" log --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd origin/main -- .plinth-adoption.yml 2>/dev/null |
-    jq -R . | jq -s 'map({commit: {committer: {date: .}}})' | jq -r "$jqf"
+  git -C "$MOCK_DIR" log --format=%H origin/main -- .plinth-adoption.yml 2>/dev/null | jq -R . | jq -s 'map({sha: .})' | jq -r "$jqf"
+  exit
+fi
+# GitHub's compare of two commits (#1342 review), from the fixture's own git. MOCK_COMPARE_FAIL fails it.
+if [ "$1" = api ] && [[ "$2" == repos/o/r/compare/* ]]; then
+  [ -n "${MOCK_COMPARE_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+  b="${2#repos/o/r/compare/}"; h="${b#*...}"; b="${b%%...*}"
+  git -C "$MOCK_DIR" cat-file -e "$b^{commit}" 2>/dev/null && git -C "$MOCK_DIR" cat-file -e "$h^{commit}" 2>/dev/null \
+    || { echo "HTTP 404: Not Found" >&2; exit 1; }
+  if [ "$b" = "$h" ]; then st=identical; elif git -C "$MOCK_DIR" merge-base --is-ancestor "$b" "$h"; then st=ahead
+  elif git -C "$MOCK_DIR" merge-base --is-ancestor "$h" "$b"; then st=behind; else st=diverged; fi
+  jq -n --arg st "$st" '{status: $st}' | jq -r "$jqf"
   exit
 fi
 # The rules governing a branch (#1113): rulesets.json, else none. MOCK_RULESETS_FAIL fails it.
@@ -112,15 +122,7 @@ fi
 if [ "$1" = api ] && [[ "$2" == repos/o/r/actions/workflows/ci.yml/runs* ]]; then
   [ -n "${MOCK_RUNS_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   set -o pipefail
-  # The adoption read's query (created=>=, with event and status) filters the runs as GitHub does (#1342 review).
-  q="${2#*\?}"; [ "$q" = "$2" ] && q=""
-  ev="$(sed -nE 's/(^|.*&)event=([^&]*).*/\2/p' <<<"$q")"; st="$(sed -nE 's/(^|.*&)status=([^&]*).*/\2/p' <<<"$q")"
-  since="$(sed -nE 's/(^|.*&)created=>=([^&]*).*/\2/p' <<<"$q")"
-  if [ -f "$MOCK_DIR/runs.json" ]; then cat "$MOCK_DIR/runs.json"; else echo '{"total_count":0,"workflow_runs":[]}'; fi |
-    jq --arg ev "$ev" --arg st "$st" --arg since "$since" 'if $since == "" then . else
-      .workflow_runs |= map(select(($ev == "" or .event == $ev) and ($st == "" or .conclusion == $st)
-                                   and ($since == "" or (.created_at // "") >= $since)))
-      | .total_count = (.workflow_runs | length) end' | jq -r "$jqf"
+  if [ -f "$MOCK_DIR/runs.json" ]; then cat "$MOCK_DIR/runs.json"; else echo '{"total_count":0,"workflow_runs":[]}'; fi | jq -r "$jqf"
   exit
 fi
 if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *issueOrPullRequest* ]]; then
@@ -2565,28 +2567,38 @@ else bad "a hook in the plugin runs floor-check or guide"; fi
 unset XDG_CACHE_HOME
 
 # The adoption moment (#1113): .plinth-adoption.yml on the default branch and no ruleset.
+# The record comes in on a branch merged with a merge commit, after an unrelated commit on main
+# (#1342 review): a green run on that main commit is older work, whatever its time.
 d="$(repo adopted)"; rm -f "$d/.copier-answers.yml"
+git -C "$d" add -A && git -C "$d" -c user.name=t -c user.email=t@t commit -qm base --allow-empty
+git -C "$d" checkout -q -b adopt-branch
 printf 'schema: 1\nstep: wall\n' > "$d/.plinth-adoption.yml"
 git -C "$d" add -A && git -C "$d" -c user.name=t -c user.email=t@t commit -qm adopt
+added="$(git -C "$d" rev-parse HEAD)"
+git -C "$d" checkout -q -
+git -C "$d" -c user.name=t -c user.email=t@t commit -qm unrelated --allow-empty
+unrelated="$(git -C "$d" rev-parse HEAD)"
+git -C "$d" -c user.name=t -c user.email=t@t merge -q --no-ff -m "merge adopt" adopt-branch
+merged="$(git -C "$d" rev-parse HEAD)"
 git -C "$d" update-ref refs/remotes/origin/main HEAD && git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 state "adopted, no ruleset, no green run on main yet: waiting for the first run" "$d" \
   "where: An adopted repository, waiting for its first run on main (step 1)" "next: Waiting for the first run on main" \
   "command: /plinth:guide"
-# The runs read asks for push runs on main, successful, since the record was added (#1113 review).
-since="$(TZ=UTC git -C "$d" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)"
-: > "$work/adopt-calls"; MOCK_CALLS_LOG="$work/adopt-calls" MOCK_DIR="$d" "$script" "$d" >/dev/null 2>&1
-grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&created=>=$since&per_page=1" "$work/adopt-calls" \
-  && ok "the green run read: push runs on main, successful, since the record was added" || bad "the runs read: $(grep runs "$work/adopt-calls")"
+green_at() { printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","head_sha":"%s"}]}' "$1" > "$d/runs.json"; }
+# The runs read asks for push runs on main, successful, the newest; then compares its commit with the record's.
+green_at "$merged"; : > "$work/adopt-calls"; MOCK_CALLS_LOG="$work/adopt-calls" MOCK_DIR="$d" "$script" "$d" >/dev/null 2>&1
+grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" "$work/adopt-calls" \
+  && grep -qF "api repos/o/r/compare/$added...$merged" "$work/adopt-calls" \
+  && ok "the green run read: the newest successful push run on main, compared with the record's commit" || bad "the runs read: $(grep -E 'runs|compare' "$work/adopt-calls")"
 out="$(MOCK_RUNS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
 grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the runs not read: the floor-check row, never a guess" || bad "runs unread: $(grep '^where' <<<"$out")"
-# A green push run earlier than the record's commit, even the same day, is not the first run (#1342 review).
-# An epoch second as a UTC time; date -r is a file on GNU date, a time on BSD's.
-utc_at() { python3 -c 'import datetime, sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$1"; }
-early="$(utc_at $(( $(git -C "$d" log -1 --format=%ct) - 3600 )))"
-printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$early" > "$d/runs.json"
-state "a green run an hour before the record was added: still waiting" "$d" "next: Waiting for the first run on main"
-late="$(utc_at $(( $(git -C "$d" log -1 --format=%ct) + 60 )))"
-printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$late" > "$d/runs.json"
+out="$(MOCK_COMPARE_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
+grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the compare not read: the floor-check row, never a guess" || bad "compare unread: $(grep '^where' <<<"$out")"
+green_at "$unrelated"
+state "a green run on main's commit before the merge (the record's own commit is older): still waiting" "$d" "next: Waiting for the first run on main"
+green_at "$(git -C "$d" rev-parse "$added^")"
+state "a green run on the commit before the record: still waiting" "$d" "next: Waiting for the first run on main"
+green_at "$merged"
 state "adopted, no ruleset, ci green on main: put the ruleset up, now possible" "$d" \
   "where: An adopted repository, its first run on main green (step 1)" "next: Put the ruleset up, now possible" \
   "command: /plinth:floor-check wall"
