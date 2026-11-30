@@ -147,6 +147,7 @@ import ipaddress
 import json
 import math
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -3371,7 +3372,11 @@ def check_claude_settings(root: Path) -> None:
     elif claude.is_dir():
         emit("FC-B17", "pass", "good")
     data: dict = {}
-    settings = f"{base}/settings.json" if base else None
+    # Every path built below is normalized before it is matched against the
+    # tracked files, so a link to the repository's root (`.claude -> .`,
+    # base `.`) reads `settings.json`, not `./settings.json` (#1307).
+    prefix = "" if base == "." else f"{base}/"
+    settings = posixpath.normpath(f"{base}/settings.json") if base else None
     if settings and settings in tracked:
         try:
             got = json.loads(read(root / settings))
@@ -3382,7 +3387,7 @@ def check_claude_settings(root: Path) -> None:
     skills: dict[str, object] = {}
     unread_skills: list[str] = []
     for f in tracked:
-        m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
+        m = re.fullmatch(rf"{re.escape(prefix)}(skills/[^/]+)/SKILL\.md|{re.escape(prefix)}(commands/.+)\.md", f) if base else None
         if not m:
             continue
         try:

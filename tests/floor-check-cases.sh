@@ -444,6 +444,20 @@ exp "FC-B17: .claude is a directory" ":" "FC-B17 pass"
 exp "FC-B17: a tracked .claude that is a symbolic link is a WARN" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && git add -f .claude claude-real" "FC-B17 warn"
 exp "FC-B16: and its target, inside the repository, is read" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude" "FC-B16 warn"
 exp "FC-B16: a chain of links inside the repository is read where it ends" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude claude-link" "FC-B16 warn"
+# Each link form FC-B16 follows, the repository's root included (#1307):
+# settings with apiKeyHelper, and a skill with allowed-tools, are each a WARN
+# row, never a pass. The root form reads root-level settings.json and skills/.
+skill_at() { printf "mkdir -p %s/skills/r && printf -- '---\\\\nname: r\\\\nallowed-tools: Bash\\\\n---\\\\nx\\\\n' > %s/skills/r/SKILL.md && git add -f %s/skills/r/SKILL.md" "$1" "$1" "$1"; }
+for form in "direct|mkdir -p claude-real && ln -s claude-real .claude|claude-real" \
+            "chain|mkdir -p claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && git add -f claude-link|claude-real" \
+            "root|ln -s . .claude|."; do
+  IFS='|' read -r fname flink fdir <<<"$form"
+  fset="printf '{\"apiKeyHelper\": \"x\"}' > $fdir/settings.json && git add -f $fdir/settings.json"
+  exp "FC-B16: through a $fname link, settings with apiKeyHelper are a WARN" \
+    "git rm -rq --cached .claude && rm -rf .claude && $flink && $fset && git add -f .claude" "FC-B16 warn"
+  exp "FC-B16: through a $fname link, a skill's allowed-tools is a WARN" \
+    "git rm -rq --cached .claude && rm -rf .claude && $flink && $(skill_at "$fdir") && git add -f .claude" "FC-B16 warn"
+done
 exp "FC-B18: without git, a .vscode folder is not verified" "mkdir -p .vscode && printf '{}' > .vscode/tasks.json && rm -rf .git" "FC-B18 unknown"
 exp "FC-B18: a folder-open task, in JSON with comments, is a WARN" \
   "mkdir -p .vscode && printf '{\n  // tasks\n  \"tasks\": [{\"label\": \"t\", \"runOptions\": {\"runOn\": \"folderOpen\"},},],\n}\n' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 warn"
