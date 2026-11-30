@@ -566,13 +566,15 @@ hasnt "and never a pass" "PASS  repo-name"
 # an upper-case host, at www. and over http, so each is collected as o/x and
 # judged as the lower-case form; a github link this cannot parse leaves the
 # rule not verified, never a pass.
-for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main"; do
+for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main" \
+               'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab'; do
   printf '{"private": true}' > "$napi/repos/o/up-lab.json"
   python3 - "$napi/graphql/issues-1.json" "$spelled" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1])); U = "https://github.com/o/r"
 d["data"]["repository"]["issues"]["nodes"] = [{"number": 59, "url": f"{U}/issues/59", "state": "OPEN", "stateReason": None,
-    "updatedAt": "2026-11-01T00:00:00Z", "body": f"Built in {sys.argv[2]}.\n", "labels": {"totalCount": 0, "nodes": []}}]
+    "updatedAt": "2026-11-01T00:00:00Z", "body": "Built in " + sys.argv[2].encode().decode("unicode_escape") + ".\n",
+    "labels": {"totalCount": 0, "nodes": []}}]
 json.dump(d, open(sys.argv[1], "w"))
 PY
   out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"

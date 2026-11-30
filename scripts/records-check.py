@@ -62,6 +62,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -447,10 +448,11 @@ def repo_names(body: str) -> set[str]:
         url = text if "://" in text else "http://" + text
         try:
             parts = urllib.parse.urlsplit(url)
-            host = urllib.parse.unquote(parts.hostname or "").rstrip(".")
+            # Fullwidth or other compatibility letters map to ASCII as a browser's IDNA does.
+            host = unicodedata.normalize("NFKC", urllib.parse.unquote(parts.hostname or "")).lower().rstrip(".")
             parts.port   # a port that is not a number raises here
         except ValueError:
-            if "github" in urllib.parse.unquote(text).lower():
+            if "github" in unicodedata.normalize("NFKC", urllib.parse.unquote(text)).lower():
                 hosts_unparsed += 1
             continue
         if host not in GITHUB_HOSTS:
