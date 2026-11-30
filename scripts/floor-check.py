@@ -2482,8 +2482,20 @@ def workflow_triggers(text: str) -> set[str] | None:
         if value:
             if value[0] in "{[" and value.count(value[0]) != value.count("}" if value[0] == "{" else "]"):
                 return None   # a flow collection that goes on past this line
-            if value.startswith(("{", "[")) or re.fullmatch(r"[\w-]+", value):
-                return {re.split(r"\s*:", x.strip(" '\""))[0] for x in value.strip("{}[]").split(",") if x.strip()}
+            if re.fullmatch(r"[\w-]+", value):
+                return {value}
+            if value.startswith(("{", "[")):
+                # Each top-level entry's key, its quotes taken off after the
+                # colon is found, so `{'issues': {}}` reads `issues` (#1294).
+                keys = set()
+                for part in flow_entries(value):
+                    key = flow_key(part).strip()
+                    if len(key) > 1 and key[0] == key[-1] and key[0] in "'\"":
+                        key = key[1:-1]
+                    if not re.fullmatch(r"[\w-]+", key):
+                        return None   # a key in a form not read here
+                    keys.add(key)
+                return keys
             return None
         events = set()
         child = None
@@ -2507,6 +2519,72 @@ def workflow_triggers(text: str) -> set[str] | None:
                 else:
                     events.add(km.group(2))
         return events
+    return None
+
+
+def flow_entries(value: str) -> list[str]:
+    """The top-level entries of a one-line flow collection (`{a: {b: c}, d}`,
+    `[a, b]`), split at the commas outside nested collections and quotes."""
+    body = value.strip()[1:-1]
+    parts, depth, quote, cur = [], 0, None, ""
+    for ch in body:
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+            continue
+        cur += ch
+    parts.append(cur)
+    return [x for x in parts if x.strip()]
+
+
+def flow_key(entry: str) -> str:
+    """A flow entry's key: the text before its first `:` outside quotes and
+    nested collections, or the whole entry for a list item."""
+    depth, quote = 0, None
+    for i, ch in enumerate(entry):
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            return entry[:i]
+    return entry
+
+
+# A YAML node with an anchor (`&x`), an alias (`*x`) or a tag (`!x`): at a
+# value's start, after `- `, or after a flow collection's `[`, `{` or `,`.
+# Inside a plain scalar (`run: a && b`) it is text, not a node.
+YAML_NODE_PROPERTY = re.compile(r"""(?:^\s*(?:-\s+)*|:\s+(?:-\s+)*|[\[{,]\s*)[&*!]""")
+
+
+def workflow_unread_form(text: str) -> str | None:
+    """Why the line reader cannot judge a workflow's agent shape, or None:
+    a node with an anchor, an alias or a tag anywhere in its syntax lines (a
+    `permissions: *shared`, a `jobs: &x`, a merge key `<<: *base`), or a
+    `jobs:` whose value is on its own line (a flow mapping). Each form is
+    not verified, never read as nothing there (#1294). Quotes, comments and
+    block scalars' text are not read."""
+    for n, ind, line in yaml_lines(text):
+        # An expression (`${{ !cancelled() }}`) is GitHub's, not YAML's.
+        bare = re.sub(r"\$\{\{.*?\}\}", "x", without_comments(line))
+        bare = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", bare)
+        if YAML_NODE_PROPERTY.search(bare):
+            return f"line {n} holds a YAML anchor, alias or tag, which this checker does not follow"
+        m = WF_KEY.match(line)
+        if ind == 0 and m and m.group(2) == "jobs" and (m.group(3) or "").strip():
+            return f"line {n}'s `jobs:` is in a form this checker does not read"
     return None
 
 
@@ -2619,6 +2697,11 @@ def check_agent_workflows(root: Path) -> None:
             continue
         untrusted = sorted(events & set(UNTRUSTED_TRIGGERS))
         if not untrusted:
+            continue
+        form = workflow_unread_form(text)
+        if form:
+            unread += 1
+            emit("FC-D09", "unknown", "unread", {"rel": rel, "why": form}, reason="YAML form not read")
             continue
         raw = text.splitlines()
         syntax = {n - 1 for n, _, _ in yaml_lines(text)}

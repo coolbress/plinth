@@ -387,6 +387,28 @@ exp "FC-D09: an if: inside the agent's prompt block is no gate" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n        with:\n          prompt: |\n            if: github.actor == github.repository_owner\n' > .github/workflows/a.yml" "FC-D09 warn"
 exp "FC-D09: an on: it cannot read is not verified, not passed" \
   "printf 'on: &t\n  issues:\njobs:\n  g:\n    steps:\n      - uses: $agent\n' > .github/workflows/g.yml" "FC-D09 unknown"
+# The forms the review on #1287 found (#1294): each read, or not verified,
+# never passed.
+exp "FC-D09: a flow-style jobs: mapping is not verified, not passed" \
+  "printf 'on: issues\njobs: {a: {runs-on: x, steps: [{uses: $agent}]}}\n' > .github/workflows/a.yml" "FC-D09 unknown"
+exp "FC-D09: a quoted key in a flow on: is read" \
+  "printf \"on: {'issues': {}}\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n\" > .github/workflows/a.yml" "FC-D09 warn"
+exp "FC-D09: a double-quoted key in a flow on: with nested types is read" \
+  "printf 'on: {\"issue_comment\": {types: [created, edited]}, push: {}}\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
+exp "FC-D09: a job's permissions alias is not verified, not passed" \
+  "printf 'on: issues\nx-perms: &shared\n  contents: write\njobs:\n  a:\n    permissions: *shared\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 unknown"
+# Every anchor, alias, tag or flow form under on:, jobs: or permissions: is
+# planted; one that passes fails the test.
+for form in "on: issues|jobs: &j" "on: issues|jobs: !!map" "on: issues|jobs:\n  a: *other" \
+            "on: {issues: *ev}|jobs:" "on: !!map {issues: {}}|jobs:" "on:\n  issues: &ev {}|jobs:" \
+            "on: issues\npermissions: &p\n  contents: read|jobs:" "on: issues\npermissions: !!map {contents: read}|jobs:" \
+            "on: issues\npermissions:\n  <<: *base|jobs:"; do
+  fon="${form%%|*}"; fjobs="${form#*|}"
+  exp "FC-D09: $(printf '%s' "$form" | tr '\n' ' ') is not verified, never a pass" \
+    "printf '$fon\n$fjobs\n  b:\n    permissions:\n      contents: read\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 pass" absent
+done
+exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
 out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$planted"); python3 "$checker" --root "$work/case" --no-network 2>&1)"
 if ! grep -qE 'AI agent|registry token' <<<"$out"; then ok "FC-D09, FC-D10: without --experimental neither prints a line"
 else bad "an experimental read printed without --experimental"; grep -E 'AI agent|registry token' <<<"$out" | sed 's/^/        /'; fi
