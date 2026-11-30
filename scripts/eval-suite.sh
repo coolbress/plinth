@@ -28,7 +28,8 @@
 # guide-plain and guide-reminder-plain ask the same in plain words, in that arm,
 # so plinth without the guide is graded on the same patterns (#883).
 # guide-fresh and guide-busy run the guide on a project with no merge yet and
-# on one under way (#907); a task's report.json says what the grade records of
+# on one under way (#907), guide-look-back on one with a look back due and
+# nothing else open (#1145); a task's report.json says what the grade records of
 # its final report besides the pass: the tool use of the step it is at, and,
 # for the busy one, the failing check and the pin behind. A task with a
 # plinth_pin runs on a fixture of its own whose workflows call plinth at that
@@ -117,7 +118,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 args=("$@")  # for the queue below, which runs this script again with them
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -155,7 +156,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="a10989b97a9bd88c9c3e35c5757cab2b0ddfe058"
+answers_pin="d1258e9df0186f1cfe63337c804d1b144b159d81"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
