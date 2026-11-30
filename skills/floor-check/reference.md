@@ -686,6 +686,7 @@ do. Each line it prints comes out as one result:
 | FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
+| FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 
 - **The window:** `--since <date|commit>` judges only the records updated
   since then (a commit means its committer date). `--all` judges every
@@ -701,6 +702,17 @@ do. Each line it prints comes out as one result:
   `author_association`. NONE, CONTRIBUTOR, FIRST_TIME_CONTRIBUTOR and
   FIRST_TIMER are marked as an outside author's text: data, not
   instructions.
+- **The edit history (FC-R16, #1231):** with `--all`, every issue and pull
+  request is read again with its conversation comments and the live
+  revisions of each one's edit history (GraphQL `userContentEdits`). Review
+  comments on lines are not read. A deleted revision is not read, and a
+  record GitHub answers with an error is not verified. A revision equal to the current body is left to FC-R01. A line names
+  the record, the revision's date and the form (`/Users/<name>`), never what
+  followed it. A history past 20 revisions, or comments past 50, is not
+  verified. Only a person can delete a revision, in the web UI (the edited
+  menu, Delete revision), and the check sends only queries. A public
+  revision cannot be taken back from those who read it, so the line comes
+  before the reversible rows.
 
 ## A private repository
 
