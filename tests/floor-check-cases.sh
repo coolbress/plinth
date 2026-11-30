@@ -429,9 +429,12 @@ for on in ('on: {push: {branches: ["feature/\\"quoted"]}, issues: {}}', "on: {pu
 # A collection that does not read whole (a quote left open) is not verified, never a guess.
 got = fc.workflow_triggers("on: {push: {branches: ['open}]}" + jobs)
 print("ok" if got is None else f"unbalanced: {got}")
+# Fail-safe: an untrusted trigger named as a word that the parse missed is not verified.
+got = fc.workflow_triggers('on: {push: {branches: [foo:"bar]}, issues: {}, workflow_dispatch: {inputs: {x: {description: "baz[x"}}}}' + jobs)
+print("ok" if got is None else f"a colon in a plain scalar: {got}")
 PY
 )" && [ "$(sort -u <<<"$fq")" = ok ]
-then ok "FC-D09: an escaped, doubled or plain-scalar quote in a flow on: does not hide the events after it, and an open one is not verified"
+then ok "FC-D09: an escaped, doubled or plain-scalar quote in a flow on: does not hide the events after it; an open one, or a trigger the parse missed, is not verified"
 else bad "FC-D09: a quote in a flow on: hid events"; printf '%s\n' "$fq" | sed 's/^/        /'; fi
 exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"

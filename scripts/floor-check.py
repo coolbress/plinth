@@ -2503,6 +2503,13 @@ def workflow_triggers(text: str) -> set[str] | None:
                     if not re.fullmatch(r"[\w-]+", key):
                         return None   # a key in a form not read here
                     keys.add(key)
+                # Fail-safe (#1294 review, the third quote finding): the parse is
+                # trusted only where a plain word scan agrees. An untrusted trigger
+                # named as a word that the parse did not read as a key leaves the
+                # workflow not verified, never read as no such event.
+                named = {t for t in UNTRUSTED_TRIGGERS if re.search(rf"(?<![\w-]){t}(?![\w-])", value)}
+                if named - keys:
+                    return None
                 return keys
             return None
         events = set()
