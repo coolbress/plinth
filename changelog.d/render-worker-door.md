@@ -13,7 +13,4 @@
   the prerequisites line names the bot token and the Render account.
   `--no-render-worker`, the default, stops at the container image, as
   before. The GitLab door refuses `--render-worker` before anything is read,
-  and the template refuses the name `bot` with it. The template plinth
-  renders today does not ask the question yet, so until the pin is raised
-  `--render-worker` stops before anything is created, saying the template
-  does not ask `render_worker`.
+  and the template refuses the name `bot` with it.
