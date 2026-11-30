@@ -639,6 +639,19 @@ hc renamed a.toml 'timeout = 20\n' 'timeout = 30\n' 'timeout = 10\n' "[tool.b]\n
 if [ "$hout" = "$(printf "[tool.b]\n${keys}timeout = 20")" ] && grep -qF 'replaces timeout = 30' <<<"$hrep"
 then ok "a table the template renamed outside the block: the project's timeout is still its own, and replaces the template's"
 else bad "helper, a header changed cleanly"; printf '%s\n%s\n' "$hout" "$hrep" | sed 's/^/        /'; fi
+# The same rename inside an earlier conflict block of the file (#1262): a
+# later block's line is placed under the table as combined above it.
+d="$hx/renamed-in-block"; mkdir -p "$d"
+{ echo "<<<<<<< before updating"; printf 'root = 1\n[tool.a]\n'; echo "======="; printf 'root = 2\n[tool.b]\n'; echo ">>>>>>> after updating"
+  printf '%b' "$keys"
+  echo "<<<<<<< before updating"; printf 'timeout = 20\n'; echo "======="; printf 'timeout = 30\n'; echo ">>>>>>> after updating"; } > "$d/a.toml"
+printf '%b' "root = 1\n[tool.a]\n${keys}timeout = 20\n" > "$d/base"; printf '%b' "root = 0\n[tool.a]\n${keys}timeout = 10\n" > "$d/old"
+python3 "$combine_py" combine "$d/a.toml" "$d/base" "$d/old" "$d/out/a.toml" > "$d/report"
+hout="$(cat "$d/out/a.toml" 2>/dev/null)"; hrep="$(cat "$d/report")"
+if [ "$hout" = "$(printf "root = 1\n[tool.b]\n${keys}timeout = 20")" ] && grep -qF 'replaces timeout = 30' <<<"$hrep" \
+   && ! grep -q 'no old place' <<<"$hrep" && ! grep -q '^invalid' <<<"$hrep"
+then ok "a table the template renamed in an earlier block: a later block's line replaces the template's under the new name"
+else bad "helper, a header renamed in an earlier block"; printf '%s\n%s\n' "$hout" "$hrep" | sed 's/^/        /'; fi
 # An unnamed step whose command continues on the next line (review on #1234).
 hc runstep ci.yml '      - run: |\n          pytest --custom\n' '      - run: |\n          pytest -q\n' '      - run: |\n          pytest\n' 'jobs:\n  t:\n    steps:\n'
 if [ "$hout" = "$(printf 'jobs:\n  t:\n    steps:\n      - run: |\n          pytest --custom')" ] && grep -qF 'replaces - run: |' <<<"$hrep"
