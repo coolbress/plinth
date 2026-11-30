@@ -176,8 +176,8 @@ tested with plinth-template v1.53.0
   say how to run the check headless in a repository someone else wrote
   (#1119).
 
-- [`/plinth:records-check`](https://github.com/coolbress/plinth/blob/v2.47.0/skills/records-check/SKILL.md)
-  reads one repository per run, as `/plinth:floor-check` does: every `gh`
+- `/plinth:records-check` (`skills/records-check/SKILL.md`, there until
+  v2.47.0) reads one repository per run, as `/plinth:floor-check` does: every `gh`
   call goes through one function, which allows the audited repository and
   its owner's `.github` and stops the run on any other. A reference to
   another repository's issue (`owner/repo#N`) is no longer requested: each
