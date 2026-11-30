@@ -5173,6 +5173,13 @@ is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
+# One cap for the run (#1109): CHANGELOG.md's questions come first, records-check gets the room left.
+cq="$work/rec-cap"; rm -rf "$cq"; cp -R "$rroot" "$cq"
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- (o/x#1, #2, #3)' > "$cq/CHANGELOG.md"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+[ "$(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && grep -q 'questions: 1 more for a later run (1 left in this run)' <<<"$out" \
+  && ok "--records: three questions in the whole run, the CHANGELOG's first, records-check the room left" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")"
+rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
 python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'

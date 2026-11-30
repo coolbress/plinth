@@ -1756,7 +1756,10 @@ def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
     return inside, fence is not None
 
 
-def check_changelog_records(root: Path) -> None:
+QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
+
+
+def check_changelog_records(root: Path) -> int:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
     sections and no tag; sections none of which is a recognisable release
@@ -1767,7 +1770,7 @@ def check_changelog_records(root: Path) -> None:
     if not path.is_file():
         for cid in ("FC-R06", "FC-R07"):
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
-        return
+        return 0
     sections: list[tuple[str, list[str]]] = [("top", [])]
     releases, other, titled = 0, 0, False
     all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -1776,7 +1779,7 @@ def check_changelog_records(root: Path) -> None:
         # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
         for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
             emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
-        return
+        return 0
     for i, ln in enumerate(all_lines):
         if i in code:
             continue
@@ -1814,13 +1817,14 @@ def check_changelog_records(root: Path) -> None:
         for q in QUALIFIED_THEN_BARE.finditer(text):
             for n in re.findall(r"#(\d+)", q.group(2)):
                 refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
-    room = 3 - len(asks)   # at most three questions between the two checks
+    room = QUESTIONS_PER_RUN - len(asks)   # the run's cap, these two first
     for msg in refs[:room]:
         emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
     if len(refs) > room:
         emit("FC-R00", "info", "line", {"msg": f"questions: {len(refs) - room} more changelog references for a later run"})
     if not refs:
         emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
+    return len(asks) + min(len(refs), room)
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
@@ -1829,7 +1833,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     It reads the window --since names (a date or a commit), or every record
     with --all; the trailer INFO and the criteria list come only with --all.
     The local reads (FC-R06, FC-R07) run first, on any host."""
-    check_changelog_records(root)
+    asked = check_changelog_records(root)
     if host == "gitlab":
         emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
         return
@@ -1845,7 +1849,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
-           "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
+           "--repo", repo, "--host", host, "--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] \
+        + (["--all"] if every else []) + (["--since", since] if since else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
