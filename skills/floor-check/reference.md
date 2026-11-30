@@ -681,6 +681,8 @@ do. Each line it prints comes out as one result:
 | --- | --- |
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
+| FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
@@ -713,6 +715,16 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
+- **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
+  blocks, and `git tag --list`, read before anything else and on any host,
+  with or without the network. A bare `#N` is asked about only when it
+  follows `owner/name#M` in the same list (`,`, `;`, `and`, `&`), read per
+  section with its lines joined, so a wrapped list counts: a range or "or
+  the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
+  `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
+  leave the tags not judged, never a pass. The two print at most 3
+  questions between them; the rest are one "N more" line. No CHANGELOG.md
+  is an INFO for both.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **Hidden text:** every body is cleaned before it is judged. Invisible
