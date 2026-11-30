@@ -363,7 +363,10 @@ floor_moment() {
   [ -n "${repo_name:-}" ] || return 0
   ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
   host="$(copier_answer "${answers:-}" host 2>/dev/null)"; host="${host:-github}"
-  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-${repo_name//\//-}/floor.json"
+  # floor-report.py's note_key: `%`, `-` and `/` percent-encoded in the owner and the name (#1225).
+  local o="${repo_name%%/*}" n="${repo_name#*/}"
+  o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"; n="${n//\//%2F}"
+  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-$o-$n/floor.json"
   [ -f "$note" ] && [ -n "$ver" ] || return 0
   # A note it cannot read says nothing about the version: no line (#1113 review).
   recorded="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("plinth"); print(v if isinstance(v, str) else "")' "$note" 2>/dev/null)" || return 0
@@ -587,7 +590,10 @@ issue_rows="$kind$refs$blockers"' sort_by(.number) | .[] | [.number, ([.labels[]
 # closed, whose title starts with "Look back" in any case, from a search of
 # the repository's issue titles, newest first (search finds the words
 # anywhere, so the start is checked here; by best match, the newest could
-# fall past the first 10), and the moment 30 days ago, for the line below.
+# fall past the first page). When none of the first 100 starts with it and
+# there are more, the last look back is not known, not "none yet". Also the
+# moment 30 days ago, and when the newest tag was made (an annotated tag's
+# own date, a lightweight one's commit), for the line below (#1223).
 # And who is here besides one person (#1150): the login this runs under
 # (viewer), the owner and its kind, and the people who can be assigned
 # issues, for the second-person line below.
@@ -596,7 +602,7 @@ issue_rows="$kind$refs$blockers"' sort_by(.number) | .[] | [.number, ([.labels[]
 # timestamp, in UTC (a tag's date may carry an offset), until the five are
 # picked: only the printed date is cut to the day.
 history_q='query($owner: String!, $name: String!, $lookq: String!) {
-  lookBack: search(query: $lookq, type: ISSUE, first: 10) { nodes { ... on Issue { number title createdAt } } }
+  lookBack: search(query: $lookq, type: ISSUE, first: 100) { issueCount nodes { ... on Issue { number title createdAt } } }
   viewer { login }
   repository(owner: $owner, name: $name) {
   createdAt pushedAt viewerPermission
@@ -628,8 +634,12 @@ history_jq='def clean: gsub("[\t\n\r]"; " ");
        | (.target.committedDate // .target.tagger.date // "") as $at | select($at != "") | ["event", ($at | utc), .name, "tag", ""]),
      ($r.firstMerges.nodes[] | select(.author != null and .author.__typename != "Bot" and .mergedAt != null)
        | ["first", .mergedAt, "#\(.number)", (.title | clean)]),
-     ([.data.lookBack.nodes[]? | select((.title // "") | ascii_downcase | startswith("look back")) | select(.createdAt != null)] | max_by(.createdAt)
-       | ["lookback", (if . then .createdAt else "" end), (if . then "#\(.number)" else "" end), (now - 2592000 | todate)]),
+     ((.data.lookBack.nodes // []) as $n | (.data.lookBack.issueCount // ($n | length)) as $all
+       | [$n[] | select((.title // "") | ascii_downcase | startswith("look back")) | select(.createdAt != null)] | max_by(.createdAt)
+       | ["lookback", (if . then .createdAt else "" end), (if . then "#\(.number)" else "" end), (now - 2592000 | todate),
+          (if . == null and $all > ($n | length) then "\($all) issue titles name \"Look back\", and none of the \($n | length) read starts with it" else "" end)]),
+     ([$r.tags.nodes[] | ((.target.tagger.date // .target.target.committedDate // .target.committedDate // "") | select(. != "") | utc) as $at | [.name, $at]] | max_by(.[1])
+       | select(. != null) | ["tagmade", .[0], .[1]]),
      ["people", (.data.viewer.login // ""), ($r.owner.__typename // "User"), ($r.owner.login // ""),
        ([$r.assignableUsers.nodes[]?.login // empty] | join(",")),
        ([$r.firstMerges.nodes[] | select(.author != null and .author.__typename != "Bot") | "\(.author.login)#\(.number)"] | join(",")),
@@ -904,20 +914,29 @@ else
   lb_at="$(awk -F '\t' '$1 == "lookback" { print $2; exit }' <<<"$history")"
   lb_ref="$(awk -F '\t' '$1 == "lookback" { print $3; exit }' <<<"$history")"
   cut30="$(awk -F '\t' '$1 == "lookback" { print $4; exit }' <<<"$history")"
+  lb_more="$(awk -F '\t' '$1 == "lookback" { print $5; exit }' <<<"$history")"
   first_at="$( { awk -F '\t' '$1 == "first" { print $2 }' <<<"$history"
       [ -n "$past_first" ] || awk -F '\t' '$2 == "person" { print $5 }' <<<"$merged"; } | grep . | sort | head -1 || true)"
   lb_from="${lb_at:-$first_at}"
-  if [ -z "$lb_from" ]; then
+  # The first merge not read (the merged read cut, and the first 20 pull
+  # requests opened all a bot's): count from the oldest merge read, so what
+  # those merges show still counts, and say so (#1214 review).
+  lb_lower=""
+  if [ -z "$lb_from" ] && [ -n "$past_first" ] && [ -n "$merged" ]; then lb_from="$(tail -1 <<<"$merged" | field 5)"; lb_lower=yes; fi
+  if [ -n "$lb_more" ]; then
+    echo "look back: not read ($lb_more)"
+  elif [ -z "$lb_from" ]; then
     echo "look back: no: no look back yet; nothing merged yet"
   else
     if [ -n "$lb_at" ]; then lb_last="last look back ${lb_at:0:10} ($lb_ref)"
+    elif [ -n "$lb_lower" ]; then lb_last="no look back yet; the first merge was not read, counted from the oldest merge read (${lb_from:0:10})"
     else lb_last="no look back yet, counted from the first merge (${first_at:0:10})"; fi
     lb_since="$(awk -F '\t' -v at="$lb_from" '$5 >= at' <<<"$merged")"
     lb_n="$(awk -F '\t' '$2 == "person"' <<<"$lb_since" | grep -c . || true)"
     lb_feats="$(awk -F '\t' '$2 == "person" && $4 ~ /^feat(\([^)]*\))?!?:/' <<<"$lb_since" | grep -c . || true)"
     lb_cut=""
-    if [ -n "$past_first" ] && [[ "$(tail -1 <<<"$merged" | field 5)" > "$lb_from" ]]; then lb_cut=", of the last $read read"; fi
-    lb_tag="$(awk -F '\t' -v at="$lb_from" '$1 == "lasttag" && $3 >= at { print $2; exit }' <<<"$history")"
+    if [ -n "$lb_lower" ] || { [ -n "$past_first" ] && [[ "$(tail -1 <<<"$merged" | field 5)" > "$lb_from" ]]; }; then lb_cut=", of the last $read read"; fi
+    lb_tag="$(awk -F '\t' -v at="$lb_from" '$1 == "tagmade" && $3 >= at { print $2; exit }' <<<"$history")"
     lb_why=""
     [ -z "$lb_tag" ] || lb_why="a tag"
     [ "$lb_feats" -lt 10 ] || lb_why="${lb_why:+$lb_why, }10 feat: merges"

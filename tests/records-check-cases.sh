@@ -217,7 +217,10 @@ has "a body near the limit in characters is named" "body-size: $U/issues/11: 590
 has "a body near the limit in UTF-8 bytes is named" "body-size: $U/issues/12: 20000 characters, 60000 UTF-8 bytes"
 hasnt "an agent name with a space is a trailer" "pull/20"
 hasnt "a trailer only in the squash commit message counts" "pull/21"
-has "a merged pull request with no trailer is an INFO, not a violation" "INFO  trailer: $U/pull/22: no trailer"
+has "a merged pull request with no trailer is a question for the person (#1109), not a violation" "INFO  trailer: $U/pull/22: no trailer: was it made without AI?"
+if [ "$(grep -cE '^  INFO  (parent|unticked|trailer): ' <<<"$out")" -le 3 ] && grep -qE '^  INFO  unticked: ' <<<"$out" && grep -qE '^  INFO  trailer: ' <<<"$out"; then
+  ok "the trailer question shares the run's three with the continuity questions, taken in turn"
+else bad "the trailer question and the continuity questions: not one cap, or one check crowded out"; fi
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
@@ -434,6 +437,9 @@ has "a completed task with criteria unticked and no reason in its ending is a qu
 hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
 hasnt "an issue not completed is not asked about" "issues/72 was completed"
 hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
+out2="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 0 2>&1)"
+! grep -qE '^  INFO  (parent|unticked): ' <<<"$out2" && grep -qE 'questions: [0-9]+ more for a later run \(0 left in this run\)' <<<"$out2" \
+  && ok "--questions 0 (the run's room used up): no question printed, all counted for a later run" || bad "--questions 0: $out2"
 has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 children is closed"
 ! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
 # A Parent section in its qualified form (#1337): `o/r#N` during an `o/r`
@@ -585,6 +591,38 @@ has "a record not read leaves the names not verified" "SKIP  repo-name: 1 record
 hasnt "and never a pass" "PASS  repo-name"
 cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 hasnt "and never a pass" "PASS  repo-name"
+# However the host is spelled (#1336): GitHub serves the same repository at
+# an upper-case host, at www. and over http, so each is collected as o/x and
+# judged as the lower-case form; a github link this cannot parse leaves the
+# rule not verified, never a pass.
+for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main" \
+               'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab' "https://example.com/?next=https://github.com/o/up-lab" \
+               "_https://github.com/o/up-lab/tree/main_" "*www.github.com/o/up-lab*"; do
+  printf '{"private": true}' > "$napi/repos/o/up-lab.json"
+  python3 - "$napi/graphql/issues-1.json" "$spelled" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); U = "https://github.com/o/r"
+d["data"]["repository"]["issues"]["nodes"] = [{"number": 59, "url": f"{U}/issues/59", "state": "OPEN", "stateReason": None,
+    "updatedAt": "2026-11-01T00:00:00Z", "body": "Built in " + sys.argv[2].encode().decode("unicode_escape") + ".\n",
+    "labels": {"totalCount": 0, "nodes": []}}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+  out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+  has "$spelled is collected as o/up-lab: a private repository named, a WARN" \
+    "WARN  repo-name: a private repository of this owner is named in $U/issues/59, which anyone can read"
+done
+hasnt "and its name is not printed" "up-lab"
+python3 - "$napi/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); U = "https://github.com/o/r"
+d["data"]["repository"]["issues"]["nodes"] = [{"number": 59, "url": f"{U}/issues/59", "state": "OPEN", "stateReason": None,
+    "updatedAt": "2026-11-01T00:00:00Z", "body": "Built in https://github.com:abc/o/up-lab.\n", "labels": {"totalCount": 0, "nodes": []}}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a github link in a form not parsed leaves the names not verified" "SKIP  repo-name: 1 github link in a form not read, so the names in them not verified"
+hasnt "and never a pass" "PASS  repo-name"
+cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 hasnt "a private audited repository may name its owner's private ones" "a private repository of this owner"

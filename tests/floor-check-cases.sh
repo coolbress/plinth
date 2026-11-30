@@ -495,6 +495,20 @@ exp "FC-B17: .claude is a directory" ":" "FC-B17 pass"
 exp "FC-B17: a tracked .claude that is a symbolic link is a WARN" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && git add -f .claude claude-real" "FC-B17 warn"
 exp "FC-B16: and its target, inside the repository, is read" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude" "FC-B16 warn"
 exp "FC-B16: a chain of links inside the repository is read where it ends" "git rm -rq --cached .claude && mv .claude claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && $(setkey '{"apiKeyHelper": "x"}' | sed 's/\.claude\/settings\.json/claude-real\/settings.json/g') && git add -f .claude claude-link" "FC-B16 warn"
+# Each link form FC-B16 follows, the repository's root included (#1307):
+# settings with apiKeyHelper, and a skill with allowed-tools, are each a WARN
+# row, never a pass. The root form reads root-level settings.json and skills/.
+skill_at() { printf "mkdir -p %s/skills/r && printf -- '---\\\\nname: r\\\\nallowed-tools: Bash\\\\n---\\\\nx\\\\n' > %s/skills/r/SKILL.md && git add -f %s/skills/r/SKILL.md" "$1" "$1" "$1"; }
+for form in "direct|mkdir -p claude-real && ln -s claude-real .claude|claude-real" \
+            "chain|mkdir -p claude-real && ln -s claude-real claude-link && ln -s claude-link .claude && git add -f claude-link|claude-real" \
+            "root|ln -s . .claude|."; do
+  IFS='|' read -r fname flink fdir <<<"$form"
+  fset="printf '{\"apiKeyHelper\": \"x\"}' > $fdir/settings.json && git add -f $fdir/settings.json"
+  exp "FC-B16: through a $fname link, settings with apiKeyHelper are a WARN" \
+    "git rm -rq --cached .claude && rm -rf .claude && $flink && $fset && git add -f .claude" "FC-B16 warn"
+  exp "FC-B16: through a $fname link, a skill's allowed-tools is a WARN" \
+    "git rm -rq --cached .claude && rm -rf .claude && $flink && $(skill_at "$fdir") && git add -f .claude" "FC-B16 warn"
+done
 exp "FC-B18: without git, a .vscode folder is not verified" "mkdir -p .vscode && printf '{}' > .vscode/tasks.json && rm -rf .git" "FC-B18 unknown"
 exp "FC-B18: a folder-open task, in JSON with comments, is a WARN" \
   "mkdir -p .vscode && printf '{\n  // tasks\n  \"tasks\": [{\"label\": \"t\", \"runOptions\": {\"runOn\": \"folderOpen\"},},],\n}\n' > .vscode/tasks.json && git add -f .vscode/tasks.json" "FC-B18 warn"
@@ -531,6 +545,23 @@ exp "FC-B19: a file that is not an instruction file is not read" \
   "printf 'x\\xe2\\x80\\x8by\\n' > notes.md && git add -f notes.md" "FC-B19 pass"
 exp "FC-B19: an untracked instruction file is not read" "printf 'x\\xe2\\x80\\xaey\\n' > CLAUDE.md" "FC-B19 pass"
 exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unknown"
+# A tracked name holding a newline (#1310): asked for by path, `.claude/a`
+# then `:empty` became two requests, and AGENTS.md was read from `empty`'s
+# blob. Asked for by blob id, each blob stays on its own file.
+exp "FC-B19: an instruction file in a merge conflict is not verified, not passed" \
+  "printf 'base\\n' > AGENTS.md && git add -f AGENTS.md && git -c user.email=t@t -c user.name=t commit -qm base && git checkout -qb other && printf 'x\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && printf 'y \\xe2\\x80\\xae\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam ours && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-B19 unknown"
+# Two names that differ only in bytes that are not UTF-8 stay two files
+# (#1310 review): the index is written directly, as some file systems refuse
+# such names on disk.
+b19_bytes_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t,capture_output=True,check=True).stdout.strip()
+a=h(b\"ok\\nrun \\xe2\\x80\\xae this\\n\"); b=h(b\"clean\\n\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\t.claude/\\xfe\\x00100644 \"+b+b\"\\t.claude/\\xff\\x00\",check=True)'"
+exp "FC-B19: two instruction file names that differ only in bytes that are not UTF-8 are each read" "$b19_bytes_index" "FC-B19 warn"
+exp "FC-B19: a tracked name holding a newline does not shift a blob onto another file" \
+  "mkdir -p .claude && printf 'clean\\n' > .claude/a && printf 'clean\\n' > \".claude/a
+:empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a
+:empty\"" "FC-B19 warn"
 
 # FC-B20: a `git config --local` key git runs as a program, read without running it.
 exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
@@ -599,6 +630,32 @@ exp "FC-A30: no tracked notebook, no WARN" "nb '[{\"text\": \"x\"}]' > a.ipynb" 
 exp "FC-A30: no tracked notebook, no PASS either" "nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass" absent
 exp "FC-A30: a notebook that is a symbolic link is not followed, not verified" \
   "ln -s /dev/zero a.ipynb && git add -f a.ipynb" "FC-A30 unknown"
+# Read as git's index holds it, what the next commit carries (#1306).
+exp "FC-A30: a notebook staged with outputs and cleared only in the working copy is a WARN" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && nb '[]' > a.ipynb" "FC-A30 warn"
+exp "FC-A30: a notebook staged clear and given outputs only in the working copy passes" \
+  "nb '[]' > a.ipynb && git add -f a.ipynb && nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass"
+exp "FC-A30: a notebook missing from the working tree is read from the index" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && rm a.ipynb" "FC-A30 warn"
+exp "FC-A30: a notebook in a merge conflict is not verified, not passed" \
+  "git -c user.email=t@t -c user.name=t commit -qm base && nb '[]' > a.ipynb && git add -f a.ipynb && git -c user.email=t@t -c user.name=t commit -qm clear && git checkout -qb other && printf '{\"cells\": [{\"cell_type\": \"code\", \"source\": \"y\", \"outputs\": []}], \"nbformat\": 4}' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && nb '[{\"text\": \"x\"}]' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam out && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-A30 unknown"
+# Two names that differ only in bytes that are not UTF-8 stay two notebooks
+# (#1306 review): the index is written directly, as some file systems refuse
+# such names on disk.
+nb_bytes_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t.encode(),capture_output=True,check=True).stdout.strip()
+a=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": [{\\\"text\\\": \\\"x\\\"}]}], \\\"nbformat\\\": 4}\")
+b=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": []}], \\\"nbformat\\\": 4}\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\ta\\xfe.ipynb\\x00100644 \"+b+b\"\\ta\\xff.ipynb\\x00\",check=True)'"
+exp "FC-A30: two notebook names that differ only in bytes that are not UTF-8 are each read" "$nb_bytes_index" "FC-A30 warn"
+# A `git replace` ref does not change what is read (#1306 review): every git
+# read of the checker runs with GIT_NO_REPLACE_OBJECTS.
+exp "FC-A30: a replacement object does not hide a staged notebook's outputs" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && c=\$(nb '[]' | git hash-object -w --stdin) && git replace \$(git rev-parse :a.ipynb) \$c" "FC-A30 warn"
+exp "FC-B19: a replacement object does not hide a hidden character" \
+  "printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md && c=\$(printf 'clean\\n' | git hash-object -w --stdin) && git replace \$(git rev-parse :AGENTS.md) \$c" "FC-B19 warn"
+exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" \
+  "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && o=\$(git rev-parse :a.ipynb) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A30 unknown"
 
 # FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
 lic() { # <description> <repos/o/r.json body> <`<id> <state>`>
@@ -1746,6 +1803,74 @@ out="$(PATH="$work/bin:$PATH" python3 "$checker" --root "$good" --repo o/r --exp
 if is "$out" FC-E24 fail && ! grep -q "bypass actors not visible" <<<"$out"; then ok "the API is read through gh when it is installed (bypass actors seen, 404 is absent)"
 else bad "gh path"; printf '%s\n' "$out" | grep -E 'FAIL|INFO' | sed 's/^/        /'; fi
 printf '{"bypass_actors":[]}' > "$api/repos/o/r/rulesets/1.json"
+
+# A 403 whose body is cut short is an unread answer, not a crash (#1343
+# review): the refusal's words are read only when the body reads whole.
+if ir="$(python3 - "$checker" <<'PY' 2>&1
+import http.client, importlib.util, io, sys, urllib.error
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+fc.audited = "o/r"
+fc.shutil.which = lambda *a, **k: None
+class Cut(io.BytesIO):
+    def read(self, *a):
+        raise http.client.IncompleteRead(b'{"message"', 89)
+def refuse(*a, **k):
+    raise urllib.error.HTTPError("https://api.github.com/x", 403, "Forbidden", {}, Cut())
+fc.urllib.request.urlopen = refuse
+got = fc.api("repos/o/r/rules/branches/main", True)
+print("error" if got is fc.ERROR and "repos/o/r/rules/branches/main" not in fc.REFUSALS else f"not error: {got!r}")
+PY
+)" && [ "$ir" = error ]
+then ok "a 403 whose body is cut short is an ERROR answer with no words kept, not a crash"
+else bad "a cut 403 body crashed or was kept"; printf '%s\n' "$ir" | tail -3 | sed 's/^/        /'; fi
+# A private repository on a plan that does not enforce rulesets (#1343, from
+# #1222's measurement): GitHub answers the rules read with a 403 naming the
+# upgrade. The protection line says no ruleset is enforced, one shown as
+# Active on the web included, and names the two ways out; GitHub's words are
+# quoted, and the plan is named only when they name it.
+mkdir -p "$work/gh403"
+cat > "$work/gh403/gh" <<MOCK
+#!/usr/bin/env bash
+if [ "\$2" = repos/o/r/rules/branches/main ]; then echo "gh: \$GH403_SAID (HTTP 403)" >&2; exit 1; fi
+f="$api/\$(printf '%s' "\$2" | sed 's/?.*//').json"
+[ -f "\$f" ] && cat "\$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+MOCK
+chmod +x "$work/gh403/gh"
+plan_said='Upgrade to GitHub Pro or make this repository public to enable this feature.'
+gh403() { # <private: true|false> <GitHub's message> [flags]
+  python3 - "$api/repos/o/r.json" "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["private"] = sys.argv[2] == "true"; json.dump(d, open(sys.argv[1], "w"))
+PY
+  # The plain request after gh's 403 goes to a proxy that refuses it: offline, an unread answer.
+  # shellcheck disable=SC2086
+  GH403_SAID="$2" PATH="$work/gh403:$PATH" HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
+    python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" ${3:-} 2>&1
+  printf '%s' "$good_meta" > "$api/repos/o/r.json"
+}
+out="$(gh403 true "$plan_said")"
+if is "$out" FC-E12 fail && grep -qF "no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered \"${plan_said%.}\". Make the repository public, or move it to a plan that enforces rulesets" <<<"$out" \
+   && ! grep -q 'the wall is down\|could not read the rules' <<<"$out"
+then ok "private, rulesets refused by the plan: no ruleset is enforced, Active on the web included, and the two ways out (a FAIL, as no rules is)"
+else bad "private, rulesets refused by the plan"; grep -iE 'rules|ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true "$plan_said" --actions-token)"
+if is "$out" FC-E12 warn && ! is "$out" FC-E12 fail && grep -qF "no ruleset is enforced on main" <<<"$out"
+then ok "--actions-token: the same line is a WARN, so ci / floor-check does not stop every merge"
+else bad "--actions-token: the plan's refusal"; grep -iE 'rules|ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true 'Upgrade to a paid plan or make this repository public to enable this feature.')"
+if is "$out" FC-E12 fail && ! grep -qiE 'GitHub (Pro|Team)|Enterprise' <<<"$(grep 'no ruleset is enforced' <<<"$out")"
+then ok "the line names no plan GitHub's answer did not name"
+else bad "the line names a plan the answer did not"; grep 'ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 false "$plan_said")"
+if is "$out" FC-E12 unknown && ! grep -q 'no ruleset is enforced' <<<"$out"
+then ok "a public repository with the same answer: the rules are unread, nothing claimed"
+else bad "a public repository with the upgrade answer"; grep -i 'rules' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true 'Resource not accessible by integration')"
+if is "$out" FC-E12 unknown && ! grep -q 'no ruleset is enforced' <<<"$out"
+then ok "a private repository refused for another reason: the rules are unread, nothing claimed"
+else bad "a private repository refused for another reason"; grep -i 'rules' <<<"$out" | sed 's/^/        /'; fi
+
 
 # Labels: names only, never a FAIL, paginated, and silent about what it could
 # not read. `ci / floor-check` passes --repo in every consumer's CI, so a FAIL
@@ -5270,9 +5395,39 @@ recs yes
 rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
-is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R13 review && is "$out" FC-R14 info && ok "--records --all: the trailer question (review, #1109) and the unticked criteria" || bad "records --all lines"
 is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
+# One cap for the run (#1109): CHANGELOG.md's questions come first, records-check gets the room left.
+cq="$work/rec-cap"; rm -rf "$cq"; cp -R "$rroot" "$cq"
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- (o/x#1, #2, #3)' > "$cq/CHANGELOG.md"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+# The trailer question (FC-R13, --all) shares records-check's room too: the parent and unticked come first, in turn.
+[ "$(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
+  && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
+  && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out"); $(grep 'more for a later' <<<"$out")"
+# A question left for a later run keeps the window, so its record is read again (#1109 review).
+python3 - "$rapi/graphql/issues-1.json" "$work/rec-cap-issues.json" <<'PY'
+import json, shutil, sys
+shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+for k in range(3, 6):   # three more open parents whose one child, #1, is closed: more questions than room
+    m = json.loads(json.dumps(n[1])); m["number"] = 100 + k; m["url"] = m["url"].rsplit("/", 1)[0] + f"/{100 + k}"; n.append(m)
+json.dump(d, open(sys.argv[1], "w"))
+PY
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
+  && grep -q '2026-09-02T00:00:00Z' "$rstate" && ok "--records: questions left for a later run keep the window" || bad "records pending keeps window"
+# --all left them too: the next run reads every record again, whatever the state file held (#1350 review).
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-30T00:00:00Z"}\n' > "$rstate"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads every record again' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && { out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"; true; } \
+  && grep -q 'window: every record again: the last run left questions or records for this one' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
+cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
+rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
 python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'
@@ -5301,7 +5456,7 @@ grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
 rec "$rroot"
-! is "$out" FC-R13 info && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
+! is "$out" FC-R13 review && ! is "$out" FC-R14 info && is "$out" FC-R01 warn && is "$out" FC-R16 info \
   && ok "--records without --all: no trailer or criteria line, the facts still judged" || bad "records default"
 rec "$rroot" --since 2026-12-01
 grep -q 'judged: 0 issues and 0 pull requests updated since 2026-12-01' <<<"$out" && ! is "$out" FC-R01 warn \
@@ -5406,7 +5561,7 @@ is "$out" FC-R07 info && ! is "$out" FC-R07 pass && grep -q 'tags: 2 sections an
 printf '%s\n' '# Changelog' '## [1.0.0] - 2026-01-01' '- one (o/x#1,' '  #2) and (o/x#3, #4, #5, #6)' > "$cl2/CHANGELOG.md"
 out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
 grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
-[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
+[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
   && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
 # #1338 review: an unknown level-one section is not a release, so the tags are not judged; a longer
 # fence is closed only by one as long, so what follows it is read.

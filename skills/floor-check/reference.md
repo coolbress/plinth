@@ -592,8 +592,9 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   why it is a WARN and experimental.
 - **A notebook keeps its outputs (FC-A30).** A tracked `.ipynb` with a cell
   whose `outputs` is not empty. Read whenever a tracked notebook exists,
-  whatever the archetype. A notebook that is a link, is over 64 MiB, or
-  is not JSON with a list of cells (nbformat 3's `worksheets` included)
+  whatever the archetype, as git's index holds it: what the next commit
+  carries, not the working copy. A notebook that is a link, is over 64 MiB,
+  is in a merge conflict, is one git cannot give from its index, or is not JSON with a list of cells (nbformat 3's `worksheets` included)
   is not verified. An output can hold data, a token or a path.
   `jupyter nbconvert --clear-output --inplace` clears them.
 - **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
@@ -633,7 +634,8 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   `.claude/settings.local.json` is FC-A29's.
 - **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
   settings, hooks and skills from wherever it points. One that points
-  inside the repository is followed for FC-B16. One that points outside it
+  inside the repository, its root included (`.claude -> .` reads the root's
+  `settings.json`, `skills/` and `commands/`), is followed for FC-B16. One that points outside it
   is named as such, without the path.
 - **No editor task runs when the folder opens (FC-B18).** A tracked
   `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
@@ -649,8 +651,10 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
   `SKILL.md` and the Markdown under `skills/`,
   `.github/copilot-instructions.md` and `.cursor/rules/**`.
-  - **How they are read:** as git's index holds them, UTF-16 when the file
-    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **How they are read:** as git's index holds them, each asked for by
+    its blob id, so a file name holding a newline cannot shift a blob onto
+    another file; UTF-16 when the file starts with a UTF-16 byte-order
+    mark, up to 16 MiB.
   - **A tracked link** is read at its target when the target is tracked,
     and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
     to `AGENTS.md`.
@@ -696,7 +700,7 @@ do. Each line it prints comes out as one result:
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
-| FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
+| FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
@@ -706,18 +710,25 @@ do. Each line it prints comes out as one result:
   updated since then (a commit means its committer date), and leaves the
   state file as it is. Without it, the run reads from the start time of the
   last run without `--since` that read its whole window, kept in
-  `~/.cache/plinth/github-<owner>-<repo>/records.json` outside the
+  `~/.cache/plinth/github-<owner>-<repo>/records.json` (`%`, `-` and `/`
+  in a name written `%25`, `%2D` and `%2F`, as the note's folder) outside the
   repository; with no such file, or one naming another repository, the last
   90 days. `--all` judges every
   record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
   `filterBy.since`, and pull requests newest first until a page reaches
   past the window; the search API is never used (it stops at 1,000
   results). The state file holds the repository and a time, no record text,
-  and moves forward only when no record in the window went unread.
+  and moves forward only when no record in the window went unread and no
+  question was left for a later run; after `--all` that left either, the
+  next run reads every record again.
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
-  comments and live revisions. github.com's own first path segments (`en`,
+  comments and live revisions. A URL's host is read in any case, without
+  its port or a trailing dot, as `github.com` or `www.github.com` over
+  `http` or `https`, and a bare `www.github.com/…` link counts (#1336); a
+  github link whose host cannot be parsed leaves the rule not verified,
+  never a pass. github.com's own first path segments (`en`,
   `settings` and the like) are not owners. A repository of this owner is
   read with `GET repos/<owner>/<name>` alone, the one read of another
   repository a run makes. A private one named while this repository is
@@ -726,10 +737,14 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
-  for the person, never a WARN or a FAIL, and at most three are printed in
-  a run, taken in turn from each check; the rest are one "N more for a
-  later run" line. A parent's children are its GitHub sub-issues and the
+- **Questions (FC-R03, FC-R04, FC-R13, #1109):** judgement checks are `review`
+  for the person, never a WARN or a FAIL. A `floor-check records` run
+  prints at most 3 questions in all: when the records are read, CHANGELOG.md
+  (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
+  taken in turn from each check (FC-R13 asks whether a pull request with no
+  trailer was made without AI); the rest are one "N more for a later run"
+  line, and while any are left the window is kept, so their records are read
+  again. A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
@@ -749,8 +764,8 @@ do. Each line it prints comes out as one result:
   section with its lines joined, so a wrapped list counts: a range or "or
   the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
   `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
-  leave the tags not judged, never a pass. The two print at most 3
-  questions between them; the rest are one "N more" line. No CHANGELOG.md
+  leave the tags not judged, never a pass. Their questions come first in
+  the run's 3; the rest are one "N more" line. No CHANGELOG.md
   is an INFO for both.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
@@ -782,6 +797,17 @@ The `code_scanning` rule is expected only where GitHub Code Security is
 enabled on the repository, and push protection only where GitHub Secret
 Protection is: both are paid products for Team and Enterprise. Every other
 item, the required check names first, is expected as on a public repository.
+
+On a plan that does not enforce rulesets for a private repository, GitHub
+answers the rules read with a 403 that names the upgrade ("make this
+repository public"), and the web settings page still saves a ruleset and
+shows it as Active, while a push to the default branch is accepted (#1222).
+The protection line (FC-E12) then says no ruleset is enforced, one shown
+as Active included, with GitHub's words quoted and the two ways out, public
+or a plan that enforces rulesets (#1343). It names no plan GitHub's answer
+did not. It is a FAIL, as no rules is, except in `ci / floor-check`, where it
+is a WARN: the Actions token gets the same answer, and a FAIL there would
+stop every merge.
 
 | The repository's security settings say | CodeQL rule missing | Push protection off |
 | --- | --- | --- |

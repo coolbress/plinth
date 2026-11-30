@@ -62,7 +62,9 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -413,7 +415,14 @@ def refs(body: str) -> set[tuple[str | None, int]]:
 
 
 # Repository names in a body (#1231): a github.com URL's owner/name, and owner/name#N.
-REPO_URL = re.compile(r"https?://github\.com/([A-Za-z0-9][A-Za-z0-9-]*)/([\w.-]+)")
+# A URL is read with urllib.parse, its host compared in any case, without its
+# port or a trailing dot, against the hosts GitHub serves repositories from
+# (#1336); a bare `www.` link is one too, as GitHub autolinks it.
+URL_CANDIDATE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.)[^\s<>()\[\]\"'`]+")
+GITHUB_HOSTS = {"github.com", "www.github.com"}
+# A URL starts after anything but a letter or a digit: Markdown emphasis
+# (`_https://…_`, `*www.…*`) does not hide it (#1336 review).
+URL_START = re.compile(r"(?i)(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.")
 # github.com's own first path segments: never an owner.
 RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
             "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
@@ -432,18 +441,47 @@ def repo_name_ok(full: str) -> bool:
 
 def repo_names(body: str) -> set[str]:
     """The owner/name of each repository a body names, code included: a name
-    in a code block is as public as one in prose (#1329 review)."""
+    in a code block is as public as one in prose (#1329 review). A URL whose
+    host mentions github but cannot be parsed is counted in hosts_unparsed:
+    its name is not verified, never read as no name (#1336)."""
+    global hosts_unparsed
     found: set[str] = set()
-    for m in REPO_URL.finditer(body):
-        if m.group(1).lower() not in RESERVED:
+    # A candidate from every place a URL starts, so one nested in another's query
+    # (`example.com/?next=https://github.com/o/x`) is read on its own (#1336 review).
+    for start in URL_START.finditer(body):
+        m = URL_CANDIDATE.match(body, start.start())
+        if m is None:
+            continue
+        text = m.group(0).rstrip("_*~")   # emphasis closing after the URL is not part of it
+        url = text if "://" in text else "http://" + text
+        try:
+            parts = urllib.parse.urlsplit(url)
+            # Fullwidth or other compatibility letters map to ASCII as a browser's IDNA does.
+            host = unicodedata.normalize("NFKC", urllib.parse.unquote(parts.hostname or "")).lower().rstrip(".")
+            _ = parts.port   # a port that is not a number raises here
+        except ValueError:
+            if "github" in unicodedata.normalize("NFKC", urllib.parse.unquote(text)).lower():
+                hosts_unparsed += 1
+            continue
+        if host not in GITHUB_HOSTS:
+            if "github" in host and not re.fullmatch(r"[a-z0-9.-]+", host):
+                hosts_unparsed += 1   # a host spelled with characters this does not read
+            continue
+        seg = [x for x in parts.path.split("/") if x]
+        if len(seg) < 2 or seg[0].lower() in RESERVED:
+            continue
+        owner = re.match(r"[A-Za-z0-9][A-Za-z0-9-]*", seg[0])
+        name = re.match(r"[\w.-]+", seg[1])
+        if owner and name and owner.group(0) == seg[0]:
             # A sentence's full stop is not part of the name; nor is `.git`.
-            found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
-    found |= {m.group(1) for m in REF.finditer(re.sub(r"https?://\S+", " ", body)) if m.group(1)}
+            found.add(f"{owner.group(0)}/{name.group(0).rstrip('.').removesuffix('.git')}")
+    found |= {m.group(1) for m in REF.finditer(URL_CANDIDATE.sub(" ", body)) if m.group(1)}
     return {r for r in found if repo_name_ok(r)}
 
 
 history_incomplete = False   # set by check_history: a name in what it did not read is not verified
 bodies_unread = 0            # records the lists answered with an error or null: their names are not read
+hosts_unparsed = 0           # github links repo_names could not parse: their names are not verified (#1336)
 
 
 repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
@@ -490,6 +528,9 @@ def judge_repo_names(repo: str) -> None:
     # every comment and revision, and every same-owner name answered. Else not verified.
     elif bodies_unread:
         line("SKIP", f"repo-name: {bodies_unread} records not read, so the names in them not verified")
+    elif hosts_unparsed:
+        line("SKIP", f"repo-name: {hosts_unparsed} github link{'s' * (hosts_unparsed != 1)} in a form not read, "
+                     "so the names in them not verified")
     elif show_all and history_incomplete:
         line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified")
     elif not found and not unread:
@@ -781,6 +822,9 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
                     r"|\bdeferred\b|\bleft (?:for|to|out|open|as)\b|\binstead\b|\bskipped\b|\bout of scope\b"
                     r"|\bcancel(?:l)?ed\b|\bsuperseded\b|\bdropped\b", re.IGNORECASE)
 MAX_QUESTIONS = 3
+# The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
+# in turn at the run's end, at most MAX_QUESTIONS, so one cap holds for the run (#1109).
+ASKS: list[tuple[str, str]] = []
 
 
 def parent_number(sec: str, repo: str | None) -> int | None:
@@ -875,17 +919,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
             if lns and not REASON.search(section(i.get("body") or "", ending)):
                 asks.append(("unticked", (f"unticked: {i.get('url')} was completed with criteria unticked (line "
                                           f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
-    # Taken in turn from each check, so every check with a question shows one (#1109 review).
-    queues = {r: [m for q, m in asks if q == r] for r in dict.fromkeys(r for r, _ in asks)}
-    shown: list[tuple[str, str]] = []
-    while len(shown) < MAX_QUESTIONS and any(queues.values()):
-        for r, q in queues.items():
-            if q and len(shown) < MAX_QUESTIONS:
-                shown.append((r, q.pop(0)))
-    for rule, msg in shown:
-        line("INFO", msg, rule)
-    if len(asks) > len(shown):
-        line("INFO", f"questions: {len(asks) - len(shown)} more for a later run (at most {MAX_QUESTIONS} a run)")
+    ASKS.extend(asks)   # printed by ask(), with the run's other questions
     if records_unread:
         line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
     elif unread:
@@ -900,6 +934,22 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         line("SKIP", f"unticked: {cut} completed issues whose labels were cut before their kind is known not verified")
     elif not any(r == "unticked" for r, _ in asks):
         line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
+
+
+def ask() -> None:
+    """The run's questions, taken in turn from each check, so every check with a
+    question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
+    queues = {r: [m for q, m in ASKS if q == r] for r in dict.fromkeys(r for r, _ in ASKS)}
+    shown: list[tuple[str, str]] = []
+    while len(shown) < MAX_QUESTIONS and any(queues.values()):
+        for r, q in queues.items():
+            if q and len(shown) < MAX_QUESTIONS:
+                shown.append((r, q.pop(0)))
+    for rule, msg in shown:
+        line("INFO", msg, rule)
+    if len(ASKS) > len(shown):
+        room = "at most 3 a run" if MAX_QUESTIONS == 3 else f"{MAX_QUESTIONS} left in this run"
+        line("INFO", f"questions: {len(ASKS) - len(shown)} more for a later run ({room})")
 
 
 # ── the check ────────────────────────────────────────────────────────────
@@ -1207,7 +1257,8 @@ def check(root: Path, repo: str) -> None:
                 continue
             if has_trailer(p.get("body"), keys) or has_trailer((p.get("mergeCommit") or {}).get("message"), keys):
                 continue
-            line("INFO", f"trailer: {p.get('url')}: no trailer{by(p)}", "trailer")
+            # A judgement check (#1109): only the person knows whether AI made it, so a question.
+            ASKS.append(("trailer", f"trailer: {p.get('url')}: no trailer: was it made without AI?{by(p)}"))
             none += 1
         if not none:
             line("PASS", f"trailer: every merged pull request carries one ({', '.join(sorted(keys))}, "
@@ -1238,9 +1289,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--since", metavar="DATE|SHA", help="judge only the records updated since this date or commit")
     ap.add_argument("--all", action="store_true", help="every record, and the trailer and criteria lines too")
     ap.add_argument("--format", choices=("text", "json"), default="text")
+    # floor-check records passes the run's room left (#1109): its own questions come first.
+    ap.add_argument("--questions", type=int, default=3, metavar="N",
+                    help="print at most N questions (default 3)")
     a = ap.parse_args(argv)
-    global show_all, collected
+    global show_all, collected, MAX_QUESTIONS
     show_all = a.all
+    MAX_QUESTIONS = max(0, a.questions)
     collected = [] if a.format == "json" else None
     code = run(a)
     if collected is not None:
@@ -1253,8 +1308,8 @@ error: str | None = None
 
 
 def run(a: argparse.Namespace) -> int:
-    global since, audited, summary, error
-    since, summary, error = None, None, None
+    global since, audited, summary, error, hosts_unparsed
+    since, summary, error, hosts_unparsed = None, None, None, 0
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")
@@ -1267,7 +1322,9 @@ def run(a: argparse.Namespace) -> int:
     try:
         if a.since and not a.all:
             since = since_date(a.repo, a.since)
+        ASKS.clear()
         check(root, a.repo)
+        ask()
     except ForeignRepository as e:
         error = f"stopped: {e}"
         print(f"records-check: {error}", file=sys.stderr)
