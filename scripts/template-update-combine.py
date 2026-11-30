@@ -347,7 +347,12 @@ def cmd_combine(path: str, base_path: str, old_path: str, out_path: str) -> int:
     out: list[str] = []
     at = 0
     for (s, m, e), o in zip(found, starts):
-        oscope = [parents(ours_whole, o + i, kind) for i in range(m - s - 1)]
+        # Where each line goes is read in the file as combined above the
+        # block, its earlier blocks resolved: a table the template renamed
+        # in an earlier block is the table the line lands in (#1262). Whether
+        # the line is this repository's stays read in the base (bscope).
+        above = out + text[at:s]
+        oscope = [parents(above + text[s + 1:m], len(above) + i, kind) for i in range(m - s - 1)]
         bscope = [parents(base, in_base[o + i], kind) if o + i in in_base else oscope[i] for i in range(m - s - 1)]
         res, report = combine(text[s + 1:m], text[m + 1:e], added, kind, closing, out + text[at:s], oscope, shifted, bscope)
         out += text[at:s] + res

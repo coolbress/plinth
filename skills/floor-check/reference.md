@@ -733,6 +733,9 @@ do. Each line it prints comes out as one result:
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
+  A `## Parent` section names its parent as `#N`, or as `owner/name#N`
+  when that is the audited repository, in any case (#1337); one that names
+  another repository's issue names no parent here.
   Either check passes only from a whole read: a record not read, or an
   issue whose labels were cut before its kind is known, leaves it not
   verified. Children are told apart by URL, so a sub-issue of another
