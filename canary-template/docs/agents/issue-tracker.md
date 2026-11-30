@@ -80,6 +80,10 @@ goes into an open follow-up issue that the Outcome links, where a read of open
 issues finds it. Distinguish an automated check from an agent review from a
 person's own use of the thing from something not run at all.
 
+Claude Code's automatic memory stays on the machine that wrote it, so a
+decision or a next step the next person needs goes into the issue or pull
+request, not only into memory.
+
 A filled-in section is not value and an edited file is not completion. Judge by
 what the record says happened, not by whether the headings are all present.
 
