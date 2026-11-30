@@ -153,6 +153,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2114,7 +2115,14 @@ WRITE_RULES = (
     (OUTSIDE, re.compile(r"\b(?:mailto|xmpp|javascript|data|vbscript|file|ftp|tel|irc):(?=\S)|www\.", re.IGNORECASE)),
     ("an email address", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*[A-Za-z]")),
     ("a token prefix", re.compile(r"(?<![A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-ant-|glpat-)")),
-    ("a home path", re.compile(WRITE_LEFT + r"(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/]|~/)[^\s/\\`'\"<>()\[\]]")),
+    # After the prefix, Markdown or quotes before the name (`~/`x`/`, `/Users/(x)`), or a
+    # line break, do not hide it (#1293 review); the prefix is read in any case.
+    ("a home path", re.compile(WRITE_LEFT + r"(?:(?i:/Users/|/home/)|[A-Za-z]:[\\/](?i:Users)[\\/]|~/)"
+                               r"[\s`'\"<>()\[\]*_]*[^\s/\\`'\"<>()\[\]*_]")),
+    # Text GitHub renders as another character: an entity (`&#126;` is `~`) or an
+    # escape (`\#` is `#`) can spell what the rules read, so neither is written.
+    ("an HTML entity", re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)),
+    ("a backslash escape", re.compile(r"\\[!-/:-@\[-`{-~]")),
 )
 WRITE_URL = re.compile(r"[A-Za-z][\w+.-]*://[^\s<>()\[\]`'\"]*|(?<![:/\w])//[^\s<>()\[\]`'\"]+")
 # Another repository named the way GitHub or GitLab links it: owner/name (or a
@@ -2199,6 +2207,11 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for why, rx in WRITE_RULES:
         for m in rx.finditer(text):
             at(m.start(), why)
+    # An invisible character can split a name so no rule matches it (#1293 review).
+    for m in re.finditer("[\u00ad\u034f\u061c\u180e]", text):
+        at(m.start(), "an invisible character")
+    for m in HIDDEN_CHARS.finditer(text):
+        at(m.start(), "an invisible character")
     for m in WRITE_URL.finditer(text):
         u = m.group(0).lower()
         rest = u[len(own):]
@@ -2207,7 +2220,13 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
             at(m.start(), OUTSIDE)
     # A URL is judged whole above; its path is no slug (`github.com/o/r#5` read
     # from after `//` would name `github.com/o/r`). Blanked to the same length.
-    for m in WRITE_SLUG.finditer(WRITE_URL.sub(lambda u: " " * len(u.group(0)), text)):
+    # Only a URL's scheme and host are blanked: its path, query and fragment are
+    # read for a slug like any text (#1293 review: `github.com/o/r?x/y#3`).
+    def host_only(u: re.Match) -> str:
+        head = re.match(r"[^/]*//[^/?#]*", u.group(0))
+        n = len(head.group(0)) if head else 0
+        return " " * n + u.group(0)[n:]
+    for m in WRITE_SLUG.finditer(WRITE_URL.sub(host_only, text)):
         if (m.group(1) or m.group(2)).lower() != repo_l:
             at(m.start(), "another repository's slug")
     # The audited repository's own name is public: its owner may be this
@@ -2230,7 +2249,13 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for v in sorted(machine):
         for m in re.finditer(WRITE_LEFT + re.escape(v) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "a value from the machine area")
-    return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    out = [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    # Compatibility characters (fullwidth `～/`, `ａｌｉｃｅ`) render as the plain
+    # ones: the text is read again in NFKC form, and what that adds is refused too.
+    folded = unicodedata.normalize("NFKC", text)
+    if folded != text:
+        out += [r for r in write_refusals(folded, repo, machine, names) if r not in out]
+    return out
 
 
 def public_write(kind: str, text: str, *, plan: bytes, repo: str, public: bool, send,

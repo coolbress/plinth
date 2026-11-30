@@ -213,6 +213,30 @@ one = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
 # The written minimum (machine_values): a one-character word would refuse nearly every text.
 passes("a one-character folder is below the written minimum, and let through", "Checked folder q.\n",
        rs=one, names=set())
+# The review of this change (#1293): another repository's slug in the query
+# or fragment of a link into the audited one; a home path whose name sits in
+# a code span, brackets or quotes after the prefix, in lower case, or on the
+# next line; and text GitHub renders as another character.
+for shown in ("See https://github.com/o/r?x/secret-repo#3", "See https://github.com/o/r#x/secret-repo#3",
+              "See https://github.com/o/r/issues/1?x/y@abcdef1"):
+    refused(f"a slug inside a link into the audited repository: {shown[25:]}", shown, "another repository's slug",
+            rs=[], names=set())
+for shown in ("Checked in ~/`private-work`/.", "Checked in ~/(private-work)/.", "Checked in ~/[private-work]/.",
+              'Checked in ~/"private-work"/.', "Checked in /Users/`alice`/.", "Checked in /users/bob/.",
+              "Checked in ~/\nprivate-work/."):
+    refused(f"a home path with its name wrapped after the prefix: {shown[11:20]!r}", shown, "a home path",
+            rs=[], names=set())
+refused("an HTML entity that renders as ~", "Checked in &#126;/private-work/.", "an HTML entity", rs=[], names=set())
+refused("a backslash escape before #", "Moved from x/y\\#3.", "a backslash escape", rs=[], names=set())
+refused("a zero-width character inside a slug", "Moved from x/y​#3.", "an invisible character", rs=[], names=set())
+refused("a soft hyphen inside a machine value", "Checked folder x­y.", "an invisible character",
+        rs=tmp, names=set())
+refused("a fullwidth tilde before a home path", "Checked in ～/private-work/.", "a home path", rs=[], names=set())
+refused("a machine name in fullwidth letters", "Host ａｌｉｃｅ.", "this machine's user or host name",
+        rs=[], names={"alice"})
+passes("the audited repository's own links and #N still pass",
+       "See https://github.com/o/r/issues/6, https://github.com/o/r/pull/3#issuecomment-1 and (o/r#6).\n",
+       rs=[], names=set())
 # Every rule that matches a name, a path or a value uses the shared boundary.
 import inspect, re as _re
 src = inspect.getsource(fc.write_refusals)
