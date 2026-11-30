@@ -363,7 +363,10 @@ floor_moment() {
   [ -n "${repo_name:-}" ] || return 0
   ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
   host="$(copier_answer "${answers:-}" host 2>/dev/null)"; host="${host:-github}"
-  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-${repo_name//\//-}/floor.json"
+  # floor-report.py's note_key: `%`, `-` and `/` percent-encoded in the owner and the name (#1225).
+  local o="${repo_name%%/*}" n="${repo_name#*/}"
+  o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"; n="${n//\//%2F}"
+  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-$o-$n/floor.json"
   [ -f "$note" ] && [ -n "$ver" ] || return 0
   # A note it cannot read says nothing about the version: no line (#1113 review).
   recorded="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("plinth"); print(v if isinstance(v, str) else "")' "$note" 2>/dev/null)" || return 0
