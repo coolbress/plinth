@@ -104,6 +104,9 @@ fi
 if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *issueOrPullRequest* ]]; then
   [ -z "${MOCK_LOOKUP_LOG:-}" ] || echo lookup >> "$MOCK_LOOKUP_LOG"
   [ -n "${MOCK_LOOKUP_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+  # MOCK_LOOKUP_NO_REPO: a reply with no repository in it (#1299), the raw reply on stdout, gh's message on stderr.
+  [ -n "${MOCK_LOOKUP_NO_REPO:-}" ] && { printf '%s' '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"],"message":"Could not resolve to a Repository with the name o/r."}]}'
+    echo "gh: Could not resolve to a Repository with the name o/r." >&2; exit 1; }
   set -o pipefail
   q="$(printf '%s\n' "$@" | grep -o 'n[0-9]*: issueOrPullRequest' | sed 's/:.*//' | paste -sd ' ' -)"
   # MOCK_LOOKUP_NOT_FOUND answers as GitHub does (#1274): a number lookup.json
@@ -1196,6 +1199,16 @@ grep -qxF 'ticket to take: none; every ready-for-agent ticket waits: #5 on #105 
 printf '{"105":"MERGED"}' > "$d/lookup.json"
 state "that blocker read merged: not blocking" "$d" \
   "command: /implement #5" "ticket to take: #5, not blocked (#105 is closed); the only ready-for-agent ticket left"
+# #1299: the same reply under GitHub's NOT_FOUND: #3 closed still frees #5, and
+# #6's #999999, which GitHub has nothing for, still blocks, named with its message.
+jq -n '[{number: 5, title: "Old ticket", labels: [{name: "ready-for-agent"}], body: "Blocked by: #3"},
+  {number: 6, title: "Other old ticket", labels: [{name: "ready-for-agent"}], body: "Blocked by: #999999"}]
+  + [range(10; 110) | {number: ., title: "r\(.)", labels: [{name: "wayfinder:research"}], body: ""}]' > "$d/issues.json"
+printf '{"3":"CLOSED"}' > "$d/lookup.json"
+MOCK_LOOKUP_NOT_FOUND=1 state "  GitHub's NOT_FOUND for #999999: #3 closed still frees #5; #999999 still blocks #6, with GitHub's message" "$d" \
+  "command: /implement #5" \
+  "ready-for-agent issues past the newest 100 open, read on their own: #5 #6; their blockers missing from both reads: #999999 not read (Could not resolve to an issue or pull request with the number of 999999.), so they still block" \
+  "skipped: 1 of 2 ready-for-agent; blocked by an open issue: #6 on #999999 (not in the open issues read)"
 rm "$d/lookup.json"
 # The failed read takes /grilling's place only: an issue to triage still routes.
 older
@@ -1670,6 +1683,17 @@ state_fail() { local o; o="$(MOCK_LOOKUP_FAIL=1 MOCK_DIR="$dc" "$script" "$dc" 2
 state_fail "the blocker read failing: #105 not ranked, never unblocked"
 printf '{}' > "$dc/lookup.json"
 state "a blocker number GitHub has nothing for: not ranked" "$dc" "  #105: not ranked: blocker #1 not read (no issue or pull request by that number)"
+# #1299: GitHub answers a number with nothing by it with null and a NOT_FOUND
+# error, and gh exits 1; the other numbers' answers in that reply still count,
+# and the missing one is named with GitHub's own message.
+printf '{"1":"CLOSED"}' > "$dc/lookup.json"
+put "$dc/open.json" "$(prm 105 60 ready pass CLEAN $'## Blocked by\n\n#1')" "$(prm 106 9000 ready pass BEHIND)" "$(prm 107 30 ready pass CLEAN $'## Blocked by\n\n#999999')"
+MOCK_LOOKUP_NOT_FOUND=1 state "  GitHub's NOT_FOUND for #999999: #1 closed still counts, so #105 leads; #107 names GitHub's message" "$dc" \
+  "merge next: #105, green and up to date (CLEAN); the person says merge #105" \
+  "  #107: not ranked: blocker #999999 not read (Could not resolve to an issue or pull request with the number of 999999.)" "!blocker #1"
+put "$dc/open.json" "$(prm 105 60 ready pass CLEAN $'## Blocked by\n\n#1')" "$(prm 106 9000 ready pass BEHIND)"
+MOCK_LOOKUP_NO_REPO=1 state "  a reply with no repository fails the whole lookup, said in gh's words, not as the raw reply" "$dc" \
+  "  #105: not ranked: blocker #1 not read (gh: Could not resolve to a Repository with the name o/r.)" '!{"data"'
 : > "$log"; jq '.[0].body = "## Blocked by\n\n#101"' "$dc/open.json" > "$dc/o" && mv "$dc/o" "$dc/open.json"
 MOCK_LOOKUP_LOG="$log" MOCK_DIR="$dc" "$script" "$dc" >/dev/null 2>&1
 [ ! -s "$log" ] && ok "every blocker in the reads: no lookup" || bad "a lookup with every blocker in the reads"
@@ -1953,12 +1977,13 @@ note="$(grep '^note: ' <<<"$(MOCK_DIR="$d" "$script" "$d")")"
 miss=""
 for w in "a look back is due (10 feat: merges)" "Look back YYYY-MM-DD" "at most three tickets linked to it as sub-issues" "(1) is shipping easy" "(2) the mix of work" \
          "(3) what the last look back promised" "(4) what can be removed, each with a date" "(5) where the README, AGENTS.md and docs/how-to disagree" \
-         "(6) is the floor intact" "when a restore was last tried and whether it checked the data (a row count before and after)" \
+         "(6) is the floor intact" "/plinth:floor-check wall for every ruleset line" "this machine's settings and sandbox (/plinth:floor-check machine)" \
+         "what is out of place in the issues and pull requests (/plinth:floor-check records)" "when a restore was last tried and whether it checked the data (a row count before and after)" \
          "whether the last bills match what was expected, with the spend limits still set" "/usage (built in), w for the last 7 days, and its recommendations" \
          "on a private repository, the month's Actions usage on GitHub's billing page" "(7) did the agent repeat a mistake" "/insights (built in)"; do
   grep -qF -- "$w" <<<"$note" || miss="$miss / $w"
 done
-[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the restore and bills questions, /usage, Actions usage, /insights" || bad "the look back's note lacks:$miss"
+[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the floor question's wall, machine and records lines, the restore and bills questions, /usage, Actions usage, /insights" || bad "the look back's note lacks:$miss"
 # No call of its own (#1180's cap): the look back comes from the history
 # read. 8 is what one run made on this state before #1145 too.
 calls="$work/calls.log"; : > "$calls"
