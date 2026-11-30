@@ -147,6 +147,7 @@ import ipaddress
 import json
 import math
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -1703,6 +1704,11 @@ def records_state_path(repo: str) -> Path:
     return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
 
 
+# The state file's start for "every record again": a run that read every record (no start)
+# and left questions or records unread keeps them for the next run (#1350 review).
+EVERY_AGAIN = "1970-01-01T00:00:00Z"
+
+
 def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
     """The window `floor-check records` judges, where it came from, and whether
     the run may move the state file forward: --all (every record, yes), --since
@@ -1718,6 +1724,8 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
         when = d.get("when") if d.get("repo") == repo else None
     except (OSError, ValueError, AttributeError):
         when = None
+    if when == EVERY_AGAIN:
+        return None, "every record again: the last run left questions or records for this one (the state file)", True
     if isinstance(when, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
         return when, f"records updated since the last run, {when}", True
     start = (today() - datetime.timedelta(days=90)).isoformat()
@@ -1757,7 +1765,10 @@ def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
     return inside, fence is not None
 
 
-def check_changelog_records(root: Path) -> None:
+QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
+
+
+def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int]:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
     sections and no tag; sections none of which is a recognisable release
@@ -1768,7 +1779,7 @@ def check_changelog_records(root: Path) -> None:
     if not path.is_file():
         for cid in ("FC-R06", "FC-R07"):
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
-        return
+        return 0, 0
     sections: list[tuple[str, list[str]]] = [("top", [])]
     releases, other, titled = 0, 0, False
     all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -1777,7 +1788,7 @@ def check_changelog_records(root: Path) -> None:
         # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
         for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
             emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
-        return
+        return 0, 0
     for i, ln in enumerate(all_lines):
         if i in code:
             continue
@@ -1815,13 +1826,12 @@ def check_changelog_records(root: Path) -> None:
         for q in QUALIFIED_THEN_BARE.finditer(text):
             for n in re.findall(r"#(\d+)", q.group(2)):
                 refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
-    room = 3 - len(asks)   # at most three questions between the two checks
-    for msg in refs[:room]:
+    left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
+    for msg in refs[:left]:
         emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
-    if len(refs) > room:
-        emit("FC-R00", "info", "line", {"msg": f"questions: {len(refs) - room} more changelog references for a later run"})
     if not refs:
         emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
+    return len(asks) + min(len(refs), left), max(0, len(refs) - left)
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
@@ -1830,23 +1840,35 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     It reads the window --since names (a date or a commit), or every record
     with --all; the trailer INFO and the criteria list come only with --all.
     The local reads (FC-R06, FC-R07) run first, on any host."""
-    check_changelog_records(root)
+    # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
+    # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
+    reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
+    asked, deferred = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
+
+    def rest_line(extra: int = 0) -> None:
+        if deferred + extra:
+            emit("FC-R00", "info", "line", {"msg": f"questions: {deferred + extra} more for a later run "
+                                                   f"(at most {QUESTIONS_PER_RUN} a run)"})
     if host == "gitlab":
+        rest_line()
         emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
         return
     if not repo:
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
         return
     # --no-network holds here too: records-check.py reads GitHub, so it is not started
     # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
     if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     since, window, advance = records_window(repo, since, every)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
-           "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
+           "--repo", repo, "--host", host, "--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] \
+        + (["--all"] if every else []) + (["--since", since] if since else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
@@ -1854,11 +1876,16 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
         return
     if doc.get("error"):
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
         return
-    last = "FC-R00"
+    last, pending = "FC-R00", 0
     for x in doc.get("results") or []:
         msg, kind = str(x.get("msg", "")), RECORD_STATES.get(x.get("kind"), "info")
+        m = re.match(r"questions: (\d+) more for a later run", msg)
+        if m:
+            pending = int(m.group(1))   # records-check's deferred questions, counted with the CHANGELOG's below
+            continue
         cid = RECORD_RULES.get(x.get("rule") or "")
         if cid is None and msg.startswith("for a person to read"):
             cid = "FC-R14"
@@ -1875,6 +1902,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
              reason="not verified" if kind == "unknown" else None,
              reader="the person, who knows whether the record says enough" if kind == "review" else None)
         last = cid
+    rest_line(pending)
     # The next run starts where this one did, only when nothing in the window went unread:
     # a record not verified is read again next time (#1109). Ids and times only, no text.
     # Another repository's references are never read by design: they hold no window.
@@ -1884,13 +1912,14 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         return
     # A record not verified keeps the window: its own start is written, so a default
     # window (the last 90 days) does not roll forward past it (#1326 review).
+    # So does a question records-check left for a later run: its record stays in the window.
     when = started
-    if unread:
-        if since is None:
-            return   # --all: the state file, whatever it holds, stays as it is
-        when = since if "T" in since else f"{since}T00:00:00Z"
-        emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads from "
-                                               f"{when} again"})
+    if unread or pending:
+        # A run that read every record keeps every record: its start is none (#1350 review).
+        when = EVERY_AGAIN if since is None else since if "T" in since else f"{since}T00:00:00Z"
+        why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
+        where = "every record" if since is None else f"from {when}"
+        emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads {where} again"})
     state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
@@ -3095,10 +3124,14 @@ GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpa
 GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 
-def indexed(root: Path) -> list[tuple[str, str]] | None:
-    """(mode, path) of every file in git's index, or None when git cannot list them."""
+def indexed(root: Path) -> list[tuple[str, str, str]] | None:
+    """(mode, blob id, path) of every file in git's index, or None when git
+    cannot list them. A path in a merge conflict has an empty id. A path is
+    kept by its bytes (surrogateescape), so two names that differ only in
+    bytes that are not UTF-8 stay two paths (#1310 review)."""
     try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
@@ -3106,32 +3139,40 @@ def indexed(root: Path) -> list[tuple[str, str]] | None:
     out = []
     for entry in filter(None, r.stdout.split("\0")):
         meta, _, path = entry.partition("\t")
-        out.append((meta.split(" ", 1)[0], path))
+        parts = meta.split(" ")
+        # A path in a merge conflict (a stage other than 0) has no one blob the
+        # next commit carries: no id, so it is read as not given (#1310 review).
+        oid = parts[1] if len(parts) > 2 and parts[2] == "0" else ""
+        out.append((parts[0], oid, path))
     return out
 
 
-def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
-    """Each path's blob as git's index holds it; None for one git does not
-    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
-    a blob over the limit is never read into memory; the rest come in one
-    `git cat-file --batch`."""
-    out: dict[str, bytes | None] = dict.fromkeys(paths)
+def index_blobs(root: Path, ids: dict[str, str]) -> dict[str, bytes | None]:
+    """Each path's blob, asked for by the blob id git's index gives it
+    (<ids>: path to id); None for one git does not give or one over
+    BLOB_LIMIT. An id holds no newline, so a path that does cannot add a
+    request of its own and shift the answers onto other paths (#1310). Sizes
+    are asked first (`--batch-check`), so a blob over the limit is never read
+    into memory; the rest come in one `git cat-file --batch`."""
+    out: dict[str, bytes | None] = dict.fromkeys(ids)
+    paths = [p for p, oid in ids.items() if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", oid)]
     if not paths:
         return out
     try:
-        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+        chk = git(root, "cat-file", "--batch-check", input="".join(f"{ids[p]}\n" for p in paths).encode(),
                   capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return out
     small = []
     for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
         head = line.split()
-        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+        if len(head) == 3 and head[0] == ids[p] and head[1] == "blob" and head[2].isdigit() \
+                and int(head[2]) <= BLOB_LIMIT:
             small.append(p)
     if not small:
         return out
     try:
-        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
+        r = git(root, "cat-file", "--batch", input="".join(f"{ids[p]}\n" for p in small).encode(), capture_output=True,
                 timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return out
@@ -3144,7 +3185,8 @@ def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
         i = nl + 1
         if len(head) == 3 and head[1] == b"blob":
             size = int(head[2])
-            out[p] = data[i:i + size]
+            if head[0].decode() == ids[p]:   # each answer names the id asked for
+                out[p] = data[i:i + size]
             i += size + 1
     return out
 
@@ -3168,23 +3210,27 @@ def check_hidden_characters(root: Path) -> None:
     if entries is None:
         emit("FC-B19", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
         return
-    tracked = {p: mode for mode, p in entries}
+    tracked = {p: mode for mode, _, p in entries}
+    oids = {p: oid for _, oid, p in entries}
     files = [p for p in tracked if INSTRUCTION_FILES.search(p)]
     links = {p for p in files if tracked[p] == "120000"}
-    blobs = index_blobs(root, files)
+    blobs = index_blobs(root, {p: oids[p] for p in files})
     read_as: dict[str, str] = {}
     for p in links:
         raw = blobs.get(p)
-        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
+        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "surrogateescape"))) if raw else ""
         if target in tracked and tracked[target] != "120000":
             read_as[p] = target
-    blobs.update(index_blobs(root, sorted(set(read_as.values()) - set(blobs))))
+    blobs.update(index_blobs(root, {p: oids[p] for p in sorted(set(read_as.values()) - set(blobs))}))
     found = 0
     unread = []
+    # A path kept by its bytes, printed with each byte that is not UTF-8 as U+FFFD.
+    def printed(p: str) -> str:
+        return p.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
     for f in files:
         raw = blobs.get(read_as[f]) if f in links and f in read_as else (None if f in links else blobs.get(f))
         if raw is None:
-            unread.append(f)
+            unread.append(printed(f))
             continue
         if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
             continue   # a binary file: no text a model reads as an instruction
@@ -3195,7 +3241,7 @@ def check_hidden_characters(root: Path) -> None:
                      if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
             if chars:
                 found += 1
-                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
+                emit("FC-B19", "warn", "bad", {"file": printed(f), "line": n, "chars": ", ".join(sorted(chars))})
     if unread:
         emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
                                                     "track, a blob git does not give, or over 16 MiB)"},
@@ -3377,7 +3423,11 @@ def check_claude_settings(root: Path) -> None:
     elif claude.is_dir():
         emit("FC-B17", "pass", "good")
     data: dict = {}
-    settings = f"{base}/settings.json" if base else None
+    # Every path built below is normalized before it is matched against the
+    # tracked files, so a link to the repository's root (`.claude -> .`,
+    # base `.`) reads `settings.json`, not `./settings.json` (#1307).
+    prefix = "" if base == "." else f"{base}/"
+    settings = posixpath.normpath(f"{base}/settings.json") if base else None
     if settings and settings in tracked:
         try:
             got = json.loads(read(root / settings))
@@ -3388,7 +3438,7 @@ def check_claude_settings(root: Path) -> None:
     skills: dict[str, object] = {}
     unread_skills: list[str] = []
     for f in tracked:
-        m = re.fullmatch(rf"{re.escape(base)}/(skills/[^/]+)/SKILL\.md|{re.escape(base)}/(commands/.+)\.md", f) if base else None
+        m = re.fullmatch(rf"{re.escape(prefix)}(skills/[^/]+)/SKILL\.md|{re.escape(prefix)}(commands/.+)\.md", f) if base else None
         if not m:
             continue
         try:
