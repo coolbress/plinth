@@ -3039,8 +3039,9 @@ GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpa
 GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 
-def indexed(root: Path) -> list[tuple[str, str]] | None:
-    """(mode, path) of every file in git's index, or None when git cannot list them."""
+def indexed(root: Path) -> list[tuple[str, str, str]] | None:
+    """(mode, blob id, path) of every file in git's index, or None when git
+    cannot list them."""
     try:
         r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
@@ -3050,32 +3051,37 @@ def indexed(root: Path) -> list[tuple[str, str]] | None:
     out = []
     for entry in filter(None, r.stdout.split("\0")):
         meta, _, path = entry.partition("\t")
-        out.append((meta.split(" ", 1)[0], path))
+        parts = meta.split(" ")
+        out.append((parts[0], parts[1] if len(parts) > 1 else "", path))
     return out
 
 
-def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
-    """Each path's blob as git's index holds it; None for one git does not
-    give or one over BLOB_LIMIT. Sizes are asked first (`--batch-check`), so
-    a blob over the limit is never read into memory; the rest come in one
-    `git cat-file --batch`."""
-    out: dict[str, bytes | None] = dict.fromkeys(paths)
+def index_blobs(root: Path, ids: dict[str, str]) -> dict[str, bytes | None]:
+    """Each path's blob, asked for by the blob id git's index gives it
+    (<ids>: path to id); None for one git does not give or one over
+    BLOB_LIMIT. An id holds no newline, so a path that does cannot add a
+    request of its own and shift the answers onto other paths (#1310). Sizes
+    are asked first (`--batch-check`), so a blob over the limit is never read
+    into memory; the rest come in one `git cat-file --batch`."""
+    out: dict[str, bytes | None] = dict.fromkeys(ids)
+    paths = [p for p, oid in ids.items() if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", oid)]
     if not paths:
         return out
     try:
-        chk = git(root, "cat-file", "--batch-check", input="".join(f":{p}\n" for p in paths).encode(),
+        chk = git(root, "cat-file", "--batch-check", input="".join(f"{ids[p]}\n" for p in paths).encode(),
                   capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return out
     small = []
     for p, line in zip(paths, chk.stdout.decode("utf-8", "replace").splitlines()):
         head = line.split()
-        if len(head) == 3 and head[1] == "blob" and head[2].isdigit() and int(head[2]) <= BLOB_LIMIT:
+        if len(head) == 3 and head[0] == ids[p] and head[1] == "blob" and head[2].isdigit() \
+                and int(head[2]) <= BLOB_LIMIT:
             small.append(p)
     if not small:
         return out
     try:
-        r = git(root, "cat-file", "--batch", input="".join(f":{p}\n" for p in small).encode(), capture_output=True,
+        r = git(root, "cat-file", "--batch", input="".join(f"{ids[p]}\n" for p in small).encode(), capture_output=True,
                 timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return out
@@ -3088,7 +3094,8 @@ def index_blobs(root: Path, paths: list[str]) -> dict[str, bytes | None]:
         i = nl + 1
         if len(head) == 3 and head[1] == b"blob":
             size = int(head[2])
-            out[p] = data[i:i + size]
+            if head[0].decode() == ids[p]:   # each answer names the id asked for
+                out[p] = data[i:i + size]
             i += size + 1
     return out
 
@@ -3112,17 +3119,18 @@ def check_hidden_characters(root: Path) -> None:
     if entries is None:
         emit("FC-B19", "unknown", "unread", {"why": "git could not list the tracked files"}, reason="git ls-files failed")
         return
-    tracked = {p: mode for mode, p in entries}
+    tracked = {p: mode for mode, _, p in entries}
+    oids = {p: oid for _, oid, p in entries}
     files = [p for p in tracked if INSTRUCTION_FILES.search(p)]
     links = {p for p in files if tracked[p] == "120000"}
-    blobs = index_blobs(root, files)
+    blobs = index_blobs(root, {p: oids[p] for p in files})
     read_as: dict[str, str] = {}
     for p in links:
         raw = blobs.get(p)
         target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
         if target in tracked and tracked[target] != "120000":
             read_as[p] = target
-    blobs.update(index_blobs(root, sorted(set(read_as.values()) - set(blobs))))
+    blobs.update(index_blobs(root, {p: oids[p] for p in sorted(set(read_as.values()) - set(blobs))}))
     found = 0
     unread = []
     for f in files:

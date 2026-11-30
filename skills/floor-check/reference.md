@@ -640,8 +640,10 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
   `SKILL.md` and the Markdown under `skills/`,
   `.github/copilot-instructions.md` and `.cursor/rules/**`.
-  - **How they are read:** as git's index holds them, UTF-16 when the file
-    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **How they are read:** as git's index holds them, each asked for by
+    its blob id, so a file name holding a newline cannot shift a blob onto
+    another file; UTF-16 when the file starts with a UTF-16 byte-order
+    mark, up to 16 MiB.
   - **A tracked link** is read at its target when the target is tracked,
     and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
     to `AGENTS.md`.

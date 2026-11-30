@@ -480,6 +480,13 @@ exp "FC-B19: a file that is not an instruction file is not read" \
   "printf 'x\\xe2\\x80\\x8by\\n' > notes.md && git add -f notes.md" "FC-B19 pass"
 exp "FC-B19: an untracked instruction file is not read" "printf 'x\\xe2\\x80\\xaey\\n' > CLAUDE.md" "FC-B19 pass"
 exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unknown"
+# A tracked name holding a newline (#1310): asked for by path, `.claude/a`
+# then `:empty` became two requests, and AGENTS.md was read from `empty`'s
+# blob. Asked for by blob id, each blob stays on its own file.
+exp "FC-B19: a tracked name holding a newline does not shift a blob onto another file" \
+  "mkdir -p .claude && printf 'clean\\n' > .claude/a && printf 'clean\\n' > \".claude/a
+:empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a
+:empty\"" "FC-B19 warn"
 
 # FC-B20: a `git config --local` key git runs as a program, read without running it.
 exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
