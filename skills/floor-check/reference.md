@@ -719,9 +719,11 @@ do. Each line it prints comes out as one result:
   repositories are counted, never read.
 - **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
-  prints at most 3 questions in all: CHANGELOG.md's first (FC-R06, FC-R07),
-  then records-check's in the room left (`--questions`), taken in turn from
-  each check; the rest are one "N more for a later run" line. A parent's children are its GitHub sub-issues and the
+  prints at most 3 questions in all: when the records are read, CHANGELOG.md
+  (FC-R06, FC-R07) has one slot and records-check the rest (`--questions`),
+  taken in turn from each check; the rest are one "N more for a later run"
+  line, and while any are left the window is kept, so their records are read
+  again. A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.

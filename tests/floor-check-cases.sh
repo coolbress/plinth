@@ -5177,8 +5177,21 @@ is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://g
 cq="$work/rec-cap"; rm -rf "$cq"; cp -R "$rroot" "$cq"
 printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- (o/x#1, #2, #3)' > "$cq/CHANGELOG.md"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
-[ "$(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && grep -q 'questions: 1 more for a later run (1 left in this run)' <<<"$out" \
-  && ok "--records: three questions in the whole run, the CHANGELOG's first, records-check the room left" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")"
+[ "$(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
+  && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 1 more for a later run (at most 3 a run)' <<<"$out" \
+  && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked): |tags: CHANGELOG.md has)' <<<"$out")"
+# A question left for a later run keeps the window, so its record is read again (#1109 review).
+python3 - "$rapi/graphql/issues-1.json" "$work/rec-cap-issues.json" <<'PY'
+import json, shutil, sys
+shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+for k in range(3, 6):   # three more open parents whose one child, #1, is closed: more questions than room
+    m = json.loads(json.dumps(n[1])); m["number"] = 100 + k; m["url"] = m["url"].rsplit("/", 1)[0] + f"/{100 + k}"; n.append(m)
+json.dump(d, open(sys.argv[1], "w"))
+PY
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
+  && grep -q '2026-09-02T00:00:00Z' "$rstate" && ok "--records: questions left for a later run keep the window" || bad "records pending keeps window"
+cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
@@ -5313,7 +5326,7 @@ is "$out" FC-R07 info && ! is "$out" FC-R07 pass && grep -q 'tags: 2 sections an
 printf '%s\n' '# Changelog' '## [1.0.0] - 2026-01-01' '- one (o/x#1,' '  #2) and (o/x#3, #4, #5, #6)' > "$cl2/CHANGELOG.md"
 out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
 grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
-[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
+[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
   && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
 # #1338 review: an unknown level-one section is not a release, so the tags are not judged; a longer
 # fence is closed only by one as long, so what follows it is read.

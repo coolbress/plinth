@@ -1759,7 +1759,7 @@ def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
 QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
 
 
-def check_changelog_records(root: Path) -> int:
+def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int]:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
     sections and no tag; sections none of which is a recognisable release
@@ -1770,7 +1770,7 @@ def check_changelog_records(root: Path) -> int:
     if not path.is_file():
         for cid in ("FC-R06", "FC-R07"):
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
-        return 0
+        return 0, 0
     sections: list[tuple[str, list[str]]] = [("top", [])]
     releases, other, titled = 0, 0, False
     all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -1779,7 +1779,7 @@ def check_changelog_records(root: Path) -> int:
         # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
         for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
             emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
-        return 0
+        return 0, 0
     for i, ln in enumerate(all_lines):
         if i in code:
             continue
@@ -1817,14 +1817,12 @@ def check_changelog_records(root: Path) -> int:
         for q in QUALIFIED_THEN_BARE.finditer(text):
             for n in re.findall(r"#(\d+)", q.group(2)):
                 refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
-    room = QUESTIONS_PER_RUN - len(asks)   # the run's cap, these two first
-    for msg in refs[:room]:
+    left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
+    for msg in refs[:left]:
         emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
-    if len(refs) > room:
-        emit("FC-R00", "info", "line", {"msg": f"questions: {len(refs) - room} more changelog references for a later run"})
     if not refs:
         emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
-    return len(asks) + min(len(refs), room)
+    return len(asks) + min(len(refs), left), max(0, len(refs) - left)
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
@@ -1833,16 +1831,27 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     It reads the window --since names (a date or a commit), or every record
     with --all; the trailer INFO and the criteria list come only with --all.
     The local reads (FC-R06, FC-R07) run first, on any host."""
-    asked = check_changelog_records(root)
+    # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
+    # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
+    reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
+    asked, deferred = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
+
+    def rest_line(extra: int = 0) -> None:
+        if deferred + extra:
+            emit("FC-R00", "info", "line", {"msg": f"questions: {deferred + extra} more for a later run "
+                                                   f"(at most {QUESTIONS_PER_RUN} a run)"})
     if host == "gitlab":
+        rest_line()
         emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
         return
     if not repo:
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
         return
     # --no-network holds here too: records-check.py reads GitHub, so it is not started
     # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
     if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     since, window, advance = records_window(repo, since, every)
@@ -1858,11 +1867,16 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
         return
     if doc.get("error"):
+        rest_line()
         emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
         return
-    last = "FC-R00"
+    last, pending = "FC-R00", 0
     for x in doc.get("results") or []:
         msg, kind = str(x.get("msg", "")), RECORD_STATES.get(x.get("kind"), "info")
+        m = re.match(r"questions: (\d+) more for a later run", msg)
+        if m:
+            pending = int(m.group(1))   # records-check's deferred questions, counted with the CHANGELOG's below
+            continue
         cid = RECORD_RULES.get(x.get("rule") or "")
         if cid is None and msg.startswith("for a person to read"):
             cid = "FC-R14"
@@ -1879,6 +1893,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
              reason="not verified" if kind == "unknown" else None,
              reader="the person, who knows whether the record says enough" if kind == "review" else None)
         last = cid
+    rest_line(pending)
     # The next run starts where this one did, only when nothing in the window went unread:
     # a record not verified is read again next time (#1109). Ids and times only, no text.
     # Another repository's references are never read by design: they hold no window.
@@ -1888,13 +1903,14 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         return
     # A record not verified keeps the window: its own start is written, so a default
     # window (the last 90 days) does not roll forward past it (#1326 review).
+    # So does a question records-check left for a later run: its record stays in the window.
     when = started
-    if unread:
+    if unread or pending:
         if since is None:
             return   # --all: the state file, whatever it holds, stays as it is
         when = since if "T" in since else f"{since}T00:00:00Z"
-        emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads from "
-                                               f"{when} again"})
+        why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
+        emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads from {when} again"})
     state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
