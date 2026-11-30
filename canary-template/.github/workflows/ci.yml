@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   ci:
-    uses: coolbress/plinth/.github/workflows/python-ci.yml@5e0eac67113f69c49ed042776971464d18ee927e
+    uses: coolbress/plinth/.github/workflows/python-ci.yml@4b701c65b73c0b29b82649596c5e4ec47ca1bf74
     with:
       # The Python versions CI tests. CI tests the lowest supported version
       # and one newer version that takes bug fixes. The lowest is
