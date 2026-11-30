@@ -496,6 +496,26 @@ json.dump(d, open(p, "w"))
 PY
 out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
 has "an old parent's hidden reason to stay open does not count: a question" "INFO  parent: $U/issues/20 is open and every one of its 2 children is closed"
+# The window (#1109): issues by GitHub's own filter, pull requests newest first
+# until a page reaches past the window, never the search API.
+if python3 - "$checker" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+ok = ("filterBy:{since:$since}" in m.ISSUES_SINCE_Q and "$since:DateTime" in m.ISSUES_SINCE_Q
+      and "orderBy:{field:UPDATED_AT,direction:DESC}" in m.PULLS_UPDATED_Q)
+sys.exit(not ok)
+PY
+then ok "--since reads issues with filterBy.since and pull requests newest first"; else bad "the window's queries"; fi
+! grep -nE 'search/(issues|repositories|code|commits)|search\((query|type|first):' "$checker" "$root/scripts/floor-check.py" \
+  && ok "neither script calls the search API (it stops silently at 1,000 results)" || bad "a search API call"
+wapi="$work/wapi"; mkdir -p "$wapi/graphql"; cp "$api/graphql/issues-1.json" "$wapi/graphql/"; cp "$api/graphql/refs-o-r-1.json" "$wapi/graphql/" 2>/dev/null
+printf '%s' '{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}' > "$wapi/graphql/issues-1.json"
+printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[{"number":30,"url":"'"$U"'/pull/30","state":"OPEN","merged":false,"updatedAt":"2026-07-01T00:00:00Z","body":"x"},{"number":29,"url":"'"$U"'/pull/29","state":"OPEN","merged":false,"updatedAt":"2026-05-01T00:00:00Z","body":"x"}]}}}}' > "$wapi/graphql/pulls-1.json"
+out="$(RECORDS_CHECK_API_DIR="$wapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-06-01 2>&1)"; rc=$?
+[ "$rc" = 0 ] && grep -q 'judged: 0 issues and 1 pull requests updated since 2026-06-01' <<<"$out" \
+  && ok "pull requests newest first: a page reaching past the window ends the read (page 2 never asked for)" || bad "the pull-request stop: rc $rc: $out"
+out="$(RECORDS_CHECK_API_DIR="$wapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-15T00:00:00Z 2>&1)"
+grep -q 'updated since 2026-11-15' <<<"$out" && ok "--since takes a UTC time, as the state file writes it" || bad "--since UTC time: $out"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The standalone skill is gone (#1108): floor-check records runs the script.

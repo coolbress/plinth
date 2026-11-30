@@ -246,9 +246,15 @@ ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
 nodes{number url state merged updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+# A window (#1109): issues updated since a time, by GitHub's own filter; pull requests in
+# update order, newest first, read until a page reaches past the window. Never the search API.
+ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
+                  .replace("after:$cursor,", "after:$cursor,filterBy:{since:$since},"))
+PULLS_UPDATED_Q = PULLS_Q.replace("orderBy:{field:CREATED_AT,direction:ASC}", "orderBy:{field:UPDATED_AT,direction:DESC}")
 
 
-def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[list[dict], list[str]]:
+def read_all(kind: str, field: str, query: str, owner: str, name: str, since: str | None = None,
+             stop_before: str | None = None) -> tuple[list[dict], list[str]]:
     """Every node of one paginated list, and one note for each record GitHub
     answered with an error or null (a page can carry data and errors at once:
     that record is not verified, never dropped). CannotRun when a page is not
@@ -258,7 +264,8 @@ def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[
     cursor = None
     page = 1
     while True:
-        ans = graphql(f"{kind}-{page}", query, {"owner": owner, "name": name, "cursor": cursor})
+        ans = graphql(f"{kind}-{page}", query, {"owner": owner, "name": name, "cursor": cursor,
+                                                **({"since": since} if since else {})})
         conn = (((ans or {}).get("data") or {}).get("repository") or {}).get(field)
         if not isinstance(conn, dict):
             why = "; ".join(e.get("message", "") for e in (ans or {}).get("errors") or []) or "no answer"
@@ -289,7 +296,10 @@ def read_all(kind: str, field: str, query: str, owner: str, name: str) -> tuple[
                 continue
             who = f"#{n['number']}" if isinstance(n, dict) and isinstance(n.get("number"), int) else f"record {i + 1}"
             unread.append(f"{who} on page {page} not verified: {errs.get(i, 'GitHub answered no record')}")
-        if not info["hasNextPage"]:
+        # Newest first: a page whose last record is older than the window ends the read.
+        last = page_nodes[-1] if page_nodes and isinstance(page_nodes[-1], dict) else {}
+        if not info["hasNextPage"] or (stop_before and isinstance(last.get("updatedAt"), str)
+                                       and last["updatedAt"] < stop_before):
             return nodes, unread
         cursor = info.get("endCursor")
         page += 1
@@ -960,14 +970,18 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
 
 def check(root: Path, repo: str) -> None:
     owner, name = repo.split("/", 1)
-    issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
-    pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
+    if since:
+        issues, issues_unread = read_all("issues", "issues", ISSUES_SINCE_Q, owner, name, since=since)
+        pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_UPDATED_Q, owner, name, stop_before=since)
+    else:
+        issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
+        pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
     line("INFO", f"{repo}: {len(issues)} issues and {len(pulls)} pull requests read")
     for what, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
             line("SKIP", f"{what} {note}")
-    # Every number the repository has used resolves a reference; only the
-    # window's records are judged (--since). One with no updatedAt is judged.
+    # The numbers read resolve a reference without a request; others are asked for.
+    # Only the window's records are judged (--since). One with no updatedAt is judged.
     known = {x["number"] for x in issues + pulls if isinstance(x.get("number"), int)}
     read_issues = issues   # every issue read: a parent's children come from them all (#1109)
     if since:
@@ -1144,16 +1158,19 @@ def run(a: argparse.Namespace) -> int:
 
 
 def since_date(repo: str, value: str) -> str:
-    """--since as an ISO timestamp: a date as given, or a commit's committer date."""
+    """--since as an ISO timestamp: a date as given, a UTC timestamp as given (the
+    state file's, #1109), or a commit's committer date."""
     if re.fullmatch(r"\d{4}-\d\d-\d\d", value):
         return f"{value}T00:00:00Z"
+    if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
+        return value
     if re.fullmatch(r"[0-9a-f]{7,40}", value):
         status, data = rest(f"repos/{repo}/commits/{value}")
         date = (((data or {}).get("commit") or {}).get("committer") or {}).get("date") if isinstance(data, dict) else None
         if status == 200 and isinstance(date, str):
             return date
         raise CannotRun(f"--since {value}: the commit could not be read (status {status or 'no answer'})")
-    raise CannotRun(f"--since {value}: neither a date (YYYY-MM-DD) nor a commit")
+    raise CannotRun(f"--since {value}: neither a date (YYYY-MM-DD), a UTC time nor a commit")
 
 
 if __name__ == "__main__":

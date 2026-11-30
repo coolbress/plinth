@@ -25,9 +25,7 @@ ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; }
 
 # situation<TAB>surface<TAB>the ticket that removes it
-known='coming-back	agents	coolbress/plinth-template#372
-look-back	agents	coolbress/plinth-template#372
-coming-back	arsenal	#1259'
+known='coming-back	arsenal	#1259'
 
 # shellcheck source=tests/lib/template-checkout.sh
 . "$root/tests/lib/template-checkout.sh"
