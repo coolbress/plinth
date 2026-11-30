@@ -1647,6 +1647,47 @@ if is "$out" FC-E24 fail && ! grep -q "bypass actors not visible" <<<"$out"; the
 else bad "gh path"; printf '%s\n' "$out" | grep -E 'FAIL|INFO' | sed 's/^/        /'; fi
 printf '{"bypass_actors":[]}' > "$api/repos/o/r/rulesets/1.json"
 
+# A private repository on a plan that does not enforce rulesets (#1343, from
+# #1222's measurement): GitHub answers the rules read with a 403 naming the
+# upgrade. The protection line says no ruleset is enforced, one shown as
+# Active on the web included, and names the two ways out; GitHub's words are
+# quoted, and the plan is named only when they name it.
+mkdir -p "$work/gh403"
+cat > "$work/gh403/gh" <<MOCK
+#!/usr/bin/env bash
+if [ "\$2" = repos/o/r/rules/branches/main ]; then echo "gh: \$GH403_SAID (HTTP 403)" >&2; exit 1; fi
+f="$api/\$(printf '%s' "\$2" | sed 's/?.*//').json"
+[ -f "\$f" ] && cat "\$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+MOCK
+chmod +x "$work/gh403/gh"
+plan_said='Upgrade to GitHub Pro or make this repository public to enable this feature.'
+gh403() { # <private: true|false> <GitHub's message>
+  python3 - "$api/repos/o/r.json" "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["private"] = sys.argv[2] == "true"; json.dump(d, open(sys.argv[1], "w"))
+PY
+  GH403_SAID="$2" PATH="$work/gh403:$PATH" python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1
+  printf '%s' "$good_meta" > "$api/repos/o/r.json"
+}
+out="$(gh403 true "$plan_said")"
+if is "$out" FC-E12 warn && grep -qF "no ruleset is enforced on main, including one the web settings page shows as Active: GitHub answered \"${plan_said%.}\". Make the repository public, or move it to a plan that enforces rulesets" <<<"$out" \
+   && ! is "$out" FC-E12 fail
+then ok "private, rulesets refused by the plan: no ruleset is enforced, Active on the web included, and the two ways out"
+else bad "private, rulesets refused by the plan"; grep -iE 'rules|ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true 'Upgrade to a paid plan or make this repository public to enable this feature.')"
+if is "$out" FC-E12 warn && ! grep -qiE 'GitHub (Pro|Team)|Enterprise' <<<"$(grep 'no ruleset is enforced' <<<"$out")"
+then ok "the line names no plan GitHub's answer did not name"
+else bad "the line names a plan the answer did not"; grep 'ruleset' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 false "$plan_said")"
+if is "$out" FC-E12 unknown && ! grep -q 'no ruleset is enforced' <<<"$out"
+then ok "a public repository with the same answer: the rules are unread, nothing claimed"
+else bad "a public repository with the upgrade answer"; grep -i 'rules' <<<"$out" | sed 's/^/        /'; fi
+out="$(gh403 true 'Resource not accessible by integration')"
+if is "$out" FC-E12 unknown && ! grep -q 'no ruleset is enforced' <<<"$out"
+then ok "a private repository refused for another reason: the rules are unread, nothing claimed"
+else bad "a private repository refused for another reason"; grep -i 'rules' <<<"$out" | sed 's/^/        /'; fi
+
+
 # Labels: names only, never a FAIL, paginated, and silent about what it could
 # not read. `ci / floor-check` passes --repo in every consumer's CI, so a FAIL
 # here would block merges over a label (#84).
