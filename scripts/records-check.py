@@ -412,10 +412,11 @@ RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "co
 
 
 def repo_name_ok(full: str) -> bool:
-    """A name GitHub could give a repository: no empty, `.` or `..` name, and
-    none starting with a dot but `.github` (#1231 review)."""
+    """A name GitHub could give a repository: letters, digits, `.`, `_`, `-`,
+    never `.` or `..` alone (#1231 review). A name starting with a dot, such as
+    `.github-private`, is one. No name holds a `/`, so none is a path."""
     m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9-]*)/([\w.-]+)", full)
-    return m is not None and (not m.group(2).startswith(".") or m.group(2).lower() == ".github")
+    return m is not None and m.group(2) not in (".", "..")
 
 
 def repo_names(body: str) -> set[str]:
@@ -431,6 +432,7 @@ def repo_names(body: str) -> set[str]:
 
 
 history_incomplete = False   # set by check_history: a name in what it did not read is not verified
+bodies_unread = 0            # records the lists answered with an error or null: their names are not read
 
 
 repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
@@ -473,8 +475,11 @@ def judge_repo_names(repo: str) -> None:
         line("INFO", f"repo-name: {len(others)} other owners' repositories named, not read (one repository per run)")
     if status != 200 or not isinstance(data, dict) or not isinstance(data.get("private"), bool):
         line("SKIP", f"repo-name: whether {repo} is public not verified (status {status or 'no answer'})")
+    # A pass only from a whole read (#1329 review, the #1316 rule): every body, with --all
+    # every comment and revision, and every same-owner name answered. Else not verified.
+    elif bodies_unread:
+        line("SKIP", f"repo-name: {bodies_unread} records not read, so the names in them not verified")
     elif show_all and history_incomplete:
-        # Comments or revisions not read may name one: not verified, never a pass (#1329 review).
         line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified")
     elif not found and not unread:
         where = "body, comment or live revision" if show_all else "body (--all reads comments and revisions)"
@@ -940,6 +945,8 @@ def check(root: Path, repo: str) -> None:
     issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
     pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
     line("INFO", f"{repo}: {len(issues)} issues and {len(pulls)} pull requests read")
+    global bodies_unread
+    bodies_unread = len(issues_unread) + len(pulls_unread)
     for what, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
             line("SKIP", f"{what} {note}")

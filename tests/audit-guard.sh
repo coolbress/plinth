@@ -286,7 +286,9 @@ for call in (lambda: rc.rest("repos/x/y/issues/1"), lambda: rc.rest("repos/o/oth
 # The one widening (#1231): GET repos/<owner>/<name> of this owner's repository, through
 # visibility() only; any other path of it, another owner, or a name with a path stops.
 assert rc.visibility("o/other")[0] == 404
+assert rc.visibility("o/.github-private")[0] == 404   # a dot-prefixed name is a repository
 for call in (lambda: rc.rest("repos/o/other"), lambda: rc.visibility("x/y"), lambda: rc.visibility("o/other/issues"),
+             lambda: rc.visibility("o/.."), lambda: rc.visibility("o/."),
              lambda: rc.rest("repos/o/other/issues/1", visibility=True), lambda: rc.gh(["api", "repos/x/y"], "x/y", 1, "repos/x/y")):
     try:
         call()

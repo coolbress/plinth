@@ -376,6 +376,7 @@ napi="$work/napi"; mkdir -p "$napi/graphql" "$napi/repos/o"
 printf '{"private": false}' > "$napi/repos/o/r.json"; printf '{"private": true}' > "$napi/repos/o/secret-lab.json"
 printf '{"private": true, "full_name": "x/new-name"}' > "$napi/repos/o/old-name.json"
 printf '{"private": true}' > "$napi/repos/o/code-lab.json"
+printf '{"private": true}' > "$napi/repos/o/.github-private.json"
 python3 - "$napi" <<'PY'
 import json, sys
 api, U = sys.argv[1], "https://github.com/o/r"
@@ -395,7 +396,8 @@ w("graphql/issues-1.json", conn("issues", [
     issue(55, "The owner's repositories are at https://github.com/o/... and o/..#3 and https://github.com/o/.git.\n"),
     issue(56, "Moved: https://github.com/o/old-name\n"),
     # A name in a code block is as public as one in prose (#1329 review).
-    issue(57, "Clone it:\n\n```\ngit clone https://github.com/o/code-lab\n```\n")]))
+    issue(57, "Clone it:\n\n```\ngit clone https://github.com/o/code-lab\n```\n"),
+    issue(58, "The member profile lives in https://github.com/o/.github-private\n")]))
 w("graphql/pulls-1.json", conn("pullRequests", []))
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 54}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
 PY
@@ -415,10 +417,24 @@ hasnt "an ellipsis or a dot name stops nothing" "stopped"
 ! grep -q 'repo-name:.*issues/55' <<<"$out" && ok "nor is read by the repository-name rule" || bad "a dot name read as a repository"
 has "a repository that moved to another owner is not judged" "SKIP  repo-name: a repository named in $U/issues/56 not verified (it moved to another owner)"
 has "a private name in a code block is found too" "WARN  repo-name: a private repository of this owner is named in $U/issues/57"
+has "a dot-prefixed name such as .github-private is a repository" "WARN  repo-name: a private repository of this owner is named in $U/issues/58"
 hasnt "and not printed" "code-lab"
 # With --all, comments or revisions not all read leave the names in them not verified, never a pass.
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --all --root "$plinthlike" 2>&1)"
 has "an edit history not read makes the names not verified" "SKIP  repo-name: the comments and revisions not all read, so the names in them not verified"
+# A record the list answered with an error or null: its body's names are not read (#1329 review).
+cp "$napi/graphql/issues-1.json" "$work/napi-issues.json"
+python3 - "$napi/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [None, n[1]]   # one record unread, one clean (github.com/en)
+d["errors"] = [{"message": "x", "path": ["repository", "issues", "nodes", 0]}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a record not read leaves the names not verified" "SKIP  repo-name: 1 records not read, so the names in them not verified"
+hasnt "and never a pass" "PASS  repo-name"
+cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 hasnt "and never a pass" "PASS  repo-name"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
