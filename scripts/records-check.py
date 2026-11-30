@@ -418,9 +418,11 @@ def refs(body: str) -> set[tuple[str | None, int]]:
 # A URL is read with urllib.parse, its host compared in any case, without its
 # port or a trailing dot, against the hosts GitHub serves repositories from
 # (#1336); a bare `www.` link is one too, as GitHub autolinks it.
-URL_CANDIDATE = re.compile(r"(?i)(?:\bhttps?://|(?<![\w.@/-])www\.)[^\s<>()\[\]\"'`]+")
+URL_CANDIDATE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.)[^\s<>()\[\]\"'`]+")
 GITHUB_HOSTS = {"github.com", "www.github.com"}
-URL_START = re.compile(r"(?i)\bhttps?://|(?<![\w.@/-])www\.")
+# A URL starts after anything but a letter or a digit: Markdown emphasis
+# (`_https://…_`, `*www.…*`) does not hide it (#1336 review).
+URL_START = re.compile(r"(?i)(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.")
 # github.com's own first path segments: never an owner.
 RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
             "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
@@ -450,13 +452,13 @@ def repo_names(body: str) -> set[str]:
         m = URL_CANDIDATE.match(body, start.start())
         if m is None:
             continue
-        text = m.group(0)
+        text = m.group(0).rstrip("_*~")   # emphasis closing after the URL is not part of it
         url = text if "://" in text else "http://" + text
         try:
             parts = urllib.parse.urlsplit(url)
             # Fullwidth or other compatibility letters map to ASCII as a browser's IDNA does.
             host = unicodedata.normalize("NFKC", urllib.parse.unquote(parts.hostname or "")).lower().rstrip(".")
-            parts.port   # a port that is not a number raises here
+            _ = parts.port   # a port that is not a number raises here
         except ValueError:
             if "github" in unicodedata.normalize("NFKC", urllib.parse.unquote(text)).lower():
                 hosts_unparsed += 1
