@@ -681,6 +681,8 @@ do. Each line it prints comes out as one result:
 | --- | --- |
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
+| FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
@@ -715,6 +717,19 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
+- **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
+  for the person, never a WARN or a FAIL, and at most three are printed in
+  a run, taken in turn from each check; the rest are one "N more for a
+  later run" line. A parent's children are its GitHub sub-issues and the
+  issues whose `## Parent` section names it, from every issue read, and a
+  parent is asked about when it or a child is in the window. One with more
+  sub-issues than a page holds (`subIssues(first:50)`) is not verified.
+  Either check passes only from a whole read: a record not read, or an
+  issue whose labels were cut before its kind is known, leaves it not
+  verified. Children are told apart by URL, so a sub-issue of another
+  repository keeps its own state.
+  An ending's reason for an unticked criterion is a word such as "moved
+  to", "not met", "follow-up" or "unticked" in its ending section.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it
