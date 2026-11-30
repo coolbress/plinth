@@ -5130,7 +5130,8 @@ api, bad = sys.argv[1], sys.argv[2] == "yes"
 U = "https://github.com/o/r"
 def conn(field, nodes):
     return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
-body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\u200b <!-- a note -->\n" if bad else "See #2.\n"
+body = ("See #2, #900 and x/y#5, built in https://github.com/o/hidden. Ran in /Users/alice/x.\u200b <!-- a note -->\n"
+        if bad else "See #2.\n")
 issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-01T00:00:00Z",
            "body": ("## What to build\n\nx\n\n## Acceptance criteria\n\n- [ ] one\n" if bad else
                     "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
@@ -5142,6 +5143,10 @@ pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, 
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", pulls))
+import os
+os.makedirs(f"{api}/repos/o", exist_ok=True)
+w("repos/o/r.json", {"private": False})
+w("repos/o/hidden.json", {"private": True})
 hist = [{"url": f"{U}/issues/2", "body": body, "comments": {"pageInfo": {"hasNextPage": False}, "nodes": []},
          "userContentEdits": {"pageInfo": {"hasNextPage": False}, "nodes": [
              {"editedAt": "2026-10-01T00:00:00Z", "deletedAt": None, "diff": "first /Users/judy/x\n" if bad else "first\n"}]}}]
@@ -5164,6 +5169,8 @@ is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 inv
   && ok "--records: an invisible character is an FC-R15 WARN with its author, an HTML comment one INFO count" || bad "records hidden"
 is "$out" FC-R16 warn && grep -q 'history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>)' <<<"$out" && ! grep -q judy <<<"$out" \
   && ok "--records --all: a home path in a live revision is FC-R16, by record, date and form" || bad "records history"
+is "$out" FC-R17 warn && is "$out" FC-R17 info && grep -q 'repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2' <<<"$out" \
+  && ! grep -q 'o/hidden' <<<"$out" && ok "--records: a private repository of this owner is FC-R17, its name never printed" || bad "records repo-name"
 rep="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all --format json 2>/dev/null \
   | python3 "$root/scripts/floor-report.py" --root "$rroot" --no-note 2>&1)"
 grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
@@ -5183,8 +5190,10 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
+  && is "$out" FC-R17 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
-rm "$rapi/graphql/history-pulls-1.json"; rec "$rroot" --all
+rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
+is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"
 is "$out" FC-R16 unknown && grep -q 'history: not verified' <<<"$out" && is "$out" FC-R01 pass \
   && ok "--records: an edit history that cannot be read is not verified, and the rest still runs" || bad "records history unread"
 recs no

@@ -14,6 +14,7 @@ has()  { if grep -qF -- "$2" <<<"$out"; then ok "$1"; else bad "$1: no line with
 hasnt() { if grep -qF -- "$2" <<<"$out"; then bad "$1: a line has '$2': $(grep -F -- "$2" <<<"$out" | head -2)"; else ok "$1"; fi; }
 
 api="$work/api"; mkdir -p "$api/graphql" "$api/repos/o/r/issues" "$api/repos/o/.github/contents/.github"
+printf '{"private": false}' > "$api/repos/o/r.json"   # the audited repository is public (#1231)
 U=https://github.com/o/r
 
 # ---- The records: two pages of issues, one of pull requests.
@@ -220,7 +221,7 @@ has "a merged pull request with no trailer is an INFO, not a violation" "INFO  t
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -369,6 +370,44 @@ qs = {k: v for k, v in vars(m).items() if k.endswith("_Q") and isinstance(v, str
 sys.exit(not (qs and all(v.startswith("query(") for v in qs.values()) and "mutation" not in open(sys.argv[1]).read().lower()))
 PY
 then ok "every GraphQL document records-check sends is a query; none is a mutation"; else bad "a GraphQL document is not a query"; fi
+
+# ---- Repository names (#1231): only this owner's are read, by name, never printed.
+napi="$work/napi"; mkdir -p "$napi/graphql" "$napi/repos/o"
+printf '{"private": false}' > "$napi/repos/o/r.json"; printf '{"private": true}' > "$napi/repos/o/secret-lab.json"
+python3 - "$napi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-01T00:00:00Z",
+            "body": body, "labels": {"totalCount": 0, "nodes": []}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", [
+    issue(50, "Built in https://github.com/o/secret-lab/tree/main, after o/vanished#3.\n"),
+    issue(51, "See https://github.com/en/actions and https://github.com/settings/tokens.\n"),
+    issue(52, "The shared forms live in o/.github#1.\n"),
+    issue(53, "Upstream: x/y#2 and https://github.com/x/z.\n"),
+    issue(54, "<!-- from https://github.com/o/secret-lab -->\n")]))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 54}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
+PY
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a private repository of this owner, named in a public one's records, is a WARN with the records" \
+  "WARN  repo-name: a private repository of this owner is named in $U/issues/50, $U/issues/54, which anyone can read; its name is not printed here"
+has "a repository of this owner that answers 404: does not exist or is not visible, not deleted" \
+  "WARN  repo-name: a repository of this owner that does not exist or is not visible to this login is named in $U/issues/50"
+hasnt "a private repository's name is never printed" "secret-lab"
+hasnt "nor a missing one's" "vanished"
+has "the reference rule names a repository of this owner without its name" "SKIP  a repository of this owner: 1 reference not verified (#3)"
+hasnt "github.com's own paths are not repositories" "issues/51"
+has "the owner's own .github that does not exist is an INFO, not a leak" "INFO  repo-name: the owner's .github repository, named in $U/issues/52, does not exist or is not visible to this login (not a leak)"
+has "other owners' repositories are counted, never read" "INFO  repo-name: 2 other owners' repositories named, not read (one repository per run)"
+hasnt "the word deleted is not used for a 404" "deleted"
+printf '{"private": true}' > "$napi/repos/o/r.json"
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+hasnt "a private audited repository may name its owner's private ones" "a private repository of this owner"
+has "a 404 is still named for a private audited repository" "does not exist or is not visible to this login is named in $U/issues/50"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The standalone skill is gone (#1108): floor-check records runs the script.

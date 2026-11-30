@@ -1669,12 +1669,17 @@ def _records() -> tuple[dict, ...]:
             fix="delete the revision in the web UI (the edited menu, Delete revision), or edit the comment",
             not_keepable="a revision in the edit history is public to everyone who can read the repository",
             messages=msg),
+        rec("FC-R17", "no record names a private repository of this owner, or one not visible to this login",
+            states=("pass", "warn", "unknown", "info"), handoff="person", lifecycle="experimental",
+            fix="edit the record so it names no private repository (a person deletes its old revisions in the web UI)",
+            not_keepable="a private repository's name in a public record is read by everyone who can read it",
+            messages=msg),
     )
 
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "hidden": "FC-R15", "history": "FC-R16"}
+                "trailer": "FC-R13", "criteria": "FC-R14", "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 

@@ -115,18 +115,23 @@ class ForeignRepository(Exception):
 audited: str | None = None
 
 
-def guard(repo: str) -> None:
+def guard(repo: str, visibility: str | None = None) -> None:
     """Stop the run when `repo` is not one this run reads. A reference to
     another repository's issue is never requested (`resolve`), so only a
-    defect or an injected value reaches this."""
+    defect or an injected value reaches this. One widening (#1231): the
+    exact path `repos/<owner>/<name>` of a repository under the audited
+    owner, asked through `visibility()`, and no other path of it."""
     owner = (audited or "").split("/", 1)[0]
+    if audited and visibility is not None and visibility == f"repos/{repo}" \
+            and repo.split("/", 1)[0].lower() == owner.lower():
+        return
     if not audited or repo.lower() not in {audited.lower(), f"{owner}/.github".lower()}:
         raise ForeignRepository(f"a request for {repo}, which this run does not audit")
 
 
-def gh(args: list[str], repo: str, timeout: int) -> subprocess.CompletedProcess[str]:
+def gh(args: list[str], repo: str, timeout: int, visibility: str | None = None) -> subprocess.CompletedProcess[str]:
     """Every `gh` call this checker makes, for `repo` (#1119): guarded first."""
-    guard(repo)
+    guard(repo, visibility)
     return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout, check=False)
 
 
@@ -160,9 +165,10 @@ def fixture_dir() -> Path | None:
     return Path(d) if d else None
 
 
-def rest(path: str) -> tuple[int, Any]:
+def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
     """GET api.github.com/<path>: (status, JSON). Status 0 means no answer."""
-    guard(repo_of(path))
+    seen = path if visibility else None
+    guard(repo_of(path), seen)
     d = fixture_dir()
     if d:
         f = d / (path + ".json")
@@ -176,7 +182,7 @@ def rest(path: str) -> tuple[int, Any]:
             return int(data["__status"]), None
         return 200, data
     try:
-        r = gh(["api", "-i", path], repo_of(path), 60)
+        r = gh(["api", "-i", path], repo_of(path), 60, seen)
     except (OSError, subprocess.TimeoutExpired):
         return rest_plain(path)
     m = re.match(r"HTTP/\S+ (\d{3})", r.stdout)
@@ -188,6 +194,14 @@ def rest(path: str) -> tuple[int, Any]:
         return status, json.loads(body) if body.strip() else None
     except ValueError:
         return status, None
+
+
+def visibility(full: str) -> tuple[int, Any]:
+    """GET repos/<owner>/<name> for a repository under the audited owner,
+    the only read of another repository a run makes (#1231)."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+", full):
+        raise ForeignRepository(f"a request for {full}, which is not a repository name")
+    return rest(f"repos/{full}", visibility=True)
 
 
 def rest_plain(path: str) -> tuple[int, Any]:
@@ -385,6 +399,67 @@ def refs(body: str) -> set[tuple[str | None, int]]:
         for m in REF.finditer(ln):
             found.add((m.group(1), int(m.group(2))))
     return found
+
+
+# Repository names in a body (#1231): a github.com URL's owner/name, and owner/name#N.
+REPO_URL = re.compile(r"https?://github\.com/([A-Za-z0-9][A-Za-z0-9-]*)/([\w.-]+)")
+# github.com's own first path segments: never an owner.
+RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
+            "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
+            "issues", "join", "login", "logout", "marketplace", "new", "notifications", "organizations", "orgs", "pricing",
+            "pulls", "readme", "search", "security", "settings", "site", "sponsors", "stars", "team", "topics", "trending",
+            "users", "watching"}
+
+
+def repo_names(body: str) -> set[str]:
+    """The owner/name of each repository a body names, outside code."""
+    found: set[str] = set()
+    for _, ln in outside_fences(body):
+        for m in REPO_URL.finditer(ln):
+            if m.group(1).lower() not in RESERVED:
+                # A sentence's full stop is not part of the name; nor is `.git`.
+                found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
+    found |= {r for r, _ in refs(body) if r}
+    return found
+
+
+repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
+
+
+def judge_repo_names(repo: str) -> None:
+    """`repo-name` (#1231): a repository under the audited owner that a record
+    names and that is private while the audited one is public, or that does
+    not exist or is not visible to this login. Its name is never printed; the
+    records are. Other owners' repositories are counted, never read (#1119)."""
+    owner = repo.split("/", 1)[0].lower()
+    status, data = rest(f"repos/{repo}")
+    public = status == 200 and isinstance(data, dict) and data.get("private") is False
+    others = sorted(r for r in repo_refs if r.split("/", 1)[0] != owner)
+    found = unread = 0
+    for r in sorted(x for x in repo_refs if x.split("/", 1)[0] == owner and x != repo.lower()):
+        where = where_read(sorted(repo_refs[r]))
+        st, d = visibility(r)
+        if r.endswith("/.github") and st == 404:
+            line("INFO", f"repo-name: the owner's .github repository, named in {where}, does not exist or is not "
+                         "visible to this login (not a leak)")
+        elif st == 404:
+            line("WARN", f"repo-name: a repository of this owner that does not exist or is not visible to this login "
+                         f"is named in {where} (its name is in those records)", "repo-name")
+            found += 1
+        elif st == 200 and isinstance(d, dict) and isinstance(d.get("private"), bool):
+            if d["private"] and public:
+                line("WARN", f"repo-name: a private repository of this owner is named in {where}, which anyone can "
+                             "read; its name is not printed here: open those records to see it", "repo-name")
+                found += 1
+        else:
+            line("SKIP", f"repo-name: a repository named in {where} not verified (status {st or 'no answer'})")
+            unread += 1
+    if others:
+        line("INFO", f"repo-name: {len(others)} other owners' repositories named, not read (one repository per run)")
+    if status != 200 or not isinstance(data, dict) or not isinstance(data.get("private"), bool):
+        line("SKIP", f"repo-name: whether {repo} is public not verified (status {status or 'no answer'})")
+    elif not found and not unread:
+        line("PASS", "repo-name: no record names a private repository of this owner, or one not visible to this login")
 
 
 HOME = re.compile(r"(?<![\w.\-])(/Users/|/home/|[A-Za-z]:\\Users\\)([^\s/\\`'\"<>()\[\]]+)")
@@ -687,7 +762,9 @@ def resolve(own: str, refs_by_repo: dict[str, dict[int, list[str]]], known: set[
             # One line for the repository, not one per number.
             urls = list(dict.fromkeys(u for x in nums for u in refs_by_repo[repo][x]))
             shown = ", ".join(f"#{x}" for x in nums[:5]) + (f" and {len(nums) - 5} more" if len(nums) > 5 else "")
-            line("SKIP", f"{repo}: {len(nums)} reference{'s' if len(nums) != 1 else ''} not verified ({shown}): "
+            # A repository of this owner may be private: its name is not printed (#1231).
+            who = "a repository of this owner" if repo.split("/", 1)[0] == own.split("/", 1)[0] else repo
+            line("SKIP", f"{who}: {len(nums)} reference{'s' if len(nums) != 1 else ''} not verified ({shown}): "
                          f"another repository, which this run does not read, referenced in {where_read(urls)}")
             continue
         o, n = repo.split("/", 1)
@@ -800,6 +877,8 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
         if len(comments) < len(nodes):
             skip(rec.get("url"), f"{len(nodes) - len(comments)} comment(s) in another shape")
         for c in comments:
+            for r in repo_names(c["body"]):
+                repo_refs.setdefault(r.casefold(), set()).add(c["url"])
             for ln, form in home_paths(c["body"]):
                 line("WARN", f"history: {c['url']} line {ln}: a home path ({form}) in the comment{by(c)}", "history")
                 found += 1
@@ -820,6 +899,8 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
                     continue
                 if isinstance(x.get("body"), str) and ed["diff"] == x["body"]:
                     continue   # the current body, which FC-R01 judges
+                for r in repo_names(ed["diff"]):
+                    repo_refs.setdefault(r.casefold(), set()).add(str(x.get("url")))
                 for form in sorted({f for _, f in home_paths(ed["diff"])}):
                     line("WARN", f"history: {x.get('url')} revision of {str(ed.get('editedAt'))[:10]}: a home path "
                                  f"({form}); a person deletes it in the web UI (the edited menu, Delete revision){by(x)}",
@@ -873,6 +954,9 @@ def check(root: Path, repo: str) -> None:
         url = x.get("url", "")
         for r, n in refs(body):
             refs_by_repo.setdefault((r or repo).casefold(), {}).setdefault(n, []).append(url)
+        # Names read from the raw body: one hidden in a comment is public in the source all the same.
+        for r in repo_names(x["raw"]):
+            repo_refs.setdefault(r.casefold(), set()).add(url)
         for ln, form in home_paths(x["raw"]):
             line("WARN", f"home-path: {url} line {ln}: a home path ({form}){by(x)}", "home-path")
             hp += 1
@@ -919,6 +1003,7 @@ def check(root: Path, repo: str) -> None:
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
         line("INFO", "history: the edit history and the comments not read; --all reads them")
+        judge_repo_names(repo)
         return   # the trailer INFO and the criteria list are for --all (#1108)
     if not keys:
         line("SKIP", "trailer: not checked: convention not read (no file names an AI trailer; plinth's default is "
@@ -950,6 +1035,7 @@ def check(root: Path, repo: str) -> None:
             line("INFO", f"  {i.get('url')} line {', '.join(map(str, lns))}{by(i)}")
 
     check_history(owner, name, {str(x.get("url")) for x, _ in items})
+    judge_repo_names(repo)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -998,7 +1084,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")
