@@ -357,7 +357,9 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
     if passed:
         out.append(f"Passed: {passed} check{'s' if passed != 1 else ''} (say \"show everything\" to see each).")
     out.append("Next: type `/plinth:guide`; it names in plain words the one command to type next.")
-    pr, live = any(row["kind"] == "pr" for row in rs), any(row["kind"] == "live" for row in rs)
+    # Only what the rows above show is asked about: a row in "N more" has no commands here (#1225 review).
+    shown = rs[:ROWS]
+    pr, live = any(row["kind"] == "pr" for row in shown), any(row["kind"] == "live" for row in shown)
     if pr and live:
         out.append("Shall I prepare the file items as one pull request for you to approve, and run the commands "
                    "of the row that waits for your word?")

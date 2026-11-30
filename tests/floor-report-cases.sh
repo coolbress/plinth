@@ -342,6 +342,15 @@ out="$(python3 "$report" --no-note "$work/recordonly.json")"
 if [ "$(tail -1 <<<"$out")" = "Shall I run the commands of the row that waits for your word?" ]
 then ok "with only a row that waits for the word, the question asks for it"
 else bad "with only a row that waits for the word, the question does not ask for it" "$out"; fi
+# A row the report does not show (past the five) is not asked about.
+doc livehidden 'for i in range(5):
+    r(f"FC-E{20 + i}", "fail", f"wall rule {i} missing", handoff="admin", keepable=False)
+r("FC-E05", "warn", "labels the door creates that are missing: bug", handoff="agent")
+r("FC-E05", "info", "  gh label create bug --repo o/r", key="hint", handoff="agent")'
+out="$(python3 "$report" --no-note "$work/livehidden.json")"
+if ! grep -q "waits for your word" <<<"$out" && grep -q "^1 more: check E05" <<<"$out"
+then ok "a row past the five is not asked about: the question asks only for what is shown"
+else bad "the question asks for a row that is not shown" "$out"; fi
 # The note's key keeps host, owner and repository apart, and floor-check's
 # records state and the guide's note read write the same folder name.
 if keys="$(python3 - "$report" "$checker" <<'PY'
