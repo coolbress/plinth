@@ -5118,7 +5118,10 @@ grep -qF 'git branch -d squashed   (git refuses' <<<"$out" && is "$out" FC-G13 w
   && ok "GitLab: the same lines, by the merge request's state" || bad "GitLab leftovers"
 echo "-- floor-check records: the records area, through records-check.py (#1108)"
 # A small set of records, served to records-check.py as the records cases do.
-rapi="$work/rec-api"; rroot="$work/rec-root"; rbare="$work/rec-bare"
+rapi="$work/rec-api"; rcache="$work/rec-cache"
+# Each run: its own cache folder (the state file) and a fixed date (the 90-day window).
+renv=(env XDG_CACHE_HOME="$rcache" FLOOR_CHECK_TODAY=2026-12-01)
+rstate="$rcache/plinth/github-o-r/records.json"; rroot="$work/rec-root"; rbare="$work/rec-bare"
 mkdir -p "$rapi/graphql" "$rapi/repos/o/r/issues" "$rroot/.github/ISSUE_TEMPLATE" "$rbare"
 printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Outcome`, saying what was verified.\n' > "$rroot/AGENTS.md"
 printf '# Contributing\n\nA commit made with AI carries `Assisted-by: <agent>:<model>`.\n' > "$rroot/CONTRIBUTING.md"
@@ -5148,7 +5151,8 @@ w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number":
                               "errors": [nf("n900"), nf("d900")]})
 PY
 }
-rec() { out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$1" --no-network --repo o/r --records "${@:2}" 2>&1)"; }
+# Each run starts with no state file unless keep=1 (the window cases).
+rec() { [ "${keep:-}" = 1 ] || rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$1" --no-network --repo o/r --records "${@:2}" 2>&1)"; }
 recs yes
 rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
@@ -5173,22 +5177,45 @@ recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
-out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --records 2>&1)"
 is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
+# The window (#1109): with no state file the last 90 days; a run that read everything
+# writes the state file outside the repository; the next run starts at its time.
+rm -rf "$rcache"; recs yes; rec "$rroot"
+grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine)' <<<"$out" \
+  && grep -q 'judged: .* updated since 2026-09-02' <<<"$out" && ok "--records with no state file: the last 90 days" || bad "records 90 days"
+[ -f "$rstate" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (set(d)=={"schema","repo","when"} and d["repo"]=="o/r"))' "$rstate" \
+  && [ -z "$(git -C "$rroot" status --porcelain 2>/dev/null)" ] \
+  && ok "--records writes its state file outside the repository: ids and a time, no text" || bad "records state file"
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'window: records updated since the last run, 2026-11-15T00:00:00Z' <<<"$out" && grep -q 'judged: 0 issues and 0 pull requests updated since 2026-11-15' <<<"$out" \
+  && ok "--records after a run: the window starts at the last run's time" || bad "records incremental"
+printf 'not json' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'the last 90 days' <<<"$out" && ok "--records with an unreadable state file: the 90-day window" || bad "records bad state"
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot" --all
+grep -q 'window: every record (--all)' <<<"$out" && is "$out" FC-R01 warn && ok "--records --all: every record, whatever the state file says" || bad "records all over state"
+# A run with a record GitHub answered with an error keeps the window, so the next run reads it again.
+cp "$rapi/graphql/pulls-1.json" "$work/rec-pulls-1.json"
+printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"x","path":["repository","pullRequests","nodes",0]}]}' > "$rapi/graphql/pulls-1.json"
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'window kept: 1 not verified' <<<"$out" && grep -q '2026-09-10T00:00:00Z' "$rstate" \
+  && ok "--records: a record not verified keeps the window, so the next run reads it again" || bad "records window kept"
+cp "$work/rec-pulls-1.json" "$rapi/graphql/pulls-1.json"
+rm -rf "$rcache"; recs no
 # --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).
 mkdir -p "$work/rec-gh"; printf '#!/bin/sh\necho "$@" >> "%s/rec-gh/called"\nexit 1\n' "$work" > "$work/rec-gh/gh"; chmod +x "$work/rec-gh/gh"
-out="$(PATH="$work/rec-gh:$PATH" python3 "$checker" --root "$rbare" --no-network --repo o/r --records 2>&1)"
+out="$(PATH="$work/rec-gh:$PATH" "${renv[@]}" python3 "$checker" --root "$rbare" --no-network --repo o/r --records 2>&1)"
 [ ! -e "$work/rec-gh/called" ] && is "$out" FC-R00 unknown && grep -q 'the records not read: --no-network' <<<"$out" \
   && ok "--records --no-network: records-check.py is not started, and no gh call is made" || bad "records --no-network (gh called: $(cat "$work/rec-gh/called" 2>/dev/null))"
 # The host the run uses goes to records-check.py: --host github over a checkout
 # whose answers say gitlab still reads the records (#1317 review).
 mkdir -p "$work/rec-gl"; cp -R "$rroot/." "$work/rec-gl/"; printf 'host: gitlab\n' > "$work/rec-gl/.copier-answers.yml"
-out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$work/rec-gl" --no-network --repo o/r --host github --records 2>&1)"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$work/rec-gl" --no-network --repo o/r --host github --records 2>&1)"
 is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
   && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
-out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
 grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
-out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
 echo "-- $pass passed, $fail failed"

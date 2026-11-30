@@ -687,9 +687,16 @@ do. Each line it prints comes out as one result:
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 
-- **The window:** `--since <date|commit>` judges only the records updated
-  since then (a commit means its committer date). `--all` judges every
-  record, and adds FC-R13 and FC-R14.
+- **The window (#1109):** `--since <date|commit>` judges only the records
+  updated since then (a commit means its committer date). Without it, the
+  run reads the time the last full read started from
+  `~/.cache/plinth/github-<owner>-<repo>/records.json`, outside the
+  repository; with no such file, the last 90 days. `--all` judges every
+  record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
+  `filterBy.since`, and pull requests newest first until a page reaches
+  past the window; the search API is never used (it stops at 1,000
+  results). The state file holds the repository and a time, no record text,
+  and moves forward only when no record in the window went unread.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **Hidden text:** every body is cleaned before it is judged. Invisible

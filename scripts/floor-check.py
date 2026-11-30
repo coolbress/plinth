@@ -1673,6 +1673,30 @@ RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "bod
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 
+def records_state_path(repo: str) -> Path:
+    """The records' state file (#1109), outside the repository, beside floor-report's note."""
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
+
+
+def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str]:
+    """The window `floor-check records` judges, and where it came from: --all
+    (every record), --since, the last run's time from the state file, or with
+    none the last 90 days. A state file that cannot be read counts as none."""
+    if every:
+        return None, "every record (--all)"
+    if since:
+        return since, f"records updated since {since} (--since)"
+    try:
+        when = json.loads(records_state_path(repo).read_text()).get("when")
+    except (OSError, ValueError, AttributeError):
+        when = None
+    if isinstance(when, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
+        return when, f"records updated since the last run, {when}"
+    start = (today() - datetime.timedelta(days=90)).isoformat()
+    return start, f"records updated in the last 90 days, since {start} (no earlier run on this machine)"
+
+
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
     """`floor-check records` (#1108): run scripts/records-check.py on the
     repository's records and give each line it prints as an FC-R result.
@@ -1689,6 +1713,9 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
         emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
+    since, window = records_window(repo, since, every)
+    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
            "--repo", repo, "--host", host, "--format", "json"] + (["--all"] if every else []) + (["--since", since] if since else [])
     try:
@@ -1715,6 +1742,22 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
              reason="not verified" if kind == "unknown" else None)
         last = cid
+    # The next run starts where this one did, only when nothing in the window went unread:
+    # a record not verified is read again next time (#1109). Ids and times only, no text.
+    # Another repository's references are never read by design: they hold no window.
+    unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
+                 and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
+    if unread:
+        emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads this "
+                                               "window again"})
+        return
+    state = records_state_path(repo)
+    try:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": started}) + "\n")
+    except OSError as e:
+        emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
+                                               "the same default window"})
 
 
 REGISTRY = _registry(

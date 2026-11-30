@@ -18,8 +18,10 @@ Nothing here judges; the golden test compares.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -27,6 +29,25 @@ record_dir, checker, *args = sys.argv[1:]
 stamp = f"{time.time_ns():020d}.{os.getpid()}"
 trace = Path(record_dir) / f"{stamp}.trace"
 env = {**os.environ, "FLOOR_CHECK_TRACE": str(trace)}
+# `floor-check records` keeps a state file in the cache (#1109): the first run
+# writes it, so each run again below starts from a copy of the state the first
+# one saw, or it would read another window.
+cache = os.environ.get("XDG_CACHE_HOME")
+states = {f.relative_to(cache): f.read_bytes() for f in Path(cache).glob("plinth/*/records.json")} if cache else {}
+scratch: list[str] = []
+
+
+def again(base: dict[str, str]) -> dict[str, str]:
+    if not cache:
+        return base
+    d = tempfile.mkdtemp()
+    scratch.append(d)
+    for rel, data in states.items():
+        (Path(d) / rel).parent.mkdir(parents=True, exist_ok=True)
+        (Path(d) / rel).write_bytes(data)
+    return {**base, "XDG_CACHE_HOME": d}
+
+
 p = subprocess.run([sys.executable, checker, *args], stdout=subprocess.PIPE, env=env, check=False)
 sys.stdout.buffer.write(p.stdout)
 sys.stdout.buffer.flush()
@@ -40,7 +61,7 @@ if "--verdicts" in args[:-1]:
 elif not any(a.startswith("--print-") for a in args):
     v = Path(record_dir) / f"{stamp}.verdicts"
     q = subprocess.run([sys.executable, checker, *args, "--verdicts", str(v)], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False)
+                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False, env=again(dict(os.environ)))
     second = {"exit": q.returncode, "verdicts": v.read_text(encoding="utf-8") if v.is_file() else "<no file>"}
     v.unlink(missing_ok=True)
 as_json = None
@@ -48,7 +69,7 @@ if not any(a.startswith("--print-") for a in args) and "--format" not in args:
     plain = [a for i, a in enumerate(args) if a != "--verdicts" and (i == 0 or args[i - 1] != "--verdicts")]
     j = subprocess.run([sys.executable, checker, *plain, "--format", "json"], stdout=subprocess.PIPE,
                        stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False,
-                       env={k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"})
+                       env=again({k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"}))
     as_json = {"exit": j.returncode, "stdout": j.stdout.decode("utf-8", "replace")}
 # Whether the run read a root with a .plinth-adoption.yml (#1112): the runs
 # without one stay byte for byte the golden ones through every ticket that reads it.
@@ -65,4 +86,6 @@ if os.environ.get("FLOOR_CHECK_TRACE") and emitted:
     "args": args, "exit": p.returncode, "stdout": p.stdout.decode("utf-8", "replace"),
     "verdicts": verdicts, "second": second, "emitted": emitted, "adoption": adoption, "json": as_json,
 }), encoding="utf-8")
+for d in scratch:
+    shutil.rmtree(d, ignore_errors=True)
 sys.exit(p.returncode)
