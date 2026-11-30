@@ -419,15 +419,18 @@ def repo_name_ok(full: str) -> bool:
 
 
 def repo_names(body: str) -> set[str]:
-    """The owner/name of each repository a body names, outside code."""
+    """The owner/name of each repository a body names, code included: a name
+    in a code block is as public as one in prose (#1329 review)."""
     found: set[str] = set()
-    for _, ln in outside_fences(body):
-        for m in REPO_URL.finditer(ln):
-            if m.group(1).lower() not in RESERVED:
-                # A sentence's full stop is not part of the name; nor is `.git`.
-                found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
-    found |= {r for r, _ in refs(body) if r}
+    for m in REPO_URL.finditer(body):
+        if m.group(1).lower() not in RESERVED:
+            # A sentence's full stop is not part of the name; nor is `.git`.
+            found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
+    found |= {m.group(1) for m in REF.finditer(re.sub(r"https?://\S+", " ", body)) if m.group(1)}
     return {r for r in found if repo_name_ok(r)}
+
+
+history_incomplete = False   # set by check_history: a name in what it did not read is not verified
 
 
 repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
@@ -470,8 +473,13 @@ def judge_repo_names(repo: str) -> None:
         line("INFO", f"repo-name: {len(others)} other owners' repositories named, not read (one repository per run)")
     if status != 200 or not isinstance(data, dict) or not isinstance(data.get("private"), bool):
         line("SKIP", f"repo-name: whether {repo} is public not verified (status {status or 'no answer'})")
+    elif show_all and history_incomplete:
+        # Comments or revisions not read may name one: not verified, never a pass (#1329 review).
+        line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified")
     elif not found and not unread:
-        line("PASS", "repo-name: no record names a private repository of this owner, or one not visible to this login")
+        where = "body, comment or live revision" if show_all else "body (--all reads comments and revisions)"
+        line("PASS", f"repo-name: no record {where} names a private repository of this owner, or one not visible "
+                     "to this login")
 
 
 HOME = re.compile(r"(?<![\w.\-])(/Users/|/home/|[A-Za-z]:\\Users\\)([^\s/\\`'\"<>()\[\]]+)")
@@ -847,11 +855,13 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
     (FC-R01 judges that). A history or a comment list longer than one page is
     not verified. Only the records in `urls` (the --since window) are judged.
     Reads only: the check never deletes a revision; a person does, in the web UI."""
+    global history_incomplete
     try:
         issues, issues_unread = read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)
         pulls, pulls_unread = read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)
     except CannotRun as e:
         line("SKIP", f"history: not verified: {e}")
+        history_incomplete = True
         return
     recs = issues + pulls
     found = unverified = 0
@@ -920,6 +930,7 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
                     found += 1
             if odd:
                 skip(x.get("url"), f"{odd} revision(s) in another shape")
+    history_incomplete = bool(unverified)
     if not found and not unverified:
         line("PASS", "history: no home path in a live revision or a conversation comment (review comments not read)")
 

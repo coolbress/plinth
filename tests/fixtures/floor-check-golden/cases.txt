@@ -107549,7 +107549,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
-  PASS  repo-name: no record names a private repository of this owner, or one not visible to this login
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107677,7 +107677,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   PASS  history: no home path in a live revision or a conversation comment (review comments not read)
-  PASS  repo-name: no record names a private repository of this owner, or one not visible to this login
+  PASS  repo-name: no record body, comment or live revision names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107909,7 +107909,7 @@ floor check: root=$WORK/rec-gl project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
-  PASS  repo-name: no record names a private repository of this owner, or one not visible to this login
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report

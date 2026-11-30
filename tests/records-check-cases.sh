@@ -221,7 +221,7 @@ has "a merged pull request with no trailer is an INFO, not a violation" "INFO  t
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0; for a person to read: criteria 1; 0 rules not checked; 6 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -236,7 +236,7 @@ has "the same issues with no convention files: not checked" "SKIP  ending: not c
 has "no criteria heading read: not checked" "SKIP  criteria: not checked: convention not read"
 hasnt "nothing says missing without conventions" "missing"
 hasnt "no convention item is judged without conventions" "closed completed with no ending"
-has "rules not checked are counted apart from records not verified" "; 3 rules not checked; 4 not verified"
+has "rules not checked are counted apart from records not verified" "; 3 rules not checked; 5 not verified"
 has "the facts are judged without conventions" "ref: #500 resolves to nothing"
 
 # ---- The owner's shared issue forms, when the repository has none of its own.
@@ -268,7 +268,7 @@ run --root "$plinthlike"
 [ "$rc" = 0 ] && ok "a page with one record's error still runs to the end" || bad "partial page: exit $rc: $out"
 has "the four records read are counted" "o/r: 12 issues and 4 pull requests read"
 has "the record with an error is a SKIP, named" "SKIP  pull request record 5 on page 1 not verified: GitHub answered an error for it (Something went wrong.)"
-has "and counted as not verified" "; 0 rules not checked; 6 not verified"
+has "and counted as not verified" "; 0 rules not checked; 7 not verified"
 cp "$api/pulls-whole.json" "$api/graphql/pulls-1.json"
 run --root "$plinthlike"
 [ "$rc" = 2 ] && grep -q "could not run: the pulls of o/r could not be read (page 1: Something went wrong.)" <<<"$out" \
@@ -375,6 +375,7 @@ then ok "every GraphQL document records-check sends is a query; none is a mutati
 napi="$work/napi"; mkdir -p "$napi/graphql" "$napi/repos/o"
 printf '{"private": false}' > "$napi/repos/o/r.json"; printf '{"private": true}' > "$napi/repos/o/secret-lab.json"
 printf '{"private": true, "full_name": "x/new-name"}' > "$napi/repos/o/old-name.json"
+printf '{"private": true}' > "$napi/repos/o/code-lab.json"
 python3 - "$napi" <<'PY'
 import json, sys
 api, U = sys.argv[1], "https://github.com/o/r"
@@ -392,7 +393,9 @@ w("graphql/issues-1.json", conn("issues", [
     issue(54, "<!-- from https://github.com/o/secret-lab -->\n"),
     # An ellipsis or a dot name is no repository: never read, never a stop (#1231 review).
     issue(55, "The owner's repositories are at https://github.com/o/... and o/..#3 and https://github.com/o/.git.\n"),
-    issue(56, "Moved: https://github.com/o/old-name\n")]))
+    issue(56, "Moved: https://github.com/o/old-name\n"),
+    # A name in a code block is as public as one in prose (#1329 review).
+    issue(57, "Clone it:\n\n```\ngit clone https://github.com/o/code-lab\n```\n")]))
 w("graphql/pulls-1.json", conn("pullRequests", []))
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 54}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
 PY
@@ -411,6 +414,12 @@ hasnt "the word deleted is not used for a 404" "deleted"
 hasnt "an ellipsis or a dot name stops nothing" "stopped"
 ! grep -q 'repo-name:.*issues/55' <<<"$out" && ok "nor is read by the repository-name rule" || bad "a dot name read as a repository"
 has "a repository that moved to another owner is not judged" "SKIP  repo-name: a repository named in $U/issues/56 not verified (it moved to another owner)"
+has "a private name in a code block is found too" "WARN  repo-name: a private repository of this owner is named in $U/issues/57"
+hasnt "and not printed" "code-lab"
+# With --all, comments or revisions not all read leave the names in them not verified, never a pass.
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --all --root "$plinthlike" 2>&1)"
+has "an edit history not read makes the names not verified" "SKIP  repo-name: the comments and revisions not all read, so the names in them not verified"
+hasnt "and never a pass" "PASS  repo-name"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 hasnt "a private audited repository may name its owner's private ones" "a private repository of this owner"
