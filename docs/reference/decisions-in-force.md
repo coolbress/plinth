@@ -209,7 +209,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 None open. The seven pairs listed here when the page was made each carry a
 reversal line on the earlier record since 2026-11-25:
 
-- Private repositories: #19 and #40 name #320.
+- Private repositories: #19 and #40 name #320; #1222 measured it again on 2026-11-30 (a ruleset saved on the web shows Active and is not enforced; floor-check says so, #1343).
 - GitLab: #19 names #321 and #353.
 - "What next" as a skill: #68 names #710 and #1086.
 - A page of terms: #515 names #809.

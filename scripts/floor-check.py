@@ -1005,11 +1005,16 @@ def _wall() -> tuple[dict, ...]:
                                   "a login that administers the repository",
                         "unread": "private vulnerability reporting not verified (GitHub gave no answer this checker "
                                   "reads; a login with repository administration reads it)"}),
-        check("FC-E12", "rules govern the default branch", states=("fail", "unknown", "info"), handoff="admin",
+        check("FC-E12", "rules govern the default branch", states=("fail", "warn", "unknown", "info"), handoff="admin",
               docs=WALL_DOCS, hosts=gh, needs=net, baseline=("OSPS-AC-03.01",), not_keepable=WALL_IS_THE_RULES,
               fix="apply the door's ruleset to the default branch",
               messages={"unread": "could not read the rules of {branch} (API error)",
                         "none": "no rules govern {branch}: the wall is down",
+                        # A private repository whose plan does not enforce rulesets (#1343):
+                        # the web saves one and shows it Active, and a push is still accepted.
+                        "notenforced": "no ruleset is enforced on {branch}, including one the web settings page "
+                                       "shows as Active: GitHub answered \"{said}\". Make the repository public, "
+                                       "or move it to a plan that enforces rulesets",
                         # .plinth-adoption.yml's wall_due (#1112): the adopt order puts the
                         # ruleset after the first green run on the default branch.
                         "later": "the wall: later, after the first green run on {branch} (until {due}, "
@@ -2358,6 +2363,12 @@ def json_pages(text: str):
 NEXT_LINK = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
+# GitHub's own words for a 403, by the path asked (#1343): what the plan
+# refuses is a fact a line can say, where any other ERROR is only unread.
+REFUSALS: dict[str, str] = {}
+PLAN_REFUSAL = "make this repository public"
+
+
 def api(path: str, network: bool, paginate: bool = False):
     """GET api.github.com/<path>. Returns the JSON, ABSENT on 404, ERROR when
     offline or on any other failure. FLOOR_CHECK_API_DIR serves fixtures.
@@ -2401,6 +2412,12 @@ def api(path: str, network: bool, paginate: bool = False):
                 return ERROR
         if r is not None and "HTTP 404" in r.stderr:
             return ABSENT
+        if r is not None and "HTTP 403" in r.stderr:
+            # GitHub's words for the refusal are kept (#1343); the plain
+            # request below is still made, as for any answer but a 404.
+            m = re.search(r"gh: (.+?) \(HTTP 403\)", r.stderr)
+            if m:
+                REFUSALS.setdefault(path, m.group(1).strip())
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     url: str | None = f"https://api.github.com/{path}"
     pages: list = []
@@ -2424,6 +2441,14 @@ def api(path: str, network: bool, paginate: bool = False):
             url = link.group(1) if link else None
         return ERROR if url is not None else [x for p in pages for x in p]
     except urllib.error.HTTPError as e:
+        if e.code == 403:
+            try:
+                said = json.loads(e.read().decode("utf-8", "replace")).get("message")
+            # A body cut short (http.client.IncompleteRead) is no words: the 403 stays an ERROR (#1343 review).
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
+                said = None
+            if isinstance(said, str):
+                REFUSALS.setdefault(path, said.strip())
         return ABSENT if e.code == 404 else ERROR
     # http.client.InvalidURL (a space or a control character in the path) is
     # an HTTPException, not a ValueError, and on Python 3.9 a read that times
@@ -7798,9 +7823,24 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     hidden = hidden_security(repo, meta, network, actions_token)
     check_push_protection(repo, meta, actions_token, hidden)
     check_private_reporting(repo, meta, network, actions_token, root)
-    rules = api(f"repos/{repo}/rules/branches/{branch}", network)
+    rules_path = f"repos/{repo}/rules/branches/{branch}"
+    rules = api(rules_path, network)
     # The merge line is printed on these two paths as well (#583): the skill's
     # summary relays it, and the role alone decides much of it.
+    said = REFUSALS.get(rules_path, "")
+    if rules in (ERROR, ABSENT) and meta.get("private") is True and PLAN_REFUSAL in said.lower():
+        # A private repository on a plan that does not enforce rulesets
+        # (#1222's measurement, #1343): GitHub's words are quoted, the plan
+        # is not named from here. GitHub refused the read with those words;
+        # a plain request after it may answer 404, which is no ruleset read.
+        # The wall is down, a FAIL as "no rules" is, except in ci / floor-check
+        # (the Actions token), where a FAIL would stop every merge: a WARN.
+        due = wall_later()
+        state = "info" if due else ("warn" if actions_token else "fail")
+        emit("FC-E12", state, "notenforced", {"branch": branch, "said": said.replace('"', "'")[:200].rstrip(".")})
+        if merge is not None:
+            check_merge_setup(branch, meta, "unread", actions_token)
+        return
     if rules is ERROR:
         emit("FC-E12", "unknown", "unread", {"branch": branch}, reason="an API error")
         if merge is not None:
