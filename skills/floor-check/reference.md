@@ -704,7 +704,9 @@ do. Each line it prints comes out as one result:
   `filterBy.since`, and pull requests newest first until a page reaches
   past the window; the search API is never used (it stops at 1,000
   results). The state file holds the repository and a time, no record text,
-  and moves forward only when no record in the window went unread.
+  and moves forward only when no record in the window went unread and no
+  question was left for a later run; after `--all` that left either, the
+  next run reads every record again.
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
@@ -720,7 +722,7 @@ do. Each line it prints comes out as one result:
 - **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
-  (FC-R06, FC-R07) has one slot and records-check the rest (`--questions`),
+  (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
   taken in turn from each check; the rest are one "N more for a later run"
   line, and while any are left the window is kept, so their records are read
   again. A parent's children are its GitHub sub-issues and the

@@ -5191,6 +5191,15 @@ PY
 rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"
 grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
   && grep -q '2026-09-02T00:00:00Z' "$rstate" && ok "--records: questions left for a later run keep the window" || bad "records pending keeps window"
+# --all left them too: the next run reads every record again, whatever the state file held (#1350 review).
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-30T00:00:00Z"}\n' > "$rstate"
+out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
+grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads every record again' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && { out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"; true; } \
+  && grep -q 'window: every record again: the last run left questions or records for this one' <<<"$out" \
+  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
+  && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
 cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).

@@ -1702,6 +1702,11 @@ def records_state_path(repo: str) -> Path:
     return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
 
 
+# The state file's start for "every record again": a run that read every record (no start)
+# and left questions or records unread keeps them for the next run (#1350 review).
+EVERY_AGAIN = "1970-01-01T00:00:00Z"
+
+
 def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
     """The window `floor-check records` judges, where it came from, and whether
     the run may move the state file forward: --all (every record, yes), --since
@@ -1717,6 +1722,8 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
         when = d.get("when") if d.get("repo") == repo else None
     except (OSError, ValueError, AttributeError):
         when = None
+    if when == EVERY_AGAIN:
+        return None, "every record again: the last run left questions or records for this one (the state file)", True
     if isinstance(when, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
         return when, f"records updated since the last run, {when}", True
     start = (today() - datetime.timedelta(days=90)).isoformat()
@@ -1906,11 +1913,11 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # So does a question records-check left for a later run: its record stays in the window.
     when = started
     if unread or pending:
-        if since is None:
-            return   # --all: the state file, whatever it holds, stays as it is
-        when = since if "T" in since else f"{since}T00:00:00Z"
+        # A run that read every record keeps every record: its start is none (#1350 review).
+        when = EVERY_AGAIN if since is None else since if "T" in since else f"{since}T00:00:00Z"
         why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
-        emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads from {when} again"})
+        where = "every record" if since is None else f"from {when}"
+        emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads {where} again"})
     state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
