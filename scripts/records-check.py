@@ -783,6 +783,18 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
 MAX_QUESTIONS = 3
 
 
+def parent_number(sec: str, repo: str | None) -> int | None:
+    """The issue number a child's `## Parent` section names in this
+    repository: its first `#N`, or `owner/name#N` when owner/name is the
+    audited repository in any case (#1337). A section that names another
+    repository's issue names no parent here."""
+    refs = re.findall(r"(?<![\w/#])(?:([\w.-]+/[\w.-]+))?#(\d+)", sec)
+    own = (repo or "").lower()
+    if any(r and r.lower() != own for r, _ in refs):
+        return None
+    return int(refs[0][1]) if refs else None
+
+
 def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None,
                records_unread: int = 0) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
@@ -816,9 +828,9 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                     kids.setdefault(i["number"], {})[n["url"]] = str(n.get("state"))
                 elif n is not None:
                     partial.add(i["number"])   # a sub-issue in another shape: not all read
-        m = re.search(r"#(\d+)", section(i.get("body") or "", {"parent"}))
-        if m and isinstance(i.get("number"), int) and not re.search(r"[\w.-]/[\w.-]+#\d", section(i.get("body") or "", {"parent"})):
-            kids.setdefault(int(m.group(1)), {})[str(i.get("url"))] = str(i.get("state"))
+        num = parent_number(section(i.get("body") or "", {"parent"}), audited)
+        if num is not None and isinstance(i.get("number"), int):
+            kids.setdefault(num, {})[str(i.get("url"))] = str(i.get("state"))
     unread = 0
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
