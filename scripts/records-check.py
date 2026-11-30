@@ -781,6 +781,9 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
                     r"|\bdeferred\b|\bleft (?:for|to|out|open|as)\b|\binstead\b|\bskipped\b|\bout of scope\b"
                     r"|\bcancel(?:l)?ed\b|\bsuperseded\b|\bdropped\b", re.IGNORECASE)
 MAX_QUESTIONS = 3
+# The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
+# in turn at the run's end, at most MAX_QUESTIONS, so one cap holds for the run (#1109).
+ASKS: list[tuple[str, str]] = []
 
 
 def parent_number(sec: str, repo: str | None) -> int | None:
@@ -875,18 +878,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
             if lns and not REASON.search(section(i.get("body") or "", ending)):
                 asks.append(("unticked", (f"unticked: {i.get('url')} was completed with criteria unticked (line "
                                           f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
-    # Taken in turn from each check, so every check with a question shows one (#1109 review).
-    queues = {r: [m for q, m in asks if q == r] for r in dict.fromkeys(r for r, _ in asks)}
-    shown: list[tuple[str, str]] = []
-    while len(shown) < MAX_QUESTIONS and any(queues.values()):
-        for r, q in queues.items():
-            if q and len(shown) < MAX_QUESTIONS:
-                shown.append((r, q.pop(0)))
-    for rule, msg in shown:
-        line("INFO", msg, rule)
-    if len(asks) > len(shown):
-        room = "at most 3 a run" if MAX_QUESTIONS == 3 else f"{MAX_QUESTIONS} left in this run"
-        line("INFO", f"questions: {len(asks) - len(shown)} more for a later run ({room})")
+    ASKS.extend(asks)   # printed by ask(), with the run's other questions
     if records_unread:
         line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
     elif unread:
@@ -901,6 +893,22 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         line("SKIP", f"unticked: {cut} completed issues whose labels were cut before their kind is known not verified")
     elif not any(r == "unticked" for r, _ in asks):
         line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
+
+
+def ask() -> None:
+    """The run's questions, taken in turn from each check, so every check with a
+    question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
+    queues = {r: [m for q, m in ASKS if q == r] for r in dict.fromkeys(r for r, _ in ASKS)}
+    shown: list[tuple[str, str]] = []
+    while len(shown) < MAX_QUESTIONS and any(queues.values()):
+        for r, q in queues.items():
+            if q and len(shown) < MAX_QUESTIONS:
+                shown.append((r, q.pop(0)))
+    for rule, msg in shown:
+        line("INFO", msg, rule)
+    if len(ASKS) > len(shown):
+        room = "at most 3 a run" if MAX_QUESTIONS == 3 else f"{MAX_QUESTIONS} left in this run"
+        line("INFO", f"questions: {len(ASKS) - len(shown)} more for a later run ({room})")
 
 
 # ── the check ────────────────────────────────────────────────────────────
@@ -1208,7 +1216,8 @@ def check(root: Path, repo: str) -> None:
                 continue
             if has_trailer(p.get("body"), keys) or has_trailer((p.get("mergeCommit") or {}).get("message"), keys):
                 continue
-            line("INFO", f"trailer: {p.get('url')}: no trailer{by(p)}", "trailer")
+            # A judgement check (#1109): only the person knows whether AI made it, so a question.
+            ASKS.append(("trailer", f"trailer: {p.get('url')}: no trailer: was it made without AI?{by(p)}"))
             none += 1
         if not none:
             line("PASS", f"trailer: every merged pull request carries one ({', '.join(sorted(keys))}, "
@@ -1272,7 +1281,9 @@ def run(a: argparse.Namespace) -> int:
     try:
         if a.since and not a.all:
             since = since_date(a.repo, a.since)
+        ASKS.clear()
         check(root, a.repo)
+        ask()
     except ForeignRepository as e:
         error = f"stopped: {e}"
         print(f"records-check: {error}", file=sys.stderr)
