@@ -346,7 +346,34 @@ print_depth() {
   done <<<"$rows_of_step"
 }
 
+# floor_moment (#1113): at most one line naming /plinth:floor-check where the
+# person is already deciding something. Before a release (a release/ or
+# chore/release branch, or `map release`): the records read in full. After a
+# plinth update: the plinth version floor-check's last note recorded is not
+# the installed one (a note from before #1113 records none). No hook runs it.
+floor_moment() {
+  local branch ver host note recorded
+  # The folder's own branch, and none where there is no repository (#1113 review).
+  branch=""; [ -n "${top:-}" ] && branch="$(git_safe -C "$top" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+  case "$branch|${step:-}" in
+    release/v*\|*|chore/release*\|*|*\|release|*\|deploy)
+      echo "floor-check: before a release, /plinth:floor-check records reads the issues and pull requests in full (a few minutes)"
+      return ;;
+  esac
+  [ -n "${repo_name:-}" ] || return 0
+  ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
+  host="$(copier_answer "${answers:-}" host 2>/dev/null)"; host="${host:-github}"
+  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-${repo_name//\//-}/floor.json"
+  [ -f "$note" ] && [ -n "$ver" ] || return 0
+  # A note it cannot read says nothing about the version: no line (#1113 review).
+  recorded="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("plinth"); print(v if isinstance(v, str) else "")' "$note" 2>/dev/null)" || return 0
+  [ "$recorded" = "$ver" ] && return 0
+  # The note is written only from a run on the default branch with a clean tree, so it names that run.
+  echo "floor-check: plinth is $ver and the last /plinth:floor-check recorded on the default branch ran on ${recorded:-an older plinth}; run it there again to read what this version checks (about 10 seconds)"
+}
+
 finish() {
+  floor_moment
   echo "mode: $mode ($mode_why)"
   echo
   # Fewer than three merges by a person, or not read: the full rows (#1147).
