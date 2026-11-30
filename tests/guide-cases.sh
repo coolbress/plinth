@@ -2580,10 +2580,12 @@ grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&sta
 out="$(MOCK_RUNS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
 grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the runs not read: the floor-check row, never a guess" || bad "runs unread: $(grep '^where' <<<"$out")"
 # A green push run earlier than the record's commit, even the same day, is not the first run (#1342 review).
-early="$(date -u -r $(( $(git -C "$d" log -1 --format=%ct) - 3600 )) +%Y-%m-%dT%H:%M:%SZ)"
+# An epoch second as a UTC time; date -r is a file on GNU date, a time on BSD's.
+utc_at() { python3 -c 'import datetime, sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$1"; }
+early="$(utc_at $(( $(git -C "$d" log -1 --format=%ct) - 3600 )))"
 printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$early" > "$d/runs.json"
 state "a green run an hour before the record was added: still waiting" "$d" "next: Waiting for the first run on main"
-late="$(date -u -r $(( $(git -C "$d" log -1 --format=%ct) + 60 )) +%Y-%m-%dT%H:%M:%SZ)"
+late="$(utc_at $(( $(git -C "$d" log -1 --format=%ct) + 60 )))"
 printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","created_at":"%s"}]}' "$late" > "$d/runs.json"
 state "adopted, no ruleset, ci green on main: put the ruleset up, now possible" "$d" \
   "where: An adopted repository, its first run on main green (step 1)" "next: Put the ruleset up, now possible" \
