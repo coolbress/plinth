@@ -1977,12 +1977,13 @@ note="$(grep '^note: ' <<<"$(MOCK_DIR="$d" "$script" "$d")")"
 miss=""
 for w in "a look back is due (10 feat: merges)" "Look back YYYY-MM-DD" "at most three tickets linked to it as sub-issues" "(1) is shipping easy" "(2) the mix of work" \
          "(3) what the last look back promised" "(4) what can be removed, each with a date" "(5) where the README, AGENTS.md and docs/how-to disagree" \
-         "(6) is the floor intact" "when a restore was last tried and whether it checked the data (a row count before and after)" \
+         "(6) is the floor intact" "/plinth:floor-check wall for every ruleset line" "this machine's settings and sandbox (/plinth:floor-check machine)" \
+         "what is out of place in the issues and pull requests (/plinth:floor-check records)" "when a restore was last tried and whether it checked the data (a row count before and after)" \
          "whether the last bills match what was expected, with the spend limits still set" "/usage (built in), w for the last 7 days, and its recommendations" \
          "on a private repository, the month's Actions usage on GitHub's billing page" "(7) did the agent repeat a mistake" "/insights (built in)"; do
   grep -qF -- "$w" <<<"$note" || miss="$miss / $w"
 done
-[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the restore and bills questions, /usage, Actions usage, /insights" || bad "the look back's note lacks:$miss"
+[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the floor question's wall, machine and records lines, the restore and bills questions, /usage, Actions usage, /insights" || bad "the look back's note lacks:$miss"
 # No call of its own (#1180's cap): the look back comes from the history
 # read. 8 is what one run made on this state before #1145 too.
 calls="$work/calls.log"; : > "$calls"
