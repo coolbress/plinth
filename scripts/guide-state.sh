@@ -635,7 +635,7 @@ history_jq='def clean: gsub("[\t\n\r]"; " ");
        | [$n[] | select((.title // "") | ascii_downcase | startswith("look back")) | select(.createdAt != null)] | max_by(.createdAt)
        | ["lookback", (if . then .createdAt else "" end), (if . then "#\(.number)" else "" end), (now - 2592000 | todate),
           (if . == null and $all > ($n | length) then "\($all) issue titles name \"Look back\", and none of the \($n | length) read starts with it" else "" end)]),
-     ([$r.tags.nodes[] | ((.target.tagger.date // .target.committedDate // "") | select(. != "") | utc) as $at | [.name, $at]] | max_by(.[1])
+     ([$r.tags.nodes[] | ((.target.tagger.date // .target.target.committedDate // .target.committedDate // "") | select(. != "") | utc) as $at | [.name, $at]] | max_by(.[1])
        | select(. != null) | ["tagmade", .[0], .[1]]),
      ["people", (.data.viewer.login // ""), ($r.owner.__typename // "User"), ($r.owner.login // ""),
        ([$r.assignableUsers.nodes[]?.login // empty] | join(",")),
