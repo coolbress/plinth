@@ -673,7 +673,8 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
 MAX_QUESTIONS = 3
 
 
-def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None) -> None:
+def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None,
+               records_unread: int = 0) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
     questions for the person, never failures, at most MAX_QUESTIONS printed in
     a run and the rest counted in one line. FC-R03: an open issue whose every
@@ -682,11 +683,16 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     GitHub's sub-issues (a list read whole) and the issues whose `## Parent`
     section names it, taken from every issue read; only a parent that is, or
     has a child, among the `judged` urls (the --since window) is asked about. FC-R04: a completed task or bug
-    with unticked criteria whose ending gives no reason for them."""
+    with unticked criteria whose ending gives no reason for them. A pass only
+    from a whole read (#1331 review, the #1316 rule): a record not read, a
+    parent's sub-issues not all read, or an issue whose labels were cut before
+    its kind is known leaves its check not verified, never a pass."""
     asks: list[tuple[str, str]] = []
     # Children by parent number: GitHub's sub-issues (only a list read whole), and a child's
     # own `## Parent` section naming `#N` here (plinth's task form writes its parent there).
-    kids: dict[int, dict[int, tuple[str, str]]] = {}
+    # Children keyed by url, so a sub-issue of another repository with the same number keeps
+    # its own state (#1331 review).
+    kids: dict[int, dict[str, str]] = {}
     partial: set[int] = set()
     by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
     for i in issues:
@@ -696,22 +702,24 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
             if subs.get("totalCount") != len(nodes):
                 partial.add(i["number"])
             for n in nodes:
-                if isinstance(n, dict) and isinstance(n.get("number"), int):
-                    kids.setdefault(i["number"], {})[n["number"]] = (str(n.get("url")), str(n.get("state")))
+                if isinstance(n, dict) and isinstance(n.get("url"), str):
+                    kids.setdefault(i["number"], {})[n["url"]] = str(n.get("state"))
+                elif n is not None:
+                    partial.add(i["number"])   # a sub-issue in another shape: not all read
         m = re.search(r"#(\d+)", section(i.get("body") or "", {"parent"}))
         if m and isinstance(i.get("number"), int) and not re.search(r"[\w.-]/[\w.-]+#\d", section(i.get("body") or "", {"parent"})):
-            kids.setdefault(int(m.group(1)), {})[i["number"]] = (str(i.get("url")), str(i.get("state")))
+            kids.setdefault(int(m.group(1)), {})[str(i.get("url"))] = str(i.get("state"))
     unread = 0
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
         if parent is None or not children:
             continue   # a parent not read is not judged
-        if judged is not None and parent.get("url") not in judged and not any(u in judged for u, _ in children.values()):
+        if judged is not None and parent.get("url") not in judged and not any(u in judged for u in children):
             continue   # neither the parent nor a child is in the window
         if num in partial:
             unread += 1   # its sub-issues were not all read: not verified, never a pass
             continue
-        states = [st for _, st in children.values()]
+        states = list(children.values())
         if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) \
                 and not STAYS_OPEN.search(parent.get("body") or ""):
             asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
@@ -719,18 +727,27 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         if parent.get("state") == "CLOSED":
             # A follow-up the closed parent's ending names ("moved to #N") is no break; a #N
             # elsewhere in its body (a list of steps, say) is not that (#1109 review).
-            said = {int(x) for x in re.findall(r"(?<![\w/])#(\d+)", section(parent.get("body") or "", ending))}
-            still = [u for c, (u, st) in children.items() if st == "OPEN" and c not in said]
+            end = section(parent.get("body") or "", ending)
+            base = str(parent.get("url")).rsplit("/issues/", 1)[0]
+            said = {f"{base}/issues/{x}" for x in re.findall(r"(?<![\w/])#(\d+)", end)}
+            said |= {f"https://github.com/{r}/issues/{x}" for r, x in re.findall(r"(?<![\w/])([\w.-]+/[\w.-]+)#(\d+)", end)}
+            still = [u for u, st in children.items() if st == "OPEN" and u not in said]
             if still:
                 more = f" and {len(still) - 1} more" if len(still) > 1 else ""
                 asks.append(("parent", (f"parent: {parent.get('url')} is closed while its child {still[0]}{more} "
                                         "is open: reopen it, or close or move the child?")))
+    cut = 0
     if ending and names:
         for i in issues:
             if judged is not None and i.get("url") not in judged:
                 continue
-            labels = [lb.get("name", "") for lb in (i.get("labels") or {}).get("nodes") or []]
-            if i.get("state") != "CLOSED" or i.get("stateReason") != "COMPLETED" or not set(labels) & set(KIND_LABELS):
+            got = i.get("labels") or {}
+            labels = [lb.get("name", "") for lb in got.get("nodes") or []]
+            if i.get("state") != "CLOSED" or i.get("stateReason") != "COMPLETED":
+                continue
+            if not set(labels) & set(KIND_LABELS):
+                if (got.get("totalCount") or 0) > len(labels):
+                    cut += 1   # labels cut before its kind is known: not verified
                 continue
             lns = unticked_criteria(i.get("body") or "", names)
             if lns and not REASON.search(section(i.get("body") or "", ending)):
@@ -747,11 +764,19 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         line("INFO", msg, rule)
     if len(asks) > len(shown):
         line("INFO", f"questions: {len(asks) - len(shown)} more for a later run (at most {MAX_QUESTIONS} a run)")
-    if unread:
-        line("SKIP", f"parent: {unread} parents with more sub-issues than one page holds not verified")
+    if records_unread:
+        line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
+    elif unread:
+        line("SKIP", f"parent: {unread} parents whose sub-issues were not all read not verified")
     elif not any(r == "parent" for r, _ in asks):
         line("PASS", "parent: every parent's state agrees with its children")
-    if ending and names and not any(r == "unticked" for r, _ in asks):
+    if not (ending and names):
+        return
+    if records_unread:
+        line("SKIP", f"unticked: {records_unread} records not read, so their criteria not verified")
+    elif cut:
+        line("SKIP", f"unticked: {cut} completed issues whose labels were cut before their kind is known not verified")
+    elif not any(r == "unticked" for r, _ in asks):
         line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
 
 
@@ -1024,7 +1049,8 @@ def check(root: Path, repo: str) -> None:
         if "raw" not in i:
             i["raw"] = i.get("body") or ""
             i["body"] = clean(i["raw"])[0]
-    continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None)
+    continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None,
+               len(issues_unread) + len(pulls_unread))
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:

@@ -5168,11 +5168,14 @@ is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://g
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
 python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'
 import json, sys
-d = json.load(open(sys.argv[1])); d["data"]["repository"]["issues"]["nodes"][1]["subIssues"]["totalCount"] = 60
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[1]["subIssues"]["totalCount"] = 60
+n[0]["labels"] = {"totalCount": 1, "nodes": []}   # labels cut before the kind is known: FC-R04 not verified
 json.dump(d, open(sys.argv[1], "w"))
 PY
 out="$(RECORDS_CHECK_API_DIR="$work/rec-api2" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all 2>&1)"; rc=$?
-[ "$rc" != 2 ] && is "$out" FC-R03 unknown && ok "--records: a parent past one page of sub-issues is FC-R03 not verified, and the run does not stop" || bad "records partial parent: rc $rc"
+[ "$rc" != 2 ] && is "$out" FC-R03 unknown && is "$out" FC-R04 unknown \
+  && ok "--records: a parent past one page of sub-issues and labels cut before the kind are not verified, and the run does not stop" || bad "records partial parent: rc $rc"
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \

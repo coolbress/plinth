@@ -106033,14 +106033,15 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
-  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
-  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  SKIP  parent: 1 parents with more sub-issues than one page holds not verified
+  SKIP  ending: https://github.com/o/r/issues/1 not verified: its labels were cut at 20
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  SKIP  parent: 1 parents whose sub-issues were not all read not verified
+  SKIP  unticked: 1 completed issues whose labels were cut before their kind is known not verified
   INFO  trailer: https://github.com/o/r/pull/3: no trailer; author not read
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
--- 13 failed, 9 not verified, 1 left to /plinth:floor-check
+-- 13 failed, 11 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106063,8 +106064,9 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: parent: 1 parents with more sub-issues than one page holds not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: ending: https://github.com/o/r/issues/1 not verified: its labels were cut at 20; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: 1 parents whose sub-issues were not all read not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: unticked: 1 completed issues whose labels were cut before their kind is known not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout

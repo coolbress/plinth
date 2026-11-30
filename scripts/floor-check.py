@@ -1657,7 +1657,7 @@ def _records() -> tuple[dict, ...]:
             handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
             messages=msg),
         rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",
-            states=("pass", "review"), handoff="person", lifecycle="experimental",
+            states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="add the reason to the issue's ending", messages=msg),
         rec("FC-R11", "every completed task or bug has its ending", states=("pass", "warn", "unknown"),
             fix="write the ending the repository's conventions name into the issue", messages=msg),

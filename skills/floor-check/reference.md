@@ -700,6 +700,10 @@ do. Each line it prints comes out as one result:
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
+  Either check passes only from a whole read: a record not read, or an
+  issue whose labels were cut before its kind is known, leaves it not
+  verified. Children are told apart by URL, so a sub-issue of another
+  repository keeps its own state.
   An ending's reason for an unticked criterion is a word such as "moved
   to", "not met", "follow-up" or "unticked" in its ending section.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
