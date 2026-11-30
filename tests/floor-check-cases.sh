@@ -555,6 +555,8 @@ exp "FC-A30: a notebook staged clear and given outputs only in the working copy 
   "nb '[]' > a.ipynb && git add -f a.ipynb && nb '[{\"text\": \"x\"}]' > a.ipynb" "FC-A30 pass"
 exp "FC-A30: a notebook missing from the working tree is read from the index" \
   "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && rm a.ipynb" "FC-A30 warn"
+exp "FC-A30: a notebook in a merge conflict is not verified, not passed" \
+  "git -c user.email=t@t -c user.name=t commit -qm base && nb '[]' > a.ipynb && git add -f a.ipynb && git -c user.email=t@t -c user.name=t commit -qm clear && git checkout -qb other && printf '{\"cells\": [{\"cell_type\": \"code\", \"source\": \"y\", \"outputs\": []}], \"nbformat\": 4}' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && nb '[{\"text\": \"x\"}]' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam out && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-A30 unknown"
 exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" \
   "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && o=\$(git rev-parse :a.ipynb) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A30 unknown"
 

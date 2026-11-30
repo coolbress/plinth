@@ -3514,7 +3514,9 @@ def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
         meta, tab, path = entry.partition("\t")
         parts = meta.split()
         if tab and len(parts) == 3 and path.endswith(suffix):
-            out[path] = (parts[0], parts[1])
+            # A path in a merge conflict is listed once per stage: what the
+            # next commit carries is not decided, so none is read (#1306 review).
+            out[path] = (parts[0], parts[1]) if parts[2] == "0" else ("conflict", "")
     return out
 
 
@@ -3536,6 +3538,8 @@ def check_notebook_outputs(root: Path) -> None:
                 why = "a symbolic link, not followed"
             elif mode == "160000":
                 why = "a submodule, not read"
+            elif mode == "conflict":
+                why = "in a merge conflict, so what the next commit carries is not decided"
             else:
                 size = git(root, "cat-file", "-s", oid, capture_output=True, timeout=30, encoding="utf-8")
                 if size.returncode != 0 or not size.stdout.strip().isdigit():
