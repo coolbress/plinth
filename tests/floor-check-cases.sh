@@ -557,6 +557,15 @@ exp "FC-A30: a notebook missing from the working tree is read from the index" \
   "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && rm a.ipynb" "FC-A30 warn"
 exp "FC-A30: a notebook in a merge conflict is not verified, not passed" \
   "git -c user.email=t@t -c user.name=t commit -qm base && nb '[]' > a.ipynb && git add -f a.ipynb && git -c user.email=t@t -c user.name=t commit -qm clear && git checkout -qb other && printf '{\"cells\": [{\"cell_type\": \"code\", \"source\": \"y\", \"outputs\": []}], \"nbformat\": 4}' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && nb '[{\"text\": \"x\"}]' > a.ipynb && git -c user.email=t@t -c user.name=t commit -qam out && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-A30 unknown"
+# Two names that differ only in bytes that are not UTF-8 stay two notebooks
+# (#1306 review): the index is written directly, as some file systems refuse
+# such names on disk.
+nb_bytes_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t.encode(),capture_output=True,check=True).stdout.strip()
+a=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": [{\\\"text\\\": \\\"x\\\"}]}], \\\"nbformat\\\": 4}\")
+b=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": []}], \\\"nbformat\\\": 4}\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\ta\\xfe.ipynb\\x00100644 \"+b+b\"\\ta\\xff.ipynb\\x00\",check=True)'"
+exp "FC-A30: two notebook names that differ only in bytes that are not UTF-8 are each read" "$nb_bytes_index" "FC-A30 warn"
 exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" \
   "nb '[{\"text\": \"x\"}]' > a.ipynb && git add -f a.ipynb && o=\$(git rev-parse :a.ipynb) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A30 unknown"
 

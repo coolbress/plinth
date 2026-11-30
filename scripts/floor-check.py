@@ -3502,9 +3502,12 @@ def check_secret_files(root: Path) -> None:
 def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
     """`git ls-files -s -z` of root, for the paths ending in <suffix>: each
     path's mode and blob id as git's index holds them, or None when git
-    cannot list them."""
+    cannot list them. A path is kept by its bytes (surrogateescape), so two
+    names that differ only in bytes that are not UTF-8 stay two entries
+    (#1306 review); shown() gives the name to print."""
     try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
@@ -3518,6 +3521,12 @@ def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
             # next commit carries is not decided, so none is read (#1306 review).
             out[path] = (parts[0], parts[1]) if parts[2] == "0" else ("conflict", "")
     return out
+
+
+def shown(path: str) -> str:
+    """A path kept with surrogateescape, as text that prints: its bytes that
+    are not UTF-8 written as U+FFFD."""
+    return path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 
 def check_notebook_outputs(root: Path) -> None:
@@ -3559,13 +3568,14 @@ def check_notebook_outputs(root: Path) -> None:
         cells = doc.get("cells") if isinstance(doc, dict) else None
         if not isinstance(cells, list):
             unread += 1
-            emit("FC-A30", "unknown", "unread", {"file": f, "why": why or "no list of cells"}, reason="notebook not read")
+            emit("FC-A30", "unknown", "unread", {"file": shown(f), "why": why or "no list of cells"},
+                 reason="notebook not read")
             continue
         n = sum(1 for c in cells if isinstance(c, dict) and c.get("outputs"))
         if n:
             found += 1
-            emit("FC-A30", "warn", "bad", {"file": f, "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
-            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(f)})
+            emit("FC-A30", "warn", "bad", {"file": shown(f), "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
+            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(shown(f))})
     if not found and not unread:
         emit("FC-A30", "pass", "good", {"count": len(books)})
 
