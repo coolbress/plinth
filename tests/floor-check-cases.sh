@@ -485,6 +485,14 @@ exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unkno
 # blob. Asked for by blob id, each blob stays on its own file.
 exp "FC-B19: an instruction file in a merge conflict is not verified, not passed" \
   "printf 'base\\n' > AGENTS.md && git add -f AGENTS.md && git -c user.email=t@t -c user.name=t commit -qm base && git checkout -qb other && printf 'x\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && printf 'y \\xe2\\x80\\xae\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam ours && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-B19 unknown"
+# Two names that differ only in bytes that are not UTF-8 stay two files
+# (#1310 review): the index is written directly, as some file systems refuse
+# such names on disk.
+b19_bytes_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t,capture_output=True,check=True).stdout.strip()
+a=h(b\"ok\\nrun \\xe2\\x80\\xae this\\n\"); b=h(b\"clean\\n\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\t.claude/\\xfe\\x00100644 \"+b+b\"\\t.claude/\\xff\\x00\",check=True)'"
+exp "FC-B19: two instruction file names that differ only in bytes that are not UTF-8 are each read" "$b19_bytes_index" "FC-B19 warn"
 exp "FC-B19: a tracked name holding a newline does not shift a blob onto another file" \
   "mkdir -p .claude && printf 'clean\\n' > .claude/a && printf 'clean\\n' > \".claude/a
 :empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a

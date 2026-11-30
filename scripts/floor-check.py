@@ -3046,9 +3046,12 @@ GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 def indexed(root: Path) -> list[tuple[str, str, str]] | None:
     """(mode, blob id, path) of every file in git's index, or None when git
-    cannot list them. A path in a merge conflict has an empty id."""
+    cannot list them. A path in a merge conflict has an empty id. A path is
+    kept by its bytes (surrogateescape), so two names that differ only in
+    bytes that are not UTF-8 stay two paths (#1310 review)."""
     try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
@@ -3135,16 +3138,19 @@ def check_hidden_characters(root: Path) -> None:
     read_as: dict[str, str] = {}
     for p in links:
         raw = blobs.get(p)
-        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "replace"))) if raw else ""
+        target = os.path.normpath(os.path.join(os.path.dirname(p), raw.decode("utf-8", "surrogateescape"))) if raw else ""
         if target in tracked and tracked[target] != "120000":
             read_as[p] = target
     blobs.update(index_blobs(root, {p: oids[p] for p in sorted(set(read_as.values()) - set(blobs))}))
     found = 0
     unread = []
+    # A path kept by its bytes, printed with each byte that is not UTF-8 as U+FFFD.
+    def printed(p: str) -> str:
+        return p.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
     for f in files:
         raw = blobs.get(read_as[f]) if f in links and f in read_as else (None if f in links else blobs.get(f))
         if raw is None:
-            unread.append(f)
+            unread.append(printed(f))
             continue
         if b"\0" in raw[:8192] and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
             continue   # a binary file: no text a model reads as an instruction
@@ -3155,7 +3161,7 @@ def check_hidden_characters(root: Path) -> None:
                      if not (n == 1 and m.start() == 0 and m.group(0) == "\ufeff")}   # the encoding's own mark
             if chars:
                 found += 1
-                emit("FC-B19", "warn", "bad", {"file": f, "line": n, "chars": ", ".join(sorted(chars))})
+                emit("FC-B19", "warn", "bad", {"file": printed(f), "line": n, "chars": ", ".join(sorted(chars))})
     if unread:
         emit("FC-B19", "unknown", "unread", {"why": f"{', '.join(unread[:5])} not read (a link to a file git does not "
                                                     "track, a blob git does not give, or over 16 MiB)"},
