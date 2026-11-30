@@ -161,3 +161,5 @@ FC-R16 no home path in a live revision of the edit history, or in a comment
 FC-R17 no record names a private repository of this owner, or one not visible to this login
 FC-R06 no bare #N in CHANGELOG.md follows another repository's reference
 FC-R07 a CHANGELOG.md with releases has tags
+FC-R03 every parent's state agrees with its sub-issues
+FC-R04 every completed issue's unticked criteria have a reason in its ending

@@ -5140,7 +5140,10 @@ issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason"
                     "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
            "labels": {"totalCount": 1, "nodes": [{"name": "task"}]}},
           {"number": 2, "url": f"{U}/issues/2", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-01T00:00:00Z",
-           "body": body, "labels": {"totalCount": 0, "nodes": []}}]
+           "body": body, "labels": {"totalCount": 0, "nodes": []},
+           # Open, and its one sub-issue (#1, closed) is closed: a question (#1109).
+           "subIssues": {"totalCount": 1, "nodes": [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED"}]} if bad
+           else {"totalCount": 0, "nodes": []}}]
 pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, "updatedAt": "2026-11-01T00:00:00Z",
           "body": "x\n" if bad else "x\n\nAssisted-by: Claude:claude-x\n", "mergeCommit": {"message": "x (#3)"}}]
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
@@ -5168,6 +5171,21 @@ rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
+is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
+  && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
+# A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
+rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
+python3 - "$work/rec-api2/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[1]["subIssues"]["totalCount"] = 60
+n[0]["labels"] = {"totalCount": 1, "nodes": []}   # labels cut before the kind is known: FC-R04 not verified
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$work/rec-api2" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all 2>&1)"; rc=$?
+[ "$rc" != 2 ] && is "$out" FC-R03 unknown && is "$out" FC-R04 unknown \
+  && ok "--records: a parent past one page of sub-issues and labels cut before the kind are not verified, and the run does not stop" || bad "records partial parent: rc $rc"
+rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \
   && ok "--records: an invisible character is an FC-R15 WARN with its author, an HTML comment one INFO count" || bad "records hidden"
@@ -5194,7 +5212,7 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
-  && is "$out" FC-R17 pass \
+  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
 rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
 is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"
