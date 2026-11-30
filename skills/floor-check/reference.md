@@ -706,7 +706,9 @@ do. Each line it prints comes out as one result:
   `filterBy.since`, and pull requests newest first until a page reaches
   past the window; the search API is never used (it stops at 1,000
   results). The state file holds the repository and a time, no record text,
-  and moves forward only when no record in the window went unread.
+  and moves forward only when no record in the window went unread and no
+  question was left for a later run; after `--all` that left either, the
+  next run reads every record again.
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
@@ -720,9 +722,12 @@ do. Each line it prints comes out as one result:
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
 - **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
-  for the person, never a WARN or a FAIL, and at most three are printed in
-  a run, taken in turn from each check; the rest are one "N more for a
-  later run" line. A parent's children are its GitHub sub-issues and the
+  for the person, never a WARN or a FAIL. A `floor-check records` run
+  prints at most 3 questions in all: when the records are read, CHANGELOG.md
+  (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
+  taken in turn from each check; the rest are one "N more for a later run"
+  line, and while any are left the window is kept, so their records are read
+  again. A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
@@ -742,8 +747,8 @@ do. Each line it prints comes out as one result:
   section with its lines joined, so a wrapped list counts: a range or "or
   the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
   `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
-  leave the tags not judged, never a pass. The two print at most 3
-  questions between them; the rest are one "N more" line. No CHANGELOG.md
+  leave the tags not judged, never a pass. Their questions come first in
+  the run's 3; the rest are one "N more" line. No CHANGELOG.md
   is an INFO for both.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
