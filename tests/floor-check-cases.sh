@@ -415,6 +415,20 @@ for plain in "if [ ! -f x ]; then exit 1; fi" "cp dist/{*.whl,*.tar.gz} out"; do
 done
 exp "FC-D09: a plain if: continued on a line that starts with && is no YAML node" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: github.event_name == %s\n      && github.x != %s\n    steps:\n      - uses: $agent\n' \"'issues'\" \"'y'\" > .github/workflows/a.yml" "FC-D09 warn"
+# A quote escaped inside a double-quoted flow scalar does not end it (#1294
+# review): the events after it are still read. As functions, so no new run.
+if fq="$(python3 - "$checker" <<'PY' 2>&1
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+jobs = "\njobs:\n  a:\n    runs-on: x\n"
+for on in ('on: {push: {branches: ["feature/\\"quoted"]}, issues: {}}', "on: {push: {branches: ['it''s']}, issues: {}}"):
+    got = fc.workflow_triggers(on + jobs)
+    print("ok" if got == {"push", "issues"} else f"{on}: {got}")
+PY
+)" && [ "$(sort -u <<<"$fq")" = ok ]
+then ok "FC-D09: an escaped or doubled quote in a flow on: does not hide the events after it"
+else bad "FC-D09: a quote in a flow on: hid events"; printf '%s\n' "$fq" | sed 's/^/        /'; fi
 exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
 out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$planted"); python3 "$checker" --root "$work/case" --no-network 2>&1)"

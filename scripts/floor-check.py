@@ -2531,9 +2531,13 @@ def flow_entries(value: str) -> list[str]:
     """The top-level entries of a one-line flow collection (`{a: {b: c}, d}`,
     `[a, b]`), split at the commas outside nested collections and quotes."""
     body = value.strip()[1:-1]
-    parts, depth, quote, cur = [], 0, None, ""
+    parts, depth, quote, cur, escaped = [], 0, None, "", False
     for ch in body:
-        if quote:
+        if escaped:
+            escaped = False   # `\"` inside double quotes is a quote, not its end (#1294 review)
+        elif quote == '"' and ch == "\\":
+            escaped = True
+        elif quote:
             quote = None if ch == quote else quote
         elif ch in "'\"":
             quote = ch
@@ -2553,9 +2557,13 @@ def flow_entries(value: str) -> list[str]:
 def flow_key(entry: str) -> str:
     """A flow entry's key: the text before its first `:` outside quotes and
     nested collections, or the whole entry for a list item."""
-    depth, quote = 0, None
+    depth, quote, escaped = 0, None, False
     for i, ch in enumerate(entry):
-        if quote:
+        if escaped:
+            escaped = False
+        elif quote == '"' and ch == "\\":
+            escaped = True
+        elif quote:
             quote = None if ch == quote else quote
         elif ch in "'\"":
             quote = ch
