@@ -220,7 +220,7 @@ has "a merged pull request with no trailer is an INFO, not a violation" "INFO  t
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, parent 0, unticked 1; for a person to read: criteria 1; 0 rules not checked; 5 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -369,6 +369,68 @@ qs = {k: v for k, v in vars(m).items() if k.endswith("_Q") and isinstance(v, str
 sys.exit(not (qs and all(v.startswith("query(") for v in qs.values()) and "mutation" not in open(sys.argv[1]).read().lower()))
 PY
 then ok "every GraphQL document records-check sends is a query; none is a mutation"; else bad "a GraphQL document is not a query"; fi
+
+# ---- Continuity (#1109): FC-R03 a parent against its sub-issues, FC-R04 unticked
+# criteria with no reason; questions for the person, at most three a run.
+capi="$work/capi"; mkdir -p "$capi/graphql"
+python3 - "$capi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def sub(*ns):
+    return {"totalCount": len(ns), "nodes": [{"number": n, "url": f"{U}/issues/{n}", "state": st} for n, st in ns]}
+def issue(n, body, state="OPEN", reason=None, labels=("task",), subs=None, total=None):
+    d = {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": reason, "updatedAt": "2026-11-01T00:00:00Z",
+         "body": body, "labels": {"totalCount": len(labels), "nodes": [{"name": x} for x in labels]}, "parent": None,
+         "subIssues": subs or {"totalCount": 0, "nodes": []}}
+    if total is not None:
+        d["subIssues"]["totalCount"] = total
+    return d
+crit = "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n- [ ] two\n\n## Outcome\n\n"
+issues = [
+    issue(60, "## What to build\n\nx\n", subs=sub((61, "CLOSED"), (62, "CLOSED"))),            # open, every child closed
+    issue(63, "## What to build\n\nx\n\nThis stays open until the release.\n", subs=sub((64, "CLOSED"))),  # reason written
+    issue(65, "## What to build\n\nx\n", subs=sub((66, "CLOSED")), total=2),                  # children not all read
+    issue(67, crit + "done\n", state="CLOSED", reason="COMPLETED", subs=sub((68, "OPEN"))),      # closed, a child open
+    issue(74, crit + "done; the rest moved to #75\n", state="CLOSED", reason="COMPLETED", subs=sub((75, "OPEN"))),  # a follow-up named
+    issue(69, crit + "done\n", state="CLOSED", reason="COMPLETED"),                              # unticked, no reason
+    issue(70, crit + "done; two was moved to #71\n", state="CLOSED", reason="COMPLETED"),       # unticked, with a reason
+    issue(72, crit + "done\n", state="CLOSED", reason="NOT_PLANNED"),                            # not completed
+    issue(73, crit + "done\n", state="CLOSED", reason="COMPLETED", labels=("wayfinder:research",)),  # not a task or bug
+]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+# A parent named in the child's `## Parent` section, as plinth's task form writes it.
+issues += [issue(80, "## What to build\n\nx\n"),
+           issue(81, "## Parent\n\n#80\n\n## What to build\n\nx\n", state="CLOSED", reason="COMPLETED", labels=()),
+           issue(82, "## Parent\n\nx/y#80\n\n## What to build\n\nx\n", state="OPEN", labels=())]
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 73}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
+PY
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "an open parent whose every sub-issue is closed is a question" "INFO  parent: $U/issues/60 is open and every one of its 2 sub-issues is closed"
+hasnt "a parent that writes why it stays open is not asked about" "issues/63 is open"
+hasnt "a parent whose sub-issues were not all read is not judged" "issues/65 is open"
+hasnt "a closed parent that names its open sub-issue as a follow-up is not asked about" "issues/74 is closed"
+has "a closed parent with a sub-issue open is a question" "INFO  parent: $U/issues/67 is closed while its sub-issue $U/issues/68 is open"
+has "the questions stop at three a run, the rest counted" "INFO  questions: 2 more for a later run (at most 3 a run)"
+hasnt "a judgement check is never a WARN" "WARN  parent:"
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1 | sed -n '/questions:/!p')"
+python3 - "$capi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
+nodes = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [n for n in nodes if n["number"] in (69, 70, 72, 73, 80, 81, 82)]
+json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a completed task with criteria unticked and no reason in its ending is a question" "INFO  unticked: $U/issues/69 was completed with criteria unticked (line 8) and its ending gives no reason"
+hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
+hasnt "an issue not completed is not asked about" "issues/72 was completed"
+hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
+has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 sub-issues is closed"
+! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The standalone skill is gone (#1108): floor-check records runs the script.

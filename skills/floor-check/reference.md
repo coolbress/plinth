@@ -681,6 +681,8 @@ do. Each line it prints comes out as one result:
 | --- | --- |
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R03 | a parent whose state disagrees with its sub-issues (open with every one closed, unless it says why it stays open; closed with one open): a question for the person; experimental |
+| FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, an INFO; with `--all` only |
@@ -691,6 +693,12 @@ do. Each line it prints comes out as one result:
 - **The window:** `--since <date|commit>` judges only the records updated
   since then (a commit means its committer date). `--all` judges every
   record, and adds FC-R13 and FC-R14.
+- **Questions (FC-R03, FC-R04, #1109):** judgement checks are `review`
+  for the person, never a WARN or a FAIL, and at most three are printed in
+  a run; the rest are one "N more for a later run" line. A parent is judged
+  only when every sub-issue was read (`subIssues(first:50)` holds them all).
+  An ending's reason for an unticked criterion is a word such as "moved
+  to", "not met", "follow-up" or "unticked" in its ending section.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **Hidden text:** every body is cleaned before it is judged. Invisible

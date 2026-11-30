@@ -240,7 +240,8 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
 
 ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state stateReason updatedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}}}}}"""
+nodes{number url state stateReason updatedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
+parent{number url state} subIssues(first:50){totalCount nodes{number url state}}}}}}"""
 ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
@@ -653,6 +654,87 @@ def unticked_criteria(body: str, names: set[str]) -> list[int]:
     return out
 
 
+def section(body: str, names: set[str]) -> str:
+    """The text under the first heading named, to the next of its level or higher."""
+    lines = dict(outside_fences(body))
+    hs = headings(body)
+    for idx, (ln, level, text) in enumerate(hs):
+        if named(text, names):
+            end = next((h[0] for h in hs[idx + 1:] if h[1] <= level), max(lines, default=0) + 1)
+            return "\n".join(lines[i] for i in range(ln + 1, end) if i in lines)
+    return ""
+
+
+# A parent's own words for staying open, and an ending's for leaving a criterion unticked (#1109).
+STAYS_OPEN = re.compile(r"\b(?:stays?|kept|keeps?|remains?|left|staying) open\b", re.IGNORECASE)
+REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verified)\b|\bmoved to\b|\bfollow-?up\b"
+                    r"|\bdeferred\b|\bleft (?:for|to|out|open|as)\b|\binstead\b|\bskipped\b|\bout of scope\b"
+                    r"|\bcancel(?:l)?ed\b|\bsuperseded\b|\bdropped\b", re.IGNORECASE)
+MAX_QUESTIONS = 3
+
+
+def continuity(issues: list[dict], ending: set[str], names: set[str]) -> None:
+    """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
+    questions for the person, never failures, at most MAX_QUESTIONS printed in
+    a run and the rest counted in one line. FC-R03: an open issue whose every
+    child is closed, unless it says why it stays open; a closed issue with a
+    child still open. Children are GitHub's sub-issues (a list read whole) and
+    the issues whose `## Parent` section names it. FC-R04: a completed task or bug
+    with unticked criteria whose ending gives no reason for them."""
+    asks: list[tuple[str, str]] = []
+    # Children by parent number: GitHub's sub-issues (only a list read whole), and a child's
+    # own `## Parent` section naming `#N` here (plinth's task form writes its parent there).
+    kids: dict[int, dict[int, tuple[str, str]]] = {}
+    partial: set[int] = set()
+    by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
+    for i in issues:
+        subs = i.get("subIssues")
+        nodes = subs.get("nodes") if isinstance(subs, dict) else None
+        if isinstance(subs, dict) and isinstance(nodes, list) and isinstance(i.get("number"), int):
+            if subs.get("totalCount") != len(nodes):
+                partial.add(i["number"])
+            for n in nodes:
+                if isinstance(n, dict) and isinstance(n.get("number"), int):
+                    kids.setdefault(i["number"], {})[n["number"]] = (str(n.get("url")), str(n.get("state")))
+        m = re.search(r"#(\d+)", section(i.get("body") or "", {"parent"}))
+        if m and isinstance(i.get("number"), int) and not re.search(r"[\w.-]/[\w.-]+#\d", section(i.get("body") or "", {"parent"})):
+            kids.setdefault(int(m.group(1)), {})[i["number"]] = (str(i.get("url")), str(i.get("state")))
+    for num, children in sorted(kids.items()):
+        parent = by_num.get(num)
+        if parent is None or num in partial or not children:
+            continue   # a parent not read, or one whose sub-issues were not all read, is not judged
+        states = [st for _, st in children.values()]
+        if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) \
+                and not STAYS_OPEN.search(parent.get("body") or ""):
+            asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
+                                    "sub-issues is closed: close it with its ending, or write why it stays open?")))
+        if parent.get("state") == "CLOSED":
+            # A follow-up the closed parent names (its ending says "moved to #N") is no break.
+            said = {int(x) for x in re.findall(r"(?<![\w/])#(\d+)", parent.get("body") or "")}
+            still = [u for c, (u, st) in children.items() if st == "OPEN" and c not in said]
+            if still:
+                more = f" and {len(still) - 1} more" if len(still) > 1 else ""
+                asks.append(("parent", (f"parent: {parent.get('url')} is closed while its sub-issue {still[0]}{more} "
+                                        "is open: reopen it, or close or move the sub-issue?")))
+    if ending and names:
+        for i in issues:
+            labels = [lb.get("name", "") for lb in (i.get("labels") or {}).get("nodes") or []]
+            if i.get("state") != "CLOSED" or i.get("stateReason") != "COMPLETED" or not set(labels) & set(KIND_LABELS):
+                continue
+            lns = unticked_criteria(i.get("body") or "", names)
+            if lns and not REASON.search(section(i.get("body") or "", ending)):
+                asks.append(("unticked", (f"unticked: {i.get('url')} was completed with criteria unticked (line "
+                                          f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
+    for rule, msg in asks[:MAX_QUESTIONS]:
+        line("INFO", msg, rule)
+    if len(asks) > MAX_QUESTIONS:
+        line("INFO", f"questions: {len(asks) - MAX_QUESTIONS} more for a later run (at most {MAX_QUESTIONS} a run)")
+    if not any(r == "parent" for r, _ in asks):
+        line("PASS", "parent: every parent's state agrees with its sub-issues")
+    if ending and names and not any(r == "unticked" for r, _ in asks):
+        line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
+
+
 # ── the check ────────────────────────────────────────────────────────────
 
 
@@ -916,6 +998,8 @@ def check(root: Path, repo: str) -> None:
         if not miss:
             line("PASS", f"ending: every completed task or bug has an ending section ({shown}, from {', '.join(ending_from)})")
 
+    continuity(issues, ending, criteria_convention(conv)[0])
+
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
         line("INFO", "history: the edit history and the comments not read; --all reads them")
@@ -998,7 +1082,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "parent", "unticked")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

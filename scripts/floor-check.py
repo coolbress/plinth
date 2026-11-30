@@ -1653,6 +1653,12 @@ def _records() -> tuple[dict, ...]:
             messages={**msg, "notrun": "the records not read: {why}"}),
         rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
             fix="edit the record so it names no home folder", messages=msg),
+        rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review"),
+            handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
+            messages=msg),
+        rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",
+            states=("pass", "review"), handoff="person", lifecycle="experimental",
+            fix="add the reason to the issue's ending", messages=msg),
         rec("FC-R11", "every completed task or bug has its ending", states=("pass", "warn", "unknown"),
             fix="write the ending the repository's conventions name into the issue", messages=msg),
         rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
@@ -1674,7 +1680,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "hidden": "FC-R15", "history": "FC-R16"}
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "questions": "FC-R00", "hidden": "FC-R15", "history": "FC-R16"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
 
@@ -1715,10 +1721,14 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             cid = last   # an indented line belongs to the line above
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
+        # A judgement check's question is the person's to answer (#1109): review, reader person.
+        if cid in ("FC-R03", "FC-R04") and kind == "info":
+            kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
         emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
-             reason="not verified" if kind == "unknown" else None)
+             reason="not verified" if kind == "unknown" else None,
+             reader="the person, who knows whether the record says enough" if kind == "review" else None)
         last = cid
 
 
