@@ -2508,6 +2508,31 @@ grep -q 'CLAUDE_PLUGIN_ROOT' <<<"$out" && bad "the printed table still carries \
 printf '%s\n' "$out" > "$work/printed"
 "$names" "$arsenal" "$work/printed" >/dev/null && ok "what the script prints names only the table's commands" || bad "the script's output names something outside the table"
 
+# floor-check at the moments a person is deciding something (#1113): one line, no hook.
+d="$(repo floor-moment)"
+ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -1)"
+export XDG_CACHE_HOME="$work/guide-cache"; note="$XDG_CACHE_HOME/plinth/github-o-r/floor.json"; mkdir -p "${note%/*}"
+rm -f "$note"
+state "no floor-check note on this machine: no floor-check line" "$d" "!floor-check: "
+printf '{"schema":"floor-note/1","plinth":"0.0.1","findings":{}}' > "$note"
+state "the last floor-check ran on an older plinth: one line naming it, with the time it takes" "$d" \
+  "floor-check: plinth is $ver and the last /plinth:floor-check ran on 0.0.1; it reads what this version checks (about 10 seconds)"
+printf '{"schema":"floor-note/1","findings":{}}' > "$note"
+state "a note from before the version was recorded: an older plinth" "$d" \
+  "floor-check: plinth is $ver and the last /plinth:floor-check ran on an older plinth; it reads what this version checks (about 10 seconds)"
+printf '{"schema":"floor-note/1","plinth":"%s","findings":{}}' "$ver" > "$note"
+state "the last floor-check ran on this plinth: no floor-check line" "$d" "!floor-check: "
+out="$(MOCK_DIR="$d" "$script" "$d" map release 2>&1)"
+[ "$(grep -c '^floor-check: ' <<<"$out")" = 1 ] && grep -qxF 'floor-check: before a release, /plinth:floor-check records reads the issues and pull requests in full (a few minutes)' <<<"$out" \
+  && ok "map release: floor-check records, in one line" || bad "map release: $(grep '^floor-check' <<<"$out")"
+git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init   # a branch needs a commit to be named
+git -C "$d" checkout -q -b release/v9.9.9
+state "on a release branch: floor-check records, and not the update line too" "$d" \
+  "floor-check: before a release, /plinth:floor-check records reads the issues and pull requests in full (a few minutes)" "!plinth is $ver"
+git -C "$d" checkout -q -
+! grep -qE 'hooks|SessionStart' "$script" && ok "no hook runs floor-check: the moments are lines guide prints" || bad "guide-state names a hook"
+unset XDG_CACHE_HOME
+
 # Every run's gh calls, held to the cap (#1180): the most of any one run.
 # GUIDE_RUNS_OUT, when set, keeps the counts for a reading after the run.
 [ -z "${GUIDE_RUNS_OUT:-}" ] || { mkdir -p "$GUIDE_RUNS_OUT" && cp "$runs" "$GUIDE_RUNS_OUT/runs.tsv" &&

@@ -69,11 +69,13 @@ person asked for `map`, or the state was not read. `focused`: otherwise.
 Either way, a step is explained only from its row in the table printed, so
 without `map` the rest of the way is one line that points to it.
 
+A `floor-check:` line (plinth updated, or a release next) is a suggestion:
+say it once, as printed, not as the command.
+
 The `template:` line says whether the template tag the project was made from
 is behind the one this plinth targets, and the `plinth pin:` line whether the
 plinth commit its checks call is behind plinth's latest release. Both are
-floor-check's own reads. `not read` there means just that: do not say it is
-behind or current.
+floor-check's reads; `not read` is neither behind nor current.
 
 When the state has a `failing checks on pull request #N:` block, read why
 before you name a cause. Both reads change nothing:
