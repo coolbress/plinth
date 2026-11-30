@@ -422,12 +422,16 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
 sys.argv = ["fc"]; spec.loader.exec_module(fc)
 jobs = "\njobs:\n  a:\n    runs-on: x\n"
-for on in ('on: {push: {branches: ["feature/\\"quoted"]}, issues: {}}', "on: {push: {branches: ['it''s']}, issues: {}}"):
+for on in ('on: {push: {branches: ["feature/\\"quoted"]}, issues: {}}', "on: {push: {branches: ['it''s']}, issues: {}}",
+           "on: {push: {branches: [it's]}, issues: {}}"):
     got = fc.workflow_triggers(on + jobs)
     print("ok" if got == {"push", "issues"} else f"{on}: {got}")
+# A collection that does not read whole (a quote left open) is not verified, never a guess.
+got = fc.workflow_triggers("on: {push: {branches: ['open}]}" + jobs)
+print("ok" if got is None else f"unbalanced: {got}")
 PY
 )" && [ "$(sort -u <<<"$fq")" = ok ]
-then ok "FC-D09: an escaped or doubled quote in a flow on: does not hide the events after it"
+then ok "FC-D09: an escaped, doubled or plain-scalar quote in a flow on: does not hide the events after it, and an open one is not verified"
 else bad "FC-D09: a quote in a flow on: hid events"; printf '%s\n' "$fq" | sed 's/^/        /'; fi
 exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"

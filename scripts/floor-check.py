@@ -2493,7 +2493,10 @@ def workflow_triggers(text: str) -> set[str] | None:
                 # Each top-level entry's key, its quotes taken off after the
                 # colon is found, so `{'issues': {}}` reads `issues` (#1294).
                 keys = set()
-                for part in flow_entries(value):
+                entries = flow_entries(value)
+                if entries is None:
+                    return None   # a collection that does not read whole: not verified
+                for part in entries:
                     key = flow_key(part).strip()
                     if len(key) > 1 and key[0] == key[-1] and key[0] in "'\"":
                         key = key[1:-1]
@@ -2527,29 +2530,58 @@ def workflow_triggers(text: str) -> set[str] | None:
     return None
 
 
-def flow_entries(value: str) -> list[str]:
-    """The top-level entries of a one-line flow collection (`{a: {b: c}, d}`,
-    `[a, b]`), split at the commas outside nested collections and quotes."""
-    body = value.strip()[1:-1]
-    parts, depth, quote, cur, escaped = [], 0, None, "", False
-    for ch in body:
-        if escaped:
-            escaped = False   # `\"` inside double quotes is a quote, not its end (#1294 review)
-        elif quote == '"' and ch == "\\":
-            escaped = True
-        elif quote:
-            quote = None if ch == quote else quote
-        elif ch in "'\"":
+def flow_scan(text: str):
+    """Yield (index, character, depth, quoted) for each character of a flow
+    collection's text, as YAML reads it (#1294 review, for the whole kind): a
+    quote opens a scalar only where a scalar starts (the text's start, or
+    after `{`, `[`, `,` or `:`), so an apostrophe inside a plain scalar
+    (`[it's]`) is text; `\\` escapes inside double quotes, and `''` is a
+    quote inside single quotes. The last item is (len, "", depth, quote): a
+    quote still open or a depth not back to 0 means the text is not read."""
+    depth, quote, last, i = 0, None, "", 0
+    while i < len(text):
+        ch = text[i]
+        if quote == '"' and ch == "\\":
+            yield i, ch, depth, quote
+            i += 2
+            continue
+        if quote == "'" and ch == "'" and text[i + 1:i + 2] == "'":
+            yield i, ch, depth, quote
+            i += 2
+            continue
+        was = quote
+        if quote and ch == quote:
+            quote = None
+        elif not quote and ch in "'\"" and last in ("", "{", "[", ",", ":"):
             quote = ch
-        elif ch in "{[":
+        elif not quote and ch in "{[":
             depth += 1
-        elif ch in "}]":
+        elif not quote and ch in "}]":
             depth -= 1
-        elif ch == "," and depth == 0:
+        yield i, ch, depth, was or quote
+        if not ch.isspace():
+            last = ch if not (was or quote) or ch == was else last
+        i += 1
+    yield len(text), "", depth, quote
+
+
+def flow_entries(value: str) -> list[str] | None:
+    """The top-level entries of a one-line flow collection (`{a: {b: c}, d}`,
+    `[a, b]`), split at the commas outside nested collections and quotes, or
+    None when the collection does not read whole (a quote left open, a
+    bracket left unmatched)."""
+    body = value.strip()[1:-1]
+    parts, cur = [], ""
+    for i, ch, depth, quoted in flow_scan(body):
+        if i == len(body):
+            if quoted or depth != 0:
+                return None
+            break
+        if ch == "," and depth == 0 and not quoted:
             parts.append(cur)
             cur = ""
             continue
-        cur += ch
+        cur += body[i:i + 2] if (quoted == '"' and ch == "\\") or (quoted == "'" and body[i:i + 2] == "''") else ch
     parts.append(cur)
     return [x for x in parts if x.strip()]
 
@@ -2557,23 +2589,11 @@ def flow_entries(value: str) -> list[str]:
 def flow_key(entry: str) -> str:
     """A flow entry's key: the text before its first `:` outside quotes and
     nested collections, or the whole entry for a list item."""
-    depth, quote, escaped = 0, None, False
-    for i, ch in enumerate(entry):
-        if escaped:
-            escaped = False
-        elif quote == '"' and ch == "\\":
-            escaped = True
-        elif quote:
-            quote = None if ch == quote else quote
-        elif ch in "'\"":
-            quote = ch
-        elif ch in "{[":
-            depth += 1
-        elif ch in "}]":
-            depth -= 1
-        elif ch == ":" and depth == 0:
-            return entry[:i]
-    return entry
+    text = entry.lstrip()
+    for i, ch, depth, quoted in flow_scan(text):
+        if ch == ":" and depth == 0 and not quoted:
+            return text[:i]
+    return text
 
 
 # A YAML node with an anchor (`&x`), an alias (`*x`) or a tag (`!x`): `&`, `*` or
