@@ -217,7 +217,10 @@ has "a body near the limit in characters is named" "body-size: $U/issues/11: 590
 has "a body near the limit in UTF-8 bytes is named" "body-size: $U/issues/12: 20000 characters, 60000 UTF-8 bytes"
 hasnt "an agent name with a space is a trailer" "pull/20"
 hasnt "a trailer only in the squash commit message counts" "pull/21"
-has "a merged pull request with no trailer is an INFO, not a violation" "INFO  trailer: $U/pull/22: no trailer"
+has "a merged pull request with no trailer is a question for the person (#1109), not a violation" "INFO  trailer: $U/pull/22: no trailer: was it made without AI?"
+if [ "$(grep -cE '^  INFO  (parent|unticked|trailer): ' <<<"$out")" -le 3 ] && grep -qE '^  INFO  unticked: ' <<<"$out" && grep -qE '^  INFO  trailer: ' <<<"$out"; then
+  ok "the trailer question shares the run's three with the continuity questions, taken in turn"
+else bad "the trailer question and the continuity questions: not one cap, or one check crowded out"; fi
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
