@@ -567,7 +567,7 @@ hasnt "and never a pass" "PASS  repo-name"
 # judged as the lower-case form; a github link this cannot parse leaves the
 # rule not verified, never a pass.
 for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main" \
-               'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab'; do
+               'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab' "https://example.com/?next=https://github.com/o/up-lab"; do
   printf '{"private": true}' > "$napi/repos/o/up-lab.json"
   python3 - "$napi/graphql/issues-1.json" "$spelled" <<'PY'
 import json, sys

@@ -420,6 +420,7 @@ def refs(body: str) -> set[tuple[str | None, int]]:
 # (#1336); a bare `www.` link is one too, as GitHub autolinks it.
 URL_CANDIDATE = re.compile(r"(?i)(?:\bhttps?://|(?<![\w.@/-])www\.)[^\s<>()\[\]\"'`]+")
 GITHUB_HOSTS = {"github.com", "www.github.com"}
+URL_START = re.compile(r"(?i)\bhttps?://|(?<![\w.@/-])www\.")
 # github.com's own first path segments: never an owner.
 RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
             "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
@@ -443,7 +444,12 @@ def repo_names(body: str) -> set[str]:
     its name is not verified, never read as no name (#1336)."""
     global hosts_unparsed
     found: set[str] = set()
-    for m in URL_CANDIDATE.finditer(body):
+    # A candidate from every place a URL starts, so one nested in another's query
+    # (`example.com/?next=https://github.com/o/x`) is read on its own (#1336 review).
+    for start in URL_START.finditer(body):
+        m = URL_CANDIDATE.match(body, start.start())
+        if m is None:
+            continue
         text = m.group(0)
         url = text if "://" in text else "http://" + text
         try:
