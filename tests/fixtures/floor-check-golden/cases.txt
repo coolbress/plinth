@@ -45150,6 +45150,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
+    },
+    {
+      "id": "FC-R17",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
+      "area": "records"
     }
   ],
   "summary": {
@@ -99569,6 +99574,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
+    },
+    {
+      "id": "FC-R17",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
+      "area": "records"
     }
   ],
   "summary": {
@@ -101786,6 +101796,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
+      "area": "records"
+    },
+    {
+      "id": "FC-R17",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
       "area": "records"
     }
   ],
@@ -104715,6 +104730,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "id": "FC-R16",
       "name": "no home path in a live revision of the edit history, or in a comment",
       "area": "records"
+    },
+    {
+      "id": "FC-R17",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
+      "area": "records"
     }
   ],
   "summary": {
@@ -105927,6 +105947,8 @@ floor check: root=$WORK/rec-root project=.
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 8 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -106757,6 +106779,44 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
       "lifecycle": "experimental",
       "view": "report",
       "ci_visible": false
+    },
+    {
+      "id": "FC-R17",
+      "state": "warn",
+      "shown": "WARN",
+      "message": "repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
+      "handoff": "person",
+      "fix": "edit the record so it names no private repository (a person deletes its old revisions in the web UI)",
+      "keepable": false,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R17",
+      "state": "info",
+      "shown": "INFO",
+      "message": "repo-name: 1 other owners' repositories named, not read (one repository per run)",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no record names a private repository of this owner, or one not visible to this login",
+      "handoff": "person",
+      "fix": "edit the record so it names no private repository (a person deletes its old revisions in the web UI)",
+      "keepable": false,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
     }
   ],
   "not_evaluated": [
@@ -107369,11 +107429,11 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
   "summary": {
     "pass": 7,
     "fail": 13,
-    "warn": 5,
+    "warn": 6,
     "unknown": 8,
     "review": 0,
     "not_applicable": 0,
-    "info": 9,
+    "info": 10,
     "cannot_be_read_here": 0
   },
   "exit": 1,
@@ -107445,6 +107505,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 8 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107510,6 +107572,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107569,6 +107632,8 @@ floor check: root=$WORK/rec-bare project=.
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 11 failed, 12 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107637,6 +107702,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   PASS  history: no home path in a live revision or a conversation comment (review comments not read)
+  PASS  repo-name: no record body, comment or live revision names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107702,7 +107768,8 @@ floor check: root=$WORK/rec-root project=.
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   SKIP  history: not verified: the history-pulls of o/r could not be read (page 1: no answer)
--- 13 failed, 8 not verified
+  SKIP  repo-name: whether o/r is public not verified (status 404)
+-- 13 failed, 9 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107725,6 +107792,7 @@ not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the c
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: history: not verified: the history-pulls of o/r could not be read (page 1: no answer); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: repo-name: whether o/r is public not verified (status 404); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --records
 --- exit 1
 --- stdout
@@ -107823,6 +107891,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107887,6 +107957,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 6 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -107952,6 +108023,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108020,6 +108093,8 @@ floor check: root=$WORK/rec-root project=.
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108084,6 +108159,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 6 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108149,6 +108225,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
 -- 13 failed, 7 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108216,8 +108294,11 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
-  INFO  window kept: 1 not verified, so the next run reads from 2026-09-10T00:00:00Z again
--- 13 failed, 8 not verified
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  window kept: 2 not verified, so the next run reads from 2026-09-10T00:00:00Z again
+-- 13 failed, 9 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108240,6 +108321,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -108285,8 +108367,11 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
-  INFO  window kept: 1 not verified, so the next run reads from 2026-09-02T00:00:00Z again
--- 13 failed, 8 not verified
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  window kept: 2 not verified, so the next run reads from 2026-09-02T00:00:00Z again
+-- 13 failed, 9 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108309,6 +108394,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -108354,8 +108440,11 @@ floor check: root=$WORK/rec-root project=.
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   INFO  history: the edit history and the comments not read; --all reads them
-  INFO  window kept: 1 not verified, so the next run reads from 2026-09-02T00:00:00Z again
--- 13 failed, 8 not verified
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  window kept: 2 not verified, so the next run reads from 2026-09-02T00:00:00Z again
+-- 13 failed, 9 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -108378,6 +108467,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-bare --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -108468,6 +108558,7 @@ floor check: root=$WORK/rec-gl project=.
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 6 not verified
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report

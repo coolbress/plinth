@@ -662,6 +662,32 @@ if [ -n "$failed" ]; then
 fi
 
 field() { cut -f"$1"; }
+# Blocked by numbers past the capped reads, read by number in one GraphQL call
+# (#1274, #1299): the open revert's, the merge ranking's and the older tickets'.
+# GitHub answers a number with no issue or pull request by null and a
+# NOT_FOUND error, and gh exits 1 with the others' answers still on stdout:
+# those are read, and each null takes its own error's message. Only a reply
+# with no repository in it fails the whole lookup. blocker_lookup <numbers, one
+# a line> <name>: prints "<n>\t<STATE>", or "<n>\t?<why not read>", for each;
+# or fails, printing why.
+blocker_lookup() {
+  local asked raw out why err="$bg/$2-lookup.err"
+  asked="$(sed 's/.*/n&: issueOrPullRequest(number: &) { ... on Issue { state } ... on PullRequest { state } }/' <<<"$1" | paste -sd ' ' -)"
+  raw="$(cd "$top" && gh api graphql -f owner="${repo%%/*}" -f name="${repo#*/}" \
+        -f query="query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $asked } }" 2>"$err")" || true
+  if out="$(jq -er '.data.repository as $r | if ($r | type) == "object" then . else error("no repository") end
+        | ([.errors[]? | {key: ((.path // [])[1] // "" | tostring), value: (.message // .type // "not read" | tostring | gsub("[\t\n\r]"; " "))}] | from_entries) as $e
+        | $r | to_entries[] | [(.key[1:]), (if .value != null then .value.state else "?" + ($e[.key] // "no issue or pull request by that number") end)] | @tsv' <<<"$raw" 2>/dev/null)"; then
+    printf '%s\n' "$out"
+    return 0
+  fi
+  # Why, in gh's words first, then the reply's own error, and the raw reply only when neither says.
+  why="$(grep . "$err" | tail -1 | tr '\t' ' ')"
+  [ -n "$why" ] || why="$(jq -r '[.errors[]?.message // empty][0] // empty' <<<"$raw" 2>/dev/null | tr '\t\n' '  ')"
+  [ -n "$why" ] || why="$(grep . <<<"$raw" | tail -1 | tr '\t' ' ')"
+  printf '%s\n' "${why:-no reply}"
+  return 1
+}
 # What was cut from each open spec (#909), as /to-tickets cuts one: its
 # sub-issues, open or closed, else the issues, open or closed, whose body
 # names #N under ## Parent. The sub-issue counts are a read of their own, one
@@ -947,7 +973,7 @@ choice="$(awk -F '\t' -v full="$full" '
   f == 2 { if (!($1 in rank)) { rank[$1] = ++nr; spec[$1] = $2 }; next }
   f == 3 { native[$1] = native[$1] "," $2; nopen[$2] = 1; next }
   f == 4 { past[$1] = 1; next }
-  f == 5 { if ($2 == "OPEN") nopen[$1] = 1; else shut[$1] = 1; next }
+  f == 5 { if ($2 == "OPEN") nopen[$1] = 1; else if (substr($2, 1, 1) != "?") shut[$1] = 1; next }
   { open[$1] = 1; if (!($1 in past) && (min == "" || $1 + 0 < min + 0)) min = $1
     if ($4 != "ticket") next
     t[++n] = $1; ready[$1] = (("," $2 ",") ~ /,ready-for-agent,/)
@@ -1006,15 +1032,7 @@ if [ -z "$pick" ] && [ -n "$full" ]; then
       missing="$(awk -F '\t' '$4 == "ticket" { k = split($5, a, ","); for (i = 1; i <= k; i++) if (a[i] != "") print a[i] }' <<<"$older" |
         sort -un | grep -vxF -f <( { field 1 <<<"$issues"; field 1 <<<"$older"; } | grep . ) || true)"
       if [ -n "$missing" ]; then
-        owner="${repo%%/*}"; name="${repo#*/}"
-        asked="$(sed 's/.*/n&: issueOrPullRequest(number: &) { ... on Issue { state } ... on PullRequest { state } }/' <<<"$missing" | paste -sd ' ' -)"
-        if got="$(cd "$top" && gh api graphql -f owner="$owner" -f name="$name" \
-              -f query="query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $asked } }" \
-              --jq '.data.repository | to_entries[] | select(.value != null) | [(.key[1:]), .value.state] | @tsv' 2>&1)"; then
-          states="$got"
-        else
-          states_failed="$(tail -1 <<<"$got" | tr '\t' ' ')"
-        fi
+        if got="$(blocker_lookup "$missing" older)"; then states="$got"; else states_failed="$got"; fi
       fi
       choose
     fi
@@ -1052,6 +1070,9 @@ elif [ -n "$older_read" ]; then
   l="ready-for-agent issues past the newest 100 open, read on their own: $( [ -n "$older" ] && field 1 <<<"$older" | sed 's/^/#/' | paste -sd ' ' - || echo none)"
   [ -z "$older_full" ] || l="$l; that read came back full (100), so older ones were not read"
   [ -z "$states_failed" ] || l="$l; their blockers missing from both reads: not read ($states_failed), so they still block"
+  # A number the lookup answered with an error, named with GitHub's message (#1299).
+  unread_said="$(awk -F '\t' 'substr($2, 1, 1) == "?" { printf "%s#%s not read (%s)", (n++ ? "; " : ""), $1, substr($2, 2) }' <<<"$states")"
+  [ -z "$unread_said" ] || l="$l; their blockers missing from both reads: $unread_said, so they still block"
   echo "$l"
 fi
 grep -E '^(ticket to take|skipped): ' <<<"$choice" | { [ -z "$older_failed" ] && cat || grep -v '^ticket to take: '; } | while IFS= read -r l; do
@@ -1153,22 +1174,7 @@ if [ -n "$open_revert" ]; then
   revert_missing="$(grep -vxF -f <(printf '%s\n' "$revert_open_nums" | grep . || echo x) <<<"$revert_blockers" || true)"
   revert_looked=""; revert_lookup_failed=""
   if [ -n "$revert_missing" ]; then
-    owner="${repo%%/*}"; name="${repo#*/}"
-    asked="$(sed 's/.*/n&: issueOrPullRequest(number: &) { ... on Issue { state } ... on PullRequest { state } }/' <<<"$revert_missing" | paste -sd ' ' -)"
-    # GitHub answers a number with no issue or pull request by null and a
-    # NOT_FOUND error, and gh exits 1 with the others' answers still on
-    # stdout: those are read, and each null takes its own error's message.
-    # Only a reply with no repository in it fails the whole lookup.
-    raw="$(cd "$top" && gh api graphql -f owner="$owner" -f name="$name" \
-          -f query="query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $asked } }" 2>"$bg/revert-lookup.err")" || true
-    if revert_looked="$(jq -er '.data.repository as $r | if ($r | type) == "object" then . else error("no repository") end
-          | ([.errors[]? | {key: ((.path // [])[1] // "" | tostring), value: (.message // .type // "not read" | tostring | gsub("[\t\n\r]"; " "))}] | from_entries) as $e
-          | $r | to_entries[] | [(.key[1:]), (if .value != null then .value.state else "?" + ($e[.key] // "no issue or pull request by that number") end)] | @tsv' <<<"$raw" 2>/dev/null)"; then :
-    else
-      revert_looked=""
-      revert_lookup_failed="$( { cat "$bg/revert-lookup.err"; printf '%s\n' "$raw"; } | grep . | tail -1 | tr '\t' ' ')"
-      revert_lookup_failed="${revert_lookup_failed:-no reply}"
-    fi
+    if got="$(blocker_lookup "$revert_missing" revert)"; then revert_looked="$got"; else revert_lookup_failed="$got"; fi
   fi
   for b in $revert_blockers; do
     if grep -qxF "$b" <<<"$revert_open_nums"; then revert_waits="${revert_waits:+$revert_waits, }#$b, still open"
@@ -1218,36 +1224,32 @@ elif { [ "$people_merged" -gt 0 ] || [ -n "$past_first" ]; } && [ "$(grep -c . <
     sort -un | grep -vxF -f <(printf '%s\n' "$open_nums") || true)"
   looked=""; lookup_failed=""
   if [ -n "$missing" ]; then
-    owner="${repo%%/*}"; name="${repo#*/}"
-    asked="$(sed 's/.*/n&: issueOrPullRequest(number: &) { ... on Issue { state } ... on PullRequest { state } }/' <<<"$missing" | paste -sd ' ' -)"
-    if got="$(cd "$top" && gh api graphql -f owner="$owner" -f name="$name" \
-          -f query="query(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $asked } }" \
-          --jq '.data.repository | to_entries[] | select(.value != null) | [(.key[1:]), .value.state] | @tsv' 2>&1)"; then
-      looked="$got"
-    else
-      lookup_failed="$(tail -1 <<<"$got" | tr '\t' ' ')"
-    fi
+    if got="$(blocker_lookup "$missing" ranking)"; then looked="$got"; else lookup_failed="$got"; fi
   fi
   ranked="$(awk -F '\t' -v lf="$lookup_failed" '
     FNR == 1 { f++ }
     $1 == "" { next }
     f == 1 { again[$1] = $2; next }
-    f == 2 { state_of[$1] = $2; next }
+    f == 2 { if (substr($2, 1, 1) == "?") unread[$1] = substr($2, 2); else state_of[$1] = $2; next }
     f == 3 { open[$1] = 1; next }
     f == 4 { open[$1] = 1; next }
     { n = $1; draft = $3; checks = $4; st = $11
-      ob = ""; un = ""; k = split($12, a, ",")
+      ob = ""; un = ""; uw = ""; k = split($12, a, ",")
       for (i = 1; i <= k; i++) {
         if (a[i] == "") continue
         if ((a[i] in open) || ((a[i] in state_of) && state_of[a[i]] == "OPEN")) ob = ob (ob == "" ? "#" : ", #") a[i]
-        else if (!(a[i] in state_of)) un = un (un == "" ? "#" : ", #") a[i]
+        else if (!(a[i] in state_of)) {
+          un = un (un == "" ? "#" : ", #") a[i]
+          m = (lf != "") ? lf : ((a[i] in unread) ? unread[a[i]] : "no issue or pull request by that number")
+          if (index("; " uw "; ", "; " m "; ") == 0) uw = uw (uw == "" ? "" : "; ") m
+        }
       }
       if (st == "UNKNOWN" && (n in again)) st = again[n]
       if (draft == "draft") { r = 6; w = "never: a draft" }
       else if (checks == "fail") { r = 6; w = "never: a check fails" }
       else if (st == "DIRTY") { r = 6; w = "never: conflicts with main (DIRTY)" }
       else if (ob != "") { r = 6; w = "never: waits on " ob " (its Blocked by)" }
-      else if (un != "") { r = 5; w = "not ranked: blocker " un " not read (" (lf != "" ? lf : "no issue or pull request by that number") ")" }
+      else if (un != "") { r = 5; w = "not ranked: blocker " un " not read (" uw ")" }
       else if (checks == "pending") { r = 4; w = "checks still running" }
       else if (checks == "none") { r = 5; w = "not ranked: no checks on it yet" }
       else if (st == "CLEAN" || st == "HAS_HOOKS") { r = 1; w = "green and up to date (" st ")" }
@@ -1428,7 +1430,7 @@ elif [ -n "$lookback_due" ] && [ -z "$main_red" ]; then
   # Nothing else open (#1145): the look back, opened by floor-check (question
   # 6). Until the template's Look back issue form ships, the note carries the
   # title and the seven questions itself.
-  note="a look back is due ($lb_why); after /plinth:floor-check, open an issue titled Look back YYYY-MM-DD (today's date) with a short answer to each of seven questions, and at most three tickets linked to it as sub-issues, each one to finish within two days: (1) is shipping easy: the last tag, and the feat: and fix: merges since; (2) the mix of work since the last look back (feat, fix, refactor, chore); (3) what the last look back promised and what is still open, incident notes' follow-ups included; (4) what can be removed, each with a date; (5) where the README, AGENTS.md and docs/how-to disagree with what the code does; (6) is the floor intact: the template and plinth pins, the checks and the ruleset (this floor-check); when a restore was last tried and whether it checked the data (a row count before and after); whether the last bills match what was expected, with the spend limits still set: /usage (built in), w for the last 7 days, and its recommendations, which say which skills, plugins and MCP servers used it, and, on a private repository, the month's Actions usage on GitHub's billing page against the plan's included amount; (7) did the agent repeat a mistake, and if so move its fix one rung up (a written rule, then a check that fails). /insights (built in) helps with 2 and 7; only if the person wants, /improve-codebase-architecture and, if installed, /ponytail-audit with 4"
+  note="a look back is due ($lb_why); after /plinth:floor-check, open an issue titled Look back YYYY-MM-DD (today's date) with a short answer to each of seven questions, and at most three tickets linked to it as sub-issues, each one to finish within two days: (1) is shipping easy: the last tag, and the feat: and fix: merges since; (2) the mix of work since the last look back (feat, fix, refactor, chore); (3) what the last look back promised and what is still open, incident notes' follow-ups included; (4) what can be removed, each with a date; (5) where the README, AGENTS.md and docs/how-to disagree with what the code does; (6) is the floor intact: the template and plinth pins, the checks and the ruleset (this floor-check, and /plinth:floor-check wall for every ruleset line), this machine's settings and sandbox (/plinth:floor-check machine), and what is out of place in the issues and pull requests (/plinth:floor-check records); when a restore was last tried and whether it checked the data (a row count before and after); whether the last bills match what was expected, with the spend limits still set: /usage (built in), w for the last 7 days, and its recommendations, which say which skills, plugins and MCP servers used it, and, on a private repository, the month's Actions usage on GitHub's billing page against the plan's included amount; (7) did the agent repeat a mistake, and if so move its fix one rung up (a written rule, then a check that fails). /insights (built in) helps with 2 and 7; only if the person wants, /improve-codebase-architecture and, if installed, /ponytail-audit with 4"
   milestone="a look back due"
   say "Between pieces of work" "/plinth:floor-check"
 else

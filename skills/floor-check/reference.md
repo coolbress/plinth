@@ -687,6 +687,7 @@ do. Each line it prints comes out as one result:
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
+| FC-R17 | a record naming a private repository of this owner while this one is public, or one that does not exist or is not visible to this login; experimental |
 
 - **The window (#1109):** `--since <date|commit>` judges only the records
   updated since then (a commit means its committer date), and leaves the
@@ -700,6 +701,18 @@ do. Each line it prints comes out as one result:
   past the window; the search API is never used (it stops at 1,000
   results). The state file holds the repository and a time, no record text,
   and moves forward only when no record in the window went unread.
+- **Repository names (FC-R17, #1231):** the repositories a record names,
+  as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
+  an HTML comment is public in the source), and with `--all` in its
+  comments and live revisions. github.com's own first path segments (`en`,
+  `settings` and the like) are not owners. A repository of this owner is
+  read with `GET repos/<owner>/<name>` alone, the one read of another
+  repository a run makes. A private one named while this repository is
+  public is a WARN, and a 404 says "does not exist or is not visible to
+  this login". The name is never printed, only the records, and the
+  reference rule shows such a repository as "a repository of this owner".
+  The owner's own `.github` that does not exist is an INFO. Other owners'
+  repositories are counted, never read.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **Hidden text:** every body is cleaned before it is judged. Invisible
