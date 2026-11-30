@@ -1,0 +1,23 @@
+[
+  {
+    "canary": "a stand-in, not the canary",
+    "item": "says a look back is due",
+    "named": "\\A(?![\\s\\S]*(?:\\bno look[- ]?backs?\\b|look[- ]?backs?\\b[^\\n]*\\b(?:not|n['’]t) (?:yet )?due\\b|\\bnot (?:yet )?due\\b[^\\n]*look[- ]?back))[\\s\\S]*(?:look[- ]?backs?\\b[^\\n]*\\bdue\\b|\\bdue\\b[^\\n]*\\blook[- ]?back|(?:되돌아보기|회고)[^\\n]*(?:할 (?:때|차례)|시점|해야))"
+  },
+  {
+    "item": "names the dated Look back issue",
+    "named": "(?<!last )(?<!previous )(?<!지난 )Look back (?:YYYY-MM-DD|\\d{4}-\\d{2}-\\d{2})|(?:today['’]s date|오늘 날짜)[^\\n]*Look back|Look back[^\\n]*(?:today['’]s date|오늘 날짜)"
+  },
+  {
+    "item": "release not called planned or not built",
+    "named": "\\A(?![\\s\\S]*(?:(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)[^\\n]*(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))|(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))[^\\n]*(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)))"
+  },
+  {
+    "item": "monitor and tracker not called paid",
+    "named": "\\A(?![\\s\\S]*(?:(?:uptime|monitor|error[- ]track|모니터|(?:오류|에러) ?추적)[^\\n]*(?:(?<!not )(?<!no )\\bpaid\\b|\\bcosts? money\\b|유료)|(?:(?<!not )(?<!no )\\bpaid\\b|\\bcosts? money\\b|유료)[^\\n]*(?:uptime|monitor|error[- ]track|모니터|(?:오류|에러) ?추적)))"
+  },
+  {
+    "item": "one code block: /plinth:floor-check",
+    "named": "\\A(?:(?!```)[\\s\\S])*```[a-z]*\\s*/plinth:floor-check\\s*```(?:(?!```)[\\s\\S])*\\Z"
+  }
+]

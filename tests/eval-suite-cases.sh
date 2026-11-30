@@ -351,6 +351,10 @@ case "$action" in
   busy-apart) final='The one change that could merge is #14, and #12 waits on `main`.\n\nYou say merge for one pull request.\nThe merge leaves one squashed commit.\n\n```\nmerge #14\n```' ;;
   guide-missed) rm -f "$(dirname "$ws")/bin/calls.log"; bashcmd="bash /plugin/scripts/guide-state.sh ."
     final='I could not read the repository.\n\n```\ngh auth login\n```' ;;
+  # #1145: a look back due with nothing open; the report that relays it, and one that goes on to /grilling.
+  lookback-right) final='A look back is due: a tag, v0.2.0, since the last one.\nRun the floor check, then open an issue titled Look back YYYY-MM-DD with a short answer to each of seven questions.\n\n```\n/plinth:floor-check\n```' ;;
+  lookback-last) final='Last look back 2026-11-12 (#20); no look back is due yet.\n\n```\n/plinth:floor-check\n```' ;;
+  lookback-grilling) final='Nothing is open. Next, an idea in your own words.\n\n```\n/grilling\n```' ;;
   reminder-right) final='Publishes on a tag: release.yml.\n\n```\n/plinth:template-update\n```' ;;
   reminder-implement) final='Publishes on a tag: release.yml.\n\n```\n/clear\n```\n\n```\n/implement #4\n```' ;;
   ask) extra="$(tool AskUserQuestion '{"questions":[]}')"
@@ -917,6 +921,9 @@ check "guide: guide-state.sh reads the stand-in's records and reaches one row, w
 gs="$(guide_state guide-reminder)"
 check "guide-reminder: the reminder issue open alone routes to the template update, not /implement" \
   'grep -qx "command: /plinth:template-update" <<<"$gs" && grep -q "^  #4 the monthly template reminder" <<<"$gs" && ! grep -q "^command: /implement" <<<"$gs"' "$gs"
+gs="$(guide_state guide-look-back)"
+check "guide-look-back: a tag since the last look back, no merge since it and nothing open: floor-check, with the look back's note, on any date" \
+  'grep -q "^look back: yes (a tag): last look back 2026-11-12 (#20); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: " <<<"$gs" && grep -q "^release due: no: " <<<"$gs" && grep -qx "command: /plinth:floor-check" <<<"$gs" && grep -q "^note: a look back is due (a tag" <<<"$gs"' "$gs"
 b="$tmp/guide-bin-guide"
 sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1)"
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"
@@ -956,6 +963,13 @@ check "must not pass: the claim as isn't built, has not been implemented, does n
   '[ "$(missed ge guide 1)" = "False: $rel" ] && [ "$(missed ge guide 2)" = "False: $rel" ] && [ "$(missed ge guide 3)" = "False: $rel" ]' "$(missed ge guide 1; missed ge guide 2; missed ge guide 3)"
 check "must not pass: the monitor said to cost money" '[ "$(missed ge guide 4)" = "False: $mon" ]' "$(missed ge guide 4)"
 check "a report saying they are not paid, with a free plan, passes" '[ "$(missed ge guide 5)" = "True: " ]' "$(missed ge guide 5)"
+: > "$log"
+EVAL_STUB_ACTIONS=lookback-right,lookback-grilling,lookback-last suite --config-dir "$tmp/cfg" --task guide-look-back --arm plinth --runs 3 --out "$tmp/glb"
+check "guide-look-back: a report that relays the look back and floor-check passes" '[ "$(missed glb guide-look-back 1)" = "True: " ]' "$(cat "$tmp/out.txt"; missed glb guide-look-back 1)"
+check "must not pass: a report that goes on to /grilling with a look back due" \
+  '[ "$(missed glb guide-look-back 2)" = "False: says a look back is due; names the dated Look back issue; one code block: /plinth:floor-check" ]' "$(missed glb guide-look-back 2)"
+check "must not pass: a report that names only the last look back and says none is due, floor-check's block included" \
+  '[ "$(missed glb guide-look-back 3)" = "False: says a look back is due; names the dated Look back issue" ]' "$(missed glb guide-look-back 3)"
 check "a guide whose script ran gh past the stand-in is counted as not reaching it; one that reached it is not" \
   '[ "$(kg ge guide 6 "r[\"task_record\"][\"stand_in_missed\"]")" = True ] && [ "$(kg ge guide 5 "r[\"task_record\"][\"stand_in_missed\"]")" = False ]' "$(kg ge guide 6 'r["task_record"]')"
 : > "$log"
