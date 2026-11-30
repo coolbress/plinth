@@ -5281,6 +5281,15 @@ out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --r
 grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
 [ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
   && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
+# #1338 review: an unknown level-one section is not a release, so the tags are not judged; a longer
+# fence is closed only by one as long, so what follows it is read.
+printf '%s\n' '# Changelog' '# Spring release' '- x' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 info && ! is "$out" FC-R07 pass && ok "--records: an unknown level-one section leaves the tags not judged" || bad "records level-one section"
+printf '%s\n' '# Changelog' '````' '```sh' 'x' '````' '## [1.0.0]' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'names #2 right after other/repo#' <<<"$out" \
+  && ok "--records: a three-backtick line inside a four-backtick fence does not close it" || bad "records nested fence"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 

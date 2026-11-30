@@ -1733,12 +1733,14 @@ def check_changelog_records(root: Path) -> None:
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
         return
     sections: list[tuple[str, list[str]]] = [("top", [])]
-    fence, releases, other = False, 0, 0
+    fence: str | None = None   # the opening fence's character and length: only one as long closes it
+    releases, other, titled = 0, 0, False
     for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if re.match(r"^\s*(```|~~~)", ln):
-            fence = not fence
+        f = re.match(r"^\s{0,3}(`{3,}|~{3,})", ln)
+        if f and (fence is None or (f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence))):
+            fence = f.group(1) if fence is None else None
             continue
-        if fence:
+        if fence is not None:
             continue
         m = SECTION_HEADING.match(ln)
         if m:
@@ -1746,8 +1748,10 @@ def check_changelog_records(root: Path) -> None:
             sections.append((re.sub(r"^\[([^\]]+)\].*", r"\1", title), []))
             if RELEASE_HEADING.match(ln):
                 releases += 1
-            elif not re.match(r"^(?:changelog|\[?unreleased\]?)\b", title, re.IGNORECASE) and ln.startswith("## "):
-                other += 1
+            elif ln.startswith("# ") and not titled:
+                titled = True   # the file's one title
+            elif not re.match(r"^\[?unreleased\]?\b", title, re.IGNORECASE):
+                other += 1      # any other section, either level, is one not recognised
             continue
         sections[-1][1].append(ln)
     asks: list[str] = []
