@@ -705,9 +705,13 @@ do. Each line it prints comes out as one result:
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it
-  follows `owner/name#M` in the same list (`,`, `;`, `and`, `&`): a range or
-  "or the reverse" is not. At most three are printed; the rest are one
-  "N more" line. No CHANGELOG.md is an INFO for both.
+  follows `owner/name#M` in the same list (`,`, `;`, `and`, `&`), read per
+  section with its lines joined, so a wrapped list counts: a range or "or
+  the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
+  `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
+  leave the tags not judged, never a pass. The two print at most 3
+  questions between them; the rest are one "N more" line. No CHANGELOG.md
+  is an INFO for both.
 - **What it reads:** one repository per run (#1119). GitLab is not read: one
   line says so.
 - **Hidden text:** every body is cleaned before it is judged. Invisible

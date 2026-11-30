@@ -1713,45 +1713,52 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
 
 # A bare #N right after owner/name#M in one list: likely that repository's N (#1109, FC-R06).
 QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+((?:\s*(?:,|;|\band\b|&)\s*#\d+)+)")
-RELEASE_HEADING = re.compile(r"^##\s+\[(\d+\.\d+\.\d+[^\]]*)\]")
+# A release heading in the forms changelogs use: `## [1.2.0]`, `## [v1.2.0]`, `## v1.2.0 (date)`,
+# `# [1.2.0](link)` (semantic-release). Any other `#`/`##` heading but the title and Unreleased is
+# a section not recognised, which leaves FC-R07 unread, never a pass (#1109 review).
+RELEASE_HEADING = re.compile(r"^#{1,2}\s+\[?v?\d+\.\d+\.\d+")
+SECTION_HEADING = re.compile(r"^#{1,2}\s+(.*)$")
 
 
 def check_changelog_records(root: Path) -> None:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
-    questions for the person. FC-R06: a bare `#N` right after `owner/name#M`
-    in one list, by section (outside code), which may mean that repository's
-    N. FC-R07: release sections and no tag. No CHANGELOG.md: both an INFO."""
+    questions for the person, at most three between them. FC-R07: release
+    sections and no tag; sections none of which is a recognisable release
+    are not verified, never a pass. FC-R06: a bare `#N` right after
+    `owner/name#M` in one list, read per section with its lines joined (a list
+    may wrap), outside code. No CHANGELOG.md: both an INFO."""
     path = root / "CHANGELOG.md"
     if not path.is_file():
         for cid in ("FC-R06", "FC-R07"):
             emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
         return
-    section, fence, asks, releases = "", False, [], 0
+    sections: list[tuple[str, list[str]]] = [("top", [])]
+    fence, releases, other = False, 0, 0
     for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if re.match(r"^\s*(```|~~~)", ln):
             fence = not fence
             continue
         if fence:
             continue
-        m = re.match(r"^##\s+\[([^\]]+)\]", ln)
+        m = SECTION_HEADING.match(ln)
         if m:
-            section = m.group(1)
-            releases += bool(RELEASE_HEADING.match(ln))
+            title = m.group(1).strip()
+            sections.append((re.sub(r"^\[([^\]]+)\].*", r"\1", title), []))
+            if RELEASE_HEADING.match(ln):
+                releases += 1
+            elif not re.match(r"^(?:changelog|\[?unreleased\]?)\b", title, re.IGNORECASE) and ln.startswith("## "):
+                other += 1
             continue
-        for q in QUALIFIED_THEN_BARE.finditer(ln):
-            for n in re.findall(r"#(\d+)", q.group(2)):
-                asks.append(f"changelog: [{section or 'top'}] names #{n} right after {q.group(1)}#...: "
-                            f"is it {q.group(1)}#{n}?")
-    for msg in asks[:3]:
-        emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
-    if len(asks) > 3:
-        emit("FC-R00", "info", "line", {"msg": f"questions: {len(asks) - 3} more changelog references for a later run"})
-    if not asks:
-        emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
+        sections[-1][1].append(ln)
+    asks: list[str] = []
     tags = git_lines(root, "tag", "--list")
     if tags is None:
         emit("FC-R07", "info", "line", {"msg": "tags: git's tags not read"})
+    elif not releases and other:
+        emit("FC-R07", "info", "line", {"msg": f"tags: {other} sections and none a release heading this check "
+                                               "knows: tags not judged"})
     elif releases and not tags:
+        asks.append("FC-R07")
         emit("FC-R07", "review", "line", {"msg": f"tags: CHANGELOG.md has {releases} release section"
                                                  f"{'s' if releases != 1 else ''} and git has no tag: tag them, "
                                                  "or write why not?"},
@@ -1759,6 +1766,19 @@ def check_changelog_records(root: Path) -> None:
     else:
         emit("FC-R07", "pass", "line", {"msg": f"tags: {len(tags)} tag{'s' if len(tags) != 1 else ''} beside "
                                                f"{releases} release section{'s' if releases != 1 else ''}"})
+    refs: list[str] = []
+    for name, lines in sections:
+        text = " ".join(x.strip() for x in lines)   # a list wrapped over lines is read whole
+        for q in QUALIFIED_THEN_BARE.finditer(text):
+            for n in re.findall(r"#(\d+)", q.group(2)):
+                refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
+    room = 3 - len(asks)   # at most three questions between the two checks
+    for msg in refs[:room]:
+        emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
+    if len(refs) > room:
+        emit("FC-R00", "info", "line", {"msg": f"questions: {len(refs) - room} more changelog references for a later run"})
+    if not refs:
+        emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:

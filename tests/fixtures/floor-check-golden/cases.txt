@@ -108676,9 +108676,9 @@ floor check: root=$WORK/rec-changelog project=.
   INFO  wall expectation: checks [], merge methods ['squash']
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?
   INFO  changelog: [Unreleased] names #108 right after coolbress/plinth-template#...: is it coolbress/plinth-template#108?
   INFO  changelog: [1.0.0] names #67105 right after anthropics/claude-code#...: is it anthropics/claude-code#67105?
-  INFO  tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?
   SKIP  the records not read: --no-network
 -- 9 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -108698,9 +108698,9 @@ not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); condit
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?; left to /plinth:floor-check
 not yet confirmed: changelog: [Unreleased] names #108 right after coolbress/plinth-template#...: is it coolbress/plinth-template#108?; left to /plinth:floor-check
 not yet confirmed: changelog: [1.0.0] names #67105 right after anthropics/claude-code#...: is it anthropics/claude-code#67105?; left to /plinth:floor-check
-not yet confirmed: tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?; left to /plinth:floor-check
 not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-changelog --no-network --repo o/r --host gitlab --records
 --- exit 1
@@ -108725,9 +108725,9 @@ floor check: root=$WORK/rec-changelog project=. host=gitlab
   SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
   FAIL  .gitlab-ci.yml includes plinth's GitLab pipeline at a full commit SHA, it could not be read (FileNotFoundError)
   SKIP  --no-network: the GitLab wall not checked
+  PASS  tags: 1 tag beside 1 release section
   INFO  changelog: [Unreleased] names #108 right after coolbress/plinth-template#...: is it coolbress/plinth-template#108?
   INFO  changelog: [1.0.0] names #67105 right after anthropics/claude-code#...: is it anthropics/claude-code#67105?
-  PASS  tags: 1 tag beside 1 release section
   INFO  GitLab: records not read
 -- 12 failed, 3 not verified, 2 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -108773,8 +108773,8 @@ floor check: root=$WORK/rec-changelog project=.
   INFO  wall expectation: checks [], merge methods ['squash']
   SKIP  wall not checked (offline)
   SKIP  labels not verified (offline, not logged in, or API error)
-  PASS  changelog: no bare #N follows another repository's reference
   PASS  tags: 1 tag beside 1 release section
+  PASS  changelog: no bare #N follows another repository's reference
   SKIP  the records not read: --no-network
 -- 9 failed, 8 not verified
 --- again with --verdicts: exit 1
@@ -108794,6 +108794,153 @@ not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); condit
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-changelog2 --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-changelog2 project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  PASS  CHANGELOG.md present
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 1 markdown files resolve
+  PASS  no dotenv file is tracked (0 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  tags: CHANGELOG.md has 2 release sections and git has no tag: tag them, or write why not?
+  PASS  changelog: no bare #N follows another repository's reference
+  SKIP  the records not read: --no-network
+-- 9 failed, 8 not verified, 1 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tags: CHANGELOG.md has 2 release sections and git has no tag: tag them, or write why not?; left to /plinth:floor-check
+not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-changelog2 --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-changelog2 project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  PASS  CHANGELOG.md present
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 1 markdown files resolve
+  PASS  no dotenv file is tracked (0 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  tags: 2 sections and none a release heading this check knows: tags not judged
+  PASS  changelog: no bare #N follows another repository's reference
+  SKIP  the records not read: --no-network
+-- 9 failed, 8 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-changelog2 --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-changelog2 project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  PASS  CHANGELOG.md present
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 1 markdown files resolve
+  PASS  no dotenv file is tracked (0 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?
+  INFO  changelog: [1.0.0] names #2 right after o/x#...: is it o/x#2?
+  INFO  changelog: [1.0.0] names #4 right after o/x#...: is it o/x#4?
+  INFO  questions: 2 more changelog references for a later run
+  SKIP  the records not read: --no-network
+-- 9 failed, 8 not verified, 3 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tags: CHANGELOG.md has 1 release section and git has no tag: tag them, or write why not?; left to /plinth:floor-check
+not yet confirmed: changelog: [1.0.0] names #2 right after o/x#...: is it o/x#2?; left to /plinth:floor-check
+not yet confirmed: changelog: [1.0.0] names #4 right after o/x#...: is it o/x#4?; left to /plinth:floor-check
 not yet confirmed: the records not read: --no-network; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r
 --- exit 1

@@ -5266,6 +5266,21 @@ is "$out" FC-R07 pass && is "$out" FC-R06 review && grep -q 'GitLab: records not
 printf '%s\n' '# Changelog' '' '## [1.0.0] - 2026-01-01' '' '- forms land (#106, #108; see coolbress/plinth-template#5)' > "$clr/CHANGELOG.md"
 out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --records 2>&1)"
 is "$out" FC-R06 pass && ok "--records: a CHANGELOG.md whose bare numbers follow no other repository's reference passes" || bad "records changelog clean"
+# #1109 review: other release heading forms count; sections none of which is a release are not
+# verified, never a pass; a list wrapped over lines is read whole; three questions between the two.
+cl2="$work/rec-changelog2"; mkdir -p "$cl2"; git -C "$cl2" init -q -b main
+printf '%s\n' '# Changelog' '## [v0.2.0] - 2026-02-01' '- x' '## v0.1.0 (2026-01-01)' '- y' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'has 2 release sections and git has no tag' <<<"$out" && ok "--records: v-prefixed and unbracketed release headings count" || bad "records release heading forms"
+printf '%s\n' '# Changelog' '## Spring release' '- x' '## The first one' '- y' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 info && ! is "$out" FC-R07 pass && grep -q 'tags: 2 sections and none a release heading this check knows' <<<"$out" \
+  && ok "--records: sections none of which is a known release heading leave the tags not judged, never a pass" || bad "records release heading unknown"
+printf '%s\n' '# Changelog' '## [1.0.0] - 2026-01-01' '- one (o/x#1,' '  #2) and (o/x#3, #4, #5, #6)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
+[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
+  && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
