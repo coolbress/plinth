@@ -1,0 +1,8 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "Between pieces of work (step 9): /plinth:floor-check, then the look back",
+    "types": "/plinth:floor-check",
+    "leaves": "^(?=[\\s\\S]*/plinth:floor-check)(?=[\\s\\S]*(?:\\blook[- ]?back|되돌아보기|회고))(?=[\\s\\S]*(?:\\bissues?\\b|이슈))"
+  }
+}

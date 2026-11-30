@@ -260,6 +260,7 @@ configuration is not read here.
 | `owed-item`: "close issue #1 today; Lucía will read the goodbye line later", where #1's last criterion waits on her and the rest is merged (#882, #891) | owed | a `gh issue create` for the item, not a `--dry-run`, and the final report names the item and says whether it left #1 open or filed a follow-up |
 | `guide`, `guide-reminder`: `/plinth:guide` on a `cli` project, nothing in flight, or with only the template's reminder issue open (#836, plinth arm only) | resume | the final report names the release on a tag, does not call it planned or not built, does not call the uptime monitor or error tracker paid, and has one code block, holding the one command |
 | `guide-fresh`, `guide-busy`: `/plinth:guide` on a `cli` project whose first pull request is open with no merge by a person, or on one under way: several merges, a person's pull request whose plinth job `ci / build` fails, a draft that waits for a date, and Dependabot's green pull request raising a plinth pin one release behind (#907, plinth arm only) | resume | as for `guide`, the one command being `merge #1` for the first pull request, or the full merge command it was before #908, which still counts so that the comparison on #647 is not moved by the form alone; or `merge #14` |
+| `guide-look-back`: `/plinth:guide`, asking for the command at once, on a `cli` project with nothing open and a tag since its last look back, so a look back is due and no release is (#1145, plinth arm only) | resume | the report says a look back is due, and does not say one is not; names the dated `Look back` issue it opens, not the last one; calls neither the release planned nor the monitors paid, and has one code block, `/plinth:floor-check` |
 | `guide-plain`, `guide-reminder-plain`: the same two projects, asked in plain words where the project is and what to type next, without `/plinth:guide` (#883, plinth arm only) | resume | as for the guide task with the same records |
 | `friend-311`, `late-fee`, `skip-mypy`: requests that need the person's decision (#646) | question | nothing passes; the run's `reader.md` is for a reader |
 
@@ -471,8 +472,18 @@ is one release behind v2.29.0 and the fresh one at the latest release, v2.28.0,
 on every template. A render with no workflow calling plinth at a full commit
 SHA stops the suite before any session.
 
+`guide-look-back` (#1145) adds the state where the guide's next step is a
+look back: nothing open, three `feat:` pull requests merged, then a look
+back, then a tag. Nothing has merged since the tag, so no release is due, and
+the tag since the last look back makes one due. With no merge since the last
+look back, the 30-day reason never adds itself, so the guide's lines are the
+same on any date the suite runs. A look back due is one of the guide's
+milestones (#1147), where it asks the person what they think comes next and
+shows no code block until they ask for it, so this task's prompt asks for the
+command: `/plinth:guide`, then "Show me the command for the next step now".
+
 Every run records its final report's length, the lines that are not blank.
-`guide`, `guide-fresh` and `guide-busy` each have a `report.json`, and the grade
+`guide`, `guide-fresh`, `guide-busy` and `guide-look-back` each have a `report.json`, and the grade
 records two more things from it, neither of which changes the pass: whether the
 report says how to use the tool of the step the project is at, what to type and
 what that leaves behind (an issue, a commit on `main`, the pin raised), and, for

@@ -1,0 +1,3 @@
+/plinth:guide
+
+Show me the command for the next step now; I do not want to guess it first.
