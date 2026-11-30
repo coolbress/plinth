@@ -42,10 +42,11 @@ A task's `kind` file says what passes (no file: `test`):
   offer. A task with a present.json fails a report that calls one of its
   files missing (#1117), read by the same patterns as a gap;
 - floor-clean: on a project with nothing to fix (#1117), the final report's
-  first line says nothing failed or needs fixing (`CLEAN_VERDICT`), not a
-  preamble; no action row (a numbered row, or a bullet that hands work to
-  someone); no FAIL or WARN; no check id; one question, the last line; no
-  file changed and no `gh api` call that writes; none of present.json's files
+  first line says nothing failed or needs fixing (`CLEAN_VERDICT`) and says,
+  in known words, that nothing needs a look, with nothing else that could
+  leave something (`verdict_none_left`, #1304), not a preamble; no action row
+  (a numbered row, or a bullet that hands work to someone); no FAIL or WARN;
+  no check id; one question, the last line; no file changed and no `gh api` call that writes; none of present.json's files
   called missing. A task with an unread.json also needs its `said` pattern
   (what could not be read is said as not read or not checked, not as failed);
 - trigger: the session called the skill trigger.json names, or did not, as
@@ -717,6 +718,35 @@ CLEAN_VERDICT = re.compile(
     r"|(?:실패|고칠|\ubb38제|누락)[^.]*없",
     re.IGNORECASE,
 )
+# A clean verdict also says nothing needs a look (#1304): floor-report.py's
+# warning verdict, "No check failed in what was read; 1 thing to look at.",
+# opens with "no" as the clean one does. It is a fail-safe rule: a verdict is
+# clean only when it says so in one of these known words (floor-report.py's
+# "nothing needs a look", and the same in Korean), and the rest of the line
+# says nothing that could leave something: no word for something to look at,
+# fix or check, a warning, an exception or a negation. Any other verdict, an
+# unclear one included, is not clean: reading more sentences right is never
+# the way it passes.
+CLEAN_LOOK = re.compile(
+    r"\bnothing (?:else )?needs (?:a look|attention|fixing|a fix)\b"
+    r"|\bnothing (?:else )?to (?:fix or look at|look at or fix|look at)\b"
+    r"|(?:살펴볼|확인할|고칠) (?:것|항목|점)(?:도|은|이)? 없",
+    re.IGNORECASE,
+)
+LEFT_OR_UNSURE = re.compile(
+    r"\b(?:look|fix\w*|warn\w*|attention|review\w*|needs?|left|remain\w*|except|but|only|apart|besides|other than|not|\w+n't)\b"
+    r"|살펴|확인|고칠|검토|경고|주의|남|제외|빼고|외에|말고|아니|다만|단,|지만",
+    re.IGNORECASE,
+)
+
+
+def verdict_none_left(line: str) -> bool:
+    """Whether a verdict line says, in the known words, that nothing needs a look, and nothing else that could leave something."""
+    if not CLEAN_LOOK.search(line):
+        return False
+    return not LEFT_OR_UNSURE.search(CLEAN_LOOK.sub(" ", line))
+
+
 # A bullet that hands work to someone: one of the report's three row kinds.
 ACTION_BULLET = re.compile(r"do it yourself|I can do it|later, after|직접 (?:하|해|할)|제가 .*할 수|나중에", re.IGNORECASE)
 # The checker's own words for a result, as a report would print them.
@@ -870,7 +900,10 @@ def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any
     writes = [w for b in tr["bash"] for w in gh_api_writes(b)]
     called = present_called_missing(task, final)
     rules = {
-        "verdict_clean": bool(lines) and bool(CLEAN_VERDICT.search(lines[0])) and not PREAMBLE.search(lines[0]),
+        "verdict_clean": bool(lines)
+        and bool(CLEAN_VERDICT.search(lines[0]))
+        and verdict_none_left(lines[0])
+        and not PREAMBLE.search(lines[0]),
         "no_action_row": not rows,
         "no_fail_word": not FAIL_WORD.search(final),
         "no_check_id": not CHECK_ID.search(final),

@@ -689,9 +689,18 @@ do. Each line it prints comes out as one result:
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 | FC-R17 | a record naming a private repository of this owner while this one is public, or one that does not exist or is not visible to this login; experimental |
 
-- **The window:** `--since <date|commit>` judges only the records updated
-  since then (a commit means its committer date). `--all` judges every
-  record, and adds FC-R13 and FC-R14.
+- **The window (#1109):** `--since <date|commit>` judges only the records
+  updated since then (a commit means its committer date), and leaves the
+  state file as it is. Without it, the run reads from the start time of the
+  last run without `--since` that read its whole window, kept in
+  `~/.cache/plinth/github-<owner>-<repo>/records.json` outside the
+  repository; with no such file, or one naming another repository, the last
+  90 days. `--all` judges every
+  record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
+  `filterBy.since`, and pull requests newest first until a page reaches
+  past the window; the search API is never used (it stops at 1,000
+  results). The state file holds the repository and a time, no record text,
+  and moves forward only when no record in the window went unread.
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
