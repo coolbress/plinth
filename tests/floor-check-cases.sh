@@ -1352,6 +1352,55 @@ tok "more environments than the page read is a SKIP, not a pass" "FC-E34 unknown
 tok "secret names not listed are a SKIP naming the permission" "FC-E34 unknown" 'x'
 tok "an environment's secrets not listed are a SKIP" "FC-E34 unknown" '{"secrets":[]}' '{"environments":[{"name":"pypi"}]}' 'x'
 tok "--actions-token: secret names not listed are left to the skill" "FC-E34 review" 'x' "" "" --actions-token
+# An environment named with a space (#1263): its name is one encoded path
+# segment, so the fixture under `Release%20Environment` is the one read, and
+# the delete line quotes it for the shell.
+mkdir -p "$api/repos/o/r/environments/Release%20Environment"
+sp_sec="$api/repos/o/r/environments/Release%20Environment/secrets?per_page=100.json"
+printf '%s' '{"secrets":[{"name":"TWINE_PASSWORD"}]}' > "$sp_sec"
+tok "an environment named with a space is read by its encoded name" "TWINE_PASSWORD (environment Release Environment)" \
+  '{"secrets":[]}' '{"environments":[{"name":"Release Environment"}]}'
+tok "the delete line quotes an environment named with a space" "--env 'Release Environment'" \
+  '{"secrets":[]}' '{"environments":[{"name":"Release Environment"}]}'
+# Through gh: the stand-in reads the path gh is given, as the fixtures do.
+mkdir -p "$work/gh-env-bin"
+cat > "$work/gh-env-bin/gh" <<MOCK
+#!/usr/bin/env bash
+printf '%s\n' "\$2" >> "$work/gh-env-calls.log"
+f="$api/\$2.json"
+[ -f "\$f" ] && cat "\$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+MOCK
+chmod +x "$work/gh-env-bin/gh"; : > "$work/gh-env-calls.log"
+printf '%s' "$oidc_rel" > "$rel"; printf '%s' '{"secrets":[]}' > "$sec_api"
+printf '%s' '{"environments":[{"name":"Release Environment"}]}' > "$env_api"
+out="$(PATH="$work/gh-env-bin:$PATH" python3 "$checker" --root "$good" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+cp "$work/release.yml.keep2" "$rel"; rm -f "$sec_api" "$env_api" "$sp_sec"
+if is "$out" FC-E34 warn && grep -qx 'repos/o/r/environments/Release%20Environment/secrets?per_page=100' "$work/gh-env-calls.log"
+then ok "through gh, an environment named with a space is asked for by its encoded name"
+else bad "through gh, an environment named with a space"; sed 's/^/        /' "$work/gh-env-calls.log"; grep -i "secret" <<<"$out" | sed 's/^/        /'; fi
+# A request that cannot be built (a space left in a path, a control character)
+# is an ERROR answer, never a crash: http.client.InvalidURL is not a
+# ValueError, and a read that times out on Python 3.9 is an OSError.
+if iu="$(python3 - "$checker" <<'PY' 2>&1
+import http.client, importlib.util, shutil, sys, urllib.request
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+fc.audited = "o/r"
+fc.shutil.which = lambda *a, **k: None
+def refuse(*a, **k):
+    raise http.client.InvalidURL("URL can't contain control characters")
+fc.urllib.request.urlopen = refuse
+got = fc.api("repos/o/r/environments/a b/secrets?per_page=100", True)
+import socket
+def times_out(*a, **k):
+    raise socket.timeout("timed out")
+fc.urllib.request.urlopen = times_out
+late = fc.api("repos/o/r/environments/a/secrets?per_page=100", True)
+print("error" if got is fc.ERROR and late is fc.ERROR else f"not error: {got!r} {late!r}")
+PY
+)" && [ "$iu" = error ]
+then ok "a request the URL library refuses is an ERROR answer, not a crash"
+else bad "a refused request crashed or was not an ERROR"; printf '%s\n' "$iu" | tail -3 | sed 's/^/        /'; fi
 printf '%s' '{"secrets":[{"name":"PYPI_API_TOKEN"}]}' > "$sec_api"
 out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
 rm -f "$sec_api"

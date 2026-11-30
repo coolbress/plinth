@@ -439,6 +439,29 @@ out2="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$pli
   && ok "--questions 0 (the run's room used up): no question printed, all counted for a later run" || bad "--questions 0: $out2"
 has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 children is closed"
 ! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
+# A Parent section in its qualified form (#1337): `o/r#N` during an `o/r`
+# audit, in any case, is this repository's #N; `x/y#N` still names nothing
+# here. Each open parent's one child is closed, so a link is a question;
+# the open child under `x/y#87` would hide #87's question if linked.
+python3 - "$capi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
+U = "https://github.com/o/r"
+def issue(n, body, state="OPEN"):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": "COMPLETED" if state == "CLOSED" else None,
+            "updatedAt": "2026-11-01T00:00:00Z", "body": body, "labels": {"totalCount": 0, "nodes": []}, "parent": None,
+            "subIssues": {"totalCount": 0, "nodes": []}}
+d["data"]["repository"]["issues"]["nodes"] = [
+    issue(83, "## What to build\n\nx\n"), issue(84, "## Parent\n\no/r#83\n\n## What to build\n\nx\n", "CLOSED"),
+    issue(85, "## What to build\n\nx\n"), issue(86, "## Parent\n\nO/R#85\n\n## What to build\n\nx\n", "CLOSED"),
+    issue(87, "## What to build\n\nx\n"), issue(88, "## Parent\n\n#87\n\n## What to build\n\nx\n", "CLOSED"),
+    issue(89, "## Parent\n\nx/y#87\n\n## What to build\n\nx\n")]
+json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a Parent section of o/r#N during an o/r audit links the child to #N" "INFO  parent: $U/issues/83 is open and every one of its 1 children is closed"
+has "...in any case" "INFO  parent: $U/issues/85 is open and every one of its 1 children is closed"
+has "another repository's x/y#N still links nothing" "INFO  parent: $U/issues/87 is open and every one of its 1 children is closed"
 # A pass only from a whole read (#1331 review): labels cut before the kind is known, a record not read,
 # and a sub-issue of another repository with the same number each keep the check from passing.
 python3 - "$capi" <<'PY'

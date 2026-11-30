@@ -2041,6 +2041,29 @@ lbh "$lb2" > "$d/history.json"
 state "a release and a look back both due: the release is the command, the look back a line" "$d" \
   "look back: yes (10 feat: merges): last look back ${lb2:0:10} (#40); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
   "where: $rel_where" "command: $rel_cmd"
+# Review of #1214: an annotated tag made after the look back on an older
+# commit counts by when it was made; a search full of other titles is not
+# "none yet"; with the first merge not read, the merges read still count.
+d="$(repo lookback-annotated 'archetype: web')"
+put "$d/merged.json" "$(pr 2 'docs: after the look back' false SUCCESS | just 3600)"
+lbh "$lb2" "[{\"name\":\"v0.2.0\",\"target\":{\"tagger\":{\"date\":\"$(ago 3600)\"},\"target\":{\"committedDate\":\"2026-10-22T00:00:00Z\"}}}]" > "$d/history.json"
+state "an annotated tag made after the look back, on an older commit: a tag since" "$d" \
+  "look back: yes (a tag): last look back ${lb2:0:10} (#40); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: not yet" \
+  "command: $lb_cmd"
+d="$(repo lookback-crowded 'archetype: web')"
+many=(); for i in $(seq 1 12); do many+=("$(pr "$i" "feat: change $i" false SUCCESS | just 345600)"); done
+put "$d/merged.json" "${many[@]}"
+lbh "" | jq --arg t "$(ago 86400)" '.data.lookBack = {issueCount: 11, nodes: [range(10) | {number: (50 + .), title: "fix: look back follow-up", createdAt: $t}]}' > "$d/history.json"
+state "ten other titles fill the search, more exist: the last look back is not read, not none" "$d" \
+  "look back: not read (11 issue titles name \"Look back\", and none of the 10 read starts with it)" \
+  "command: /grilling" "!no look back yet"
+d="$(repo lookback-first-unread 'archetype: web')"
+many=(); for i in $(seq 1 100); do many+=("$(pr "$i" "feat: change $i" false SUCCESS)"); done
+put "$d/merged.json" "${many[@]}"
+lbh "" > "$d/history.json"
+out="$(MOCK_DIR="$d" "$script" "$d")"
+grep -q '^look back: yes (10 feat: merges.*): no look back yet; the first merge was not read, counted from the oldest merge read (2026-10-2[0-9]); 100 feat: merges by a person since, of the last 100 read; ' <<<"$out" &&
+  grep -qxF "command: $lb_cmd" <<<"$out" && ok "the first merge not read: the merges read still make it due" || bad "the first merge not read: $(grep -E '^(look back|command):' <<<"$out")"
 d="$(repo lookback-nothing 'archetype: web')"
 lbh "" > "$d/history.json"
 state "no look back and nothing merged: never due" "$d" "look back: no: no look back yet; nothing merged yet"

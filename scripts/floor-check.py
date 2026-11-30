@@ -141,6 +141,7 @@ import base64
 import copy
 import datetime
 import fnmatch
+import http.client
 import importlib
 import ipaddress
 import json
@@ -2371,7 +2372,11 @@ def api(path: str, network: bool, paginate: bool = False):
         return ERROR if url is not None else [x for p in pages for x in p]
     except urllib.error.HTTPError as e:
         return ABSENT if e.code == 404 else ERROR
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    # http.client.InvalidURL (a space or a control character in the path) is
+    # an HTTPException, not a ValueError, and on Python 3.9 a read that times
+    # out raises socket.timeout, an OSError: any request that cannot be built,
+    # sent or read is an answer of ERROR, never a crash of the run (#1263).
+    except (OSError, ValueError, http.client.HTTPException):
         return ERROR
 
 
@@ -7357,7 +7362,9 @@ def check_registry_secrets(root: Path, repo: str, network: bool, actions_token: 
         return
     for env in envs["environments"]:
         name = env.get("name") if isinstance(env, dict) else None
-        got = api(f"repos/{repo}/environments/{name}/secrets?per_page=100", network) if name else None
+        # An environment's name may hold a space or a `/`: one path segment, encoded (#1263).
+        got = api(f"repos/{repo}/environments/{urllib.parse.quote(name, safe='')}/secrets?per_page=100",
+                  network) if isinstance(name, str) and name else None
         if not listed(got) or not isinstance(got, dict):
             unread("FC-E34", actions_token, {"what": f"environment {name}'s secrets were not listed",
                                              "permission": "Environments"}, "an environment's secret names not read")
@@ -7370,7 +7377,7 @@ def check_registry_secrets(root: Path, repo: str, network: bool, actions_token: 
     emit("FC-E34", "warn", "bad", {"names": ", ".join(f"{n} ({'environment ' + e if e else 'repository'})"
                                                       for n, e in tokens)})
     for n, e in tokens:
-        emit("FC-E34", "info", "hint", {"line": f"gh secret delete {n} --repo {repo}" + (f" --env {e}" if e else "")})
+        emit("FC-E34", "info", "hint", {"line": f"gh secret delete {n} --repo {repo}" + (f" --env {shlex.quote(e)}" if e else "")})
 
 
 def check_security_reads(root: Path, repo: str, network: bool, actions_token: bool) -> None:
