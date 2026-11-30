@@ -407,6 +407,14 @@ for form in "on: issues|jobs: &j" "on: issues|jobs: !!map" "on: issues|jobs:\n  
   exp "FC-D09: $(printf '%s' "$form" | tr '\n' ' ') is not verified, never a pass" \
     "printf '$fon\n$fjobs\n  b:\n    permissions:\n      contents: read\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 pass" absent
 done
+exp "FC-D09: a flow-style jobs: mapping on the next line is not verified, not passed" \
+  "printf 'on: issues\njobs:\n  {a: {runs-on: x, steps: [{uses: $agent}]}}\n' > .github/workflows/a.yml" "FC-D09 unknown"
+for plain in "if [ ! -f x ]; then exit 1; fi" "cp dist/{*.whl,*.tar.gz} out"; do
+  exp "FC-D09: a plain run: line ($plain) is no YAML node" \
+    "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - run: %s\n      - uses: $agent\n' '$plain' > .github/workflows/a.yml" "FC-D09 warn"
+done
+exp "FC-D09: a plain if: continued on a line that starts with && is no YAML node" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: github.event_name == %s\n      && github.x != %s\n    steps:\n      - uses: $agent\n' \"'issues'\" \"'y'\" > .github/workflows/a.yml" "FC-D09 warn"
 exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
 out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$planted"); python3 "$checker" --root "$work/case" --no-network 2>&1)"

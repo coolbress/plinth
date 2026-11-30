@@ -548,9 +548,11 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
     a block mapping, a one-line flow mapping or `read-all`/`write-all`.
   - **Not verified either:** a job that calls a reusable workflow, which is
     not followed, and every other form: an `on:` the line reader does not
-    read, a `jobs:` with a value on its own line (a flow mapping), and a
-    node with an anchor (`&`), an alias (`*`, a `<<:` merge key included)
-    or a tag (`!`) anywhere in the workflow. zizmor at
+    read, a `jobs:` with a value on its line (a flow mapping), a flow
+    collection standing on a line of its own, and a node with an anchor
+    (`&`), an alias (`*`, a `<<:` merge key included) or a tag (`!`)
+    anywhere in the workflow, at a value's start or in a flow collection;
+    in a plain scalar (`run: a && b`) they are text. zizmor at
   `--min-severity medium` reported nothing on this shape with 1.29.0
   (2026-11-25), nor with 1.33.1 for `issues`,
   `pull_request_review_comment`, `discussion` and `discussion_comment`

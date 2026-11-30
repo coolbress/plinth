@@ -2563,27 +2563,44 @@ def flow_key(entry: str) -> str:
     return entry
 
 
-# A YAML node with an anchor (`&x`), an alias (`*x`) or a tag (`!x`): at a
-# value's start, after `- `, or after a flow collection's `[`, `{` or `,`.
-# Inside a plain scalar (`run: a && b`) it is text, not a node.
-YAML_NODE_PROPERTY = re.compile(r"""(?:^\s*(?:-\s+)*|:\s+(?:-\s+)*|[\[{,]\s*)[&*!]""")
+# A YAML node with an anchor (`&x`), an alias (`*x`) or a tag (`!x`): `&`, `*` or
+# `!` followed by a name, at the start of a value (after `key: ` or `- `) or of a
+# flow collection's entry (after `[`, `{`, `,` or `: ` inside one). Inside a
+# plain scalar (`run: a && b`, `if [ ! -f x ]`, `cp {*.whl,x}`) it is text,
+# and `&&`, `!=` or a `!` before a space is no node (#1294 review).
+NODE_START = re.compile(r"[&*!](?![&=\s])")
+FLOW_NODE = re.compile(r"[\[{,:]\s*[&*!](?![&=\s])")
+VALUE_OF = re.compile(r"""(?:['"]?[\w-]+['"]?|<<)\s*:(?:\s+(.*))?$""")
 
 
 def workflow_unread_form(text: str) -> str | None:
-    """Why the line reader cannot judge a workflow's agent shape, or None:
-    a node with an anchor, an alias or a tag anywhere in its syntax lines (a
-    `permissions: *shared`, a `jobs: &x`, a merge key `<<: *base`), or a
-    `jobs:` whose value is on its own line (a flow mapping). Each form is
-    not verified, never read as nothing there (#1294). Quotes, comments and
-    block scalars' text are not read."""
+    """Why the line reader cannot judge a workflow's agent shape, or None: a
+    node with an anchor, an alias or a tag anywhere in its syntax lines (a
+    `permissions: *shared`, a `jobs: &x`, a merge key `<<: *base`), a flow
+    collection standing on its own line (`jobs:` then `{a: …}` below it), or a
+    `jobs:` whose value is on its own line. Each form is not verified, never
+    read as nothing there (#1294). Quotes, comments, expressions and block
+    scalars' text are not read."""
+    anchor = "holds a YAML anchor, alias or tag, which this checker does not follow"
     for n, ind, line in yaml_lines(text):
         # An expression (`${{ !cancelled() }}`) is GitHub's, not YAML's.
         bare = re.sub(r"\$\{\{.*?\}\}", "x", without_comments(line))
-        bare = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", bare)
-        if YAML_NODE_PROPERTY.search(bare):
-            return f"line {n} holds a YAML anchor, alias or tag, which this checker does not follow"
-        m = WF_KEY.match(line)
-        if ind == 0 and m and m.group(2) == "jobs" and (m.group(3) or "").strip():
+        bare = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", bare).rstrip()
+        rest = re.sub(r"^\s*(?:-\s+)*", "", bare)
+        if rest.startswith("<<"):
+            return f"line {n} holds a YAML merge key, which this checker does not follow"
+        if NODE_START.match(rest):
+            return f"line {n} {anchor}"
+        m = VALUE_OF.match(rest)
+        value = (m.group(1) or "").strip() if m else rest
+        if m and NODE_START.match(value):
+            return f"line {n} {anchor}"
+        if value.startswith(("[", "{")) and FLOW_NODE.search(value):
+            return f"line {n} {anchor}"
+        if not m and rest.startswith(("[", "{")) and ind > 0:
+            return f"line {n} holds a flow collection on its own line, which this checker does not read"
+        k = WF_KEY.match(line)
+        if ind == 0 and k and k.group(2) == "jobs" and (k.group(3) or "").strip():
             return f"line {n}'s `jobs:` is in a form this checker does not read"
     return None
 
