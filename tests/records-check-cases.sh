@@ -591,6 +591,38 @@ has "a record not read leaves the names not verified" "SKIP  repo-name: 1 record
 hasnt "and never a pass" "PASS  repo-name"
 cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 hasnt "and never a pass" "PASS  repo-name"
+# However the host is spelled (#1336): GitHub serves the same repository at
+# an upper-case host, at www. and over http, so each is collected as o/x and
+# judged as the lower-case form; a github link this cannot parse leaves the
+# rule not verified, never a pass.
+for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main" \
+               'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab' "https://example.com/?next=https://github.com/o/up-lab" \
+               "_https://github.com/o/up-lab/tree/main_" "*www.github.com/o/up-lab*"; do
+  printf '{"private": true}' > "$napi/repos/o/up-lab.json"
+  python3 - "$napi/graphql/issues-1.json" "$spelled" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); U = "https://github.com/o/r"
+d["data"]["repository"]["issues"]["nodes"] = [{"number": 59, "url": f"{U}/issues/59", "state": "OPEN", "stateReason": None,
+    "updatedAt": "2026-11-01T00:00:00Z", "body": "Built in " + sys.argv[2].encode().decode("unicode_escape") + ".\n",
+    "labels": {"totalCount": 0, "nodes": []}}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+  out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+  has "$spelled is collected as o/up-lab: a private repository named, a WARN" \
+    "WARN  repo-name: a private repository of this owner is named in $U/issues/59, which anyone can read"
+done
+hasnt "and its name is not printed" "up-lab"
+python3 - "$napi/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); U = "https://github.com/o/r"
+d["data"]["repository"]["issues"]["nodes"] = [{"number": 59, "url": f"{U}/issues/59", "state": "OPEN", "stateReason": None,
+    "updatedAt": "2026-11-01T00:00:00Z", "body": "Built in https://github.com:abc/o/up-lab.\n", "labels": {"totalCount": 0, "nodes": []}}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a github link in a form not parsed leaves the names not verified" "SKIP  repo-name: 1 github link in a form not read, so the names in them not verified"
+hasnt "and never a pass" "PASS  repo-name"
+cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 hasnt "a private audited repository may name its owner's private ones" "a private repository of this owner"
