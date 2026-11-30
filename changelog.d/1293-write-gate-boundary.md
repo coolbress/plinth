@@ -13,5 +13,7 @@
     checker's own text (invisible, fullwidth or look-alike characters).
   - A home path whose prefix starts with `/` is read after a letter too
     (`/mnt/c/Users/…`, `/var/home/…`).
+  - The text is read again as GitHub shows it, so emphasis or a code marker
+    inside a word (`ali**c**e`) and a doubled `/` in a path hide nothing.
   - A slug in the query or fragment of a link into the audited repository is
     read.

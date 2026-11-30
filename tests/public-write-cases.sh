@@ -245,6 +245,15 @@ for shown in ("Log at /System/Volumes/Data/Users/alice/x.", "WSL /mnt/c/Users/al
 passes("the audited repository's own links and #N still pass",
        "See https://github.com/o/r/issues/6, https://github.com/o/r/pull/3#issuecomment-1 and (o/r#6).\n",
        rs=[], names=set())
+# Markup inside a word, and a doubled slash, are read as GitHub shows them.
+for shown, rule in (("Checked /Us**er**s/bob/x.", "a home path"), ("Checked /Users//bob/x.", "a home path"),
+                    ("Checked /home//bob.", "a home path"), ("Checked ali**c**e.", "this machine's user or host name"),
+                    ("Checked a**lice**.", "this machine's user or host name"), ("Moved from x/**y**#3.", "another repository's slug"),
+                    ("Moved from x*/*y#3.", "another repository's slug"), ("From github.com/**x/y**.", "another repository's slug"),
+                    ("Checked ~/*.", "a home path"), ("Checked /Users/_/x.", "a home path")):
+    refused(f"markup or a doubled slash inside: {shown[8:24]!r}", shown, rule, rs=[], names={"alice"})
+passes("the audited repository's own link still passes as shown", "See **https://github.com/o/r/pull/3** and *o/r#4*.\n",
+       rs=[], names=set())
 # Every rule that matches a name, a path or a value uses the shared boundary:
 # each lookaround in every WRITE_* pattern and in write_refusals is WRITE_LEFT,
 # WRITE_RIGHT, or one named here with why. A new rule with its own boundary

@@ -2119,7 +2119,7 @@ WRITE_RULES = (
     # A prefix that starts with `/` is its own boundary, so it is read anywhere, after a
     # letter too (`/mnt/c/Users/x`, `/var/home/x`); `~/` and `C:\Users\` take WRITE_LEFT.
     ("a home path", re.compile(r"(?:(?i:/Users/|/home/)|" + WRITE_LEFT + r"(?:[A-Za-z]:[\\/](?i:Users)[\\/]|~/))"
-                               r"[\s`'\"<>()\[\]*_]*[^\s/\\`'\"<>()\[\]*_]")),
+                               r"[\s`'\"<>()\[\]*_]*?[^\s/\\`'\"<>()\[\]]")),
     # Text GitHub renders as another character: an entity (`&#126;` is `~`) or an
     # escape (`\#` is `#`) can spell what the rules read, so neither is written.
     ("an HTML entity", re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)),
@@ -2198,6 +2198,12 @@ def machine_values(rs: list[dict]) -> set[str]:
     return out
 
 
+def as_shown(text: str) -> str:
+    """`text` as GitHub shows its words: emphasis and code markers taken out,
+    and a doubled `/` in a path made one (not a URL's `://`)."""
+    return re.sub(r"(?<![:/])/{2,}", "/", re.sub(r"[*_`]", "", text))
+
+
 def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = frozenset(),
                    names: set[str] | None = None) -> list[str]:
     """Why `text` may not be written in `repo`'s records: one reason per rule
@@ -2257,7 +2263,14 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for v in sorted(machine):
         for m in re.finditer(WRITE_LEFT + re.escape(v) + WRITE_RIGHT, plain, re.IGNORECASE):
             at(m.start(), "a value from the machine area")
-    return [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    out = [f"line {n}: {w}" for n, w in dict.fromkeys(sorted(found))]
+    # Read again as GitHub shows it (#1293 review): emphasis and code markers
+    # inside a word (`ali**c**e`, `/Us**er**s/`) and a doubled `/` in a path do
+    # not hide what they split. What that adds is refused too.
+    shown = as_shown(text)
+    if shown != text:
+        out += [r for r in write_refusals(shown, repo, machine, names) if r not in out]
+    return out
 
 
 def public_write(kind: str, text: str, *, plan: bytes, repo: str, public: bool, send,
