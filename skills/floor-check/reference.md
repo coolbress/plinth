@@ -708,7 +708,11 @@ do. Each line it prints comes out as one result:
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
-  comments and live revisions. github.com's own first path segments (`en`,
+  comments and live revisions. A URL's host is read in any case, without
+  its port or a trailing dot, as `github.com` or `www.github.com` over
+  `http` or `https`, and a bare `www.github.com/…` link counts (#1336); a
+  github link whose host cannot be parsed leaves the rule not verified,
+  never a pass. github.com's own first path segments (`en`,
   `settings` and the like) are not owners. A repository of this owner is
   read with `GET repos/<owner>/<name>` alone, the one read of another
   repository a run makes. A private one named while this repository is

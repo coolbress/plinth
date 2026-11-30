@@ -63,6 +63,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -413,7 +414,11 @@ def refs(body: str) -> set[tuple[str | None, int]]:
 
 
 # Repository names in a body (#1231): a github.com URL's owner/name, and owner/name#N.
-REPO_URL = re.compile(r"https?://github\.com/([A-Za-z0-9][A-Za-z0-9-]*)/([\w.-]+)")
+# A URL is read with urllib.parse, its host compared in any case, without its
+# port or a trailing dot, against the hosts GitHub serves repositories from
+# (#1336); a bare `www.` link is one too, as GitHub autolinks it.
+URL_CANDIDATE = re.compile(r"(?i)(?:\bhttps?://|(?<![\w.@/-])www\.)[^\s<>()\[\]\"'`]+")
+GITHUB_HOSTS = {"github.com", "www.github.com"}
 # github.com's own first path segments: never an owner.
 RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
             "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
@@ -432,18 +437,41 @@ def repo_name_ok(full: str) -> bool:
 
 def repo_names(body: str) -> set[str]:
     """The owner/name of each repository a body names, code included: a name
-    in a code block is as public as one in prose (#1329 review)."""
+    in a code block is as public as one in prose (#1329 review). A URL whose
+    host mentions github but cannot be parsed is counted in hosts_unparsed:
+    its name is not verified, never read as no name (#1336)."""
+    global hosts_unparsed
     found: set[str] = set()
-    for m in REPO_URL.finditer(body):
-        if m.group(1).lower() not in RESERVED:
+    for m in URL_CANDIDATE.finditer(body):
+        text = m.group(0)
+        url = text if "://" in text else "http://" + text
+        try:
+            parts = urllib.parse.urlsplit(url)
+            host = urllib.parse.unquote(parts.hostname or "").rstrip(".")
+            parts.port   # a port that is not a number raises here
+        except ValueError:
+            if "github" in urllib.parse.unquote(text).lower():
+                hosts_unparsed += 1
+            continue
+        if host not in GITHUB_HOSTS:
+            if "github" in host and not re.fullmatch(r"[a-z0-9.-]+", host):
+                hosts_unparsed += 1   # a host spelled with characters this does not read
+            continue
+        seg = [x for x in parts.path.split("/") if x]
+        if len(seg) < 2 or seg[0].lower() in RESERVED:
+            continue
+        owner = re.match(r"[A-Za-z0-9][A-Za-z0-9-]*", seg[0])
+        name = re.match(r"[\w.-]+", seg[1])
+        if owner and name and owner.group(0) == seg[0]:
             # A sentence's full stop is not part of the name; nor is `.git`.
-            found.add(f"{m.group(1)}/{m.group(2).rstrip('.').removesuffix('.git')}")
-    found |= {m.group(1) for m in REF.finditer(re.sub(r"https?://\S+", " ", body)) if m.group(1)}
+            found.add(f"{owner.group(0)}/{name.group(0).rstrip('.').removesuffix('.git')}")
+    found |= {m.group(1) for m in REF.finditer(URL_CANDIDATE.sub(" ", body)) if m.group(1)}
     return {r for r in found if repo_name_ok(r)}
 
 
 history_incomplete = False   # set by check_history: a name in what it did not read is not verified
 bodies_unread = 0            # records the lists answered with an error or null: their names are not read
+hosts_unparsed = 0           # github links repo_names could not parse: their names are not verified (#1336)
 
 
 repo_refs: dict[str, set[str]] = {}   # repository (casefolded) -> the records naming it
@@ -490,6 +518,9 @@ def judge_repo_names(repo: str) -> None:
     # every comment and revision, and every same-owner name answered. Else not verified.
     elif bodies_unread:
         line("SKIP", f"repo-name: {bodies_unread} records not read, so the names in them not verified")
+    elif hosts_unparsed:
+        line("SKIP", f"repo-name: {hosts_unparsed} github link{'s' * (hosts_unparsed != 1)} in a form not read, "
+                     "so the names in them not verified")
     elif show_all and history_incomplete:
         line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified")
     elif not found and not unread:
@@ -1241,8 +1272,8 @@ error: str | None = None
 
 
 def run(a: argparse.Namespace) -> int:
-    global since, audited, summary, error
-    since, summary, error = None, None, None
+    global since, audited, summary, error, hosts_unparsed
+    since, summary, error, hosts_unparsed = None, None, None, 0
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")
