@@ -5162,7 +5162,7 @@ rec "$rroot" --all
 is "$out" FC-R00 info && is "$out" FC-R01 warn && is "$out" FC-R11 warn && is "$out" FC-R12 warn \
   && ok "--records --all: the records read, a home path, a missing ending and a reference to nothing, each its id" || bad "records defects"
 is "$out" FC-R13 info && is "$out" FC-R14 info && ok "--records --all: the trailer INFO and the unticked criteria" || bad "records --all lines"
-is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 sub-issues is closed' <<<"$out" \
+is "$out" FC-R03 review && is "$out" FC-R04 review && grep -q 'parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed' <<<"$out" \
   && ok "--records: a parent against its sub-issues and unticked criteria with no reason are questions (review), not findings" || bad "records continuity"
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \

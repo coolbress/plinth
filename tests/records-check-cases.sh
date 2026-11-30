@@ -394,6 +394,9 @@ issues = [
     issue(65, "## What to build\n\nx\n", subs=sub((66, "CLOSED")), total=2),                  # children not all read
     issue(67, crit + "done\n", state="CLOSED", reason="COMPLETED", subs=sub((68, "OPEN"))),      # closed, a child open
     issue(74, crit + "done; the rest moved to #75\n", state="CLOSED", reason="COMPLETED", subs=sub((75, "OPEN"))),  # a follow-up named
+    # A parent that lists its steps in the body, not in its ending, is still asked about (#1109 review).
+    issue(76, "## What to build\n\n1. #77 first\n\n## Outcome\n\ndone\n", state="CLOSED", reason="COMPLETED",
+          labels=(), subs=sub((77, "OPEN"))),
     issue(69, crit + "done\n", state="CLOSED", reason="COMPLETED"),                              # unticked, no reason
     issue(70, crit + "done; two was moved to #71\n", state="CLOSED", reason="COMPLETED"),       # unticked, with a reason
     issue(72, crit + "done\n", state="CLOSED", reason="NOT_PLANNED"),                            # not completed
@@ -409,12 +412,13 @@ w("graphql/pulls-1.json", conn("pullRequests", []))
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 73}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
 PY
 out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
-has "an open parent whose every sub-issue is closed is a question" "INFO  parent: $U/issues/60 is open and every one of its 2 sub-issues is closed"
+has "an open parent whose every sub-issue is closed is a question" "INFO  parent: $U/issues/60 is open and every one of its 2 children is closed"
 hasnt "a parent that writes why it stays open is not asked about" "issues/63 is open"
 hasnt "a parent whose sub-issues were not all read is not judged" "issues/65 is open"
 hasnt "a closed parent that names its open sub-issue as a follow-up is not asked about" "issues/74 is closed"
-has "a closed parent with a sub-issue open is a question" "INFO  parent: $U/issues/67 is closed while its sub-issue $U/issues/68 is open"
-has "the questions stop at three a run, the rest counted" "INFO  questions: 2 more for a later run (at most 3 a run)"
+has "a closed parent with a sub-issue open is a question" "INFO  parent: $U/issues/67 is closed while its child $U/issues/68 is open"
+has "the questions stop at three a run, the rest counted" "INFO  questions: 3 more for a later run (at most 3 a run)"
+has "each check with a question shows one: the unticked criteria are not crowded out by parents" "INFO  unticked: $U/issues/"
 hasnt "a judgement check is never a WARN" "WARN  parent:"
 out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1 | sed -n '/questions:/!p')"
 python3 - "$capi" <<'PY'
@@ -429,8 +433,29 @@ has "a completed task with criteria unticked and no reason in its ending is a qu
 hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
 hasnt "an issue not completed is not asked about" "issues/72 was completed"
 hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
-has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 sub-issues is closed"
+has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 children is closed"
 ! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
+
+# A parent's children come from every issue read, whatever the --since window (#1109 review);
+# a parent listing its steps outside its ending is still asked about.
+wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"
+python3 - "$wcapi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body, state, when):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": "COMPLETED" if state == "CLOSED" else None,
+            "updatedAt": when, "body": body, "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", [issue(20, "x\n", "OPEN", "2026-11-20T00:00:00Z"),
+    issue(21, "## Parent\n\n#20\n", "CLOSED", "2026-11-20T00:00:00Z"), issue(22, "## Parent\n\n#20\n", "OPEN", "2026-10-01T00:00:00Z")]))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 22}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
+PY
+out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
+hasnt "a child outside the window still counts: an open child means no question" "issues/20 is open and every"
+has "and the parent's check passes" "PASS  parent: every parent's state agrees with its children"
 
 # CI never reads the records (#1108): neither pipeline names records-check.
 # The standalone skill is gone (#1108): floor-check records runs the script.

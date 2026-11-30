@@ -673,13 +673,15 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
 MAX_QUESTIONS = 3
 
 
-def continuity(issues: list[dict], ending: set[str], names: set[str]) -> None:
+def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
     questions for the person, never failures, at most MAX_QUESTIONS printed in
     a run and the rest counted in one line. FC-R03: an open issue whose every
     child is closed, unless it says why it stays open; a closed issue with a
-    child still open. Children are GitHub's sub-issues (a list read whole) and
-    the issues whose `## Parent` section names it. FC-R04: a completed task or bug
+    child still open that its ending does not name as a follow-up. Children are
+    GitHub's sub-issues (a list read whole) and the issues whose `## Parent`
+    section names it, taken from every issue read; only a parent that is, or
+    has a child, among the `judged` urls (the --since window) is asked about. FC-R04: a completed task or bug
     with unticked criteria whose ending gives no reason for them."""
     asks: list[tuple[str, str]] = []
     # Children by parent number: GitHub's sub-issues (only a list read whole), and a child's
@@ -699,25 +701,34 @@ def continuity(issues: list[dict], ending: set[str], names: set[str]) -> None:
         m = re.search(r"#(\d+)", section(i.get("body") or "", {"parent"}))
         if m and isinstance(i.get("number"), int) and not re.search(r"[\w.-]/[\w.-]+#\d", section(i.get("body") or "", {"parent"})):
             kids.setdefault(int(m.group(1)), {})[i["number"]] = (str(i.get("url")), str(i.get("state")))
+    unread = 0
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
-        if parent is None or num in partial or not children:
-            continue   # a parent not read, or one whose sub-issues were not all read, is not judged
+        if parent is None or not children:
+            continue   # a parent not read is not judged
+        if judged is not None and parent.get("url") not in judged and not any(u in judged for u, _ in children.values()):
+            continue   # neither the parent nor a child is in the window
+        if num in partial:
+            unread += 1   # its sub-issues were not all read: not verified, never a pass
+            continue
         states = [st for _, st in children.values()]
         if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) \
                 and not STAYS_OPEN.search(parent.get("body") or ""):
             asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
-                                    "sub-issues is closed: close it with its ending, or write why it stays open?")))
+                                    "children is closed: close it with its ending, or write why it stays open?")))
         if parent.get("state") == "CLOSED":
-            # A follow-up the closed parent names (its ending says "moved to #N") is no break.
-            said = {int(x) for x in re.findall(r"(?<![\w/])#(\d+)", parent.get("body") or "")}
+            # A follow-up the closed parent's ending names ("moved to #N") is no break; a #N
+            # elsewhere in its body (a list of steps, say) is not that (#1109 review).
+            said = {int(x) for x in re.findall(r"(?<![\w/])#(\d+)", section(parent.get("body") or "", ending))}
             still = [u for c, (u, st) in children.items() if st == "OPEN" and c not in said]
             if still:
                 more = f" and {len(still) - 1} more" if len(still) > 1 else ""
-                asks.append(("parent", (f"parent: {parent.get('url')} is closed while its sub-issue {still[0]}{more} "
-                                        "is open: reopen it, or close or move the sub-issue?")))
+                asks.append(("parent", (f"parent: {parent.get('url')} is closed while its child {still[0]}{more} "
+                                        "is open: reopen it, or close or move the child?")))
     if ending and names:
         for i in issues:
+            if judged is not None and i.get("url") not in judged:
+                continue
             labels = [lb.get("name", "") for lb in (i.get("labels") or {}).get("nodes") or []]
             if i.get("state") != "CLOSED" or i.get("stateReason") != "COMPLETED" or not set(labels) & set(KIND_LABELS):
                 continue
@@ -725,12 +736,21 @@ def continuity(issues: list[dict], ending: set[str], names: set[str]) -> None:
             if lns and not REASON.search(section(i.get("body") or "", ending)):
                 asks.append(("unticked", (f"unticked: {i.get('url')} was completed with criteria unticked (line "
                                           f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
-    for rule, msg in asks[:MAX_QUESTIONS]:
+    # Taken in turn from each check, so every check with a question shows one (#1109 review).
+    queues = {r: [m for q, m in asks if q == r] for r in dict.fromkeys(r for r, _ in asks)}
+    shown: list[tuple[str, str]] = []
+    while len(shown) < MAX_QUESTIONS and any(queues.values()):
+        for r, q in queues.items():
+            if q and len(shown) < MAX_QUESTIONS:
+                shown.append((r, q.pop(0)))
+    for rule, msg in shown:
         line("INFO", msg, rule)
-    if len(asks) > MAX_QUESTIONS:
-        line("INFO", f"questions: {len(asks) - MAX_QUESTIONS} more for a later run (at most {MAX_QUESTIONS} a run)")
-    if not any(r == "parent" for r, _ in asks):
-        line("PASS", "parent: every parent's state agrees with its sub-issues")
+    if len(asks) > len(shown):
+        line("INFO", f"questions: {len(asks) - len(shown)} more for a later run (at most {MAX_QUESTIONS} a run)")
+    if unread:
+        line("SKIP", f"parent: {unread} parents with more sub-issues than one page holds not verified")
+    elif not any(r == "parent" for r, _ in asks):
+        line("PASS", "parent: every parent's state agrees with its children")
     if ending and names and not any(r == "unticked" for r, _ in asks):
         line("PASS", "unticked: every completed issue's unticked criteria have a reason in its ending")
 
@@ -924,6 +944,7 @@ def check(root: Path, repo: str) -> None:
     # Every number the repository has used resolves a reference; only the
     # window's records are judged (--since). One with no updatedAt is judged.
     known = {x["number"] for x in issues + pulls if isinstance(x.get("number"), int)}
+    read_issues = issues   # every issue read: a parent's children come from them all (#1109)
     if since:
         issues = [i for i in issues if not isinstance(i.get("updatedAt"), str) or i["updatedAt"] >= since]
         pulls = [p for p in pulls if not isinstance(p.get("updatedAt"), str) or p["updatedAt"] >= since]
@@ -998,7 +1019,7 @@ def check(root: Path, repo: str) -> None:
         if not miss:
             line("PASS", f"ending: every completed task or bug has an ending section ({shown}, from {', '.join(ending_from)})")
 
-    continuity(issues, ending, criteria_convention(conv)[0])
+    continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None)
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
