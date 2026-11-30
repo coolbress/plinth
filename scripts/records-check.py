@@ -824,6 +824,18 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
 MAX_QUESTIONS = 3
 
 
+def parent_number(sec: str, repo: str | None) -> int | None:
+    """The issue number a child's `## Parent` section names in this
+    repository: its first `#N`, or `owner/name#N` when owner/name is the
+    audited repository in any case (#1337). A section that names another
+    repository's issue names no parent here."""
+    refs = re.findall(r"(?<![\w/#])(?:([\w.-]+/[\w.-]+))?#(\d+)", sec)
+    own = (repo or "").lower()
+    if any(r and r.lower() != own for r, _ in refs):
+        return None
+    return int(refs[0][1]) if refs else None
+
+
 def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None,
                records_unread: int = 0) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
@@ -857,9 +869,9 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                     kids.setdefault(i["number"], {})[n["url"]] = str(n.get("state"))
                 elif n is not None:
                     partial.add(i["number"])   # a sub-issue in another shape: not all read
-        m = re.search(r"#(\d+)", section(i.get("body") or "", {"parent"}))
-        if m and isinstance(i.get("number"), int) and not re.search(r"[\w.-]/[\w.-]+#\d", section(i.get("body") or "", {"parent"})):
-            kids.setdefault(int(m.group(1)), {})[str(i.get("url"))] = str(i.get("state"))
+        num = parent_number(section(i.get("body") or "", {"parent"}), audited)
+        if num is not None and isinstance(i.get("number"), int):
+            kids.setdefault(num, {})[str(i.get("url"))] = str(i.get("state"))
     unread = 0
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
@@ -914,7 +926,8 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(asks) > len(shown):
-        line("INFO", f"questions: {len(asks) - len(shown)} more for a later run (at most {MAX_QUESTIONS} a run)")
+        room = "at most 3 a run" if MAX_QUESTIONS == 3 else f"{MAX_QUESTIONS} left in this run"
+        line("INFO", f"questions: {len(asks) - len(shown)} more for a later run ({room})")
     if records_unread:
         line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
     elif unread:
@@ -1267,9 +1280,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--since", metavar="DATE|SHA", help="judge only the records updated since this date or commit")
     ap.add_argument("--all", action="store_true", help="every record, and the trailer and criteria lines too")
     ap.add_argument("--format", choices=("text", "json"), default="text")
+    # floor-check records passes the run's room left (#1109): its own questions come first.
+    ap.add_argument("--questions", type=int, default=3, metavar="N",
+                    help="print at most N questions (default 3)")
     a = ap.parse_args(argv)
-    global show_all, collected
+    global show_all, collected, MAX_QUESTIONS
     show_all = a.all
+    MAX_QUESTIONS = max(0, a.questions)
     collected = [] if a.format == "json" else None
     code = run(a)
     if collected is not None:
