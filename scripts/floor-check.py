@@ -3041,7 +3041,7 @@ GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 def indexed(root: Path) -> list[tuple[str, str, str]] | None:
     """(mode, blob id, path) of every file in git's index, or None when git
-    cannot list them."""
+    cannot list them. A path in a merge conflict has an empty id."""
     try:
         r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
@@ -3052,7 +3052,10 @@ def indexed(root: Path) -> list[tuple[str, str, str]] | None:
     for entry in filter(None, r.stdout.split("\0")):
         meta, _, path = entry.partition("\t")
         parts = meta.split(" ")
-        out.append((parts[0], parts[1] if len(parts) > 1 else "", path))
+        # A path in a merge conflict (a stage other than 0) has no one blob the
+        # next commit carries: no id, so it is read as not given (#1310 review).
+        oid = parts[1] if len(parts) > 2 and parts[2] == "0" else ""
+        out.append((parts[0], oid, path))
     return out
 
 

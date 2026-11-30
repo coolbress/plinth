@@ -483,6 +483,8 @@ exp "FC-B19: a root git cannot list is not verified" "rm -rf .git" "FC-B19 unkno
 # A tracked name holding a newline (#1310): asked for by path, `.claude/a`
 # then `:empty` became two requests, and AGENTS.md was read from `empty`'s
 # blob. Asked for by blob id, each blob stays on its own file.
+exp "FC-B19: an instruction file in a merge conflict is not verified, not passed" \
+  "printf 'base\\n' > AGENTS.md && git add -f AGENTS.md && git -c user.email=t@t -c user.name=t commit -qm base && git checkout -qb other && printf 'x\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam other && git checkout -q - && printf 'y \\xe2\\x80\\xae\\n' > AGENTS.md && git -c user.email=t@t -c user.name=t commit -qam ours && { git -c user.email=t@t -c user.name=t merge -q other >/dev/null 2>&1 || true; }" "FC-B19 unknown"
 exp "FC-B19: a tracked name holding a newline does not shift a blob onto another file" \
   "mkdir -p .claude && printf 'clean\\n' > .claude/a && printf 'clean\\n' > \".claude/a
 :empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a
