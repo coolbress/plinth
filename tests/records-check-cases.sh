@@ -217,7 +217,10 @@ has "a body near the limit in characters is named" "body-size: $U/issues/11: 590
 has "a body near the limit in UTF-8 bytes is named" "body-size: $U/issues/12: 20000 characters, 60000 UTF-8 bytes"
 hasnt "an agent name with a space is a trailer" "pull/20"
 hasnt "a trailer only in the squash commit message counts" "pull/21"
-has "a merged pull request with no trailer is an INFO, not a violation" "INFO  trailer: $U/pull/22: no trailer"
+has "a merged pull request with no trailer is a question for the person (#1109), not a violation" "INFO  trailer: $U/pull/22: no trailer: was it made without AI?"
+if [ "$(grep -cE '^  INFO  (parent|unticked|trailer): ' <<<"$out")" -le 3 ] && grep -qE '^  INFO  unticked: ' <<<"$out" && grep -qE '^  INFO  trailer: ' <<<"$out"; then
+  ok "the trailer question shares the run's three with the continuity questions, taken in turn"
+else bad "the trailer question and the continuity questions: not one cap, or one check crowded out"; fi
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
@@ -434,6 +437,9 @@ has "a completed task with criteria unticked and no reason in its ending is a qu
 hasnt "an ending that gives a reason is not asked about" "issues/70 was completed"
 hasnt "an issue not completed is not asked about" "issues/72 was completed"
 hasnt "a record that is not a task or bug is not asked about" "issues/73 was completed"
+out2="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 0 2>&1)"
+! grep -qE '^  INFO  (parent|unticked): ' <<<"$out2" && grep -qE 'questions: [0-9]+ more for a later run \(0 left in this run\)' <<<"$out2" \
+  && ok "--questions 0 (the run's room used up): no question printed, all counted for a later run" || bad "--questions 0: $out2"
 has "a parent named in the child's Parent section is judged too" "INFO  parent: $U/issues/80 is open and every one of its 1 children is closed"
 ! grep -q 'parent:.*issues/82' <<<"$out" && ok "another repository's #N in a Parent section is not this repository's parent" || bad "a parent of another repository judged"
 # A Parent section in its qualified form (#1337): `o/r#N` during an `o/r`
