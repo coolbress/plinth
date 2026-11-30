@@ -5330,6 +5330,16 @@ rec "$rroot" --all
   && grep -q 'trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01)' <<<"$out" \
   && ok "--records: an issue closed and a pull request merged before their conventions are old debt, one line each" || bad "records old debt"
 is "$out" FC-R01 warn && is "$out" FC-R12 warn && ok "--records: the fact checks (home path, reference) have no cut-off" || bad "records old debt facts"
+# Later, the trailer sentence moves to AGENTS.md and a lowercase "outcome" sentence is added above
+# the rule: the cut-offs stay at the rule's first commit (#1109 review: never later, so never hiding).
+rmv="$work/rec-moved"; rm -rf "$rmv"; git clone -q "file://$rroot" "$rmv"
+grep 'Assisted-by' "$rmv/CONTRIBUTING.md" >>"$rmv/AGENTS.md"; printf '# Contributing\n' >"$rmv/CONTRIBUTING.md"
+printf '# Agents\n\nThe outcome of a run and the acceptance\ncriteria of a ticket matter.\n\n%s\n' "$(tail -n +3 "$rmv/AGENTS.md")" >"$rmv/AGENTS.md"
+git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DATE=2026-08-01T00:00:00Z \
+  git -C "$rmv" -c user.name=t -c user.email=t@t commit -qm moved
+rec "$rmv" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01' <<<"$out" && grep -qF 'trailer 2026-06-01 (AGENTS.md)' <<<"$out" \
+  && ok "--records: a rule moved to another file, or spelled again later, keeps its first commit as the cut-off" || bad "records cutoff moved: $(grep 'cut-off' <<<"$out")"
 rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
 rec "$work/rec-shallow" --all
 grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \

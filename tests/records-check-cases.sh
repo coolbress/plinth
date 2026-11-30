@@ -250,6 +250,11 @@ mkdir -p "$api/repos/o/.github/contents/.github/ISSUE_TEMPLATE"
 printf '{"content":"%s"}' "$form" >"$api/repos/o/.github/contents/.github/ISSUE_TEMPLATE/task.yml.json"
 run --root "$none"
 has "the owner's shared form is a convention, named as such" "(heading from o/.github: .github/ISSUE_TEMPLATE/task.yml)"
+# A rule read from the owner's .github has no history here: no cut-off, whatever is passed (#1109 review).
+own="$work/own"; mkdir -p "$own"; cp "$plinthlike/AGENTS.md" "$own/"
+run --root "$own" --cutoff ending=2026-06-01T00:00:00Z --cutoff criteria=2026-06-01T00:00:00Z
+has "the local ending rule keeps its cut-off" "INFO  ending: old debt: "
+hasnt "the criteria rule from the owner's .github gets none, so FC-R04 is judged" "unticked: old debt"
 rm -r "$api/repos/o/.github/contents/.github/ISSUE_TEMPLATE" "$api/repos/o/.github/contents/.github/ISSUE_TEMPLATE.json"
 
 # ---- GitLab: one line, nothing judged.
@@ -650,6 +655,10 @@ cj="$(python3 "$checker" --repo o/r --root "$plinthlike" --conventions 2>&1)"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1])["rules"]; sys.exit(not (any(x["text"] == "Assisted-by:" for x in d["trailer"]) and d.get("ending") and d.get("criteria")))' "$cj" \
   && ok "--conventions prints each rule's text and file, from this checkout only" || bad "conventions: $cj"
 python3 "$checker" --repo o/r --root "$none" --conventions | grep -qx '{"rules": {}}' && ok "--conventions with no convention file: no rule" || bad "conventions none"
+spell="$work/spell"; mkdir -p "$spell"
+printf '# Agents\n\nThe outcome of a run matters.\n\nClosing an issue writes its ending into the body: `## Outcome`.\n' >"$spell/AGENTS.md"
+python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; t=[x["text"] for x in json.load(sys.stdin)["rules"]["ending"]]; sys.exit(not ({"outcome", "Outcome"} <= set(t)))' \
+  && ok "--conventions gives every spelling of a rule's name, for the earliest cut-off" || bad "conventions spellings"
 
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"

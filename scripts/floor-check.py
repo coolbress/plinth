@@ -1709,11 +1709,13 @@ EVERY_AGAIN = "1970-01-01T00:00:00Z"
 
 
 def records_cutoffs(root: Path, base: list[str]) -> list[str]:
-    """Each convention rule's cut-off (#1109): when its text, as records-check.py reads it from
-    this checkout's own files, first entered the history (`git log -S`, following renames; the
-    oldest, so as little as possible counts as old debt). A shallow clone's history is cut, a
-    rule whose text no commit added has none, and any read that fails gives none: every record
-    of that rule is then judged, never counted away. Returns records-check.py's --cutoff args."""
+    """Each convention rule's cut-off (#1109): when any of its texts, as records-check.py reads
+    them from this checkout's own files, first entered the history in any file (`git log -S`
+    with no path, so a rule moved between files keeps its first date), the earliest of the
+    author and committer times (a rewrite moves only the second). Always the earliest, so as
+    little as possible counts as old debt. A shallow clone's history is cut, a rule whose text
+    no commit added has none, and one read that fails gives the rule none: every record of
+    that rule is then judged, never counted away (#1109 review). Returns the --cutoff args."""
     try:
         r = subprocess.run([*base, "--conventions"], capture_output=True, text=True, timeout=120, check=False)
         rules = json.loads(r.stdout).get("rules") or {}
@@ -1727,17 +1729,24 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
         return []
     args, shown = [], []
     for rule in ("ending", "criteria", "trailer"):
-        times = []
+        times: list[tuple[int, str]] = []
+        failed = False
         for item in rules.get(rule) or []:
             try:
-                g = git(root, "log", "--follow", "--no-textconv", "--format=%ct", f"-S{item['text']}", "--",
-                        item["path"], capture_output=True, text=True, timeout=60)
-            except (OSError, subprocess.TimeoutExpired, KeyError, TypeError):
-                continue
-            ts = g.stdout.split() if g.returncode == 0 else []
-            if ts and ts[-1].isdigit():
-                times.append((int(ts[-1]), item["path"]))
-        if times:
+                g = git(root, "log", "--no-textconv", "--format=%at %ct", f"-S{item['text']}",
+                        capture_output=True, text=True, timeout=120)
+                ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
+            except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
+                failed = True
+                break
+            if g.returncode != 0:
+                failed = True
+                break
+            if ts:
+                times.append((min(ts), item["path"]))
+        if failed:
+            shown.append(f"{rule} not read")
+        elif times:
             t, path = min(times)
             when = datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             args += ["--cutoff", f"{rule}={when}"]

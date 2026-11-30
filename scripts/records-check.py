@@ -813,8 +813,10 @@ def old_debt(rule: str, what: str) -> None:
 
 
 def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
-    """For --conventions: each convention rule's text as it stands in this repository's own
-    files, for floor-check's `git log -S`. Another repository's file has no history here."""
+    """For --conventions: each convention rule's texts as they stand in this repository's own
+    files, every spelling (case, line wrap) of every name, for floor-check's `git log -S`;
+    it takes the earliest, so a later spelling never moves the cut-off forward (#1109 review).
+    Another repository's file has no history here."""
     out: dict[str, list[dict[str, str]]] = {}
     for rule, (names, where) in (("ending", ending_convention(conv)), ("criteria", criteria_convention(conv)),
                                  ("trailer", trailer_convention(conv))):
@@ -823,9 +825,8 @@ def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
                 continue
             for n in sorted(names):
                 rx = r"\s+".join(map(re.escape, n.split(" "))) + (":" if rule == "trailer" else "")
-                m = re.search(rx, conv[path], re.IGNORECASE)
-                if m:
-                    out.setdefault(rule, []).append({"path": path, "text": m.group(0)})
+                for text in dict.fromkeys(m.group(0) for m in re.finditer(rx, conv[path], re.IGNORECASE)):
+                    out.setdefault(rule, []).append({"path": path, "text": text})
     return out
 # The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
 # in turn at the run's end, at most MAX_QUESTIONS, so one cap holds for the run (#1109).
@@ -1217,6 +1218,13 @@ def check(root: Path, repo: str) -> None:
     completed = [i for i in issues if i.get("state") == "CLOSED" and i.get("stateReason") == "COMPLETED"]
 
     ending, ending_from = ending_convention(conv)
+    # A convention read from the owner's .github repository has no history here: the rule
+    # gets no cut-off, whatever this checkout's copy says (#1109 review).
+    for rule, (_, where) in (("ending", (ending, ending_from)), ("criteria", criteria_convention(conv)),
+                             ("trailer", trailer_convention(conv))):
+        if any(": " in w for w in where):
+            CUTOFF.pop(rule, None)
+            CUTOFF.pop("unticked", None) if rule in ("ending", "criteria") else None
     if not ending:
         line("SKIP", "ending: not checked: convention not read (no file says which heading ends an issue; "
                      "plinth's default is `## Outcome`, `## Decision` for a record, written in "
