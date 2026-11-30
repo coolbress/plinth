@@ -5272,6 +5272,61 @@ is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
   && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
 grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
+# The local reads (#1109): FC-R06, a bare #N right after another repository's reference in
+# CHANGELOG.md; FC-R07, release sections and no tag. They run without the network, on any host.
+clr="$work/rec-changelog"; mkdir -p "$clr"; git -C "$clr" init -q -b main
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- forms land (coolbress/plinth-template#106, #108)' \
+  '- a range #14 to #70, and o/x#3 or the reverse #4' '' '```' '(o/x#1, #2)' '```' '' '## [1.0.0] - 2026-01-01' '' \
+  '- the setting (anthropics/claude-code#95135, #67105)' > "$clr/CHANGELOG.md"
+git -C "$clr" add -A && git -C "$clr" -c user.name=t -c user.email=t@t commit -qm init
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 review && grep -q 'changelog: \[Unreleased\] names #108 right after coolbress/plinth-template#...: is it coolbress/plinth-template#108?' <<<"$out" \
+  && grep -q 'changelog: \[1.0.0\] names #67105 right after anthropics/claude-code#' <<<"$out" \
+  && ok "--records: a bare #N right after another repository's reference in CHANGELOG.md is a question, by section" || bad "records changelog ref"
+! grep -qE 'names #(2|4|70)\b' <<<"$out" && ok "--records: inside code, a range and 'or the reverse' are not asked about" || bad "records changelog false positive"
+is "$out" FC-R07 review && grep -q 'tags: CHANGELOG.md has 1 release section and git has no tag' <<<"$out" \
+  && ok "--records: release sections with no tag are a question" || bad "records no tags"
+git -C "$clr" tag v1.0.0
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --host gitlab --records 2>&1)"
+is "$out" FC-R07 pass && is "$out" FC-R06 review && grep -q 'GitLab: records not read' <<<"$out" \
+  && ok "--records on GitLab: the local reads still run, the tag is found" || bad "records local reads on GitLab"
+printf '%s\n' '# Changelog' '' '## [1.0.0] - 2026-01-01' '' '- forms land (#106, #108; see coolbress/plinth-template#5)' > "$clr/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 pass && ok "--records: a CHANGELOG.md whose bare numbers follow no other repository's reference passes" || bad "records changelog clean"
+# #1109 review: other release heading forms count; sections none of which is a release are not
+# verified, never a pass; a list wrapped over lines is read whole; three questions between the two.
+cl2="$work/rec-changelog2"; mkdir -p "$cl2"; git -C "$cl2" init -q -b main
+printf '%s\n' '# Changelog' '## [v0.2.0] - 2026-02-01' '- x' '## v0.1.0 (2026-01-01)' '- y' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'has 2 release sections and git has no tag' <<<"$out" && ok "--records: v-prefixed and unbracketed release headings count" || bad "records release heading forms"
+printf '%s\n' '# Changelog' '## Spring release' '- x' '## The first one' '- y' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 info && ! is "$out" FC-R07 pass && grep -q 'tags: 2 sections and none a release heading this check knows' <<<"$out" \
+  && ok "--records: sections none of which is a known release heading leave the tags not judged, never a pass" || bad "records release heading unknown"
+printf '%s\n' '# Changelog' '## [1.0.0] - 2026-01-01' '- one (o/x#1,' '  #2) and (o/x#3, #4, #5, #6)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+grep -q 'names #2 right after o/x#' <<<"$out" && ok "--records: a list wrapped over lines is read whole" || bad "records changelog wrapped list"
+[ "$(grep -cE 'INFO  (changelog|tags): ' <<<"$out")" = 3 ] && is "$out" FC-R07 review && grep -q 'questions: 2 more changelog references' <<<"$out" \
+  && ok "--records: three questions between the two checks, the rest counted" || bad "records changelog cap"
+# #1338 review: an unknown level-one section is not a release, so the tags are not judged; a longer
+# fence is closed only by one as long, so what follows it is read.
+printf '%s\n' '# Changelog' '# Spring release' '- x' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 info && ! is "$out" FC-R07 pass && ok "--records: an unknown level-one section leaves the tags not judged" || bad "records level-one section"
+printf '%s\n' '# Changelog' '````' '```sh' 'x' '````' '## [1.0.0]' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'names #2 right after other/repo#' <<<"$out" \
+  && ok "--records: a three-backtick line inside a four-backtick fence does not close it" || bad "records nested fence"
+# #1338 review, the third fence finding: the fence rules in one place (CommonMark). A marker with an
+# info string does not close a block; a fence that never closes leaves both checks not judged.
+printf '%s\n' '# Changelog' '```' '```sh' 'x' '```' '## [1.0.0]' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R07 review && grep -q 'names #2 right after other/repo#' <<<"$out" \
+  && ok "--records: a fence marker followed by text does not close the block" || bad "records fence with info string"
+printf '%s\n' '# Changelog' '## [1.0.0]' '```' '- refs (other/repo#1, #2)' > "$cl2/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$cl2" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 info && is "$out" FC-R07 info && ! is "$out" FC-R06 pass && ! is "$out" FC-R07 pass \
+  && grep -q 'a code fence that never closes: not judged' <<<"$out" && ok "--records: a fence that never closes leaves both not judged, never a pass" || bad "records unclosed fence"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
