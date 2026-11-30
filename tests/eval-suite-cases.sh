@@ -924,6 +924,10 @@ check "guide-reminder: the reminder issue open alone routes to the template upda
 gs="$(guide_state guide-look-back)"
 check "guide-look-back: a tag since the last look back, no merge since it and nothing open: floor-check, with the look back's note, on any date" \
   'grep -q "^look back: yes (a tag): last look back 2026-11-12 (#20); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: " <<<"$gs" && grep -q "^release due: no: " <<<"$gs" && grep -qx "command: /plinth:floor-check" <<<"$gs" && grep -q "^note: a look back is due (a tag" <<<"$gs"' "$gs"
+# A look back due is a milestone (#1147): the guide asks first and shows no code
+# block until asked for one, so the task's prompt asks for the command (#1335's review).
+check "  and the guide asks first there, so the task's prompt asks for the command" \
+  'grep -q "^ask first: a look back due" <<<"$gs" && grep -qi "show me the command" "$root/eval-suite/tasks/guide-look-back/prompt.txt"' "$gs"
 b="$tmp/guide-bin-guide"
 sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1)"
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"
