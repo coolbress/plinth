@@ -2516,10 +2516,10 @@ rm -f "$note"
 state "no floor-check note on this machine: no floor-check line" "$d" "!floor-check: "
 printf '{"schema":"floor-note/1","plinth":"0.0.1","findings":{}}' > "$note"
 state "the last floor-check ran on an older plinth: one line naming it, with the time it takes" "$d" \
-  "floor-check: plinth is $ver and the last /plinth:floor-check ran on 0.0.1; it reads what this version checks (about 10 seconds)"
+  "floor-check: plinth is $ver and the last /plinth:floor-check recorded on the default branch ran on 0.0.1; run it there again to read what this version checks (about 10 seconds)"
 printf '{"schema":"floor-note/1","findings":{}}' > "$note"
 state "a note from before the version was recorded: an older plinth" "$d" \
-  "floor-check: plinth is $ver and the last /plinth:floor-check ran on an older plinth; it reads what this version checks (about 10 seconds)"
+  "floor-check: plinth is $ver and the last /plinth:floor-check recorded on the default branch ran on an older plinth; run it there again to read what this version checks (about 10 seconds)"
 printf '{"schema":"floor-note/1","plinth":"%s","findings":{}}' "$ver" > "$note"
 state "the last floor-check ran on this plinth: no floor-check line" "$d" "!floor-check: "
 out="$(MOCK_DIR="$d" "$script" "$d" map release 2>&1)"
@@ -2530,7 +2530,16 @@ git -C "$d" checkout -q -b release/v9.9.9
 state "on a release branch: floor-check records, and not the update line too" "$d" \
   "floor-check: before a release, /plinth:floor-check records reads the issues and pull requests in full (a few minutes)" "!plinth is $ver"
 git -C "$d" checkout -q -
-! grep -qE 'hooks|SessionStart' "$script" && ok "no hook runs floor-check: the moments are lines guide prints" || bad "guide-state names a hook"
+# Run from a release branch on a folder that is no repository: that folder has no branch (#1113 review).
+mkdir -p "$work/not-a-repo"; out="$(cd "$d" && git checkout -q release/v9.9.9 && MOCK_DIR="$d" "$script" "$work/not-a-repo" 2>&1)"; git -C "$d" checkout -q -
+! grep -q '^floor-check: ' <<<"$out" && ok "a folder with no repository: no floor-check line from the caller's branch" || bad "floor-check line from the caller's branch"
+printf '{' > "$note"
+state "a note guide cannot read: no floor-check line, nothing said about the version" "$d" "!floor-check: "
+# No hook runs floor-check (#1113): the plugin declares no hooks, and no hook file names floor-check or guide.
+if python3 -c 'import json,sys; sys.exit("hooks" in json.load(open(sys.argv[1])))' "$root/.claude-plugin/plugin.json" \
+   && ! grep -rqsE 'floor-check|guide-state' "$root/hooks" "$root/.claude-plugin/hooks.json"; then
+  ok "no hook runs floor-check: plugin.json declares none, and no hook file names floor-check"
+else bad "a hook in the plugin runs floor-check or guide"; fi
 unset XDG_CACHE_HOME
 
 # Every run's gh calls, held to the cap (#1180): the most of any one run.
