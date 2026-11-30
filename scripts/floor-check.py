@@ -1643,16 +1643,22 @@ RECORDS_DOCS = f"{DOCS}#the-records"
 def _records() -> tuple[dict, ...]:
     """Area R: the issue and pull-request records, read by scripts/records-check.py
     with --records only (#1108); the default run and CI never read them."""
-    def rec(cid: str, name: str, handoff: str = "agent", **kw) -> dict:
+    def rec(cid: str, name: str, handoff: str = "agent", hosts: tuple = ("github",), needs: tuple = ("network",),
+            **kw) -> dict:
         # Read only with --records, which CI never passes: the records take minutes.
-        return check(cid, name, docs=RECORDS_DOCS, hosts=("github",), needs=("network",), ci_visible=False,
-                     handoff=handoff, **kw)
+        return check(cid, name, docs=RECORDS_DOCS, hosts=hosts, needs=needs, ci_visible=False, handoff=handoff, **kw)
     msg = {"line": "{msg}"}
     return (
         rec("FC-R00", "the records were read", states=("info", "unknown"), fix="",
             messages={**msg, "notrun": "the records not read: {why}"}),
         rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
             fix="edit the record so it names no home folder", messages=msg),
+        rec("FC-R06", "no bare #N in CHANGELOG.md follows another repository's reference",
+            states=("pass", "review", "info"), handoff="person", lifecycle="experimental", hosts=("github", "gitlab"),
+            needs=("files",), fix="write the repository in front of the number (owner/name#N)", messages=msg),
+        rec("FC-R07", "a CHANGELOG.md with releases has tags", states=("pass", "review", "info"), handoff="person",
+            lifecycle="experimental", hosts=("github", "gitlab"), needs=("files", "git"),
+            fix="tag each release, or write why not", messages=msg),
         rec("FC-R11", "every completed task or bug has its ending", states=("pass", "warn", "unknown"),
             fix="write the ending the repository's conventions name into the issue", messages=msg),
         rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
@@ -1705,11 +1711,63 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
     return start, f"records updated in the last 90 days, since {start} (no earlier run on this machine)", True
 
 
+# A bare #N right after owner/name#M in one list: likely that repository's N (#1109, FC-R06).
+QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+((?:\s*(?:,|;|\band\b|&)\s*#\d+)+)")
+RELEASE_HEADING = re.compile(r"^##\s+\[(\d+\.\d+\.\d+[^\]]*)\]")
+
+
+def check_changelog_records(root: Path) -> None:
+    """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
+    questions for the person. FC-R06: a bare `#N` right after `owner/name#M`
+    in one list, by section (outside code), which may mean that repository's
+    N. FC-R07: release sections and no tag. No CHANGELOG.md: both an INFO."""
+    path = root / "CHANGELOG.md"
+    if not path.is_file():
+        for cid in ("FC-R06", "FC-R07"):
+            emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
+        return
+    section, fence, asks, releases = "", False, [], 0
+    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if re.match(r"^\s*(```|~~~)", ln):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        m = re.match(r"^##\s+\[([^\]]+)\]", ln)
+        if m:
+            section = m.group(1)
+            releases += bool(RELEASE_HEADING.match(ln))
+            continue
+        for q in QUALIFIED_THEN_BARE.finditer(ln):
+            for n in re.findall(r"#(\d+)", q.group(2)):
+                asks.append(f"changelog: [{section or 'top'}] names #{n} right after {q.group(1)}#...: "
+                            f"is it {q.group(1)}#{n}?")
+    for msg in asks[:3]:
+        emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
+    if len(asks) > 3:
+        emit("FC-R00", "info", "line", {"msg": f"questions: {len(asks) - 3} more changelog references for a later run"})
+    if not asks:
+        emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
+    tags = git_lines(root, "tag", "--list")
+    if tags is None:
+        emit("FC-R07", "info", "line", {"msg": "tags: git's tags not read"})
+    elif releases and not tags:
+        emit("FC-R07", "review", "line", {"msg": f"tags: CHANGELOG.md has {releases} release section"
+                                                 f"{'s' if releases != 1 else ''} and git has no tag: tag them, "
+                                                 "or write why not?"},
+             reader="the person, who knows how releases are cut")
+    else:
+        emit("FC-R07", "pass", "line", {"msg": f"tags: {len(tags)} tag{'s' if len(tags) != 1 else ''} beside "
+                                               f"{releases} release section{'s' if releases != 1 else ''}"})
+
+
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
     """`floor-check records` (#1108): run scripts/records-check.py on the
     repository's records and give each line it prints as an FC-R result.
     It reads the window --since names (a date or a commit), or every record
-    with --all; the trailer INFO and the criteria list come only with --all."""
+    with --all; the trailer INFO and the criteria list come only with --all.
+    The local reads (FC-R06, FC-R07) run first, on any host."""
+    check_changelog_records(root)
     if host == "gitlab":
         emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
         return

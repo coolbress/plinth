@@ -5245,6 +5245,27 @@ is "$out" FC-R01 pass && ! grep -q 'GitLab: records not read' <<<"$out" \
   && ok "--records --host github: the host goes to records-check.py, over the answers file" || bad "records host forwarded"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --host gitlab --records 2>&1)"
 grep -q 'GitLab: records not read' <<<"$out" && is "$out" FC-R00 info && ok "--records on GitLab: one line, records not read" || bad "records gitlab"
+# The local reads (#1109): FC-R06, a bare #N right after another repository's reference in
+# CHANGELOG.md; FC-R07, release sections and no tag. They run without the network, on any host.
+clr="$work/rec-changelog"; mkdir -p "$clr"; git -C "$clr" init -q -b main
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '- forms land (coolbress/plinth-template#106, #108)' \
+  '- a range #14 to #70, and o/x#3 or the reverse #4' '' '```' '(o/x#1, #2)' '```' '' '## [1.0.0] - 2026-01-01' '' \
+  '- the setting (anthropics/claude-code#95135, #67105)' > "$clr/CHANGELOG.md"
+git -C "$clr" add -A && git -C "$clr" -c user.name=t -c user.email=t@t commit -qm init
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 review && grep -q 'changelog: \[Unreleased\] names #108 right after coolbress/plinth-template#...: is it coolbress/plinth-template#108?' <<<"$out" \
+  && grep -q 'changelog: \[1.0.0\] names #67105 right after anthropics/claude-code#' <<<"$out" \
+  && ok "--records: a bare #N right after another repository's reference in CHANGELOG.md is a question, by section" || bad "records changelog ref"
+! grep -qE 'names #(2|4|70)\b' <<<"$out" && ok "--records: inside code, a range and 'or the reverse' are not asked about" || bad "records changelog false positive"
+is "$out" FC-R07 review && grep -q 'tags: CHANGELOG.md has 1 release section and git has no tag' <<<"$out" \
+  && ok "--records: release sections with no tag are a question" || bad "records no tags"
+git -C "$clr" tag v1.0.0
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --host gitlab --records 2>&1)"
+is "$out" FC-R07 pass && is "$out" FC-R06 review && grep -q 'GitLab: records not read' <<<"$out" \
+  && ok "--records on GitLab: the local reads still run, the tag is found" || bad "records local reads on GitLab"
+printf '%s\n' '# Changelog' '' '## [1.0.0] - 2026-01-01' '' '- forms land (#106, #108; see coolbress/plinth-template#5)' > "$clr/CHANGELOG.md"
+out="$("${renv[@]}" python3 "$checker" --root "$clr" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R06 pass && ok "--records: a CHANGELOG.md whose bare numbers follow no other repository's reference passes" || bad "records changelog clean"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
