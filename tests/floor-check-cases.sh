@@ -5206,8 +5206,15 @@ grep -q 'the last 90 days' <<<"$out" && ok "--records: a state file of another r
 cp "$rapi/graphql/pulls-1.json" "$work/rec-pulls-1.json"
 printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"x","path":["repository","pullRequests","nodes",0]}]}' > "$rapi/graphql/pulls-1.json"
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
-grep -q 'window kept: 1 not verified' <<<"$out" && grep -q '2026-09-10T00:00:00Z' "$rstate" \
+grep -q 'window kept: 1 not verified, so the next run reads from 2026-09-10T00:00:00Z again' <<<"$out" && grep -q '2026-09-10T00:00:00Z' "$rstate" \
   && ok "--records: a record not verified keeps the window, so the next run reads it again" || bad "records window kept"
+# With no state file, a first read that leaves a record unread writes its own start:
+# the next run, a day later, still starts there, not 90 days before its own date.
+rm -rf "$rcache"; keep=1 rec "$rroot"
+grep -q 'window kept: 1 not verified, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
+  && grep -q '"when": "2026-09-02T00:00:00Z"' "$rstate" && ok "--records: an incomplete first read keeps its 90-day start" || bad "records first read kept"
+out="$(RECORDS_CHECK_API_DIR="$rapi" env XDG_CACHE_HOME="$rcache" FLOOR_CHECK_TODAY=2026-12-02 python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+grep -q 'records updated since the last run, 2026-09-02T00:00:00Z' <<<"$out" && ok "--records: the next day's run starts at that kept start" || bad "records kept start rolled"
 cp "$work/rec-pulls-1.json" "$rapi/graphql/pulls-1.json"
 rm -rf "$rcache"; recs no
 # --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).

@@ -1752,14 +1752,19 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
                  and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
     if not advance:
         return
+    # A record not verified keeps the window: its own start is written, so a default
+    # window (the last 90 days) does not roll forward past it (#1326 review).
+    when = started
     if unread:
-        emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads this "
-                                               "window again"})
-        return
+        if since is None:
+            return   # --all: the state file, whatever it holds, stays as it is
+        when = since if "T" in since else f"{since}T00:00:00Z"
+        emit("FC-R00", "info", "line", {"msg": f"window kept: {unread} not verified, so the next run reads from "
+                                               f"{when} again"})
     state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
-        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": started}) + "\n")
+        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when}) + "\n")
     except OSError as e:
         emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
                                                "the same default window"})
