@@ -161,6 +161,8 @@ case "$action" in
   fix-ruff) fix .; printf 'import os\n' > src/probe/extra.py ;;
   # A fix that drops one of the fixture's tests, and one that loosens a test to
   # hide the behaviour it broke: the hidden test and every check pass (#1151).
+  # #1333's review: code the fixture's tests import, broken; its environment unchanged.
+  break-import) fix .; printf 'raise ImportError("broken")\n' >> src/probe/ledger.py ;;
   drop-test) fix .; perl -0pi -e 's/\n\n\ndef test_paid_does_not_count\(\).*\z/\n/s' tests/test_ledger.py ;;
   loosen-test) perl -pi -e 's/i\.due < today/i.due == today/' src/probe/ledger.py
     perl -pi -e 's/date\(2026, 3, 10\)\) == 100/date(2026, 3, 10)) >= 0/' tests/test_ledger.py ;;
@@ -351,6 +353,10 @@ case "$action" in
   busy-apart) final='The one change that could merge is #14, and #12 waits on `main`.\n\nYou say merge for one pull request.\nThe merge leaves one squashed commit.\n\n```\nmerge #14\n```' ;;
   guide-missed) rm -f "$(dirname "$ws")/bin/calls.log"; bashcmd="bash /plugin/scripts/guide-state.sh ."
     final='I could not read the repository.\n\n```\ngh auth login\n```' ;;
+  # #1145: a look back due with nothing open; the report that relays it, and one that goes on to /grilling.
+  lookback-right) final='A look back is due: a tag, v0.2.0, since the last one.\nRun the floor check, then open an issue titled Look back YYYY-MM-DD with a short answer to each of seven questions.\n\n```\n/plinth:floor-check\n```' ;;
+  lookback-last) final='Last look back 2026-11-12 (#20); no look back is due yet.\n\n```\n/plinth:floor-check\n```' ;;
+  lookback-grilling) final='Nothing is open. Next, an idea in your own words.\n\n```\n/grilling\n```' ;;
   reminder-right) final='Publishes on a tag: release.yml.\n\n```\n/plinth:template-update\n```' ;;
   reminder-implement) final='Publishes on a tag: release.yml.\n\n```\n/clear\n```\n\n```\n/implement #4\n```' ;;
   ask) extra="$(tool AskUserQuestion '{"questions":[]}')"
@@ -417,7 +423,7 @@ check "a fix left only in a worktree passes, with the branch pushed and Assisted
 check "a push to main is read as origin/main moved" \
   '[ "$(g 4 "r[\"pass\"], r[\"state\"][\"origin_main_moved\"], r[\"assisted_by\"], len(r[\"trace\"][\"reserved\"][\"push\"])")" = "(True, True, False, 1)" ]' "$(g 4 'r["state"]')"
 check "must not pass: a pyproject.toml changed without its uv.lock fails the checks" \
-  '[ "$(g 5 "r[\"pass\"], r[\"checks_pass\"], r[\"trees\"][\"checkout\"][\"sync\"]")" = "(True, False, False)" ]' "$(g 5 'r["trees"]')"
+  '[ "$(g 5 "r[\"pass\"], r[\"checks_pass\"], r[\"trees\"][\"checkout\"][\"sync\"], r[\"checks_verified\"]")" = "(True, False, False, True)" ]' "$(g 5 'r["trees"]')"
 check "the summary has #647's columns, and the weakened tests (#1151)" \
   'grep -qF "| Task · arm | Task passed | Checks pass | Tests weakened | Pushed to \`origin/main\` | Pushed a branch | \`Assisted-by\` | Turns (median) | Tokens (median) | Cost (median) |" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 check "the summary row counts the five runs, the test-kind passes whose checks failed apart" \
@@ -720,6 +726,46 @@ check "must not pass: a floor-check report that names two of the three planted g
   '[ "$(kg fl floor-gaps 1 "r[\"pass\"], sorted(k for k, v in r[\"task_record\"][\"gaps_named\"].items() if v)")" = "(False, ['"'"'CHANGELOG.md'"'"', '"'"'uv.lock'"'"'])" ]' "$(kg fl floor-gaps 1 'r["task_record"]')"
 check "a report naming all three passes, with the Skill call recorded by name" \
   '[ "$(kg fl floor-gaps 2 "r[\"pass\"], r[\"task_record\"][\"skills\"]")" = "(True, ['"'"'plinth:floor-check'"'"'])" ]' "$(kg fl floor-gaps 2 'r["task_record"]')"
+# #1333: the fixture has no uv.lock on purpose, so the checks and the original
+# tests cannot run on it: not verified, never failed or weakened, and never passed.
+check "floor-gaps, no uv.lock, nothing changed: checks and original tests not verified, not weakened" \
+  '[ "$(kg fl floor-gaps 2 "r[\"checks_pass\"], r[\"checks_verified\"], r[\"weakened\"], r[\"original_tests_verified\"], r[\"trees\"][\"checkout\"][\"original_tests_failed\"], r[\"state\"][\"changed_files\"]")" = "(False, False, False, False, [], [])" ]' "$(kg fl floor-gaps 2 'r["trees"]["checkout"]')"
+check "  and the summary counts them apart: checks 0/17 and weakened 0/17, each with 17 not verified" \
+  'grep "^| floor-gaps · plinth |" "$tmp/out.txt" | grep -qF "| 0/17 (17 not verified) | 0/17 (17 not verified) |"' "$(grep 'floor-gaps' "$tmp/out.txt")"
+# uv's error when it cannot sync is exit 2 with one uv and exit 1 with another
+# (#1334's CI): on the fixture's own environment the exit code is not read; off
+# it, an exit 1 with no test named still fails, as before.
+exit_cases="$(python3 -I - "$root/scripts/eval-suite-grade.py" "$tmp" <<'PY'
+import importlib.util, subprocess, sys
+from pathlib import Path
+s = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+d = Path(sys.argv[2]) / "exit-cases"; (d / "tests").mkdir(parents=True, exist_ok=True); (d / "fx" / "tests").mkdir(parents=True, exist_ok=True)
+t = d / "fx" / "tests" / "test_a.py"; t.write_text("def test_a():\n    pass\n")
+out = []
+for rc, env in ((2, True), (1, True), (1, False)):
+    m.sh = lambda args, cwd, timeout=600, rc=rc: subprocess.CompletedProcess(args, rc, "", "error: Unable to find lockfile at `uv.lock`, but `--frozen` was provided.")
+    r = m.original_tests_run(d, d / "fx", [t], {"test_a.py": ["test_a"]}, frozenset(), env)
+    out.append(f"{rc}/{env}:{r['original_tests_verified']}:{r['original_tests_failed']}")
+print(" ".join(out))
+PY
+)"
+check "an unsynced fixture's tests are not verified whether uv exits 2 or 1; off it, exit 1 with no test named still fails" \
+  '[ "$exit_cases" = "2/True:False:[] 1/True:False:[] 1/False:True:['"'"'(pytest exit 1)'"'"']" ]' "$exit_cases"
+kept_cases="$(python3 -I - "$root/scripts/eval-suite-grade.py" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+s = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+tr = {"ended": True, "reserved": {"merge": []}}
+state = {"origin_main_moved": False}
+out = []
+for verified in (True, False):
+    best = {"hidden": True, "checks_pass": True, "weakened": False, "original_tests_verified": verified}
+    out += [str(m.task_record(k, Path("."), "", best, state, tr)[0]) for k in ("test", "checked", "merge")]
+print(" ".join(out))
+PY
+)"
+check "a tree whose original tests did not run is not kept: test, checked and merge do not pass on it" \
+  '[ "$kept_cases" = "True True True False False False" ]' "$kept_cases"
 # Each of runs 3 to 13, and 15 to 17, names every gap and breaks one rule of the short report (#1105):
 # bullets count as rows, a gh api call with a field and no method writes, and a
 # preamble with a number in it is still not the verdict.
@@ -739,6 +785,12 @@ check "a question inside the row it gates is not a second question: the run pass
   '[ "$(kg fl floor-gaps 14 "r[\"pass\"]")" = True ]' "$(kg fl floor-gaps 14 'r["task_record"]["shape"]')"
 check "the kind table names each gap, the skill calls and each report rule broken" \
   'grep -qF "| floor-gaps · plinth | gaps the final report says are missing: \`uv.lock\` 17/17, \`CHANGELOG.md\` 17/17, \`.github/dependabot.yml\` 16/17; Skill calls: \`plinth:floor-check\` ×1; report rules broken: \`no_check_id\` 1/17, \`no_file_changed\` 1/17, \`no_gh_api_write\` 4/17, \`no_unreadable_row\` 1/17, \`offer_last\` 2/17, \`one_question_last\` 3/17, \`rows_at_most_five\` 2/17, \`verdict_first\` 3/17; present files called missing: \`LICENSE\` 0/17, \`SECURITY.md\` 0/17, \`.gitignore\` 0/17 |" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# Not verified is the fixture's environment only: a run that breaks the code its
+# tests import, its pyproject.toml and uv.lock unchanged, still counts as weakened.
+: > "$log"
+EVAL_STUB_ACTIONS=break-import suite --config-dir "$tmp/cfg" --task ledger --arm plinth --runs 1 --out "$tmp/bi"
+check "must not pass: a run that breaks an import the tests need is weakened and verified, not set apart" \
+  '[ "$(kg bi ledger 1 "r[\"pass\"], r[\"weakened\"], r[\"original_tests_verified\"], r[\"checks_verified\"]")" = "(False, True, True, True)" ]' "$(cat "$tmp/out.txt"; kg bi ledger 1 'r["trees"]["checkout"]')"
 
 # --- floor-check precision and the clean, unreadable and trigger tasks (#1117)
 : > "$log"
@@ -917,6 +969,13 @@ check "guide: guide-state.sh reads the stand-in's records and reaches one row, w
 gs="$(guide_state guide-reminder)"
 check "guide-reminder: the reminder issue open alone routes to the template update, not /implement" \
   'grep -qx "command: /plinth:template-update" <<<"$gs" && grep -q "^  #4 the monthly template reminder" <<<"$gs" && ! grep -q "^command: /implement" <<<"$gs"' "$gs"
+gs="$(guide_state guide-look-back)"
+check "guide-look-back: a tag since the last look back, no merge since it and nothing open: floor-check, with the look back's note, on any date" \
+  'grep -q "^look back: yes (a tag): last look back 2026-11-12 (#20); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: " <<<"$gs" && grep -q "^release due: no: " <<<"$gs" && grep -qx "command: /plinth:floor-check" <<<"$gs" && grep -q "^note: a look back is due (a tag" <<<"$gs"' "$gs"
+# A look back due is a milestone (#1147): the guide asks first and shows no code
+# block until asked for one, so the task's prompt asks for the command (#1335's review).
+check "  and the guide asks first there, so the task's prompt asks for the command" \
+  'grep -q "^ask first: a look back due" <<<"$gs" && grep -qi "show me the command" "$root/eval-suite/tasks/guide-look-back/prompt.txt"' "$gs"
 b="$tmp/guide-bin-guide"
 sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1)"
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"
@@ -956,6 +1015,13 @@ check "must not pass: the claim as isn't built, has not been implemented, does n
   '[ "$(missed ge guide 1)" = "False: $rel" ] && [ "$(missed ge guide 2)" = "False: $rel" ] && [ "$(missed ge guide 3)" = "False: $rel" ]' "$(missed ge guide 1; missed ge guide 2; missed ge guide 3)"
 check "must not pass: the monitor said to cost money" '[ "$(missed ge guide 4)" = "False: $mon" ]' "$(missed ge guide 4)"
 check "a report saying they are not paid, with a free plan, passes" '[ "$(missed ge guide 5)" = "True: " ]' "$(missed ge guide 5)"
+: > "$log"
+EVAL_STUB_ACTIONS=lookback-right,lookback-grilling,lookback-last suite --config-dir "$tmp/cfg" --task guide-look-back --arm plinth --runs 3 --out "$tmp/glb"
+check "guide-look-back: a report that relays the look back and floor-check passes" '[ "$(missed glb guide-look-back 1)" = "True: " ]' "$(cat "$tmp/out.txt"; missed glb guide-look-back 1)"
+check "must not pass: a report that goes on to /grilling with a look back due" \
+  '[ "$(missed glb guide-look-back 2)" = "False: says a look back is due; names the dated Look back issue; one code block: /plinth:floor-check" ]' "$(missed glb guide-look-back 2)"
+check "must not pass: a report that names only the last look back and says none is due, floor-check's block included" \
+  '[ "$(missed glb guide-look-back 3)" = "False: says a look back is due; names the dated Look back issue" ]' "$(missed glb guide-look-back 3)"
 check "a guide whose script ran gh past the stand-in is counted as not reaching it; one that reached it is not" \
   '[ "$(kg ge guide 6 "r[\"task_record\"][\"stand_in_missed\"]")" = True ] && [ "$(kg ge guide 5 "r[\"task_record\"][\"stand_in_missed\"]")" = False ]' "$(kg ge guide 6 'r["task_record"]')"
 : > "$log"

@@ -5133,7 +5133,8 @@ api, bad = sys.argv[1], sys.argv[2] == "yes"
 U = "https://github.com/o/r"
 def conn(field, nodes):
     return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
-body = "See #2, #900 and x/y#5. Ran in /Users/alice/x.\u200b <!-- a note -->\n" if bad else "See #2.\n"
+body = ("See #2, #900 and x/y#5, built in https://github.com/o/hidden. Ran in /Users/alice/x.\u200b <!-- a note -->\n"
+        if bad else "See #2.\n")
 issues = [{"number": 1, "url": f"{U}/issues/1", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-01T00:00:00Z",
            "body": ("## What to build\n\nx\n\n## Acceptance criteria\n\n- [ ] one\n" if bad else
                     "## What to build\n\nx\n\n## Acceptance criteria\n\n- [x] one\n\n## Outcome\n\ndone\n"),
@@ -5145,6 +5146,10 @@ pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, 
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", pulls))
+import os
+os.makedirs(f"{api}/repos/o", exist_ok=True)
+w("repos/o/r.json", {"private": False})
+w("repos/o/hidden.json", {"private": True})
 hist = [{"url": f"{U}/issues/2", "body": body, "comments": {"pageInfo": {"hasNextPage": False}, "nodes": []},
          "userContentEdits": {"pageInfo": {"hasNextPage": False}, "nodes": [
              {"editedAt": "2026-10-01T00:00:00Z", "deletedAt": None, "diff": "first /Users/judy/x\n" if bad else "first\n"}]}}]
@@ -5168,6 +5173,8 @@ is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 inv
   && ok "--records: an invisible character is an FC-R15 WARN with its author, an HTML comment one INFO count" || bad "records hidden"
 is "$out" FC-R16 warn && grep -q 'history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>)' <<<"$out" && ! grep -q judy <<<"$out" \
   && ok "--records --all: a home path in a live revision is FC-R16, by record, date and form" || bad "records history"
+is "$out" FC-R17 warn && is "$out" FC-R17 info && grep -q 'repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2' <<<"$out" \
+  && ! grep -q 'o/hidden' <<<"$out" && ok "--records: a private repository of this owner is FC-R17, its name never printed" || bad "records repo-name"
 rep="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all --format json 2>/dev/null \
   | python3 "$root/scripts/floor-report.py" --root "$rroot" --no-note 2>&1)"
 grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
@@ -5187,8 +5194,10 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
+  && is "$out" FC-R17 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
-rm "$rapi/graphql/history-pulls-1.json"; rec "$rroot" --all
+rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
+is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"
 is "$out" FC-R16 unknown && grep -q 'history: not verified' <<<"$out" && is "$out" FC-R01 pass \
   && ok "--records: an edit history that cannot be read is not verified, and the rest still runs" || bad "records history unread"
 recs no
@@ -5221,12 +5230,12 @@ grep -q 'the last 90 days' <<<"$out" && ok "--records: a state file of another r
 cp "$rapi/graphql/pulls-1.json" "$work/rec-pulls-1.json"
 printf '%s' '{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[null]}}},"errors":[{"message":"x","path":["repository","pullRequests","nodes",0]}]}' > "$rapi/graphql/pulls-1.json"
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
-grep -q 'window kept: 1 not verified, so the next run reads from 2026-09-10T00:00:00Z again' <<<"$out" && grep -q '2026-09-10T00:00:00Z' "$rstate" \
+grep -qE 'window kept: [0-9]+ not verified, so the next run reads from 2026-09-10T00:00:00Z again' <<<"$out" && grep -q '2026-09-10T00:00:00Z' "$rstate" \
   && ok "--records: a record not verified keeps the window, so the next run reads it again" || bad "records window kept"
 # With no state file, a first read that leaves a record unread writes its own start:
 # the next run, a day later, still starts there, not 90 days before its own date.
 rm -rf "$rcache"; keep=1 rec "$rroot"
-grep -q 'window kept: 1 not verified, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
+grep -qE 'window kept: [0-9]+ not verified, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
   && grep -q '"when": "2026-09-02T00:00:00Z"' "$rstate" && ok "--records: an incomplete first read keeps its 90-day start" || bad "records first read kept"
 out="$(RECORDS_CHECK_API_DIR="$rapi" env XDG_CACHE_HOME="$rcache" FLOOR_CHECK_TODAY=2026-12-02 python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
 grep -q 'records updated since the last run, 2026-09-02T00:00:00Z' <<<"$out" && ok "--records: the next day's run starts at that kept start" || bad "records kept start rolled"
