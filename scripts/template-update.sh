@@ -458,7 +458,7 @@ names = [r["name"] for r in rules if isinstance(r, dict) and isinstance(r.get("n
          and re.fullmatch(".*".join(map(re.escape, r["name"].split("*"))), sys.argv[2])]
 print("gl_protect=" + ("yes " + ", ".join(names) if names else "no"))' "$rules" "$default"
   else
-    echo "gl_protect=unread protected branches are not readable with this login (it needs the Maintainer role), or an API error"
+    echo "gl_protect=unread GitLab did not show the protected branches to this login, or an API error"
   fi
 }
 # What a person does on the project's settings for the move, from a record.

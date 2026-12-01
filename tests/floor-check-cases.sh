@@ -4499,6 +4499,15 @@ glw "a wildcard rule alone protects main" "printf '[{\"name\":\"*\",\"push_acces
   "FC-E01 pass"
 glw "force push allowed fails" "setp \"\$pb\" '{\"allow_force_push\":true}'" "FC-E01 fail"
 glw "an unreadable protection is a SKIP" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" "FC-E01 unknown"
+# A Developer login reads the protection too (#1349: on GitLab.com, a public
+# project in a free group, measured 2026-11-30). The checker reads no role:
+# a Developer's answer, its role in it, gives the same PASS lines as the
+# Owner's. What GitLab shows each role is measured, not pinned here; the
+# reworded unread line below is what fails on the old text.
+glw "the login's role in the project's answer is not read: a Developer's answer gives the same PASS lines" \
+  "setp ../o%2Fr.json '{\"permissions\":{\"project_access\":{\"access_level\":30},\"group_access\":null}}'" "^-- 0 failed, 0 not verified$"
+glw "an unreadable protection names no role it needs" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" \
+  "SKIP  the protection of main not verified: GitLab did not show the protected branches to this login, or an API error"
 glw "pipelines need not succeed: FAIL" "setp ../o%2Fr.json '{\"only_allow_merge_if_pipeline_succeeds\":false}'" "FC-E02 fail"
 glw "skipped pipelines counted: FAIL" "setp ../o%2Fr.json '{\"allow_merge_on_skipped_pipeline\":true}'" "FC-E02 fail"
 glw "squash not required: FAIL" "setp ../o%2Fr.json '{\"squash_option\":\"default_on\"}'" "FC-E03 fail"
