@@ -570,9 +570,26 @@ while [ -z "$b_line" ]; do
     case "${b_status:-}" in
       success) b_line="success: $b_url" ;;
       failed)
+        jobs_ok=""
         jobs="$(glab api --hostname "$gitlab" "projects/$project_id/pipelines/$b_id/jobs?scope[]=failed" 2>/dev/null \
-          | json '", ".join(j["name"] for j in d)')" || jobs=""
-        b_line="failed (failed jobs: ${jobs:-could not be read}), not re-run: $b_url" ;;
+          | json '", ".join(j["name"] for j in d)')" && jobs_ok=yes || jobs=""
+        # No job failed, so none ran (#1349: GitLab.com refuses every pipeline of an
+        # account that has not verified its identity): GitLab's own reason is said,
+        # with what to do. Read through GraphQL, where a pipeline has failureReason.
+        b_why=""
+        if [ -n "$jobs_ok" ] && [ -z "$jobs" ]; then   # the list was read, and no job failed
+          b_why="$(glab api --hostname "$gitlab" graphql -f query="query { project(fullPath: \"$project\") { pipeline(id: \"gid://gitlab/Ci::Pipeline/$b_id\") { failureReason } } }" 2>/dev/null \
+            | json '((d.get("data") or {}).get("project") or {}).get("pipeline", {}).get("failureReason") or ""')" || b_why=""
+        fi
+        if [ -n "$b_why" ]; then
+          case "$b_why" in
+            *"not being verified"*|*"not verified"*) b_next="verify the account on GitLab.com (its identity verification), then run the pipeline again on main" ;;
+            *) b_next="fix what it names, then run the pipeline again on main" ;;
+          esac
+          b_line="failed before any job ran: GitLab answered \"$b_why\"; $b_next: $b_url"
+        else
+          b_line="failed (failed jobs: ${jobs:-could not be read}), not re-run: $b_url"
+        fi ;;
       canceled|skipped) b_line="ended $b_status, so not confirmed: $b_url" ;;
     esac
   else

@@ -226,8 +226,11 @@ and the fix is `gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true`
 The wall is read through `glab api` with the user's own login: the
 protected default branch (no one pushes, Maintainers merge, no force push),
 "Pipelines must succeed" with skipped pipelines not counted, squash always
-and fast-forward, the labels, and the include on the default branch. Reading
-the protection needs the Maintainer role; with less it is a SKIP. Without
+and fast-forward, the labels, and the include on the default branch. A login
+below Maintainer may read the protection too: on GitLab.com a Developer login
+read it on a public project in a free group and got the same PASS lines as the
+Owner (measured 2026-11-30, #1349). Where GitLab refuses the read, it is a
+SKIP. Without
 `glab` or its login (`glab auth login --hostname gitlab.com`), the wall is a
 SKIP and the checkout's include is read instead. `--credentials` reads
 gitlab.com there: `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN` or `OAUTH_TOKEN` set,
