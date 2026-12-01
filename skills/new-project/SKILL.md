@@ -262,10 +262,9 @@ project is private unless `--public` is given.
 
 What to do with the output:
 
-- **It stopped before creating anything** (exit 2): show the user the message
-  verbatim and explain it, with the fix in the `!` form, as
-  [What the script printed](#what-the-script-printed) says. It names the one
-  fix. Do not work around it; do not run `gh repo create`, `gh auth`, or the
+- **It stopped before creating anything** (exit 2): show it as
+  [What the script printed](#what-the-script-printed) says. Do not work
+  around it; do not run `gh repo create`, `gh auth`, or the
   script with different arguments.
 - **It asks for the admin path**: the message contains three short lines, a
   `P=` assignment, a call through it to `with-admin-token.sh` ending in a
@@ -274,14 +273,14 @@ What to do with the output:
   runs a line without a terminal, so the token prompt gets nothing. It
   prompts for a token at that terminal; never put a token on a command line
   or in a file, and never ask the user to paste one into the chat.
-- **It rolled back** (exit 1): show the message. If it says `ROLLBACK FAILED`,
+- **It rolled back** (exit 1): if it says `ROLLBACK FAILED`,
   repeat the URL and that the repository exists without a wall.
 - **It created the GitLab project** (`--host gitlab`, exit 0): the plain
   report below, with the first merge request in place of the pull request
   (or why it was not opened, with the command that opens it), the first
   pipeline on `main` (a `not confirmed` or `failed` pipeline said as it is,
   never as passed), and both GitLab Free limits among what is not made.
-- **The GitLab run rolled back** (exit 1): show the message. If it says
+- **The GitLab run rolled back** (exit 1): if it says
   `ROLLBACK FAILED` or `ROLLBACK PARTLY DONE`, repeat the URL and that the
   project exists with part of its wall or none.
 - **It finished** (exit 0): one plain report in the person's language,
@@ -300,8 +299,7 @@ What to do with the output:
   5. What this kind does not make, from step 4's table.
 
   Then the lines kept verbatim, as above. On GitHub, end with one line: try typing `/plinth:guide` in the new repository's
-  folder; it names the command to type next and, until the first merge,
-  explains this step and the next in plain words, and
+  folder; it names the command to type next, and
   `/plinth:guide map` shows the whole way on one screen, and
   `/plinth:guide map <step>` one step in depth.
   When `--where` said anything but `empty` or `home` (the session started
