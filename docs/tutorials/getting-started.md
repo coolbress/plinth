@@ -369,8 +369,13 @@ the `next:` line:
 
 A `to do now` block follows when you said a code reviewer is connected, then
 a `starts off` block, listing what the project starts with turned off, when
-each is worth turning on, and where its steps are. The agent adds a plain sentence for each
-line.
+each is worth turning on, and where its steps are. The agent does not print
+these lines as they are: it tells you, in your language, that the repository
+is made (its link), the one thing to do now (open the first pull request, wait
+for green, merge), what was set up, what is off and when to turn each on, and
+what this kind does not make. A stop, a `warning:`, `not verified:` or `not
+raised:` line and the command to run again are shown as printed. Ask it to
+show the output and it prints every line.
 
 ## Merge the first pull request
 
