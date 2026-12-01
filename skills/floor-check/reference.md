@@ -300,7 +300,7 @@ Packaging and testing are judged apart (#1106). At the root, run with no
 `requirements*.txt`, no archetype (no `.copier-answers.yml`, no
 `--archetype`), no file at any depth that may hold Python packaging or
 dependency metadata (`pyproject.toml`, `setup.py`, `setup.cfg`,
-`requirements*.txt` or `.in`, `requirements/`, `Pipfile`, `Pipfile.lock`,
+`requirements*.txt` or `.in`, anything below a `requirements/` directory, `Pipfile`, `Pipfile.lock`,
 `poetry.lock`, `pdm.lock`, `uv.lock`, `environment.yml`, `conda-lock.yml`;
 tracked, or on disk at the root, a broken link included) and no
 `pyproject.toml` in any directory one level down (a hidden, linked or oddly

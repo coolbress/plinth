@@ -4,7 +4,7 @@
   root with no `--project`, with no `pyproject.toml`, `setup.py`, `setup.cfg`
   or `requirements*.txt`, no archetype, and nothing else at any depth that
   may hold Python packaging or dependency metadata (a `Pipfile`, a lockfile,
-  `requirements/`, a `pyproject.toml` further down), it says "no Python
+  anything below a `requirements/` directory, a `pyproject.toml` further down), it says "no Python
   packaging metadata found": `pyproject.toml`, `uv.lock` and the archetype's
   items are `N/A` instead of FAILs, a line says where a Python test or lint
   configuration was found (or that none was), and the `ci` job, the wall and

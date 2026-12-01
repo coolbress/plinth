@@ -6443,7 +6443,7 @@ def check_javascript_project(project: Path) -> None:
 # Anything that may say the repository is a Python package, at any depth, tracked or on disk at
 # the root: unsure, the items are judged as before (#1106 review).
 MAYBE_PACKAGED = re.compile(r"(?:^|/)(?:pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.(?:txt|in)"
-                            r"|requirements/[^/]+|Pipfile(?:\.lock)?|poetry\.lock|pdm\.lock|uv\.lock"
+                            r"|requirements/.+|Pipfile(?:\.lock)?|poetry\.lock|pdm\.lock|uv\.lock"
                             r"|environment\.ya?ml|conda-lock\.ya?ml)$")
 LINT_CONFIG_FILES = ("pytest.ini", "ruff.toml", ".ruff.toml", "mypy.ini", ".mypy.ini", "pyrightconfig.json")
 LINT_TOOLS = re.compile(r"(?<![\w.-])(?:pytest|ruff|mypy|pyright)(?![\w-])")
