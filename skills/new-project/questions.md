@@ -393,7 +393,8 @@ sentences, what each option does, the one recommended for this project and
 why, and whether and how it can be changed later. Put the explanation in the
 question, the options' effects in their descriptions, and the
 recommendation first, marked (Recommended). A choice given as a flag is not
-shown; arguments that give every choice see no screen. There is no "take
+shown; arguments that give every choice are asked nothing, and only
+**What starts off** is told, since it asks nothing. There is no "take
 every recommendation" shortcut: each choice is explained and picked. In
 text, the same screens, one question at a time, choices numbered. Never
 pick for the person.
@@ -467,7 +468,7 @@ pick for the person.
   if the owner's lookup fails again.
 - **The kind's own options**, each on its screen, recommended from step
   2's words as step 3 says, quoting them; with no such words, the
-  recommendation is the option off. Take what it makes and does not make
+  recommendation is the option off, except `User model`, below. Take what it makes and does not make
   from step 4's table. Later, each is work done by hand in a pull request.
   - `Schedule` (`cli` on GitHub): "Should it also run on GitHub every
     day, even while your computer is off?" **On GitHub on a schedule**

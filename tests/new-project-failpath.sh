@@ -2373,13 +2373,22 @@ for step in '1\. \*\*The host\*\*' '2\. \*\*What to make\*\*' '3\. \*\*Follow-up
 done
 # Every choice the door takes as a flag has a screen before the table (#1369):
 # each flag its usage lists, but the modes and the stop-only --force-defaults,
-# is named in questions.md before step 9. A new flag with no screen fails here.
-# The same read of a made-up flag must fail, so the case can fail at all.
-before_table="$(awk '/^## 9\. Every answer in one table/ {exit} {print}' "$questions")"
+# is named in its own step's section: the host in step 1, the kind in step 4,
+# where it runs in step 5, the visibility in step 7, every other in step 8,
+# the walk-through. A prose mention in another step does not count, so a
+# screen removed from step 8 fails here, as does a new flag with none. The
+# same read of a made-up flag must fail, so the case can fail at all.
+section() { awk -v h="^## $1\\. " '$0 ~ h {on=1; next} on && /^## / {exit} on' "$questions"; }
 usage_flags="$(sed -nE 's/^usage="usage: new-project\.sh (.*)"$/\1/p' "$root/scripts/new-project.sh" | grep -oE -- '--[a-z][a-z-]*' | sort -u)"
 if [ "$(grep -c . <<<"$usage_flags")" -ge 15 ]; then ok skill-walk "the door's usage lists $(grep -c . <<<"$usage_flags") flags"
 else bad skill-walk "the door's usage line was not read: $(tr '\n' ' ' <<<"$usage_flags")"; fi
-has_screen() { grep -qE -- "\`$1(=|\`)" <<<"$before_table"; }
+has_screen() {
+  local step=8
+  case "$1" in --host) step=1 ;; --archetype) step=4 ;; --hosting) step=5 ;; --public|--private) step=7 ;; esac
+  grep -qE -- "\`$1(=|\`)" <<<"$(section "$step")"
+}
+if [ "$(section 8 | grep -c .)" -gt 50 ]; then ok skill-walk "step 8, the walk-through, is read as its own section"
+else bad skill-walk "step 8 was not read as a section, so the cases below read nothing"; fi
 for f in $usage_flags; do
   case "$f" in --preflight|--check|--readiness|--where|--force-defaults) continue ;; esac
   if has_screen "$f"; then ok skill-walk "$f is shown before the table"
