@@ -196,8 +196,9 @@ if [ "$where" = 1 ]; then
   # with them the older template pin (#1370). Claude Code records what it
   # installed in plugins/installed_plugins.json under its config folder:
   # plugins."plinth@plinth"[].version, one entry per scope, a project or
-  # local one with its projectPath. The entries that reach this folder are
-  # compared with this copy's plugin.json; a newer one is one line. A file
+  # local one with its projectPath. A project or local entry for this folder
+  # is the one compared, being the narrower scope; else the user entry. A
+  # newer one than this copy's plugin.json is one line. A file
   # that cannot be read, or a version that is not dotted digits, prints
   # nothing: a failed read is not a warning.
   python3 -I - "${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}/plugins/installed_plugins.json" \
@@ -208,11 +209,15 @@ def ver(s):
     return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
 installed_file, plugin_file, here = sys.argv[1:4]
 running = json.load(open(plugin_file))["version"]
-best = None
+near, user = [], []
 for e in json.load(open(installed_file))["plugins"].get("plinth@plinth", []):
     pp = e.get("projectPath")
-    if pp and not (here + "/").startswith(os.path.realpath(pp).rstrip("/") + "/"):
-        continue
+    if not pp:
+        user.append(e)
+    elif (here + "/").startswith(os.path.realpath(pp).rstrip("/") + "/"):
+        near.append(e)
+best = None
+for e in near or user:
     v = ver(e.get("version"))
     if v and (best is None or v > best[0]):
         best = (v, e["version"])
