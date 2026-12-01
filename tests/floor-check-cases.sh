@@ -4527,6 +4527,15 @@ glw "a wildcard rule alone protects main" "printf '[{\"name\":\"*\",\"push_acces
   "FC-E01 pass"
 glw "force push allowed fails" "setp \"\$pb\" '{\"allow_force_push\":true}'" "FC-E01 fail"
 glw "an unreadable protection is a SKIP" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" "FC-E01 unknown"
+# A Developer login reads the protection too (#1349: on GitLab.com, a public
+# project in a free group, measured 2026-11-30). The checker reads no role:
+# a Developer's answer, its role in it, gives the same PASS lines as the
+# Owner's. What GitLab shows each role is measured, not pinned here; the
+# reworded unread line below is what fails on the old text.
+glw "the login's role in the project's answer is not read: a Developer's answer gives the same PASS lines" \
+  "setp ../o%2Fr.json '{\"permissions\":{\"project_access\":{\"access_level\":30},\"group_access\":null}}'" "^-- 0 failed, 0 not verified$"
+glw "an unreadable protection names no role it needs" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" \
+  "SKIP  the protection of main not verified: GitLab did not show the protected branches to this login, or an API error"
 glw "pipelines need not succeed: FAIL" "setp ../o%2Fr.json '{\"only_allow_merge_if_pipeline_succeeds\":false}'" "FC-E02 fail"
 glw "skipped pipelines counted: FAIL" "setp ../o%2Fr.json '{\"allow_merge_on_skipped_pipeline\":true}'" "FC-E02 fail"
 glw "squash not required: FAIL" "setp ../o%2Fr.json '{\"squash_option\":\"default_on\"}'" "FC-E03 fail"
@@ -5040,6 +5049,31 @@ kept:
 a_run 2026-11-10
 expect "an id marked not keepable is not applied, and a FAIL says it cannot be kept and why" \
   'is "$out" FC-F09 fail && grep -qF "keeps FC-A28, which cannot be kept (a tracked secret reaches everyone" <<<"$out" && [ "$rc" = 1 ]'
+# Every secret check (#1112): a tracked secret file, a literal secret value, push protection and an
+# open secret alert cannot be kept, whatever the why says (revoked or not); the checker has no
+# visibility branch here, so this holds on private repositories too (read, not run as a case).
+for sid in FC-A29 FC-C17 FC-E09 FC-E33; do
+  adoption "$record_head
+kept:
+  - id: $sid
+    path: .
+    reason: deliberately-different
+    why: the secret was revoked"
+  a_run 2026-11-10
+  expect "$sid (a secret) cannot be kept, even with a why that says it was revoked" \
+    'is "$out" FC-F09 fail && grep -qF "keeps $sid, which cannot be kept (" <<<"$out" && grep -qF "0 kept by choice" <<<"$out" && [ "$rc" = 1 ]'
+done
+# A not-keepable finding that is really found stays found: a tracked .env (FC-A28), kept in vain (#1112 review).
+adoption "$record_head
+kept:
+  - id: FC-A28
+    path: .env
+    reason: deliberately-different
+    why: the secret was revoked"
+printf 'X=1\n' > "$adopt/.env"; git -C "$adopt" add -f .env
+a_run 2026-11-10
+expect "a tracked .env kept in vain: FC-A28 still prints as found (a WARN), and nothing is kept" \
+  'is "$out" FC-A28 warn && ! is "$out" FC-A28 kept && grep -qF "0 kept by choice" <<<"$out" && [ "$rc" = 1 ]'
 
 adoption "$record_head
 kept:
@@ -5123,11 +5157,16 @@ adoption "$record_head"
 a_wall 2026-11-20
 expect "no ruleset, on wall_due: the wall prints as later and is not counted" \
   'is "$out" FC-E12 info && grep -qF "the wall: later, after the first green run on main (until 2026-11-20" <<<"$out" && ! is "$out" FC-E12 fail'
+# "Required checks dropped" (FC-E19) is read only where rules exist: with none, the run stops at
+# FC-E12, with or without a record (#1112 review), so the wall line is the one held off.
+expect "no ruleset, on wall_due: FC-E19 (required checks) is not reached, and nothing is counted" \
+  '! grep -qE "^  [A-Z]+ +.*required checks" <<<"$out" && grep -q -- "^-- 0 failed" <<<"$out"'
 a_wall 2026-11-21
 expect "no ruleset, the day after wall_due: the wall is down again, a FAIL" 'is "$out" FC-E12 fail && ! is "$out" FC-E12 info'
 a_wall 2026-11-20 --actions-token --verdicts "$work/adopt.verdicts"
 expect "in the CI form, before wall_due, the wall is no fail line in the verdicts file" \
   '! grep -q "the wall is down" "$work/adopt.verdicts" && is "$out" FC-E12 info'
+expect "in the CI form, before wall_due, the verdicts file is a pass" 'head -1 "$work/adopt.verdicts" | grep -q "^pass: "'
 adoption "${record_head/step: ci/step: done}"
 a_wall 2026-11-10
 expect "at step done wall_due holds nothing off: no rules is a FAIL" 'is "$out" FC-E12 fail'

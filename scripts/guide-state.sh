@@ -428,6 +428,35 @@ if ! made_by_plinth "$answers" "$template_repo"; then
   if [ -f "$answers" ]; then echo "made by plinth: no (.copier-answers.yml names ${src:-no} template, not gh:$template_repo)"
   else echo "made by plinth: no (no .copier-answers.yml)"; fi
   set_mode full "the state was not read: pull requests are read only on a repository plinth made"
+  # Adopted (#1113): .plinth-adoption.yml on the default branch and no rule governing it yet
+  # (read as floor-check reads it, rules/branches). The ruleset goes up after a green push run
+  # of ci on that branch whose commit includes the commit that added the record: GitHub's
+  # compare says so, never a time (a merge commit brings in an older commit, #1342 review).
+  # A fork's pull request from a branch of the same name is not a push run. Any read that
+  # fails, or a compare that says neither, keeps the floor-check row below, never a guess.
+  # git: rev-parse only (#1278), so the record's commit comes from GitHub.
+  def="$(git_safe -C "$top" rev-parse --abbrev-ref origin/HEAD 2>/dev/null)"
+  if [ -n "$def" ] && [ "$def" != origin/HEAD ] \
+     && git_safe -C "$top" rev-parse --verify --quiet "$def:.plinth-adoption.yml" >/dev/null 2>&1 \
+     && repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
+     && added="$(cd "$top" && gh api "repos/$repo/commits?path=.plinth-adoption.yml&sha=${def#origin/}&per_page=100" --jq '.[-1].sha // empty' 2>/dev/null)" \
+     && [[ "$added" =~ ^[0-9a-f]{40}$ ]] \
+     && [ "$(cd "$top" && gh api "repos/$repo/rules/branches/${def#origin/}" --jq length 2>/dev/null)" = 0 ] \
+     && head="$(cd "$top" && gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=${def#origin/}&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // "none"' 2>/dev/null)"; then
+    # The newest green run: when it does not include the record, no older one does.
+    case "$head" in
+      none) has=no ;;
+      *) [[ "$head" =~ ^[0-9a-f]{40}$ ]] && has="$(cd "$top" && gh api "repos/$repo/compare/$added...$head" --jq .status 2>/dev/null)" ;;
+    esac
+    case "${has:-}" in
+      no|behind|diverged)
+         echo "adopted: .plinth-adoption.yml on ${def#origin/}, no ruleset, no green push run of ci there that includes it"; echo
+         say "An adopted repository, waiting for its first run on main" "/plinth:guide"; finish ;;
+      ahead|identical)
+         echo "adopted: .plinth-adoption.yml on ${def#origin/}, no ruleset, a green push run of ci there that includes it"; echo
+         say "An adopted repository, its first run on main green" "/plinth:floor-check wall"; finish ;;
+    esac
+  fi
   echo
   say "A repository plinth did not make" "/plinth:floor-check"
   finish

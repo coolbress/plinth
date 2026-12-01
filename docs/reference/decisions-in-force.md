@@ -53,7 +53,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - `guide map` is one screen with one step in depth through `map <step>`, and off-by-default features have their own `features` view; this reverses #908 for `map`. 2026-11-24, #1087 (decided; not built yet: #1087)
 - After the first merge only the token step blocks; the uptime monitor and error tracker move after the first deploy. 2026-11-24, #1078
 - A release is the next step only when nothing else is open and a `feat:` or `fix:` by a person has merged since the last tag; not for web or dashboard. 2026-11-24, #1077
-- The guide names floor-check at three moments (after the adopt pull request merges, after a plinth update, before a release); a red `ci / floor-check` is left to CI's own message, and no hook runs floor-check at session start. 2026-11-25, #1113 (decided; not built yet: #1113)
+- The guide names floor-check at three moments (after the adopt pull request merges, after a plinth update, before a release); a red `ci / floor-check` is left to CI's own message, and no hook runs floor-check at session start. 2026-11-25, #1113
 - A term from the fixed term table is explained once, at first use in a session, with the English term kept in brackets. 2026-11-04, #809
 - The start-of-project lines on the agent's reach are guidance, not gates. 2026-10-06, #412
 - Paid services are never in the default set; error tracking, uptime and previews are listed with their free tiers. 2026-10-28, #702
