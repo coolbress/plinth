@@ -1019,8 +1019,9 @@ With no ruleset at all (`no rules govern main: the wall is down`), the line
 is `${CLAUDE_PLUGIN_ROOT}/scripts/with-admin-token.sh
 ${CLAUDE_PLUGIN_ROOT}/scripts/create-ruleset.sh --archetype <archetype>
 owner/name`, run first with `--dry-run`. It creates the main ruleset only
-where it cannot lock the repository: every required name has reported,
-`ci.yml`'s pull_request runs are not filtered, and CodeQL is set up. It never
+where it cannot lock the repository: every required name has reported on
+`main` or a merged pull request, `ci.yml` runs on every pull request, and
+CodeQL is set up. It never
 writes a second one beside an existing wall. Otherwise it stops, creating
 nothing, and says why (#1107).
 

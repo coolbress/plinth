@@ -31,8 +31,10 @@ case "$*" in
                           jq -n --arg c "$(base64 < "$d/ci.yml")" '{content: $c}' | jqmaybe "$@" ;;
   *"/code-scanning/default-setup"*) printf '{"state":"%s"}' "${SETUP:-configured}" | jqmaybe "$@" ;;
   *"/commits?sha="*)      printf '[{"sha":"s1"}]' | jqmaybe "$@" ;;
-  *"/pulls?state"*)       printf '[{"head":{"sha":"s2"}}]' | jqmaybe "$@" ;;
-  *"/check-runs"*)        cat "$d/runs.json" | jqmaybe "$@" ;;
+  *"/pulls?state=closed"*) jqmaybe "$@" < "$d/pulls.json" ;;
+  *"/commits/s1/check-runs"*) jqmaybe "$@" < "$d/runs-main.json" ;;
+  *"/commits/s2/check-runs"*) jqmaybe "$@" < "$d/runs.json" ;;
+  *"/commits/s3/check-runs"*) jqmaybe "$@" < "$d/runs.json" ;;
   *"repos/o/r "*|*"repos/o/r")
                           printf '{"private":%s,"default_branch":"main"}' "${PRIVATE:-false}" | jqmaybe "$@" ;;
   *) echo "mock gh: unexpected: $*" >&2; exit 1 ;;
@@ -47,12 +49,18 @@ bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
 
 all_names="$(python3 "$root/scripts/floor-check.py" --print-ruleset --ruleset "$root/ruleset.json" --archetype cli \
   | jq -c '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]')"
+# The rendered template's trigger block, comments included (plinth-template's ci.yml).
 good_ci='name: CI
 on:
   push:
     branches: [main]
+  # No branches filter on pull requests.
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  # A review re-runs CI without a push.
+  pull_request_review:
+    types: [submitted, dismissed]
+
 jobs:
   ci:
     uses: coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000'
@@ -60,7 +68,10 @@ reset() { # a repository ready for the wall: no ruleset, every name reported, Co
   rm -rf "$work/d"; mkdir -p "$work/d"; : > "$work/d/posts"
   printf '[]' > "$work/d/rulesets.json"
   printf '%s\n' "$good_ci" > "$work/d/ci.yml"
-  jq -n --argjson n "$all_names" '{check_runs: [$n[] | {name: .}]}' > "$work/d/runs.json"
+  # Every name on the head of a pull request merged into main (s2); main's own commit (s1) has none.
+  jq -n --argjson n "$all_names" '{check_runs: [$n[] | {name: ., app: {id: 15368}}]}' > "$work/d/runs.json"
+  printf '{"check_runs":[]}' > "$work/d/runs-main.json"
+  printf '[{"merged_at":"2026-11-30T00:00:00Z","head":{"sha":"s2"}}]' > "$work/d/pulls.json"
 }
 run() { "$root/scripts/create-ruleset.sh" "$@" >"$work/out" 2>&1; }
 stops() { # <description> <said> [env assignments...]: exit 1, no POST, the reason printed
@@ -71,7 +82,13 @@ stops() { # <description> <said> [env assignments...]: exit 1, no POST, the reas
 }
 
 reset; jq '.check_runs |= map(select(.name != "ci / deps"))' "$work/d/runs.json" > "$work/d/r" && mv "$work/d/r" "$work/d/runs.json"
-stops "a required name that has not reported stops it, naming the name" "have not reported on a recent commit or pull request: ci / deps"
+stops "a required name that has not reported stops it, naming the name" "or a merged pull request: ci / deps"
+# Only a pull request merged into main counts: an open or unmerged one may carry a ci.yml main does not have.
+reset; printf '[{"merged_at":null,"head":{"sha":"s3"}}]' > "$work/d/pulls.json"
+stops "names seen only on a pull request not merged do not count" "have not reported from GitHub Actions"
+# Only GitHub Actions' runs count: the ruleset pins its app (15368).
+reset; jq '.check_runs |= map(.app.id = 99)' "$work/d/runs.json" > "$work/d/r" && mv "$work/d/r" "$work/d/runs.json"
+stops "names reported by another app do not count" "have not reported from GitHub Actions"
 
 reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/paths: ['src/**']}" > "$work/d/ci.yml"
 stops "ci.yml filtering its pull_request runs by paths stops it" "ci.yml filters its pull_request runs (paths:)"
@@ -79,6 +96,14 @@ reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]
 stops "ci.yml filtering its pull_request runs by branches stops it" "ci.yml filters its pull_request runs (branches:)"
 reset; rm "$work/d/ci.yml"
 stops "ci.yml that cannot be read stops it" "ci.yml on main could not be read"
+reset; printf 'name: CI\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\njobs:\n  ci:\n    uses: x\n' > "$work/d/ci.yml"
+stops "ci.yml with no pull_request trigger stops it" "ci.yml has no pull_request trigger"
+reset; printf 'name: CI\non:\n    pull_request:\n        paths: [src]\njobs:\n  ci:\n    uses: x\n' > "$work/d/ci.yml"
+stops "ci.yml at four-space indentation is a form not read: it stops" "in a form this script does not read for certain"
+reset; printf 'name: CI\non:\n  push:\n  pull_request: {branches: [release]}\njobs:\n  ci:\n    uses: x\n' > "$work/d/ci.yml"
+stops "a flow mapping on pull_request is a form not read: it stops" "in a form this script does not read for certain"
+reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/types: [opened, labeled]}" > "$work/d/ci.yml"
+stops "pull_request types without synchronize stop it" "ci.yml filters its pull_request runs (types without synchronize)"
 
 reset; printf '[{"id":1,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"deletion"},{"type":"pull_request"}]}' > "$work/d/ruleset-1.json"
 stops "a branch ruleset that already carries pull_request stops it: never a second wall" "ruleset 1 already carries"
@@ -89,7 +114,7 @@ reset; stops "CodeQL not set up stops it" "CodeQL's default setup is not-configu
 reset; stops "rulesets that cannot be listed stop it" "its rulesets could not be listed" LIST_FAIL=1
 
 reset; printf '[{"id":3,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"merge_queue"}]}' > "$work/d/ruleset-3.json"
-printf '%s\n  merge_group:\n' "$(sed -n '1,6p' <<<"$good_ci")" > "$work/d/ci.yml"; sed -n '7,$p' <<<"$good_ci" >> "$work/d/ci.yml"
+printf '%s\n  merge_group:\n' "$(sed -n '1,10p' <<<"$good_ci")" > "$work/d/ci.yml"; sed -n '11,$p' <<<"$good_ci" >> "$work/d/ci.yml"
 run --dry-run --archetype cli o/r; rc=$?
 if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ ! -s "$work/d/posts" ]; then ok "a merge queue with a merge_group trigger passes (dry run: nothing written)"
 else bad "merge queue with merge_group"; fi
