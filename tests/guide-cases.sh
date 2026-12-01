@@ -324,6 +324,32 @@ expect "another Copier template's answers file: not made by plinth" "$d" "A repo
 d="$(SRC=/home/x/coolbress/plinth-template repo local-src)"
 expect "a local copy of the template is not the door's form either" "$d" "A repository plinth did not make" "/plinth:floor-check"
 
+# floor-check has read this commit (#1106): its note names HEAD, so the guide does not send the
+# person back; another commit, an unreadable note or none keeps the floor-check row.
+d="$(repo read-by-fc none)"
+git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+fcache="$work/fc-cache"; fnote="$fcache/plinth/github-o-r/floor.json"; mkdir -p "${fnote%/*}"
+fver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -1)"
+fnote_at() { # <plinth version> <findings JSON>: the note for this HEAD
+  printf '{"schema":"floor-note/1","when":"2026-12-01T10:00:00Z","commit":"%s","plinth":"%s","findings":%s}' \
+    "$(git -C "$d" rev-parse HEAD)" "$1" "$2" > "$fnote"; }
+fnote_at "$fver" '{"FC-A01":"README.md"}'
+
+XDG_CACHE_HOME="$fcache" expect "floor-check read this commit: work through its list, not floor-check again" "$d" \
+  "A repository plinth did not make, its list read" "none: work through the list /plinth:floor-check printed for this commit, one fix at a time" \
+  "floor-check read: this commit, $(git -C "$d" rev-parse --short=7 HEAD), on 2026-12-01"
+fnote_at 0.0.1 '{"FC-A01":"README.md"}'
+XDG_CACHE_HOME="$fcache" expect "a read by an older plinth: floor-check again (a newer one may check more)" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+fnote_at "$fver" '{}'
+XDG_CACHE_HOME="$fcache" expect "a read that listed nothing: floor-check again, never an empty list to work through" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+fnote_at "$fver" '{"FC-A01":"README.md"}'
+git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m change
+XDG_CACHE_HOME="$fcache" expect "a commit since floor-check's read: floor-check again" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+printf '{' > "$fnote"
+XDG_CACHE_HOME="$fcache" expect "a note guide cannot read: floor-check again" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+rm -f "$fnote"
+XDG_CACHE_HOME="$fcache" expect "no note on this machine: floor-check" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+
 d="$(repo created)"
 put "$d/open.json" "$(pr 1 'chore(deps): bump actions/checkout' true SUCCESS)" "$(pr 2 'docs: first pull request through the wall' false run)"
 expect "just created, Dependabot's pull request first: the door's is the one to merge" "$d" \
@@ -2510,7 +2536,7 @@ grep -qx 'step: Green, and seen working (step 6)' <<<"$out" && grep -q '^  how: 
   grep -q '^  it leaves: ' <<<"$out" && grep -q '^  then: ' <<<"$out" && ! grep -q '^  next command: ' <<<"$out" &&
   ok "map merge: step 6 in depth, no command: it is not the current step" || { bad "map merge:"; depth "$out" | sed 's/^/        /'; }
 out="$(MOCK_DIR="$d" "$script" "$d" map 1 2>&1)"
-[ "$(grep -c '^step: .*(step 1)' <<<"$out")" = 6 ] && ok "map 1: the six rows of step 1 (two for an adopted repository, #1113)" || bad "map 1: $(grep -c '^step: ' <<<"$out") step blocks"
+[ "$(grep -c '^step: .*(step 1)' <<<"$out")" = 7 ] && ok "map 1: the seven rows of step 1 (two for an adopted repository, #1113; one once floor-check read it, #1106)" || bad "map 1: $(grep -c '^step: ' <<<"$out") step blocks"
 out="$(MOCK_DIR="$d" "$script" "$d" map release 2>&1)"
 grep -q '^step: A merged change to put out (release and deploy' <<<"$out" && ok "map release: the release row" || bad "map release: $(grep '^step' <<<"$out")"
 out="$(MOCK_DIR="$d" "$script" "$d" map nonsense 2>&1)"; rc=$?
