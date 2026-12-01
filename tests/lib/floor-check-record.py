@@ -16,6 +16,8 @@ golden test to validate against the schema.
 Nothing here judges; the golden test compares.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import shutil
@@ -49,7 +51,9 @@ scratch: list[str] = []
 # the run printed, so the records are the same as a run in place. A fixture
 # too large to copy is not shared at the same time: that run is made alone,
 # after the case's own run has ended. What stays shared is only read: the
-# checker, the plinth checkout, the API fixtures, and the stand-in tools.
+# checker, the plinth checkout, the API fixtures, and the stand-in tools. A
+# fixture too large to copy, or one that cannot be copied whole, is read in
+# place by a run made alone after the case's own run.
 WORK = Path(record_dir).resolve().parent
 COPY_LIMIT = 2000   # files in a fixture copied for a run; a larger one runs alone
 
@@ -85,8 +89,17 @@ class Isolated:
                 self.alone = True
                 continue
             c = self.d / f"f{len(self.maps)}"
-            shutil.copytree(p, c, symlinks=True)
+            try:
+                shutil.copytree(p, c, symlinks=True)
+            except (OSError, shutil.Error):
+                # A fixture that cannot be copied whole (a file made unreadable on
+                # purpose, say) is not shared either: the run is made alone, after.
+                shutil.rmtree(c, ignore_errors=True)
+                self.alone = True
+                continue
             self.maps.append((str(c), str(p)))
+        if self.alone:
+            self.maps = []   # a run made alone reads the originals, as the serial recorder did
         self.maps.sort(key=lambda m: -len(m[1]))
         self.args = [self.forward(a) for a in run_args]
         self.cwd = self.forward(str(Path.cwd().resolve()))
@@ -117,8 +130,35 @@ class Isolated:
         return text
 
 
-def start(run_args: list[str], base: dict[str, str], stdout) -> tuple[Isolated, subprocess.Popen | None]:
-    iso = Isolated(run_args, base)
+class Alone:
+    """A run made alone, after the case's own, in place: what any failure to
+    set up its own state falls back to, so no run goes unrecorded."""
+
+    def __init__(self, run_args: list[str], base: dict[str, str]):
+        self.args, self.cwd, self.alone = run_args, str(Path.cwd()), True
+        self.env = dict(base)
+        # Still its own cache and TMPDIR: the records state a run writes must not
+        # reach the case's next run.
+        d = Path(tempfile.mkdtemp())
+        scratch.append(str(d))
+        (d / "tmp").mkdir()
+        self.env["TMPDIR"] = str(d / "tmp")
+        if cache:
+            for rel, data in states.items():
+                (d / "cache" / rel).parent.mkdir(parents=True, exist_ok=True)
+                (d / "cache" / rel).write_bytes(data)
+            (d / "cache").mkdir(exist_ok=True)
+            self.env["XDG_CACHE_HOME"] = str(d / "cache")
+
+    def back(self, text: str) -> str:
+        return text
+
+
+def start(run_args: list[str], base: dict[str, str], stdout) -> tuple[Isolated | Alone, subprocess.Popen | None]:
+    try:
+        iso: Isolated | Alone = Isolated(run_args, base)
+    except Exception:   # noqa: BLE001 - any setup failure: run it alone, in place
+        iso = Alone(run_args, base)
     if iso.alone:
         return iso, None
     return iso, subprocess.Popen([sys.executable, checker, *iso.args], stdout=stdout, stderr=subprocess.DEVNULL,
