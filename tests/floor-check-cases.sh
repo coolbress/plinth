@@ -5525,6 +5525,14 @@ git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DATE=
 rec "$rmv" --all
 grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01' <<<"$out" && grep -qF 'trailer 2026-06-01 (AGENTS.md)' <<<"$out" \
   && ok "--records: a rule moved to another file, or spelled again later, keeps its first commit as the cut-off" || bad "records cutoff moved: $(grep 'cut-off' <<<"$out")"
+# Then only the heading's case changes (## Outcome to ## OUTCOME): no file holds the first spelling,
+# and the cut-off still stays at the first commit (#1366 review: a case-insensitive count).
+sed -i.bak 's/## Outcome/## OUTCOME/' "$rmv/AGENTS.md"; rm -f "$rmv/AGENTS.md.bak"
+git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-09-01T00:00:00Z GIT_AUTHOR_DATE=2026-09-01T00:00:00Z \
+  git -C "$rmv" -c user.name=t -c user.email=t@t commit -qm recased
+rec "$rmv" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && ! grep -q 'Outcome' "$rmv/AGENTS.md" \
+  && ok "--records: a heading whose case alone changed later keeps its first commit as the cut-off" || bad "records cutoff recased: $(grep 'cut-off' <<<"$out")"
 rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
 rec "$work/rec-shallow" --all
 grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \
