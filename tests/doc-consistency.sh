@@ -1307,7 +1307,7 @@ has ¦ the step says "The name is replaced the same way: one name, the new one."
 has ¦ the walk-through says what each screen holds ¦ walk ¦ what it is in one or two plain sentences, what each option does, the one recommended for this project and why, and whether and how it can be changed later
 has ¦ one question per call ¦ walk ¦ one question per call
 has ¦ no take-every-recommendation shortcut (decided 2026-12-01) ¦ walk ¦ There is no "take every recommendation" shortcut: each choice is explained and picked
-has ¦ a flag given is not shown ¦ walk ¦ A choice given as a flag is not shown; arguments that give every choice see no screen
+has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown; arguments that give every choice are asked nothing, and only **What starts off** is told
 has ¦ text mode has the same screens ¦ walk ¦ In text, the same screens, one question at a time, choices numbered
 at_least ¦ the walk-through says how to change each later ({} "Later") ¦ walk ¦ Later ¦ 7
 has ¦ the walk-through has the license screen ¦ walk ¦ header `License`
