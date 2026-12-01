@@ -18,6 +18,7 @@ Nothing here judges; the golden test compares.
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
@@ -50,11 +51,27 @@ scratch: list[str] = []
 # the records state). A copy's path is written back as the original's in what
 # the run printed, so the records are the same as a run in place. A fixture
 # too large to copy is not shared at the same time: that run is made alone,
-# after the case's own run has ended. What stays shared is only read: the
-# checker, the plinth checkout, the API fixtures, and the stand-in tools. A
+# after the case's own run has ended. What stays shared is read only, but for
+# the stand-in tools' logs, which only collect lines (an append, an empty
+# file made): the cases read them after this returns, for presence, and the
+# serial recorder made the same calls. The checker, the plinth checkout and
+# the API fixtures are read only. A
 # fixture too large to copy, or one that cannot be copied whole, is read in
 # place by a run made alone after the case's own run.
 WORK = Path(record_dir).resolve().parent
+started: list[subprocess.Popen] = []
+
+
+@atexit.register
+def _cleanup() -> None:
+    """On any way out, the extra runs still going are stopped and every copy
+    is removed (#1364 review): nothing is left behind a raise or a Ctrl-C."""
+    for proc in started:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    for d in scratch:
+        shutil.rmtree(d, ignore_errors=True)
 COPY_LIMIT = 2000   # files in a fixture copied for a run; a larger one runs alone
 
 
@@ -160,7 +177,7 @@ class Alone:
         self.env = dict(base)
         # Still its own cache and TMPDIR: the records state a run writes must not
         # reach the case's next run.
-        d = Path(tempfile.mkdtemp())
+        d = Path(tempfile.mkdtemp(dir=str(WORK / "iso") if (WORK / "iso").is_dir() else None))
         scratch.append(str(d))
         (d / "tmp").mkdir()
         self.env["TMPDIR"] = str(d / "tmp")
@@ -182,8 +199,10 @@ def start(run_args: list[str], base: dict[str, str], stdout) -> tuple[Isolated |
         iso = Alone(run_args, base)
     if iso.alone:
         return iso, None
-    return iso, subprocess.Popen([sys.executable, checker, *iso.args], stdout=stdout, stderr=subprocess.DEVNULL,
-                                 stdin=subprocess.DEVNULL, env=iso.env, cwd=iso.cwd)
+    proc = subprocess.Popen([sys.executable, checker, *iso.args], stdout=stdout, stderr=subprocess.DEVNULL,
+                            stdin=subprocess.DEVNULL, env=iso.env, cwd=iso.cwd)
+    started.append(proc)
+    return iso, proc
 
 
 verdicts = second = None
