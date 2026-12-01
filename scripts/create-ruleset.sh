@@ -12,8 +12,8 @@
 #   - a branch ruleset already carries the pull_request or required checks
 #     rule (upgrade-ruleset.sh edits that one; this script never does);
 #   - any required check name has not reported, from GitHub Actions, on the
-#     head of a pull request merged into the default branch since ci.yml last
-#     changed: what has run on pull requests is what the ruleset will wait
+#     head of a pull request merged into the default branch whose ci.yml is
+#     the very file the default branch holds now (the same blob): what has run on pull requests is what the ruleset will wait
 #     for, whatever ci.yml's triggers or conditions say (a run on the default
 #     branch alone proves nothing for pull requests; an open or unmerged pull
 #     request may carry a ci.yml main does not have);
@@ -25,7 +25,7 @@
 #     read;
 #   - ci.yml's caller job is not `ci` calling plinth's python-ci.yml (the
 #     names are `<caller job> / <job>`), or it carries an `if:` (a condition
-#     may skip some pull requests);
+#     may skip some pull requests) or a `name:` (it renames every check);
 #   - the repository allows none of the merge methods the ruleset allows
 #     (squash only): no pull request could merge;
 #   - a ruleset turns the merge queue on and that workflow has no merge_group
@@ -138,6 +138,12 @@ awk '/^jobs:/ {j=1; next} j && /^[^ #]/ {j=0} j && /^  ci:[[:space:]]*(#.*)?$/ {
        c && /^    if:/ {f=1} END {exit !f}' <<<"$ci" \
   || stop "ci.yml's ci job carries an if: condition, which may skip it on some pull requests" \
           "the required checks would never report there; remove the condition, or create the ruleset by hand"
+! awk '/^jobs:/ {j=1; next} j && /^[^ #]/ {j=0} j && /^  ci:/ {c=1; next} j && /^  [^ #]/ {c=0}
+       c && /^    name:/ {f=1} END {exit !f}' <<<"$ci" \
+  || stop "ci.yml's ci job carries a name:, which renames every check it reports: the ruleset's ci / * names would not arrive"
+# The file the default branch holds now, by its blob: evidence counts only from runs of this very file.
+blob="$(gh api "repos/$repo/contents/.github/workflows/ci.yml?ref=$branch" --jq .sha 2>/dev/null)" \
+  && [[ "$blob" =~ ^[0-9a-f]{40}$ ]] || stop "ci.yml's blob on $branch could not be read"
 # Evidence counts only from after ci.yml last changed on the default branch: a job renamed
 # since reports under its new name, and older runs would vouch for names that never come again.
 since="$(gh api "repos/$repo/commits?sha=$branch&path=.github/workflows/ci.yml&per_page=1" --jq '.[0].commit.committer.date // empty' 2>/dev/null)" \
@@ -158,6 +164,15 @@ heads="$(gh api "repos/$repo/pulls?state=closed&base=$branch&per_page=10" \
   || stop "the pull requests merged into $branch could not be read"
 [ -n "$heads" ] || stop "no pull request has merged into $branch since ci.yml last changed ($since)" \
   "merge one with ci green first: what ran on it is what the ruleset will wait for"
+# Only a head that ran today's ci.yml: a pull request that ran an older one and merged after the
+# change carries checks the current file may never report again (#1372 review). Unread: not counted.
+fresh=""
+for h in $heads; do
+  [ "$(gh api "repos/$repo/contents/.github/workflows/ci.yml?ref=$h" --jq .sha 2>/dev/null)" = "$blob" ] && fresh="$fresh $h"
+done
+[ -n "$fresh" ] || stop "no pull request merged into $branch ran the ci.yml it holds now" \
+  "merge one with ci green first: what ran on it is what the ruleset will wait for"
+heads="$fresh"
 seen="$(printf '%s\n' "$heads" | sort -u | while read -r sha; do
   [ -n "$sha" ] || continue
   [ "$sha" != unread ] || { echo "<unread>"; continue; }

@@ -28,7 +28,10 @@ case "$*" in
   *"/rulesets?"*)         [ -z "${LIST_FAIL:-}" ] || exit 1; cat "$d/rulesets.json" | jqmaybe "$@" ;;
   *"/contents/.github/workflows/ci.yml"*)
                           [ -f "$d/ci.yml" ] || { echo "HTTP 404" >&2; exit 1; }
-                          jq -n --arg c "$(base64 < "$d/ci.yml")" '{content: $c}' | jqmaybe "$@" ;;
+                          # The blob: main's is fixed; a pull request head's is HEAD_BLOB, else the same file.
+                          case "$*" in *"ref=main"*) b=1111111111111111111111111111111111111111 ;;
+                                       *) b="${HEAD_BLOB:-1111111111111111111111111111111111111111}" ;; esac
+                          jq -n --arg c "$(base64 < "$d/ci.yml")" --arg b "$b" '{content: $c, sha: $b}' | jqmaybe "$@" ;;
   *"/code-scanning/default-setup"*) printf '{"state":"%s"}' "${SETUP:-configured}" | jqmaybe "$@" ;;
   *"/commits?sha="*"path=.github/workflows/ci.yml"*)
                           printf '[{"commit":{"committer":{"date":"%s"}}}]' "${CI_CHANGED:-2026-11-01T00:00:00Z}" | jqmaybe "$@" ;;
@@ -123,6 +126,12 @@ stops "names reported on the default branch alone do not count: pull requests ma
 reset; printf '%s\n' "${good_ci/  ci:/  ci:
     if: github.event_name == 'push'}" > "$work/d/ci.yml"
 stops "an if: on the ci caller job stops it" "ci.yml's ci job carries an if: condition"
+# Review round 4 (#1372): evidence bound to the workflow file main holds now.
+reset; stops "a merged pull request that ran an older ci.yml does not count" "no pull request merged into main ran the ci.yml it holds now" \
+  HEAD_BLOB=2222222222222222222222222222222222222222
+reset; printf '%s\n' "${good_ci/  ci:/  ci:
+    name: canary}" > "$work/d/ci.yml"
+stops "a name: on the ci caller job stops it: it renames every check" "ci.yml's ci job carries a name:"
 reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/types: [closed] # no synchronize event}" > "$work/d/ci.yml"
 stops "synchronize named in a comment, not in the types list, stops it" "ci.yml filters its pull_request runs (types without synchronize)"
 reset; stops "CodeQL not set up stops it" "CodeQL's default setup is not-configured" SETUP=not-configured
