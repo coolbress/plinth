@@ -24,7 +24,13 @@ case "$1" in
        exit "${MOCK_RC:-0}" ;;
 esac
 MOCK
-chmod +x "$work/bin/gitleaks"
+# git itself, failing only for the history's git log -p when a case asks it to.
+cat > "$work/bin/git" <<MOCK
+#!/usr/bin/env bash
+[ -n "\${MOCK_GITLOG_FAIL:-}" ] && [[ " \$* " == *" log -p "* ]] && { echo "fatal: unable to read files to diff" >&2; exit 128; }
+exec "$(command -v git)" "\$@"
+MOCK
+chmod +x "$work/bin/gitleaks" "$work/bin/git"
 export MOCK_LOG="$work/calls" MOCK_ENV="$work/env" MOCK_VERSION="$want"
 
 pass=0; fail=0
@@ -41,6 +47,10 @@ run --root "$repo"; rc=$?
 [ "$rc" = 0 ] && has "history read: no secret found by gitleaks $want in any ref's history" && grep -q '^gitleaks git ' "$MOCK_LOG" \
   && ok "the pinned gitleaks finds nothing: said, exit 0" || bad "nothing found"
 grep -q -- '--redact' "$MOCK_LOG" && ok "gitleaks runs with --redact, as ci / secrets does" || bad "no --redact"
+grep -q -- '--log-opts=--full-history --all --diff-filter=tuxdb --no-textconv --no-ext-diff' "$MOCK_LOG" \
+  && ok "gitleaks' git log runs as its default one, with text conversion and external diffs off" || bad "log opts"
+MOCK_GITLOG_FAIL=1 run --root "$repo"; has "history read: not verified: git log could not read the whole history here" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "git log failing on the history: not verified, gitleaks not run (it would say no leaks)" || bad "git log fails"
 
 secret_field="plant-$RANDOM-value"   # what the report's Secret, Match and Line hold: never printed
 MOCK_RC=3 MOCK_REPORT="[{\"File\":\"config/old.env\",\"Commit\":\"0123456789abcdef0123456789abcdef01234567\",\"RuleID\":\"generic-api-key\",\"Secret\":\"$secret_field\",\"Match\":\"$secret_field\",\"Line\":\"$secret_field\"}]" run --root "$repo"; rc=$?
@@ -106,15 +116,17 @@ if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
   "$script" --root "$work/h-shallow" > "$work/out" 2>&1
   grep -qF "history read: not verified: this checkout is shallow" "$work/out" && ! grep -qF "no secret found" "$work/out" \
     && ok "gitleaks $want itself: a shallow clone of a history holding a key is not verified, never clean" || bad "real shallow"
-  # A textconv driver the repository names: plain gitleaks runs it (git log -p), the script does not.
-  printf '*.txt diff=evil\n' > "$h/.gitattributes"; echo a > "$h/a.txt"
+  # A textconv driver the repository names, on a file holding a key: plain gitleaks runs it
+  # (git log -p); the script does not, and still reads that file's history (#1106 review).
+  printf '*.txt diff=evil\n' > "$h/.gitattributes"; echo a > "$h/notes.txt"
   git -C "$h" add -A && git -C "$h" -c user.name=t -c user.email=t@t commit -qm a
-  echo b >> "$h/a.txt"; git -C "$h" -c user.name=t -c user.email=t@t commit -qam b
+  key2="AKIA$(LC_ALL=C tr -dc 'A-Z2-7' < /dev/urandom | head -c 16)"
+  printf 'aws_access_key_id = %s\n' "$key2" >> "$h/notes.txt"; git -C "$h" -c user.name=t -c user.email=t@t commit -qam b
   git -C "$h" config diff.evil.textconv "sh -c 'touch $work/ran-tc; cat \"\$1\"' -"
   (cd "$h" && "$real" git . --no-banner --redact >/dev/null 2>&1); plain=no; [ -e "$work/ran-tc" ] && plain=yes; rm -f "$work/ran-tc"
   "$script" --root "$h" > "$work/out" 2>&1
-  [ "$plain" = yes ] && [ ! -e "$work/ran-tc" ] \
-    && ok "gitleaks $want itself: the repository's textconv runs under plain gitleaks, not under the script" || bad "textconv (plain gitleaks ran it: $plain)"
+  [ "$plain" = yes ] && [ ! -e "$work/ran-tc" ] && grep -qE '^  notes\.txt, commit [0-9a-f]{7}, rule ' "$work/out" && ! grep -qF "$key2" "$work/out" \
+    && ok "gitleaks $want itself: the repository's textconv runs under plain gitleaks, not under the script, and the key behind it is still found" || bad "textconv (plain gitleaks ran it: $plain)"
 elif [ -n "${CI:-}" ]; then
   : > "$work/out"; bad "gitleaks $want is not installed in CI: the real scan of a deleted file's history did not run"
 else

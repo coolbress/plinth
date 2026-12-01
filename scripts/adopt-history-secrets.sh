@@ -69,9 +69,11 @@ objects="$(gitr rev-list --all --objects --missing=print 2>/dev/null)" && ! grep
   || { echo "history read: not verified: objects of the history are missing or unreadable here; the adopt pull request's ci / secrets reads the history"; exit 0; }
 
 # gitleaks runs `git log -p`: no program the repository's own config names may run (#1278).
-# Every filter and diff driver it configures is emptied through GIT_CONFIG_* (git 2.31+),
-# signatures are not checked (gpg.program would run), replace refs are not followed, and
-# there is no fsmonitor, hook or system config.
+# Text conversion and external diffs are off on that git log itself (--no-textconv
+# --no-ext-diff through --log-opts: an emptied textconv stops git log, #1106 review), every
+# filter it configures is emptied through GIT_CONFIG_* (git 2.31+), signatures are not
+# checked (gpg.program would run), replace refs are not followed, and there is no fsmonitor,
+# hook or system config.
 envs=(GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1)
 n=0
 add() { envs+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
@@ -81,14 +83,22 @@ while IFS= read -r key; do
   case "$key" in
     filter.*) d="${key%.*}"; add "$d.clean" ""; add "$d.smudge" ""; add "$d.process" ""; add "$d.required" false ;;
     diff.*.textconv|diff.*.command) add "$key" "" ;;
+    diff.*.cachetextconv) add "$key" false ;;
   esac
 done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$top" config --name-only --get-regexp '^(filter|diff)\.' 2>/dev/null | sort -u)
 envs+=("GIT_CONFIG_COUNT=$n")
+# gitleaks' own git log, with conversion off. gitleaks says "no leaks" when git log fails
+# inside it (#1106 review), so the same git log runs first, alone: if it fails, not verified.
+log_opts=(--full-history --all --diff-filter=tuxdb --no-textconv --no-ext-diff)
+if ! env "${envs[@]}" git -C "$top" log -p -U0 "${log_opts[@]}" > /dev/null 2>&1; then
+  echo "history read: not verified: git log could not read the whole history here; the adopt pull request's ci / secrets reads the history"
+  exit 0
+fi
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-history-secrets.XXXXXX")" || { echo "history read: not run: no temporary folder"; exit 0; }
 trap 'rm -rf "$tmp"' EXIT
 rc=0
-env "${envs[@]}" gitleaks git "$top" --no-banner --redact --exit-code 3 --report-format json \
+env "${envs[@]}" gitleaks git "$top" --no-banner --redact --log-opts="${log_opts[*]}" --exit-code 3 --report-format json \
   --report-path "$tmp/report.json" > /dev/null 2>"$tmp/err" || rc=$?
 case "$rc" in
   0) echo "history read: no secret found by gitleaks $have in any ref's history"; exit 0 ;;
