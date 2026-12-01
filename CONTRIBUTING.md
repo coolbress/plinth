@@ -171,6 +171,9 @@ release needs a green run on the commit it tags, or on a commit with its tree
 
 ## Land a change
 
+When the issue has "What should happen" and "Not sure yet" fields, read both
+first: ask the person about each "Not sure yet" item before writing code.
+
 1. Branch from `origin/main`, always naming the base. Unless the checkout is
    yours alone, make the branch in its own worktree, with the command in
    `AGENTS.md`. In a checkout that is yours alone, `git switch -c <type>/<slug> --no-track
