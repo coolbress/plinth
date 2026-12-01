@@ -88,6 +88,12 @@ cp "$made/.copier-answers.yml" "$repo/"
 git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm answers
 run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "an answers file added after the first commit: the history before it is read" || bad "answers added later"
 git -C "$repo" rm -q .copier-answers.yml && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm away
+# Another template's answers in the root commit, plinth's written over them later (an adoption).
+other="$work/other"; mkdir -p "$other"; printf '_src_path: gh:someone/other\n' > "$other/.copier-answers.yml"
+git -C "$other" init -q && git -C "$other" add -A && git -C "$other" -c user.name=t -c user.email=t@t commit -qm init
+cp "$made/.copier-answers.yml" "$other/" && git -C "$other" -c user.name=t -c user.email=t@t commit -qam adopt
+run --root "$other"; grep -q '^gitleaks git ' "$MOCK_LOG" && ! has "plinth made this repository" \
+  && ok "another template's answers in the root commit, plinth's written later: the history is read" || bad "root names another template"
 printf '_src_path: gh:someone/other\n' > "$repo/.copier-answers.yml"
 run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "another template's repository: the history is read" || bad "other template"
 rm -f "$repo/.copier-answers.yml"

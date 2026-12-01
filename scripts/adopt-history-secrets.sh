@@ -33,13 +33,20 @@ top="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" -c core.fsmonitor=false -c core.hook
   || { echo "history read: not run: $root is not a git checkout"; exit 0; }
 template_repo="$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$here/new-project.sh")"
 gitr() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git -C "$top" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
-# Plinth made it from its first commit: the answers file names the door's template and is in
-# every root commit (#1106 review). An answers file added later, by hand or by an adoption,
-# says nothing of the history before it, so the history is read.
+# Plinth made it from its first commit: the answers file in every root commit, read as that
+# commit holds it, names the door's template, and so does today's (#1106 review). An answers
+# file added later, or one that named another template at first, says nothing of the history
+# before plinth's ci / secrets, so the history is read.
 from_first=yes
 roots="$(gitr rev-list --max-parents=0 HEAD 2>/dev/null)" || from_first=no
 [ -n "$roots" ] || from_first=no
-for r in $roots; do gitr cat-file -e "$r:.copier-answers.yml" 2>/dev/null || from_first=no; done
+root_answers="$(mktemp "${TMPDIR:-/tmp}/plinth-root-answers.XXXXXX")" || from_first=no
+for r in $roots; do
+  [ "$from_first" = yes ] || break
+  gitr cat-file blob "$r:.copier-answers.yml" > "$root_answers" 2>/dev/null \
+    && [ -n "$template_repo" ] && made_by_plinth "$root_answers" "$template_repo" || from_first=no
+done
+[ -z "$root_answers" ] || rm -f "$root_answers"
 if [ -n "$template_repo" ] && [ "$from_first" = yes ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
   echo "history read: not run: plinth made this repository, and ci / secrets has read its history since the first commit"
   exit 0
