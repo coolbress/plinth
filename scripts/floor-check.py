@@ -5203,51 +5203,67 @@ def repository_origin(root: Path) -> tuple[str, str]:
     return f"other-template:{src}", f".copier-answers.yml _src_path {src}"
 
 
-def _dependency_array(pyproject: str) -> str | None:
-    """The text of [project]'s `dependencies = [...]`, or None when there is none."""
-    sec = re.search(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", pyproject, re.MULTILINE | re.DOTALL)
-    m = re.search(r"^dependencies\s*=\s*\[(.*?)\]", sec.group(1), re.MULTILINE | re.DOTALL) if sec else None
-    return m.group(1) if m else None
+def _dist_name(entry: object) -> str | None:
+    """A requirement's distribution name (PEP 508's leading name), normalised
+    as PEP 503 does, or None for anything else (an option line, a URL, a path)."""
+    m = re.match(r"\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:[\[<>=!~;@(]|$)", str(entry))
+    return re.sub(r"[-_.]+", "-", m.group(1)).lower() if m else None
 
 
 def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, ...]]]]:
     """The archetype the files point to, and the evidence: (what was seen, the
-    archetypes it fits). Text reads only, no TOML parser (these scripts run on
-    Pythons without tomllib). A wrong confident guess is worse than none (#1106
-    review): dependencies are read only from [project]'s `dependencies` array and
-    requirements files, and a place this does not read (setup.py, Poetry's
-    tables, a framework among optional dependencies) is evidence that fits no
-    archetype, so no guess is made."""
+    archetypes it fits). A wrong confident guess is worse than none (#1106
+    review): pyproject.toml is read with tomllib (Python 3.11's), never by hand,
+    and where it cannot be (an older Python, a file that does not parse) that is
+    evidence that fits no archetype, so no guess. Dependencies are [project]'s
+    `dependencies` and the requirements files' names; a place this does not read
+    (setup.py, Poetry's tables, a framework among optional dependencies) fits no
+    archetype either."""
     ev: list[tuple[str, tuple[str, ...]]] = []
+    data: dict = {}
     py = root / "pyproject.toml"
-    pyproject = read(py) if py.is_file() else ""
-    if re.search(r"^\[project\.scripts\]", pyproject, re.MULTILINE):
+    if py.is_file():
+        try:
+            loaded = importlib.import_module("tomllib").loads(read(py))
+            data = loaded if isinstance(loaded, dict) else {}
+        except ImportError:
+            ev.append(("pyproject.toml, which this Python cannot read (no tomllib before 3.11)", ()))
+        except ValueError:
+            ev.append(("pyproject.toml, which does not parse as TOML", ()))
+    got = data.get("project")
+    project: dict = got if isinstance(got, dict) else {}
+    got = data.get("tool")
+    tool: dict = got if isinstance(got, dict) else {}
+    if project.get("scripts"):
         ev.append(("pyproject.toml has a [project.scripts] entry", ("cli",)))
     cfg = root / "setup.cfg"
     if cfg.is_file() and re.search(r"^console_scripts\s*=", read(cfg), re.MULTILINE):
         ev.append(("setup.cfg has console_scripts", ("cli",)))
-    if re.search(r"^\[tool\.poetry", pyproject, re.MULTILINE):
+    if "poetry" in tool:
         ev.append(("pyproject.toml has Poetry tables, which this guess does not read", ()))
     if (root / "setup.py").is_file():
         ev.append(("setup.py, which this guess does not read", ()))
-    deps = _dependency_array(pyproject) or ""
-    extra = re.search(r"^\[(project\.optional-dependencies|dependency-groups)\]\s*$(.*?)(?=^\[|\Z)", pyproject,
-                      re.MULTILINE | re.DOTALL)
-    reqs = "\n".join(read(f) for f in sorted([*root.glob("requirements*.txt"), *root.glob("requirements/*.txt")])
-                     if f.is_file())
-    follow = r"\s*([<>=!~;\[@#,]|$)"   # after a name in a requirements line
-    quoted = r"\s*([<>=!~;\[@,\"'])"    # after a name inside a quoted entry
+    deps_list = project.get("dependencies")
+    deps = {n for n in map(_dist_name, deps_list if isinstance(deps_list, list) else []) if n}
+    extras: set[str] = set()
+    for table in (project.get("optional-dependencies"), data.get("dependency-groups")):
+        for group in (table.values() if isinstance(table, dict) else []):
+            extras |= {n for n in map(_dist_name, group if isinstance(group, list) else []) if n}
+    for rf in sorted([*root.glob("requirements*.txt"), *root.glob("requirements/*.txt")]):
+        if rf.is_file():
+            for ln in read(rf).splitlines():
+                ln = re.sub(r"(^|\s)#.*$", "", ln).strip()   # a comment, whole-line or after a space
+                if ln and not ln.startswith("-") and (n := _dist_name(ln)):
+                    deps.add(n)
     for name, fits, shown in FRAMEWORKS:
-        rx = re.escape(name)
-        if re.search(rf"^\s*{rx}{follow}", reqs, re.MULTILINE | re.IGNORECASE) \
-                or re.search(rf"[\"']{rx}{quoted}", deps, re.IGNORECASE):
+        if name in deps:
             ev.append((f"a {shown} dependency", fits))
-        elif extra and re.search(rf"[\"']{rx}{quoted}", extra.group(2), re.IGNORECASE):
+        elif name in extras:
             ev.append((f"{shown} among optional dependencies, which may or may not run", ()))
     for f, serves in SERVICE_FILES:
         if (root / f).is_file():
             ev.append((f"{f} (a service)", serves))
-    if not ev and _dependency_array(pyproject) is not None and re.search(r"^\[build-system\]", pyproject, re.MULTILINE):
+    if not ev and "dependencies" in project and "build-system" in data:
         ev.append(("pyproject.toml builds a package, with no entry point, framework or service", ("library",)))
     if not ev:
         return None, ev

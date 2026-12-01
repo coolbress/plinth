@@ -951,9 +951,12 @@ evidence with the archetypes it fits:
   `Procfile`: backend, dashboard or web;
 - a package build with none of these: library.
 
-Dependencies are read only from `[project]`'s `dependencies` and the
-requirements files. A place it does not read (Poetry's tables, `setup.py`, a
-framework among optional dependencies) is evidence that fits no archetype.
+`pyproject.toml` is read with `tomllib` (Python 3.11 or later), never by
+hand; dependencies are `[project]`'s `dependencies` and the requirements
+files, by each entry's package name. A place it does not read is evidence
+that fits no archetype: `pyproject.toml` on an older Python or one that does
+not parse, Poetry's tables, `setup.py`, a framework among optional
+dependencies.
 The guess is the one archetype every piece fits. Evidence that points two
 ways, a place not read, or none makes no guess. Either way it is a guess for the person to
 confirm in the plan, never a fact the checker acts on.

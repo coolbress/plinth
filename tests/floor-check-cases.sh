@@ -5300,6 +5300,17 @@ printf 'django  # the web app\n' > "$gfix/reqcomment/requirements.txt"
 gcase reqcomment "a requirements line with a comment is read" "archetype: web (a guess for the person to confirm)"
 printf 'streamlit\n' > "$gfix/render/requirements.txt"; : > "$gfix/render/render.yaml"
 gcase render "render.yaml fits a dashboard too: Streamlit with render.yaml guesses dashboard" "archetype: dashboard (a guess for the person to confirm)"
+# pyproject.toml read with tomllib, never by hand (#1378 review): brackets inside a string,
+# a commented-out entry, and a file that does not parse.
+mkdir -p "$gfix/extras" "$gfix/commented" "$gfix/broken"
+printf '[project]\nname = "svc"\ndependencies = ["uvicorn[standard]", "fastapi"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/extras/pyproject.toml"
+gcase extras "an extra in brackets inside a dependency string does not hide the next one" \
+  "archetype: backend (a guess for the person to confirm)" "  evidence: a FastAPI dependency; fits backend"
+printf '[project]\nname = "lib"\ndependencies = [\n  # "django",\n  "httpx",\n]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/commented/pyproject.toml"
+gcase commented "a commented-out dependency is no dependency" "archetype: library (a guess for the person to confirm)"
+printf '[project\nname = "x"\n' > "$gfix/broken/pyproject.toml"
+gcase broken "a pyproject.toml that does not parse makes no guess" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml, which does not parse as TOML; fits no archetype"
 out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"
