@@ -93,6 +93,30 @@ if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *mergedPulls* ]]; then
     | .data.viewer //= {login: "someone"}' | jq -r "$jqf"
   exit
 fi
+# The commits that touched the adoption record (#1342 review): from the fixture's own git, oldest last.
+if [ "$1" = api ] && [[ "$2" == "repos/o/r/commits?path=.plinth-adoption.yml"* ]]; then
+  set -o pipefail
+  git -C "$MOCK_DIR" log --format=%H origin/main -- .plinth-adoption.yml 2>/dev/null | jq -R . | jq -s 'map({sha: .})' | jq -r "$jqf"
+  exit
+fi
+# GitHub's compare of two commits (#1342 review), from the fixture's own git. MOCK_COMPARE_FAIL fails it.
+if [ "$1" = api ] && [[ "$2" == repos/o/r/compare/* ]]; then
+  [ -n "${MOCK_COMPARE_FAIL:-}" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+  b="${2#repos/o/r/compare/}"; h="${b#*...}"; b="${b%%...*}"
+  git -C "$MOCK_DIR" cat-file -e "$b^{commit}" 2>/dev/null && git -C "$MOCK_DIR" cat-file -e "$h^{commit}" 2>/dev/null \
+    || { echo "HTTP 404: Not Found" >&2; exit 1; }
+  if [ "$b" = "$h" ]; then st=identical; elif git -C "$MOCK_DIR" merge-base --is-ancestor "$b" "$h"; then st=ahead
+  elif git -C "$MOCK_DIR" merge-base --is-ancestor "$h" "$b"; then st=behind; else st=diverged; fi
+  jq -n --arg st "$st" '{status: $st}' | jq -r "$jqf"
+  exit
+fi
+# The rules governing a branch (#1113): rulesets.json, else none. MOCK_RULESETS_FAIL fails it.
+if [ "$1" = api ] && [[ "$2" == repos/o/r/rules/branches/* ]]; then
+  [ -n "${MOCK_RULESETS_FAIL:-}" ] && { echo "HTTP 403: Forbidden" >&2; exit 1; }
+  set -o pipefail
+  if [ -f "$MOCK_DIR/rulesets.json" ]; then cat "$MOCK_DIR/rulesets.json"; else echo '[]'; fi | jq -r "$jqf"
+  exit
+fi
 # The latest completed run of ci.yml on main (#1076): runs.json in the REST
 # shape, else none. MOCK_RUNS_FAIL fails it.
 if [ "$1" = api ] && [[ "$2" == repos/o/r/actions/workflows/ci.yml/runs* ]]; then
@@ -2435,7 +2459,7 @@ grep -qx 'step: Green, and seen working (step 6)' <<<"$out" && grep -q '^  how: 
   grep -q '^  it leaves: ' <<<"$out" && grep -q '^  then: ' <<<"$out" && ! grep -q '^  next command: ' <<<"$out" &&
   ok "map merge: step 6 in depth, no command: it is not the current step" || { bad "map merge:"; depth "$out" | sed 's/^/        /'; }
 out="$(MOCK_DIR="$d" "$script" "$d" map 1 2>&1)"
-[ "$(grep -c '^step: .*(step 1)' <<<"$out")" = 4 ] && ok "map 1: the four rows of step 1" || bad "map 1: $(grep -c '^step: ' <<<"$out") step blocks"
+[ "$(grep -c '^step: .*(step 1)' <<<"$out")" = 6 ] && ok "map 1: the six rows of step 1 (two for an adopted repository, #1113)" || bad "map 1: $(grep -c '^step: ' <<<"$out") step blocks"
 out="$(MOCK_DIR="$d" "$script" "$d" map release 2>&1)"
 grep -q '^step: A merged change to put out (release and deploy' <<<"$out" && ok "map release: the release row" || bad "map release: $(grep '^step' <<<"$out")"
 out="$(MOCK_DIR="$d" "$script" "$d" map nonsense 2>&1)"; rc=$?
@@ -2564,6 +2588,51 @@ if python3 -c 'import json,sys; sys.exit("hooks" in json.load(open(sys.argv[1]))
   ok "no hook runs floor-check: plugin.json declares none, and no hook file names floor-check"
 else bad "a hook in the plugin runs floor-check or guide"; fi
 unset XDG_CACHE_HOME
+
+# The adoption moment (#1113): .plinth-adoption.yml on the default branch and no ruleset.
+# The record comes in on a branch merged with a merge commit, after an unrelated commit on main
+# (#1342 review): a green run on that main commit is older work, whatever its time.
+d="$(repo adopted)"; rm -f "$d/.copier-answers.yml"
+git -C "$d" add -A && git -C "$d" -c user.name=t -c user.email=t@t commit -qm base --allow-empty
+git -C "$d" checkout -q -b adopt-branch
+printf 'schema: 1\nstep: wall\n' > "$d/.plinth-adoption.yml"
+git -C "$d" add -A && git -C "$d" -c user.name=t -c user.email=t@t commit -qm adopt
+added="$(git -C "$d" rev-parse HEAD)"
+git -C "$d" checkout -q -
+git -C "$d" -c user.name=t -c user.email=t@t commit -qm unrelated --allow-empty
+unrelated="$(git -C "$d" rev-parse HEAD)"
+git -C "$d" -c user.name=t -c user.email=t@t merge -q --no-ff -m "merge adopt" adopt-branch
+merged="$(git -C "$d" rev-parse HEAD)"
+git -C "$d" update-ref refs/remotes/origin/main HEAD && git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+state "adopted, no ruleset, no green run on main yet: waiting for the first run" "$d" \
+  "where: An adopted repository, waiting for its first run on main (step 1)" "next: Waiting for the first run on main" \
+  "command: /plinth:guide"
+green_at() { printf '{"total_count":1,"workflow_runs":[{"event":"push","conclusion":"success","head_sha":"%s"}]}' "$1" > "$d/runs.json"; }
+# The runs read asks for push runs on main, successful, the newest; then compares its commit with the record's.
+green_at "$merged"; : > "$work/adopt-calls"; MOCK_CALLS_LOG="$work/adopt-calls" MOCK_DIR="$d" "$script" "$d" >/dev/null 2>&1
+grep -qF "api repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" "$work/adopt-calls" \
+  && grep -qF "api repos/o/r/compare/$added...$merged" "$work/adopt-calls" \
+  && ok "the green run read: the newest successful push run on main, compared with the record's commit" || bad "the runs read: $(grep -E 'runs|compare' "$work/adopt-calls")"
+out="$(MOCK_RUNS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
+grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the runs not read: the floor-check row, never a guess" || bad "runs unread: $(grep '^where' <<<"$out")"
+out="$(MOCK_COMPARE_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
+grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ok "the compare not read: the floor-check row, never a guess" || bad "compare unread: $(grep '^where' <<<"$out")"
+green_at "$unrelated"
+state "a green run on main's commit before the merge (the record's own commit is older): still waiting" "$d" "next: Waiting for the first run on main"
+green_at "$(git -C "$d" rev-parse "$added^")"
+state "a green run on the commit before the record: still waiting" "$d" "next: Waiting for the first run on main"
+green_at "$merged"
+state "adopted, no ruleset, ci green on main: put the ruleset up, now possible" "$d" \
+  "where: An adopted repository, its first run on main green (step 1)" "next: Put the ruleset up, now possible" \
+  "command: /plinth:floor-check wall"
+printf '[{"type":"pull_request"}]' > "$d/rulesets.json"
+state "adopted with a ruleset up: the floor-check row, as before" "$d" "where: A repository plinth did not make (step 1)"
+rm -f "$d/rulesets.json"
+out="$(MOCK_RULESETS_FAIL=1 MOCK_DIR="$d" "$script" "$d" 2>&1)"
+grep -qxF 'where: A repository plinth did not make (step 1)' <<<"$out" && ! grep -q '^adopted: ' <<<"$out" \
+  && ok "the rulesets not read: the floor-check row, never a guess" || bad "rulesets unread: $(grep -E '^(where|adopted)' <<<"$out")"
+git -C "$d" rm -q --cached .plinth-adoption.yml && git -C "$d" -c user.name=t -c user.email=t@t commit -qm away && git -C "$d" update-ref refs/remotes/origin/main HEAD
+state "the record only in the working tree, not on the default branch: the floor-check row" "$d" "where: A repository plinth did not make (step 1)"
 
 # Every run's gh calls, held to the cap (#1180): the most of any one run.
 # GUIDE_RUNS_OUT, when set, keeps the counts for a reading after the run.

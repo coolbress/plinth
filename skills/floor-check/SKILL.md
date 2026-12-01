@@ -90,9 +90,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --host gitlab --
   | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-report.py" --root .
 ```
 
-The wall is read through `glab api` with the user's own login; reading the
-protection needs the Maintainer role, and without it, or without `glab`, the
-wall is a SKIP. A FAIL in the wall carries its fix as a `glab api` line or a
+The wall is read through `glab api` with the user's own login; where GitLab
+refuses to show the protection to that login, or without `glab`, the wall is
+a SKIP. A FAIL in the wall carries its fix as a `glab api` line or a
 settings URL; it needs the Maintainer role, so give it to the user to run.
 
 ## A JavaScript or TypeScript repository
