@@ -45,7 +45,7 @@ text_of() {
   case "$1" in
     # /plinth:new-project's step 8 (the walk-through) and step 9 (the table),
     # each from its heading to the next, as one line.
-    walk) t="$(awk '/^## 8\. The rest, one screen each/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
+    walk) t="$(awk '/^## 8\. The rest, screen by screen/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
     table) t="$(awk '/^## 9\. Every answer in one table/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
     questions) t="$(flat "$questions_md")" ;;
     concepts) t="$(flat "$root/docs/explanation/concepts.md")" ;;
@@ -1303,12 +1303,16 @@ has ¦ the step says "shorten it and check again" ¦ table ¦ shorten it and che
 match_lacks ¦ the table check gives the name once ¦ table ¦ new-project\.sh <name> --check[^`]* ¦ $ARGUMENTS
 has ¦ the step says "the new name in place of the old" ¦ table ¦ the new name in place of the old
 has ¦ the step says "The name is replaced the same way: one name, the new one." ¦ table ¦ The name is replaced the same way: one name, the new one.
--- ¦ the walk-through (#1369): every choice left, one screen each, before the table
+-- ¦ the walk-through (#1369): every choice left, related ones sharing a screen, before the table
 has ¦ the walk-through says what each screen holds ¦ walk ¦ what it is in one or two plain sentences, what each option does, the one recommended for this project and why, and whether and how it can be changed later
-has ¦ one question per call ¦ walk ¦ one question per call
+has ¦ at most two questions per call (decided 2026-12-01) ¦ walk ¦ related choices sharing a screen, at most two questions per call
+has ¦ the screens group as decided ¦ walk ¦ **License** alone; **Records language** and **Description**; **Reviewer** and **Code of conduct**; **The kind's own options** together; **Folder** alone; then **What starts off**, told
+has ¦ each question keeps its own explanation ¦ walk ¦ Each question keeps its own explanation
+has ¦ the conduct contact follows its screen ¦ walk ¦ Then, after that screen, its report contact
+lacks ¦ no longer one question per call ¦ walk ¦ one question per call
 has ¦ no take-every-recommendation shortcut (decided 2026-12-01) ¦ walk ¦ There is no "take every recommendation" shortcut: each choice is explained and picked
-has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown; arguments that give every choice are asked nothing, and only **What starts off** is told
-has ¦ text mode has the same screens ¦ walk ¦ In text, the same screens, one question at a time, choices numbered
+has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown, and a screen left with one choice asks that one; arguments that give every choice are asked nothing, and only **What starts off** is told
+has ¦ text mode has the same screens ¦ walk ¦ In text, the same screens, their questions numbered and answered together
 at_least ¦ the walk-through says how to change each later ({} "Later") ¦ walk ¦ Later ¦ 7
 has ¦ the walk-through has the license screen ¦ walk ¦ header `License`
 has ¦ the walk-through has the description screen ¦ walk ¦ header `Description`

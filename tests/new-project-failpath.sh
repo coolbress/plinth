@@ -2365,7 +2365,7 @@ done
 prev=0
 for step in '1\. \*\*The host\*\*' '2\. \*\*What to make\*\*' '3\. \*\*Follow-ups\*\*' \
             '4\. \*\*The archetype recommendation\*\*' '5\. \*\*Where a web app runs\*\*' \
-            '6\. \*\*The name\*\*' '7\. \*\*Who may see the project\*\*' '8\. \*\*The rest, one screen each' \
+            '6\. \*\*The name\*\*' '7\. \*\*Who may see the project\*\*' '8\. \*\*The rest, screen by screen' \
             '9\. \*\*Every answer in one table'; do
   at="$(grep -nE "^$step" "$skill" | head -n 1 | cut -d: -f1)"
   if [ -n "$at" ] && [ "$at" -gt "$prev" ]; then ok skill-order "\"$step\" comes next, at line $at"; prev="$at"

@@ -161,8 +161,8 @@ it before the first question. In order:
    its address can read the page.
 6. **The name**, when the arguments carry none, each checked with `--check`.
 7. **Who may see the project**, when neither `--public` nor `--private` is given.
-8. **The rest, one screen each**: every choice still not given, each
-   explained, with its recommendation and how to change it later, then
+8. **The rest, screen by screen**: every choice still not given, related
+   ones sharing a screen, each explained, with its recommendation and how to change it later, then
    what starts off, told and not asked.
 9. **Every answer in one table, before anything is created**, checked once
    with every flag it holds, then `Create` or `Change some`.

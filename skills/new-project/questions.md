@@ -12,7 +12,7 @@
 5. [Where a web app or a dashboard runs](#5-where-a-web-app-or-a-dashboard-runs)
 6. [The name](#6-the-name)
 7. [Who may see the project](#7-who-may-see-the-project)
-8. [The rest, one screen each](#8-the-rest-one-screen-each)
+8. [The rest, screen by screen](#8-the-rest-screen-by-screen)
 9. [Every answer in one table, before anything is created](#9-every-answer-in-one-table-before-anything-is-created)
 
 ## 0. The folder
@@ -385,19 +385,24 @@ at the ruleset: show the line, say that if GitHub refuses the ruleset the
 repository is deleted again, and ask the same `Plan` question with
 **Private anyway** in place of the upgrade.
 
-## 8. The rest, one screen each
+## 8. The rest, screen by screen
 
-After the visibility, every choice left is shown on its own screen, one
-question per call, before the table: what it is in one or two plain
-sentences, what each option does, the one recommended for this project and
-why, and whether and how it can be changed later. Put the explanation in the
-question, the options' effects in their descriptions, and the
-recommendation first, marked (Recommended). A choice given as a flag is not
-shown; arguments that give every choice are asked nothing, and only
-**What starts off** is told, since it asks nothing. There is no "take
-every recommendation" shortcut: each choice is explained and picked. In
-text, the same screens, one question at a time, choices numbered. Never
-pick for the person.
+After the visibility, every choice left is shown before the table, related
+choices sharing a screen, at most two questions per call: **License**
+alone; **Records language** and **Description**; **Reviewer** and **Code
+of conduct**; **The kind's own options** together; **Folder** alone; then
+**What starts off**, told. Each question keeps its own explanation: what
+it is in one or two plain sentences, what each option does, the one
+recommended for this project and why, and whether and how it can be
+changed later. Put the explanation in the question, the options' effects
+in their descriptions, and the recommendation first, marked
+(Recommended). A choice given as a flag is not shown, and a screen left
+with one choice asks that one; arguments that give every choice are asked
+nothing, and only **What starts off** is told, since it asks nothing.
+There is no "take every recommendation" shortcut: each choice is explained
+and picked. In text, the same screens, their questions numbered and
+answered together, choices numbered under each. Never pick for the
+person.
 
 - **License**, header `License`: "A license says what others may do with
   your code. Which one?" Three choices, each saying what it grants; for a
@@ -459,14 +464,16 @@ pick for the person.
   behaviour. Add one?" **No (Recommended)**: `--no-code-of-conduct`; most
   small projects start without one, and `/plinth:floor-check` does not ask
   for it. **Yes, the Contributor Covenant**: the most used one, version
-  3.0, written as `CODE_OF_CONDUCT.md`. Then its report contact, in text,
+  3.0, written as `CODE_OF_CONDUCT.md`. Then, after that screen, its
+  report contact, in text,
   since it has no choices: "Where should reports under the code of
   conduct go? An email address or a web page; anyone who can read the
   repository can read it." The answer becomes
   `--code-of-conduct=<answer>`; an empty answer is asked again. Later:
   add `CODE_OF_CONDUCT.md` in a pull request. The script stops on its own
   if the owner's lookup fails again.
-- **The kind's own options**, each on its screen, recommended from step
+- **The kind's own options**, on one screen (two at most for any kind),
+  each recommended from step
   2's words as step 3 says, quoting them; with no such words, the
   recommendation is the option off, except `User model`, below. Take what it makes and does not make
   from step 4's table. Later, each is work done by hand in a pull request.
