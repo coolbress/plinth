@@ -20,7 +20,7 @@ A repository under a personal account has two permission levels: the owner
 and collaborators. A collaborator cannot be made an admin
 ([GitHub Docs](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-user-account-settings/permission-levels-for-a-personal-account-repository)).
 The merge ruleset exempts only the admin role, so it refuses a
-collaborator's merge, and only the owner merges. That was measured for the
+collaborator's merge. That was measured for the
 agent's own account on [#568](https://github.com/coolbress/plinth/issues/568),
 and for a second person's account on 2026-11-30
 ([#1158](https://github.com/coolbress/plinth/issues/1158), run 1): on a
