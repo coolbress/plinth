@@ -5249,6 +5249,88 @@ then ok "every record the cases wrote: the checker and the schema agree on each 
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
 
 
+echo "-- where a repository came from, and its archetype's guess (#1106), with --guess-archetype"
+gfix="$work/guess"; rm -rf "$gfix"; mkdir -p "$gfix"
+gcase() { # <name> <description> <expected archetype line> [expected lines...]: runs --guess-archetype on $gfix/<name>
+  local d="$gfix/$1" desc="$2" want; shift 2
+  out="$(python3 "$checker" --root "$d" --guess-archetype 2>&1)"; rc=$?
+  for want in "$@"; do grep -qxF "$want" <<<"$out" || { bad "$desc (missing: $want)"; printf '%s\n' "$out" | sed 's/^/        /'; return; }; done
+  [ "$rc" = 0 ] && ok "$desc" || bad "$desc (exit $rc)"
+}
+mkdir -p "$gfix/service" "$gfix/cli" "$gfix/library" "$gfix/both" "$gfix/bare" "$gfix/plinth" "$gfix/other" "$gfix/nosrc"
+printf '[project]\nname = "svc"\ndependencies = ["fastapi>=0.110", "uvicorn"]\n' > "$gfix/service/pyproject.toml"; : > "$gfix/service/Dockerfile"
+printf '[project]\nname = "tool"\n\n[project.scripts]\ntool = "tool.main:run"\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/cli/pyproject.toml"
+printf '[project]\nname = "lib"\ndependencies = ["flask-cors"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/library/pyproject.toml"
+cp "$gfix/cli/pyproject.toml" "$gfix/both/"; : > "$gfix/both/Dockerfile"
+printf 'django>=5\n' > "$gfix/bare/requirements.txt"
+printf '_src_path: gh:coolbress/plinth-template\n_commit: v1.54.0\narchetype: cli\n' > "$gfix/plinth/.copier-answers.yml"
+printf '_src_path: gh:someone/other-template\n_commit: v1.0.0\n' > "$gfix/other/.copier-answers.yml"
+printf 'project_name: x\n' > "$gfix/nosrc/.copier-answers.yml"
+gcase service "a service: a FastAPI dependency and a Dockerfile guess backend, with both pieces of evidence" \
+  "origin: none (no .copier-answers.yml)" "archetype: backend (a guess for the person to confirm)" \
+  "  evidence: a FastAPI dependency; fits backend" "  evidence: Dockerfile (a service); fits backend, data-ml, web"
+gcase cli "cli: a [project.scripts] entry guesses cli" "archetype: cli (a guess for the person to confirm)" \
+  "  evidence: pyproject.toml has a [project.scripts] entry; fits cli"
+gcase library "library: a package with no entry point, framework or service guesses library (flask-cors is not Flask)" \
+  "archetype: library (a guess for the person to confirm)" \
+  "  evidence: pyproject.toml builds a package, with no entry point, framework or service; fits library"
+gcase both "evidence that points two ways (an entry point and a Dockerfile) makes no guess, and shows both" \
+  "archetype: no guess (the evidence points to more than one)" "  evidence: pyproject.toml has a [project.scripts] entry; fits cli"
+gcase bare "a requirements.txt naming Django guesses web" "archetype: web (a guess for the person to confirm)"
+mkdir -p "$gfix/empty"; gcase empty "nothing to read makes no guess" "archetype: no guess (no evidence found)"
+gcase plinth "made by plinth: the answers name the door's template" "origin: plinth (.copier-answers.yml _src_path gh:coolbress/plinth-template)"
+gcase other "another template: the adoption record's form, other-template:<source>" \
+  "origin: other-template:gh:someone/other-template (.copier-answers.yml _src_path gh:someone/other-template)"
+gcase nosrc "an answers file with no _src_path is no template" "origin: none (.copier-answers.yml names no _src_path)"
+# A wrong confident guess is worse than none (#1106 review): each of these once guessed wrong.
+mkdir -p "$gfix/poetry" "$gfix/kw" "$gfix/optdep" "$gfix/local" "$gfix/reqcomment" "$gfix/render"
+printf '[tool.poetry]\nname = "app"\n\n[tool.poetry.dependencies]\ndjango = "^5.0"\n\n[build-system]\nrequires = ["poetry-core"]\n' > "$gfix/poetry/pyproject.toml"
+gcase poetry "Poetry's tables are not read: no guess, never library" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml has Poetry tables, which this guess does not read; fits no archetype"
+printf '[project]\nname = "kw"\nkeywords = ["torch", "utilities"]\ndependencies = ["numpy"]\n\n[tool.mypy]\nplugins = ["django"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/kw/pyproject.toml"
+gcase kw "a quoted name outside [project]'s dependencies (keywords, a mypy plugin) is no dependency" \
+  "archetype: library (a guess for the person to confirm)"
+printf '[project]\nname = "lib"\ndependencies = ["httpx"]\n\n[project.optional-dependencies]\nserver = ["fastapi>=0.100"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/optdep/pyproject.toml"
+gcase optdep "a framework among optional dependencies makes no guess" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: FastAPI among optional dependencies, which may or may not run; fits no archetype"
+printf '_src_path: /Users/someone/my tmpl\n' > "$gfix/local/.copier-answers.yml"
+gcase local "a local template path is not printed" "origin: other-template:local (.copier-answers.yml _src_path is a local path or not printable (not printed))"
+grep -q someone <<<"$out" && bad "the local path's folder printed" || ok "the local path's folder is not in the output"
+printf 'django  # the web app\n' > "$gfix/reqcomment/requirements.txt"
+gcase reqcomment "a requirements line with a comment is read" "archetype: web (a guess for the person to confirm)"
+printf 'streamlit\n' > "$gfix/render/requirements.txt"; : > "$gfix/render/render.yaml"
+gcase render "render.yaml fits a dashboard too: Streamlit with render.yaml guesses dashboard" "archetype: dashboard (a guess for the person to confirm)"
+# pyproject.toml read with tomllib, never by hand (#1378 review): brackets inside a string,
+# a commented-out entry, and a file that does not parse.
+mkdir -p "$gfix/extras" "$gfix/commented" "$gfix/broken"
+printf '[project]\nname = "svc"\ndependencies = ["uvicorn[standard]", "fastapi"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/extras/pyproject.toml"
+gcase extras "an extra in brackets inside a dependency string does not hide the next one" \
+  "archetype: backend (a guess for the person to confirm)" "  evidence: a FastAPI dependency; fits backend"
+printf '[project]\nname = "lib"\ndependencies = [\n  # "django",\n  "httpx",\n]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/commented/pyproject.toml"
+gcase commented "a commented-out dependency is no dependency" "archetype: library (a guess for the person to confirm)"
+printf '[project\nname = "x"\n' > "$gfix/broken/pyproject.toml"
+gcase broken "a pyproject.toml that does not parse makes no guess" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml, which does not parse as TOML; fits no archetype"
+# Metadata declared elsewhere is not read, so no guess (#1378 review round 2).
+mkdir -p "$gfix/dynamic" "$gfix/setupcfg"
+printf '[project]\nname = "t"\ndependencies = []\ndynamic = ["scripts"]\n\n[build-system]\nrequires = ["setuptools"]\n' > "$gfix/dynamic/pyproject.toml"
+gcase dynamic "scripts declared dynamic are not read: no guess, never library" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml declares scripts dynamic, which this guess does not read; fits no archetype"
+printf '[build-system]\nrequires = ["setuptools"]\n' > "$gfix/setupcfg/pyproject.toml"
+printf '[options]\ninstall_requires = django>=5\n\n[options.entry_points]\nconsole_scripts =\n    t = t:main\n' > "$gfix/setupcfg/setup.cfg"
+gcase setupcfg "setup.cfg's [options] are not read: no guess, never cli beside an unread Django" \
+  "archetype: no guess (a place this guess does not read)" "  evidence: setup.cfg's [options], which this guess does not read; fits no archetype"
+# An option line in a requirements file (-r and the like) is a source not followed: no guess (#1378 review round 3).
+mkdir -p "$gfix/reqinclude/deploy"
+printf '[project]\nname = "t"\ndependencies = []\n\n[project.scripts]\nt = "t:main"\n' > "$gfix/reqinclude/pyproject.toml"
+printf -- '-r deploy/runtime.txt\n' > "$gfix/reqinclude/requirements.txt"; printf 'django>=5\n' > "$gfix/reqinclude/deploy/runtime.txt"
+gcase reqinclude "a requirements file that includes another (-r) makes no guess, never cli beside an unread Django" \
+  "archetype: no guess (a place this guess does not read)" \
+  "  evidence: requirements.txt has an option line (-r), which this guess does not follow; fits no archetype"
+out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
+jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
+  && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"
+
 echo "-- what merged work leaves on this machine (#1230), with --credentials"
 # --credentials reads this machine's logins: every run here gets an empty home and
 # none of the variables that move the gh or git configuration, so neither the
