@@ -87,7 +87,7 @@ reset; jq '.check_runs |= map(select(.name != "ci / deps"))' "$work/d/runs.json"
 stops "a required name that has not reported stops it, naming the name" "since ci.yml last changed (2026-11-01T00:00:00Z): ci / deps"
 # Only a pull request merged into main counts: an open or unmerged one may carry a ci.yml main does not have.
 reset; printf '[{"merged_at":null,"head":{"sha":"s3"}}]' > "$work/d/pulls.json"
-stops "names seen only on a pull request not merged do not count" "have not reported from GitHub Actions"
+stops "names seen only on a pull request not merged do not count" "no pull request has merged into main since ci.yml last changed"
 # Only GitHub Actions' runs count: the ruleset pins its app (15368).
 reset; jq '.check_runs |= map(.app.id = 99)' "$work/d/runs.json" > "$work/d/r" && mv "$work/d/r" "$work/d/runs.json"
 stops "names reported by another app do not count" "have not reported from GitHub Actions"
@@ -116,7 +116,13 @@ reset; stops "a private repository stops it" "a private repository" PRIVATE=true
 reset; stops "squash merging off (the ruleset allows only squash) stops it" "allows none of the merge methods the ruleset allows (squash)" SQUASH=false
 reset; printf '%s\n' "${good_ci/  ci:/  canary:}" > "$work/d/ci.yml"
 stops "a caller job not named ci stops it, whatever older runs reported" "ci.yml has no caller job named ci"
-reset; stops "names seen only before ci.yml last changed do not count" "since ci.yml last changed (2026-12-01T00:00:00Z)" CI_CHANGED=2026-12-01T00:00:00Z
+reset; stops "names seen only before ci.yml last changed do not count" "no pull request has merged into main since ci.yml last changed (2026-12-01T00:00:00Z)" CI_CHANGED=2026-12-01T00:00:00Z
+# Review round 3 (#1372): what ran on pull requests is the evidence, not the default branch.
+reset; cp "$work/d/runs.json" "$work/d/runs-main.json"; printf '{"check_runs":[]}' > "$work/d/runs.json"
+stops "names reported on the default branch alone do not count: pull requests may never run them" "have not reported from GitHub Actions on a pull request merged into main"
+reset; printf '%s\n' "${good_ci/  ci:/  ci:
+    if: github.event_name == 'push'}" > "$work/d/ci.yml"
+stops "an if: on the ci caller job stops it" "ci.yml's ci job carries an if: condition"
 reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/types: [closed] # no synchronize event}" > "$work/d/ci.yml"
 stops "synchronize named in a comment, not in the types list, stops it" "ci.yml filters its pull_request runs (types without synchronize)"
 reset; stops "CodeQL not set up stops it" "CodeQL's default setup is not-configured" SETUP=not-configured

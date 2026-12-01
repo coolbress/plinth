@@ -11,10 +11,12 @@
 # It stops, creating nothing and saying why, when:
 #   - a branch ruleset already carries the pull_request or required checks
 #     rule (upgrade-ruleset.sh edits that one; this script never does);
-#   - any required check name has not reported, from GitHub Actions, on a
-#     recent commit of the default branch or the head of a pull request merged
-#     into it (an open or unmerged pull request may carry a ci.yml main does
-#     not have);
+#   - any required check name has not reported, from GitHub Actions, on the
+#     head of a pull request merged into the default branch since ci.yml last
+#     changed: what has run on pull requests is what the ruleset will wait
+#     for, whatever ci.yml's triggers or conditions say (a run on the default
+#     branch alone proves nothing for pull requests; an open or unmerged pull
+#     request may carry a ci.yml main does not have);
 #   - the workflow that reports them (.github/workflows/ci.yml on the default
 #     branch) has no pull_request trigger, filters its pull_request runs (paths,
 #     branches, or types without synchronize), which leaves some pull requests
@@ -22,8 +24,8 @@
 #     does not read for certain (only two-space block style is), or cannot be
 #     read;
 #   - ci.yml's caller job is not `ci` calling plinth's python-ci.yml (the
-#     names are `<caller job> / <job>`), or a name was seen only before ci.yml
-#     last changed (a renamed job reports under its new name from then on);
+#     names are `<caller job> / <job>`), or it carries an `if:` (a condition
+#     may skip some pull requests);
 #   - the repository allows none of the merge methods the ruleset allows
 #     (squash only): no pull request could merge;
 #   - a ruleset turns the merge queue on and that workflow has no merge_group
@@ -132,6 +134,10 @@ fi
 awk '/^jobs:/ {j=1; next} j && /^[^ #]/ {j=0} j && /^  ci:[[:space:]]*(#.*)?$/ {c=1; next} j && /^  [^ #]/ {c=0}
      c && /^    uses:[[:space:]]*coolbress\/plinth\/\.github\/workflows\/python-ci\.yml@/ {f=1} END {exit !f}' <<<"$ci" \
   || stop "ci.yml has no caller job named ci that uses coolbress/plinth's python-ci.yml: the required ci / * names would never report"
+! awk '/^jobs:/ {j=1; next} j && /^[^ #]/ {j=0} j && /^  ci:/ {c=1; next} j && /^  [^ #]/ {c=0}
+       c && /^    if:/ {f=1} END {exit !f}' <<<"$ci" \
+  || stop "ci.yml's ci job carries an if: condition, which may skip it on some pull requests" \
+          "the required checks would never report there; remove the condition, or create the ruleset by hand"
 # Evidence counts only from after ci.yml last changed on the default branch: a job renamed
 # since reports under its new name, and older runs would vouch for names that never come again.
 since="$(gh api "repos/$repo/commits?sha=$branch&path=.github/workflows/ci.yml&per_page=1" --jq '.[0].commit.committer.date // empty' 2>/dev/null)" \
@@ -145,11 +151,14 @@ setup="$(gh api "repos/$repo/code-scanning/default-setup" --jq .state 2>/dev/nul
 # pins, 15368)? Recent commits of the default branch, and the heads of pull
 # requests merged into it: some checks report on pull requests only, and only a
 # merged one ran the ci.yml main now holds (#1107 review).
-seen="$( {
-  gh api "repos/$repo/commits?sha=$branch&since=$since&per_page=3" --jq '.[].sha' || echo "unread"
-  gh api "repos/$repo/pulls?state=closed&base=$branch&per_page=10" \
-    --jq ".[] | select(.merged_at != null and .merged_at >= \"$since\") | .head.sha" || echo "unread"
-} 2>/dev/null | sort -u | while read -r sha; do
+# Only pull requests' heads: the ruleset waits for these names on pull requests, so what
+# ran there is the evidence; a default-branch run says nothing about pull requests (#1372 review).
+heads="$(gh api "repos/$repo/pulls?state=closed&base=$branch&per_page=10" \
+  --jq ".[] | select(.merged_at != null and .merged_at >= \"$since\") | .head.sha" 2>/dev/null)" \
+  || stop "the pull requests merged into $branch could not be read"
+[ -n "$heads" ] || stop "no pull request has merged into $branch since ci.yml last changed ($since)" \
+  "merge one with ci green first: what ran on it is what the ruleset will wait for"
+seen="$(printf '%s\n' "$heads" | sort -u | while read -r sha; do
   [ -n "$sha" ] || continue
   [ "$sha" != unread ] || { echo "<unread>"; continue; }
   gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
@@ -158,7 +167,7 @@ done | sort -u )"
 grep -qxF '<unread>' <<<"$seen" && stop "the checks that reported could not all be read"
 unseen=()
 for n in "${names[@]}"; do grep -qxF "$n" <<<"$seen" || unseen+=("$n"); done
-[ "${#unseen[@]}" = 0 ] || stop "these required names have not reported from GitHub Actions on a commit of $branch or a merged pull request since ci.yml last changed ($since): ${unseen[*]}" \
+[ "${#unseen[@]}" = 0 ] || stop "these required names have not reported from GitHub Actions on a pull request merged into $branch since ci.yml last changed ($since): ${unseen[*]}" \
   "a required name that never arrives means nothing merges; merge a pull request with ci green first"
 
 echo "-- $repo: every required name has reported (${#names[@]}); ci.yml runs on every pull request"

@@ -1020,8 +1020,8 @@ is `${CLAUDE_PLUGIN_ROOT}/scripts/with-admin-token.sh
 ${CLAUDE_PLUGIN_ROOT}/scripts/create-ruleset.sh --archetype <archetype>
 owner/name`, run first with `--dry-run`. It creates the main ruleset only
 where it cannot lock the repository: every required name has reported on
-`main` or a merged pull request since `ci.yml` last changed, `ci.yml`'s `ci`
-job calls plinth and runs on every pull request, squash merging is on, and
+a pull request merged since `ci.yml` last changed, `ci.yml`'s `ci` job calls
+plinth with no `if:` and runs on every pull request, squash merging is on, and
 CodeQL is set up. It never
 writes a second one beside an existing wall. Otherwise it stops, creating
 nothing, and says why (#1107).
