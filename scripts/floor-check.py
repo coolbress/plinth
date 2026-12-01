@@ -1707,7 +1707,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "questions": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -1724,6 +1724,58 @@ def records_state_path(repo: str) -> Path:
 # The state file's start for "every record again": a run that read every record (no start)
 # and left questions or records unread keeps them for the next run (#1350 review).
 EVERY_AGAIN = "1970-01-01T00:00:00Z"
+
+
+def records_cutoffs(root: Path, base: list[str]) -> list[str]:
+    """Each convention rule's cut-off (#1109): when any of its texts, as records-check.py reads
+    them from this checkout's own files, first entered the history in any file (`git log -S`
+    with no path, so a rule moved between files keeps its first date), the earliest of the
+    author and committer times (a rewrite moves only the second). Always the earliest, so as
+    little as possible counts as old debt. A shallow clone's history is cut, a rule whose text
+    no commit added has none, and one read that fails gives the rule none: every record of
+    that rule is then judged, never counted away (#1109 review). Returns the --cutoff args."""
+    try:
+        r = subprocess.run([*base, "--conventions"], capture_output=True, text=True, timeout=120, check=False)
+        rules = json.loads(r.stdout).get("rules") or {}
+        shallow = git(root, "rev-parse", "--is-shallow-repository", capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        emit("FC-R00", "info", "line", {"msg": "old debt: the conventions' history not read, so every record is judged"})
+        return []
+    if shallow.returncode != 0 or shallow.stdout.strip() != "false":
+        emit("FC-R00", "info", "line", {"msg": "old debt: this checkout's history is shallow or not read, so every "
+                                               "record is judged"})
+        return []
+    args, shown = [], []
+    for rule in ("ending", "criteria", "trailer"):
+        times: list[tuple[int, str]] = []
+        failed = False
+        for item in rules.get(rule) or []:
+            if "unsure" in item:   # a name the history search cannot hold for certain: no cut-off
+                failed = True
+                break
+            try:
+                pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
+                g = git(root, "log", "--no-textconv", "--format=%at %ct", *pick,
+                        capture_output=True, text=True, timeout=120)
+                ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
+            except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
+                failed = True
+                break
+            if g.returncode != 0:
+                failed = True
+                break
+            if ts:
+                times.append((min(ts), item["path"]))
+        if failed:
+            shown.append(f"{rule} not read")
+        elif times:
+            t, path = min(times)
+            when = datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            args += ["--cutoff", f"{rule}={when}"]
+            shown.append(f"{rule} {when[:10]} ({path})")
+    emit("FC-R00", "info", "line", {"msg": "cut-off: " + ("; ".join(shown) if shown else "none read, so every "
+                                                          "record is judged") + "; older records are old debt"})
+    return args
 
 
 def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
@@ -1883,8 +1935,9 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     since, window, advance = records_window(repo, since, every)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
-    cmd = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
-           "--repo", repo, "--host", host, "--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] \
+    base = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
+            "--repo", repo, "--host", host]
+    cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
         + (["--all"] if every else []) + (["--since", since] if since else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)

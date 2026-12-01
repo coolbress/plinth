@@ -5539,6 +5539,7 @@ w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number":
 PY
 }
 # Each run starts with no state file unless keep=1 (the window cases).
+# The cut-off (#1109) is read from the checkout's history; the cases are after the commit below.
 rec() { [ "${keep:-}" = 1 ] || rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$1" --no-network --repo o/r --records "${@:2}" 2>&1)"; }
 recs yes
 rec "$rroot" --all
@@ -5627,13 +5628,68 @@ out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rr
 is "$out" FC-R00 unknown && ok "--records without --repo: not read, with the reason" || bad "records no repo"
 # The window (#1109): with no state file the last 90 days; a run that read everything
 # writes the state file outside the repository; the next run starts at its time.
-git -C "$rroot" init -q && git -C "$rroot" add -A && git -C "$rroot" -c user.name=t -c user.email=t@t commit -qm records
+# A fixed commit time: the conventions' cut-off (#1109) is this commit's, the same on every run.
+git -C "$rroot" init -q && git -C "$rroot" add -A \
+  && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE=2026-06-01T00:00:00Z git -C "$rroot" -c user.name=t -c user.email=t@t commit -qm records
 rm -rf "$rcache"; recs yes; rec "$rroot"
 grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine)' <<<"$out" \
   && grep -q 'judged: .* updated since 2026-09-02' <<<"$out" && ok "--records with no state file: the last 90 days" || bad "records 90 days"
 [ -f "$rstate" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (set(d)=={"schema","repo","when"} and d["repo"]=="o/r"))' "$rstate" \
   && [ -n "$(git -C "$rroot" rev-parse HEAD 2>/dev/null)" ] && [ -z "$(git -C "$rroot" status --porcelain)" ] \
   && ok "--records writes its state file outside the repository: ids and a time, no text" || bad "records state file"
+# The cut-off (#1109): when each convention's text entered the history (git log -S); a record
+# closed or merged before it is one "old debt" line, not a finding or a question.
+rec "$rroot" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt' <<<"$out" \
+  && ok "--records: each convention's cut-off, from the commit that added its text" || bad "records cutoff line: $(grep 'cut-off' <<<"$out")"
+python3 - "$rapi/graphql" <<'PY'
+import json, sys
+for kind, field, key in (("issues", "issues", "closedAt"), ("pulls", "pullRequests", "mergedAt")):
+    p = f"{sys.argv[1]}/{kind}-1.json"; d = json.load(open(p))
+    for n in d["data"]["repository"][field]["nodes"]:
+        n[key] = "2026-01-01T00:00:00Z"
+    json.dump(d, open(p, "w"))
+PY
+rec "$rroot" --all
+! is "$out" FC-R11 warn && ! is "$out" FC-R13 review && grep -q 'ending: old debt: 1 completed issues from before the convention (2026-06-01)' <<<"$out" \
+  && grep -q 'trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01)' <<<"$out" \
+  && ok "--records: an issue closed and a pull request merged before their conventions are old debt, one line each" || bad "records old debt"
+is "$out" FC-R01 warn && is "$out" FC-R12 warn && ok "--records: the fact checks (home path, reference) have no cut-off" || bad "records old debt facts"
+# Later, the trailer sentence moves to AGENTS.md and a lowercase "outcome" sentence is added above
+# the rule: the cut-offs stay at the rule's first commit (#1109 review: never later, so never hiding).
+rmv="$work/rec-moved"; rm -rf "$rmv"; git clone -q "file://$rroot" "$rmv"
+grep 'Assisted-by' "$rmv/CONTRIBUTING.md" >>"$rmv/AGENTS.md"; printf '# Contributing\n' >"$rmv/CONTRIBUTING.md"
+printf '# Agents\n\nThe outcome of a run and the acceptance\ncriteria of a ticket matter.\n\n%s\n' "$(tail -n +3 "$rmv/AGENTS.md")" >"$rmv/AGENTS.md"
+git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DATE=2026-08-01T00:00:00Z \
+  git -C "$rmv" -c user.name=t -c user.email=t@t commit -qm moved
+rec "$rmv" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01' <<<"$out" && grep -qF 'trailer 2026-06-01 (AGENTS.md)' <<<"$out" \
+  && ok "--records: a rule moved to another file, or spelled again later, keeps its first commit as the cut-off" || bad "records cutoff moved: $(grep 'cut-off' <<<"$out")"
+# Then only the heading's case changes (## Outcome to ## OUTCOME): no file holds the first spelling,
+# and the cut-off still stays at the first commit (#1366 review: a case-insensitive count).
+sed -i.bak 's/## Outcome/## OUTCOME/' "$rmv/AGENTS.md"; rm -f "$rmv/AGENTS.md.bak"
+git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-09-01T00:00:00Z GIT_AUTHOR_DATE=2026-09-01T00:00:00Z \
+  git -C "$rmv" -c user.name=t -c user.email=t@t commit -qm recased
+rec "$rmv" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && ! grep -q 'Outcome' "$rmv/AGENTS.md" \
+  && ok "--records: a heading whose case alone changed later keeps its first commit as the cut-off" || bad "records cutoff recased: $(grep 'cut-off' <<<"$out")"
+# A two-word heading with emphasis, later written plain (## Final **Outcome** to ## Final Outcome):
+# norm() reads both as one name, so the cut-off stays at the first commit (#1366 review).
+remph="$work/rec-emph"; rm -rf "$remph"; cp -R "$rroot" "$remph"; rm -rf "$remph/.git"
+printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Final **Outcome**`, saying what was verified.\n' > "$remph/AGENTS.md"
+git -C "$remph" init -q && git -C "$remph" add -A && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE=2026-06-01T00:00:00Z \
+  git -C "$remph" -c user.name=t -c user.email=t@t commit -qm records
+sed -i.bak 's/## Final \*\*Outcome\*\*/## Final Outcome/' "$remph/AGENTS.md"; rm -f "$remph/AGENTS.md.bak"
+git -C "$remph" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DATE=2026-08-01T00:00:00Z \
+  git -C "$remph" -c user.name=t -c user.email=t@t commit -qm plain
+rec "$remph" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && grep -qF '## Final Outcome' "$remph/AGENTS.md" \
+  && ok "--records: emphasis removed from a two-word heading later keeps its first commit as the cut-off" || bad "records cutoff emphasis: $(grep 'cut-off' <<<"$out")"
+rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
+rec "$work/rec-shallow" --all
+grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \
+  && ok "--records in a shallow clone: no cut-off, every record judged" || bad "records shallow: $(grep 'old debt' <<<"$out")"
+recs yes
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
 grep -q 'window: records updated since the last run, 2026-11-15T00:00:00Z' <<<"$out" && grep -q 'judged: 0 issues and 0 pull requests updated since 2026-11-15' <<<"$out" \
   && ok "--records after a run: the window starts at the last run's time" || bad "records incremental"

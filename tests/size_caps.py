@@ -34,7 +34,10 @@ READS_GUIDE_MAX_BYTES = 19500
 # at ask time, which no check in the door can hold. Raised again for
 # --render-worker (#1072): the bot recommendation, the token never asked and
 # the worker's cost in the prerequisites, said at ask time for the same reason.
-READS_NEW_PROJECT_MAX_BYTES = 56000
+# Raised for the walk-through (#1369): each choice's plain explanation, its
+# recommendation and how to change it later are what the agent says on that
+# choice's screen; the door takes flags and holds none of it.
+READS_NEW_PROJECT_MAX_BYTES = 60000
 READS_RECORDS_CHECK_MAX_BYTES = 5500
 READS_TEMPLATE_UPDATE_MAX_BYTES = 26500
 

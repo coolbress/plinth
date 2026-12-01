@@ -220,12 +220,24 @@ type an answer instead):
    cannot keep the ruleset: the generator reads your plan at this answer and
    offers public instead, upgrading and starting again, or stopping. On
    GitLab.com private is the default.
-6. **Every answer in one table.** The repository and its host, the kind,
-   who may see it, the licence (MIT for a public project, Proprietary for a
-   private one), on GitHub the third-party reviewer (none), the code of
-   conduct (none, or your account's own when it publishes one) and the
-   description (your sentence from step 2, cut to one line of 350
-   characters), and the folder (`~/my-app`). The first button names what it
+6. **The rest, screen by screen.** Each choice left is asked, related ones
+   two to a screen (the records language with the description, the
+   reviewer with the code of conduct, the kind's own options together),
+   each with what it is in plain words, what each option does, the one
+   recommended for your project and why, and how to change it later. The
+   licence (MIT
+   recommended for a public project, Proprietary for a private one), the
+   language the project's records are written in (English for a public
+   project, yours for a private one), the description (your sentence from
+   step 2, cut to one line of 350 characters), on GitHub the third-party
+   reviewer and the code of conduct (none recommended, or your account's
+   own when it publishes one), the kind's own options (a schedule, calling
+   Claude, a background worker, the user model), and the folder
+   (`~/my-app`). One last screen names what starts off, and when you would
+   turn each on; it asks nothing.
+7. **Every answer in one table.** The repository and its host, the kind,
+   who may see it and every answer of step 6, as a last look before
+   anything is created. The first button names what it
    does, for example "Create public repository you/my-app". **Change some**
    picks rows to change: the name and folder, the description, the licence,
    or the reviewer and code of conduct (a code of conduct asks where reports
@@ -369,8 +381,13 @@ the `next:` line:
 
 A `to do now` block follows when you said a code reviewer is connected, then
 a `starts off` block, listing what the project starts with turned off, when
-each is worth turning on, and where its steps are. The agent adds a plain sentence for each
-line.
+each is worth turning on, and where its steps are. The agent does not print
+these lines as they are: it tells you, in your language, that the repository
+is made (its link), the one thing to do now (open the first pull request, wait
+for green, merge), what was set up, what is off and when to turn each on, and
+what this kind does not make. A stop, a `warning:`, `not verified:` or `not
+raised:` line and the command to run again are shown as printed. Ask it to
+show the output and it prints every line.
 
 ## Merge the first pull request
 

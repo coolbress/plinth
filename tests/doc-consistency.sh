@@ -43,17 +43,19 @@ questions_md="$root/skills/new-project/questions.md"
 text_of() {
   local t n name
   case "$1" in
-    # /plinth:new-project's step 8, from its heading to the next, as one line.
-    step8) t="$(awk '/^## 8\. Every answer in one table/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
+    # /plinth:new-project's step 8 (the walk-through) and step 9 (the table),
+    # each from its heading to the next, as one line.
+    walk) t="$(awk '/^## 8\. The rest, screen by screen/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
+    table) t="$(awk '/^## 9\. Every answer in one table/ {on=1; print; next} on && /^## / {exit} on' "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
     questions) t="$(flat "$questions_md")" ;;
     concepts) t="$(flat "$root/docs/explanation/concepts.md")" ;;
     skill+questions) t="$(cat "$root/skills/new-project/SKILL.md" "$questions_md" | tr '\n' ' ' | tr -s ' ')" ;;
-    # The "change some" groups step 8 names, one per line.
-    groups) t="$(text_of step8 | grep -oE '\| (Name and folder|Records language and description|License|Reviewer and code of conduct) \| rows? [0-9, and]+ \|' | sort -u)" ;;
-    # row:<n>:<name>: step 8's table row whose first cells are <n> and <name>.
+    # The "change some" groups step 9 names, one per line.
+    groups) t="$(text_of table | grep -oE '\| (Name and folder|Records language and description|License|Reviewer and code of conduct) \| rows? [0-9, and]+ \|' | sort -u)" ;;
+    # row:<n>:<name>: step 9's table row whose first cells are <n> and <name>.
     row:*)
       n="${1#row:}"; name="${n#*:}"; n="${n%%:*}"
-      t="$(text_of step8 | grep -oE "\| $n \| $name \|[^|]*\|[^|]*\|" | head -n 1)" ;;
+      t="$(text_of table | grep -oE "\| $n \| $name \|[^|]*\|[^|]*\|" | head -n 1)" ;;
     *) [ -r "$(at "$1")" ] || { echo "cannot read $1"; return 1; }; t="$(flat "$(at "$1")")" ;;
   esac
   [ -n "$t" ] || { echo "$1 is empty or missing"; return 1; }
@@ -1262,7 +1264,8 @@ template_rules_real ¦ plinth's CLAUDE.md, CONTRIBUTING.md, pull-request templat
 # description shortened to 350 characters is accepted) is a case in
 # tests/new-project-failpath.sh.
 -- ¦ new-project-answer-table
-nonempty ¦ step 8 is the table, read up to the run ¦ step8
+nonempty ¦ step 9 is the table, read up to the run ¦ table
+nonempty ¦ step 8 is the walk-through, read up to the table ¦ walk
 -- ¦ the table holds every answer, the name and the visibility among them
 nonempty ¦ row 1 is "Repository and host" ¦ row:1:Repository and host
 nonempty ¦ row 2 is "Kind" ¦ row:2:Kind
@@ -1281,63 +1284,106 @@ has ¦ the kind row says "where it runs" ¦ row:2:Kind ¦ where it runs
 has ¦ the kind row says "`--hosting=`" ¦ row:2:Kind ¦ `--hosting=`
 has ¦ the visibility row says "`--public`" ¦ row:3:Visibility ¦ `--public`
 has ¦ the visibility row says "`--private`" ¦ row:3:Visibility ¦ `--private`
-has ¦ the license row says "MIT for a public project, Proprietary for a private one" ¦ row:4:License ¦ MIT for a public project, Proprietary for a private one
+has ¦ the license row says "The answer of step 8" ¦ row:4:License ¦ The answer of step 8
+has ¦ the license screen recommends by the visibility ¦ walk ¦ for a private repository **Proprietary (Recommended)** first, for a public one **MIT (Recommended)**
 has ¦ the reviewer row says "`--no-third-party-review`" ¦ row:5:Third-party reviewer ¦ `--no-third-party-review`
 has ¦ the code-of-conduct row says "the owner's applies" ¦ row:6:Code of conduct ¦ the owner's applies
 has ¦ the code-of-conduct row says "`--no-code-of-conduct`" ¦ row:6:Code of conduct ¦ `--no-code-of-conduct`
-has ¦ the description row says "sentence of step 2" ¦ row:7:Description ¦ sentence of step 2
-has ¦ the description row says "one line of at most 350 characters" ¦ row:7:Description ¦ one line of at most 350 characters
+has ¦ the description screen says "sentence of step 2" ¦ walk ¦ the sentence of step 2 shortened to one line of at most 350 characters
 has ¦ the description row says "`--no-description`" ¦ row:7:Description ¦ `--no-description`
-has ¦ the records-language row says "language the sentence of step 2 is written in" ¦ row:8:Records language ¦ language the sentence of step 2 is written in
 has ¦ the records-language row says "named in English" ¦ row:8:Records language ¦ named in English
 has ¦ the records-language row says "`--records-language=<language>`" ¦ row:8:Records language ¦ `--records-language=<language>`
 has ¦ the folder row says "`--dir=" ¦ row:9:Local folder ¦ `--dir=
 has ¦ the folder row says "absolute path" ¦ row:9:Local folder ¦ absolute path
-order ¦ the owner's files are read before the table is shown ¦ step8 ¦ scripts/owner-files.sh ¦ | 1 | Repository and host |
-has ¦ the step says "A `code_of_conduct: yes` line means the owner's applies" ¦ step8 ¦ A `code_of_conduct: yes` line means the owner's applies
-has ¦ the step says "the script ignores `--code-of-conduct` then" ¦ step8 ¦ the script ignores `--code-of-conduct` then
-has ¦ the step says "<name> --check <flags of the table>" ¦ step8 ¦ <name> --check <flags of the table>
-has ¦ the step says "shorten it and check again" ¦ step8 ¦ shorten it and check again
-match_lacks ¦ the table check gives the name once ¦ step8 ¦ new-project\.sh <name> --check[^`]* ¦ $ARGUMENTS
-has ¦ the step says "the new name in place of the old" ¦ step8 ¦ the new name in place of the old
-has ¦ the step says "The name is replaced the same way: one name, the new one." ¦ step8 ¦ The name is replaced the same way: one name, the new one.
+order ¦ the owner's files are read before the code-of-conduct screen ¦ walk ¦ scripts/owner-files.sh ¦ header `Conduct`
+has ¦ the walk-through says "A `code_of_conduct: yes` line means the owner's applies" ¦ walk ¦ A `code_of_conduct: yes` line means the owner's applies
+has ¦ the walk-through says "the script ignores `--code-of-conduct` then" ¦ walk ¦ the script ignores `--code-of-conduct` then
+has ¦ the step says "<name> --check <flags of the table>" ¦ table ¦ <name> --check <flags of the table>
+has ¦ the step says "shorten it and check again" ¦ table ¦ shorten it and check again
+match_lacks ¦ the table check gives the name once ¦ table ¦ new-project\.sh <name> --check[^`]* ¦ $ARGUMENTS
+has ¦ the step says "the new name in place of the old" ¦ table ¦ the new name in place of the old
+has ¦ the step says "The name is replaced the same way: one name, the new one." ¦ table ¦ The name is replaced the same way: one name, the new one.
+-- ¦ the walk-through (#1369): every choice left, related ones sharing a screen, before the table
+has ¦ the walk-through says what each screen holds ¦ walk ¦ what it is in one or two plain sentences, what each option does, the one recommended for this project and why, and whether and how it can be changed later
+has ¦ at most two questions per call (decided 2026-12-01) ¦ walk ¦ related choices sharing a screen, at most two questions per call
+has ¦ the screens group as decided ¦ walk ¦ **License** alone; **Records language** and **Description**; **Reviewer** and **Code of conduct**; **The kind's own options** together; **Folder** alone; then **What starts off**, told
+has ¦ each question keeps its own explanation ¦ walk ¦ Each question keeps its own explanation
+has ¦ the conduct contact follows its screen ¦ walk ¦ Then, after that screen, its report contact
+lacks ¦ no longer one question per call ¦ walk ¦ one question per call
+has ¦ no take-every-recommendation shortcut (decided 2026-12-01) ¦ walk ¦ There is no "take every recommendation" shortcut: each choice is explained and picked
+has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown, and a screen left with one choice asks that one; arguments that give every choice are asked nothing, and only **What starts off** is told
+has ¦ text mode has the same screens ¦ walk ¦ In text, the same screens, their questions numbered and answered together
+at_least ¦ the walk-through says how to change each later ({} "Later") ¦ walk ¦ Later ¦ 7
+has ¦ the walk-through has the license screen ¦ walk ¦ header `License`
+has ¦ the walk-through has the description screen ¦ walk ¦ header `Description`
+has ¦ the walk-through has the reviewer screen ¦ walk ¦ header `Reviewer`
+has ¦ the walk-through has the code-of-conduct screen ¦ walk ¦ header `Conduct`
+has ¦ the walk-through has the folder screen ¦ walk ¦ header `Folder`
+has ¦ the walk-through has the schedule screen ¦ walk ¦ `Schedule` (`cli` on GitHub)
+has ¦ the walk-through has the Claude screen ¦ walk ¦ `Claude` (`cli`, `dashboard` or `backend` on GitHub)
+has ¦ the walk-through has the worker screen ¦ walk ¦ `Worker` (`backend` on GitHub)
+has ¦ the walk-through has the user-model screen ¦ walk ¦ `User model` (`web`)
+has ¦ what starts off is told, not asked ¦ walk ¦ **What starts off**, on GitHub, told and not asked
+has ¦ what starts off names immutable releases ¦ walk ¦ immutable releases
+has ¦ what starts off names the support file ¦ walk ¦ a support file
+has ¦ what starts off names sponsorship ¦ walk ¦ sponsorship
+has ¦ what starts off names code owners ¦ walk ¦ code owners
+has ¦ what starts off names topics ¦ walk ¦ topics
+has ¦ what starts off names the wiki ¦ walk ¦ turning off the wiki
+has ¦ the table is the last look, not the first place a choice is seen ¦ table ¦ It is the last look at what the person chose, not the first place a choice is seen
+lacks ¦ the table no longer has a defaults column ¦ table ¦ Default when not asked
+lacks ¦ the skill no longer adds the user model without asking ¦ skill+questions ¦ `--custom-user-model` without asking
+lacks ¦ a cli given as a flag no longer skips the schedule ¦ skill+questions ¦ nothing is asked and it runs on the computer only, the default
 -- ¦ the primary choice names the action, the visibility and owner/name
-has ¦ the step says "header `Create`" ¦ step8 ¦ header `Create`
-has ¦ the step says "| Create `VISIBILITY` repository `owner/name` (Recommended) |" ¦ step8 ¦ | Create `VISIBILITY` repository `owner/name` (Recommended) |
-has ¦ the step says "`VISIBILITY` is `public` or `private`" ¦ step8 ¦ `VISIBILITY` is `public` or `private`
-has ¦ the step says "No second "are you sure"" ¦ step8 ¦ No second "are you sure"
+has ¦ the step says "header `Create`" ¦ table ¦ header `Create`
+has ¦ the step says "| Create `VISIBILITY` repository `owner/name` (Recommended) |" ¦ table ¦ | Create `VISIBILITY` repository `owner/name` (Recommended) |
+has ¦ the step says "`VISIBILITY` is `public` or `private`" ¦ table ¦ `VISIBILITY` is `public` or `private`
+has ¦ the step says "No second "are you sure"" ¦ table ¦ No second "are you sure"
 -- ¦ change some: one multi-select of at most four groups matching the rows
-has ¦ the step says "| Change some |" ¦ step8 ¦ | Change some |
-has ¦ the step says "header `Change`" ¦ step8 ¦ header `Change`
-has ¦ the step says "multi-select" ¦ step8 ¦ multi-select
+has ¦ the step says "| Change some |" ¦ table ¦ | Change some |
+has ¦ the step says "header `Change`" ¦ table ¦ header `Change`
+has ¦ the step says "multi-select" ¦ table ¦ multi-select
 lines ¦ four groups, each naming its rows ¦ groups ¦ 4
 has ¦ the groups says "| Name and folder | rows 1 and 9 |" ¦ groups ¦ | Name and folder | rows 1 and 9 |
 has ¦ the groups says "| Records language and description | rows 7 and 8 |" ¦ groups ¦ | Records language and description | rows 7 and 8 |
 has ¦ the groups says "| License | row 4 |" ¦ groups ¦ | License | row 4 |
 has ¦ the groups says "| Reviewer and code of conduct | rows 5 and 6 |" ¦ groups ¦ | Reviewer and code of conduct | rows 5 and 6 |
-has ¦ the step says "On GitLab.com leave out rows 5 and 6" ¦ step8 ¦ On GitLab.com leave out rows 5 and 6
-has ¦ the step says "On GitLab.com leave out **Reviewer and code of conduct**" ¦ step8 ¦ On GitLab.com leave out **Reviewer and code of conduct**
-lacks ¦ the step no longer says "the GitLab door sets no description yet" ¦ step8 ¦ the GitLab door sets no description yet
-lacks ¦ the step no longer says "leave out **Description**" ¦ step8 ¦ leave out **Description**
--- ¦ the records language: asked in its group, hinted when public and not English
-has ¦ the step says "header `Records`" ¦ step8 ¦ header `Records`
-has ¦ the step says "`--records-language=English`" ¦ step8 ¦ `--records-language=English`
-has ¦ the step says "When the visibility is public and the records language is not English" ¦ step8 ¦ When the visibility is public and the records language is not English
-has ¦ the step says "on a public page" ¦ step8 ¦ on a public page
-has ¦ the step says "Say nothing of it otherwise" ¦ step8 ¦ Say nothing of it otherwise
-has ¦ the step says "named in English: write it as `Korean`, not `ko`" ¦ step8 ¦ named in English: write it as `Korean`, not `ko`
+has ¦ the step says "On GitLab.com leave out rows 5 and 6" ¦ table ¦ On GitLab.com leave out rows 5 and 6
+has ¦ the step says "On GitLab.com leave out **Reviewer and code of conduct**" ¦ table ¦ On GitLab.com leave out **Reviewer and code of conduct**
+lacks ¦ the step no longer says "the GitLab door sets no description yet" ¦ table ¦ the GitLab door sets no description yet
+lacks ¦ the step no longer says "leave out **Description**" ¦ table ¦ leave out **Description**
+-- ¦ the records language: its own screen (#1369), hinted at the table when public and not English
+has ¦ the walk-through says "header `Records`" ¦ walk ¦ header `Records`
+has ¦ public recommends English, saying why ¦ walk ¦ For a public repository **English (Recommended)** first: anyone may read its pages
+has ¦ private recommends the person's language, saying why ¦ walk ¦ For a private one, the language the person writes in (Recommended) first: only the people you add read it
+has ¦ the walk-through says "`--records-language=<language>`" ¦ walk ¦ `--records-language=<language>`
+has ¦ the step says "When the visibility is public and the records language is not English" ¦ table ¦ When the visibility is public and the records language is not English
+has ¦ the step says "on a public page" ¦ table ¦ on a public page
+has ¦ the step says "Say nothing of it otherwise" ¦ table ¦ Say nothing of it otherwise
+has ¦ the step says "named in English: write it as `Korean`, not `ko`" ¦ table ¦ named in English: write it as `Korean`, not `ko`
 -- ¦ only the picked groups are asked; what a change moves is asked too
-has ¦ the step says "Only the groups picked are asked" ¦ step8 ¦ Only the groups picked are asked
-has ¦ the step says "A code of conduct turned on asks its report contact before the table returns" ¦ step8 ¦ A code of conduct turned on asks its report contact before the table returns
-has ¦ the step says "An empty answer is asked again" ¦ step8 ¦ An empty answer is asked again
-has ¦ the step says "typed into Other ("make it private")" ¦ step8 ¦ typed into Other ("make it private")
-has ¦ the step says "A visibility changed this way asks the license again, with the new recommendation first" ¦ step8 ¦ A visibility changed this way asks the license again, with the new recommendation first
-has ¦ the step says "each changed row marked" ¦ step8 ¦ each changed row marked
-has ¦ the step says "show the table again" ¦ step8 ¦ show the table again
+has ¦ the step says "Only the groups picked are asked" ¦ table ¦ Only the groups picked are asked
+has ¦ the step says "a code of conduct turned on asks its report contact before the table returns" ¦ table ¦ a code of conduct turned on asks its report contact before the table returns
+has ¦ the walk-through says "an empty answer is asked again" ¦ walk ¦ an empty answer is asked again
+has ¦ the step says "typed into Other ("make it private")" ¦ table ¦ typed into Other ("make it private")
+has ¦ a visibility changed at the table asks the license and the records language again ¦ table ¦ A visibility changed this way asks the license and the records language again, each with the new recommendation first
+has ¦ the changed mark is said in the person's language ¦ table ¦ marked "(changed)", in the person's language
+-- ¦ the screens' wording, as measured on 2026-12-01 (#1369)
+lacks ¦ no question names a file on this machine ¦ questions ¦ ${CLAUDE_PLUGIN_ROOT}/docs
+has ¦ where a web app can run is a public link ¦ skills/new-project/SKILL.md ¦ is in <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md>.
+has ¦ the reviewer's later is a public link ¦ walk ¦ Later: <https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md>
+has ¦ what starts off links its steps publicly ¦ walk ¦ <https://github.com/coolbress/plinth/blob/main/docs/reference/off-by-default.md>
+has ¦ the skill never shows a path on this machine ¦ skills/new-project/SKILL.md ¦ Never show the person a path on this machine (`${CLAUDE_PLUGIN_ROOT}`, a home folder): give a page's public link.
+has ¦ headers are never said to the person ¦ skills/new-project/SKILL.md ¦ A header names the picker's chip only: never say one to the person
+has ¦ text mode goes one screen at a time ¦ skills/new-project/SKILL.md ¦ with their choices numbered, one screen at a time
+has ¦ where it runs says how to change it later, the data included ¦ questions ¦ A web app's move is done by hand, its data included, and untried by plinth: <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md#changing-your-mind-later>. A dashboard's is a pull request.
+has ¦ the description's recommendation gives its reason ¦ walk ¦ shown in full: it is your own words
+has ¦ the step says "each changed row marked" ¦ table ¦ each changed row marked
+has ¦ the step says "show the table again" ¦ table ¦ show the table again
 -- ¦ text mode
-has ¦ the step says "Type 0 to create it as shown, or the numbers of the rows to change" ¦ step8 ¦ Type 0 to create it as shown, or the numbers of the rows to change
-has ¦ the step says "Do not number `Create` and `Change some` as choices in text" ¦ step8 ¦ Do not number `Create` and `Change some` as choices in text
-has ¦ the step says "only 0 creates. "Stop" ends it, with nothing created" ¦ step8 ¦ only 0 creates. "Stop" ends it, with nothing created
+has ¦ the step says "Type 0 to create it as shown, or the numbers of the rows to change" ¦ table ¦ Type 0 to create it as shown, or the numbers of the rows to change
+has ¦ the step says "Do not number `Create` and `Change some` as choices in text" ¦ table ¦ Do not number `Create` and `Change some` as choices in text
+has ¦ the step says "only 0 creates. "Stop" ends it, with nothing created" ¦ table ¦ only 0 creates. "Stop" ends it, with nothing created
 has ¦ the name step says "gives nothing to translate" ¦ questions ¦ gives nothing to translate
 has ¦ the name step says "plain names for the kind" ¦ questions ¦ plain names for the kind
 -- ¦ what a choice costs, beside the choice (#1154)
@@ -1368,17 +1414,34 @@ at_least ¦ the questions date their figures ({} "read 2026-11-26") ¦ questions
 lacks ¦ concepts.md no longer says 9 jobs ¦ docs/explanation/concepts.md ¦ 9 jobs
 has ¦ concepts.md says "each CI run is 13 jobs (14 for backend, data-ml and web" ¦ concepts ¦ each CI run is 13 jobs (14 for backend, data-ml and web
 -- ¦ every answer stays a flag, so the command said before the run asks nothing
-has ¦ the step says "Every row becomes a flag, a default included" ¦ step8 ¦ Every row becomes a flag, a default included
-has ¦ the step says "the description's, `--records-language=`, and on GitHub the reviewer's" ¦ step8 ¦ the description's, `--records-language=`, and on GitHub the reviewer's
-has ¦ the step says "For `web`, add `--custom-user-model` without asking" ¦ step8 ¦ For `web`, add `--custom-user-model` without asking
-has ¦ the step says "`--no-custom-user-model`" ¦ step8 ¦ `--no-custom-user-model`
-has ¦ the step says "When the arguments give every row, show the table and ask nothing" ¦ step8 ¦ When the arguments give every row, show the table and ask nothing
-has ¦ the step says "A row changed at the table replaces its flag among the arguments" ¦ step8 ¦ A row changed at the table replaces its flag among the arguments
-has ¦ the step says "never both" ¦ step8 ¦ never both
+has ¦ the step says "Every row becomes a flag, a default included" ¦ table ¦ Every row becomes a flag, a default included
+has ¦ the step says each row's flag is its Flag cell ¦ table ¦ as its Flag cell says, so that the command said before the run (below) asks nothing when typed again
+has ¦ the kind row carries the user model's flag ¦ row:2:Kind ¦ `--custom-user-model` or `--no-custom-user-model` for `web`
+has ¦ the description row carries its flag ¦ row:7:Description ¦ `--description=<line>` or `--no-description`
+has ¦ the step says "`--no-custom-user-model`" ¦ table ¦ `--no-custom-user-model`
+has ¦ the step says "When the arguments give every row, show the table and ask nothing" ¦ table ¦ When the arguments give every row, show the table and ask nothing
+has ¦ the step says "A row changed at the table replaces its flag among the arguments" ¦ table ¦ A row changed at the table replaces its flag among the arguments
+has ¦ the step says "never both" ¦ table ¦ never both
 lacks ¦ the skill no longer says "header `Defaults`" ¦ skill+questions ¦ header `Defaults`
 lacks ¦ the skill no longer says "Use the recommended defaults?" ¦ skill+questions ¦ Use the recommended defaults?
 lacks ¦ the skill no longer says "| Customize |" ¦ skill+questions ¦ | Customize |
 lacks ¦ the skill no longer says "It never names the host or the visibility." ¦ skill+questions ¦ It never names the host or the visibility.
+-- ¦ the ending (#1369): one plain report, the lines a person searches for kept verbatim
+has ¦ a finished run ends in one plain report ¦ skills/new-project/SKILL.md ¦ one plain report in the person's language, not the script's lines with a gloss of each
+has ¦ stops, warning:, not verified: and the rerun command stay verbatim ¦ skills/new-project/SKILL.md ¦ Every stop, every `warning:`, `not verified:` and `not raised:` line, a rollback's lines, the command to run again, and every line that says what the person must do or never do
+has ¦ the lines with a must or a never stay verbatim, by name ¦ skills/new-project/SKILL.md ¦ (`where it runs:`, `calls Claude:`, `first commit on main:`, a push to repeat, a token to extend, GitLab's `token scopes:` and `next:`) are shown verbatim
+has ¦ the rest of a finished run's lines are not printed ¦ skills/new-project/SKILL.md ¦ The rest of a finished run's lines are not printed
+has ¦ "show the output" prints the door's lines ¦ skills/new-project/SKILL.md ¦ When the person asks for the output ("show the output"), print the script's lines in full, verbatim
+has ¦ the report says it is made, with the link ¦ skills/new-project/SKILL.md ¦ It is made: the repository's link
+has ¦ the report names the one thing to do now ¦ skills/new-project/SKILL.md ¦ The one thing to do now: open the first pull request (its link), wait for its checks to turn green, and merge it with squash
+has ¦ the report says what was set up ¦ skills/new-project/SKILL.md ¦ What was set up, in a few lines
+has ¦ the report says what is off and when to turn it on ¦ skills/new-project/SKILL.md ¦ What is off, from the `starts off` block, one line each: what it is and when to turn it on
+has ¦ the report says what the kind does not make ¦ skills/new-project/SKILL.md ¦ What this kind does not make, from step 4's table
+has ¦ the GitLab run ends in the same report ¦ skills/new-project/SKILL.md ¦ the plain report below, with the first merge request in place of the pull request
+has ¦ text mode ends in the same report ¦ skills/new-project/SKILL.md ¦ In text, the same report.
+lacks ¦ the skill no longer shows a finished run's final lines ¦ skills/new-project/SKILL.md ¦ show the final lines
+lacks ¦ the skill no longer prints the starts-off block as printed ¦ skills/new-project/SKILL.md ¦ Show the `starts off` block as printed
+lacks ¦ the skill no longer prints every line from done: on ¦ skills/new-project/SKILL.md ¦ every line from `done:` on
 
 # ---- From tests/arsenal-freshness.sh: the arsenal says what ships (#833).
 # Fixtures first, issue states from the stub; then the network and the

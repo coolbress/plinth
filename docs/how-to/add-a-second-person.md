@@ -20,10 +20,16 @@ A repository under a personal account has two permission levels: the owner
 and collaborators. A collaborator cannot be made an admin
 ([GitHub Docs](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-user-account-settings/permission-levels-for-a-personal-account-repository)).
 The merge ruleset exempts only the admin role, so it refuses a
-collaborator's merge. That was measured for the agent's own account on
-[#568](https://github.com/coolbress/plinth/issues/568). For a second person's
-account it is not measured yet:
-[#1158](https://github.com/coolbress/plinth/issues/1158) records that run.
+collaborator's merge. That was measured for the
+agent's own account on [#568](https://github.com/coolbress/plinth/issues/568),
+and for a second person's account on 2026-11-30
+([#1158](https://github.com/coolbress/plinth/issues/1158), run 1): on a
+public repository under a personal account, made with the defaults, a
+collaborator with write access could not merge a pull request whose required
+checks were all green and which they had approved. `gh pr merge --squash`
+answered "the base branch policy prohibits the merge", the merge API answered
+"Cannot update this protected ref", and `--auto` was not allowed. The owner
+merged the same pull request without `--admin`.
 
 So that both of you can merge, move the repository to an organization where
 both of you are admins.
