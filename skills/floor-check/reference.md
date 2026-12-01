@@ -814,7 +814,8 @@ On an adopted repository before its `wall_due` (a valid
 `later`, the checker also reads `branches/<branch>`, which any login that can
 read the repository gets. When it says `protected: true`, the branch has
 old-style branch protection: the protection line (FC-E12) is a `review` for
-a login that administers the repository, in place of `later`, never a pass,
+a person, in place of `later`, never a pass, naming the read a login that
+administers the repository makes (`gh api …/branches/<branch>/protection`),
 since what that protection enforces (`branches/<branch>/protection`) answers
 404 to any other login and the door's ruleset is not on it yet (#1104's
 measurement). Anywhere else (no record, step `done`, past `wall_due`), old-style

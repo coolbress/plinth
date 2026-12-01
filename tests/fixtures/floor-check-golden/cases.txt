@@ -25663,7 +25663,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
   PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
   PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
   PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
-  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
+  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
   PASS  the Actions allowlist lets every action the workflows use start (1 uses)
   PASS  the Actions token reads only by default and cannot approve a pull request
   PASS  Dependabot alerts are on, and none is open
@@ -25675,7 +25675,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
 -- 0 failed, 1 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
-not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
+not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/oldstyle-adopted --no-network --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
 --- exit 0
@@ -25751,7 +25751,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
   PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
   PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
   PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
-  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
+  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
   PASS  the Actions allowlist lets every action the workflows use start (1 uses)
   PASS  the Actions token reads only by default and cannot approve a pull request
   PASS  Dependabot alerts are on, and none is open
@@ -25763,7 +25763,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
 -- 0 failed, 1 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
-not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
+not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/oldstyle-adopted --no-network --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b --actions-token
 --- exit 0
@@ -25837,7 +25837,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
   PASS  squash commits carry the pull request title and description
   PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
   PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
-  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
+  INFO  main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due)
   PASS  the Actions allowlist lets every action the workflows use start (1 uses)
   PASS  the Actions token reads only by default and cannot approve a pull request
   PASS  Dependabot alerts are on, and none is open
@@ -25849,7 +25849,7 @@ floor check: root=$WORK/oldstyle-adopted project=.
 -- 0 failed, 1 not verified, 1 left to /plinth:floor-check
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
-not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
+not yet confirmed: main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20 (.plinth-adoption.yml's wall_due); left to /plinth:floor-check
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/oldstyle-adopted --no-network --repo o/r --ruleset $ROOT/ruleset.json --expect-checks ci / a, ci / b
 --- exit 1

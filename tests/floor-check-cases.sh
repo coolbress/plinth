@@ -867,7 +867,9 @@ mkdir -p "$oapi/repos/o/r/branches/main"
 printf '[]' > "$oapi/repos/o/r/rules/branches/main.json"; printf '[]' > "$oapi/repos/o/r/rulesets?per_page=100.json"
 printf '%s' '{"name":"main","protected":true,"protection":{"enabled":true,"required_status_checks":{"enforcement_level":"off","contexts":[],"checks":[]}}}' \
   > "$oapi/repos/o/r/branches/main.json"
-old_protection='{"required_status_checks":{"strict":true,"contexts":["test"],"checks":[{"context":"test","app_id":15368}]},"required_pull_request_reviews":{"dismiss_stale_reviews":false,"require_code_owner_reviews":false,"require_last_push_approval":false,"required_approving_review_count":0},"required_signatures":{"enabled":false},"enforce_admins":{"enabled":false},"required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false},"block_creations":{"enabled":false},"required_conversation_resolution":{"enabled":false},"lock_branch":{"enabled":false},"allow_fork_syncing":{"enabled":false}}'
+# The admin token's protection body as measured 2026-12-01 (a pull request, no approvals, no
+# status checks, admins not enforced); the checker does not read it: it pins the responses only.
+old_protection='{"url":"https://api.github.com/repos/o/r/branches/main/protection","required_status_checks":null,"required_pull_request_reviews":{"dismiss_stale_reviews":false,"require_code_owner_reviews":false,"require_last_push_approval":false,"required_approving_review_count":0},"enforce_admins":{"enabled":false},"required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false}}'
 oadopt="$work/oldstyle-adopted"; rm -rf "$oadopt"; cp -R "$good" "$oadopt"
 printf 'schema: 1\nplinth: v2.45.0\norigin: none\narchetype: backend\nstarted: 2026-11-01\nstep: ci\nwall_due: 2026-11-20\n' \
   > "$oadopt/.plinth-adoption.yml"
@@ -879,7 +881,7 @@ orun() { # <root> <today> <protection body, or "" for a 404> [checker args...]: 
 }
 oreview() { # <description>
   if is "$out" FC-E12 review && ! is "$out" FC-E12 fail && ! is "$out" FC-E12 pass \
-     && grep -qF "main has old-style branch protection and no ruleset: what it enforces is not read here; the door's ruleset replaces it by 2026-11-20" <<<"$out"; then ok "$1"
+     && grep -qF "main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20" <<<"$out"; then ok "$1"
   else bad "$1 (rc=$rc)"; grep -E 'FAIL|wall|protect|REVIEW' <<<"$out" | sed 's/^/        /'; fi
 }
 ofail() { # <description>

@@ -1016,8 +1016,9 @@ def _wall() -> tuple[dict, ...]:
                         # that can read the repository; what it enforces (branches/<b>/protection)
                         # answers 404 to one that cannot administer it. Not the door's wall: a review.
                         "oldstyle": "{branch} has old-style branch protection and no ruleset: what it "
-                                    "enforces is not read here; the door's ruleset replaces it by {due} "
-                                    "(.plinth-adoption.yml's wall_due)",
+                                    "enforces is not read here (gh api repos/{repo}/branches/{branch}/protection "
+                                    "reads it, with a login that administers the repository); the door's "
+                                    "ruleset replaces it by {due} (.plinth-adoption.yml's wall_due)",
                         # A private repository whose plan does not enforce rulesets (#1343):
                         # the web saves one and shows it Active, and a push is still accepted.
                         "notenforced": "no ruleset is enforced on {branch}, including one the web settings page "
@@ -8049,7 +8050,8 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         # protection included, no rules stays the FAIL it was: CI cannot turn green on it.
         old = api(f"repos/{repo}/branches/{branch}", network) if due else None
         if due and isinstance(old, dict) and old.get("protected") is True:
-            emit("FC-E12", "review", "oldstyle", {"branch": branch, "due": due}, reader=ADMIN_READER)
+            emit("FC-E12", "review", "oldstyle", {"branch": branch, "due": due, "repo": repo},
+                 reader="a person with a login that administers the repository, reading the protection")
         elif due:
             emit("FC-E12", "info", "later", {"branch": branch, "due": due})
         else:
