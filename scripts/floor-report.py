@@ -339,7 +339,9 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
     if asks:
         out.append("For you to decide, on this machine: " + "; ".join(first_line(r) for r in asks) + ".")
     skipped = ["checks for another host, archetype or flag"] if doc["not_evaluated"] else []
-    if any(r["state"] == "not_applicable" for r in res):
+    if any(r["state"] == "not_applicable" and r["id"] == "FC-C30" for r in res):
+        skipped.append("the packaging items, which do not apply: no Python packaging metadata was found")
+    if any(r["state"] == "not_applicable" and r["id"] != "FC-C30" for r in res):
         skipped.append("the Python items, which do not apply: plinth has no checks for this repository's language")
     if any(r["id"] == "FC-G01" for r in machine):
         skipped.append("this machine's sandbox (`floor-check machine` says what it closes and breaks)")

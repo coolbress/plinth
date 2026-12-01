@@ -11,6 +11,7 @@ when the person asks about one item; the skill's own rules are in
 - [The ruleset flags](#the-ruleset-flags)
 - [A GitLab checkout](#a-gitlab-checkout)
 - [A JavaScript or TypeScript repository](#a-javascript-or-typescript-repository)
+- [No Python packaging metadata](#no-python-packaging-metadata)
 - [What the static checks read, and what they do not](#what-the-static-checks-read-and-what-they-do-not)
 - [The ci job](#the-ci-job)
 - [Push protection](#push-protection)
@@ -291,6 +292,42 @@ A repository that also holds a `pyproject.toml`, one whose Python project is
 one directory down (the `--project` line stands), and a GitLab checkout are
 read as before. `ci / floor-check` is not involved: it runs only from
 `python-ci.yml`, which such a repository does not call.
+
+## No Python packaging metadata
+
+Packaging and testing are judged apart (#1106). At the root, run with no
+`--project`, with no `pyproject.toml`, `setup.py`, `setup.cfg` or
+`requirements*.txt`, no archetype (no `.copier-answers.yml`, no
+`--archetype`) and no `pyproject.toml` in any directory one level down (a
+hidden, linked or oddly named one the `--project` hint skips included), in a
+checkout git can list, the verdict is one INFO line: "no Python packaging metadata found". Tracked `*.py` files alone do not make a packaged
+project: the line counts them and goes on. The packaging items are `N/A`
+lines saying why: `pyproject.toml`, `uv.lock` and the archetype's items. They
+are counted as `K do not apply`, like a JavaScript repository's.
+
+A second INFO line says where a Python test or lint configuration was
+found, or that none was. It looks for a configuration file of pytest, ruff,
+mypy or pyright in the project (`pytest.ini`, `ruff.toml`, `.ruff.toml`,
+`mypy.ini`, `.mypy.ini`, `pyrightconfig.json`, `tox.ini`'s `[pytest]`), and
+for a workflow under `.github/workflows` that runs one of them, directly or
+through a script of the repository's it names (plinth's own
+`tests/python-lint.sh`, run by `plinth-ci.yml`). That script is read as
+text, one level deep, and never run. A path leaving the repository and a
+symlink are not followed. Either way the test and lint items keep their
+verdicts: the `ci` job's call to `python-ci.yml`, the ruleset's required
+checks, and every item that does not depend on packaging (the documents, the
+agent settings, the wall, the machine).
+
+What it leaves out: a `[pytest]` or `[mypy]` section in `setup.cfg` (that
+file is packaging metadata, so the project is read as before), and a step
+whose tool is installed or named some other way. A repository with any one
+piece of packaging metadata, an archetype, or a `pyproject.toml` one
+directory down, and a run with `--project`, are read as before:
+`pyproject.toml missing` is still a FAIL there. So is a folder git cannot list:
+unsure, the items are judged as before. The report built from the JSON says
+the packaging items do not apply because no Python packaging metadata was
+found, never because of the repository's language. plinth's own root is the last case (`canary/` holds one), so it keeps
+the `--project` line.
 
 ## What the static checks read, and what they do not
 
