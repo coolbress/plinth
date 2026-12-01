@@ -144,12 +144,16 @@ if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ !
 else bad "merge queue with merge_group"; fi
 
 reset; run --dry-run --archetype cli o/r; rc=$?
-if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ ! -s "$work/d/posts" ]; then ok "every name reported: --dry-run says what it would create and writes nothing"
+if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ ! -s "$work/d/posts" ] \
+   && grep -qF "these become required on main (GitHub Actions): ci / pr-title, " "$work/out" \
+   && grep -qF "evidence: they reported on the heads of pull requests merged into main that ran today's ci.yml (s2; ci.yml blob 1111111)" "$work/out"; then
+  ok "every name reported: --dry-run says which checks become required and on what evidence, and writes nothing"
 else bad "dry run"; fi
 reset; run --archetype cli o/r; rc=$?
 if [ "$rc" = 0 ] && [ "$(wc -l < "$work/d/posts" | tr -d ' ')" = 1 ] && grep -qF "created ruleset 9" "$work/out" \
+   && [ "$(tail -1 "$work/out")" = "   undo, if a required check never reports on the next pull request (a login that administers the repository): gh api -X DELETE repos/o/r/rulesets/9" ] \
    && [ "$(jq -c '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]' "$work/d/created.json")" = "$all_names" ]; then
-  ok "every name reported: one POST of the archetype's ruleset, read back"
+  ok "every name reported: one POST of the archetype's ruleset, read back, and the undo command with its id as the last line"
 else bad "create"; fi
 
 if grep -qE '^# .*needs repository administration' "$root/scripts/create-ruleset.sh"; then ok "its header says it needs repository administration"

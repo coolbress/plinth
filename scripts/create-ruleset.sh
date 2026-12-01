@@ -37,6 +37,13 @@
 #     GitHub Code Security, is not handled here) or cannot be read.
 # Any read that fails stops it too: creating nothing is the safe answer.
 #
+# What it cannot rule out (a workflow whose runs some pull requests skip in a
+# way the guards above do not read) is recoverable: a locked repository is
+# unlocked by deleting the ruleset, one admin command. So before writing it
+# says which checks become required and on what evidence, and its last line
+# after writing is that command with the new ruleset's id. After it, watch the
+# first pull request: if a required check never reports, run that line.
+#
 # Everyday tokens get a 403 here. Run it through the wrapper that asks for an
 # admin token at the terminal (never on a command line or in history):
 #   scripts/with-admin-token.sh scripts/create-ruleset.sh --archetype cli <owner/name>
@@ -186,13 +193,18 @@ for n in "${names[@]}"; do grep -qxF "$n" <<<"$seen" || unseen+=("$n"); done
   "a required name that never arrives means nothing merges; merge a pull request with ci green first"
 
 echo "-- $repo: every required name has reported (${#names[@]}); ci.yml runs on every pull request"
+echo "   these become required on $branch (GitHub Actions): $(printf '%s, ' "${names[@]}" | sed 's/, $//')"
+echo "   evidence: they reported on the heads of pull requests merged into $branch that ran today's ci.yml ($(for h in $heads; do printf '%s ' "${h:0:7}"; done | sed 's/ $//'); ci.yml blob ${blob:0:7})"
 if [ "$dry" = 1 ]; then echo "   would create '$(jq -r .name <<<"$body")' on $branch  (--dry-run: nothing written)"; exit 0; fi
 file="$(mktemp)"; trap 'rm -f "$file"' EXIT
 printf '%s' "$body" > "$file"
 id="$(gh api "repos/$repo/rulesets" -X POST --input "$file" --jq .id)" || stop "GitHub refused the ruleset"
+undo="   undo, if a required check never reports on the next pull request (a login that administers the repository): gh api -X DELETE repos/$repo/rulesets/$id"
 # Written, then read back: a 200 is not proof that it took.
 if got="$(ruleset_reads_as "$repo" "$id" "$file")"; then
   echo "   created ruleset $id; scripts/floor-check.py --repo $repo reads it next"
+  echo "$undo"
 else
-  echo "-- $repo: ruleset $id reads back as ${got:-nothing}, not as written" >&2; exit 1
+  echo "-- $repo: ruleset $id reads back as ${got:-nothing}, not as written" >&2
+  echo "$undo" >&2; exit 1
 fi

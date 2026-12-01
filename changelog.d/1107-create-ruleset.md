@@ -13,3 +13,7 @@
   a form it does not read for certain; when a merge queue is on and `ci.yml`
   has no `merge_group`; when CodeQL is not set up; when a wall ruleset already
   exists; on a private repository; or when a read fails.
+  Before writing it names the checks that become required and the pull
+  requests that showed them; its last line after writing is the command that
+  removes the new ruleset, for when a required check never reports on the
+  next pull request.

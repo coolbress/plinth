@@ -1035,7 +1035,12 @@ a merged pull request that ran today's `ci.yml`, `ci.yml`'s `ci` job calls
 plinth with no `if:` or `name:` and runs on every pull request, squash merging is on, and
 CodeQL is set up. It never
 writes a second one beside an existing wall. Otherwise it stops, creating
-nothing, and says why (#1107).
+nothing, and says why (#1107). Before writing it names the checks that
+become required and the pull requests that showed them; its last line after
+writing is the command that removes the new ruleset (`gh api -X DELETE
+repos/<owner/name>/rulesets/<id>`, a login that administers the repository).
+Relay that line. After it, the person watches the first pull request: if a
+required check never reports there, that line unlocks the repository.
 
 An INFO naming a product the plan lacks (GitHub Code Security or Secret
 Protection on a private repository) is a fact about the plan: buying it is the
