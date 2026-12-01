@@ -43,6 +43,8 @@ headings and add the form's label yourself.
 | A task, one thing to build | Task (`task`) | `## Parent`, `## What to build`, `## Acceptance criteria`, `## Not building`, `## Blocked by`; while open, decisions go under `## Decisions` (dated) and the result under `## Outcome` |
 | A record: research, a decision, a map, a spec | blank issue; the kind is a label: `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, or `spec` (the door creates them), plus the triage label while open | `## Question`, `## Findings`, `## Decision`, `## Used by` for research; the map and the spec keep their own shape |
 
+A blocker is GitHub's native dependency when `gh` can set it (the `dependencies/blocked_by` call under [Wayfinding operations](#wayfinding-operations)), and then the body leaves `## Blocked by` out, as `/to-tickets` does; where it cannot, the body's `## Blocked by` (or a first line `Blocked by: #N`) names it. `/plinth:guide` reads both, but the native link only for `ready-for-agent` tickets: for an unlabelled ticket it offers, it says the link was not read.
+
 The body is the record and stays canonical; comments are conversation, and
 a decision made in a comment is moved into the body. Add one triage label
 from [triage-labels.md](triage-labels.md): `needs-triage` by default,

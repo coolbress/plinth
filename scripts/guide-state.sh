@@ -611,6 +611,19 @@ blockers='def blockers: [(.body // "") | split("\n")[] | sub("\r$"; "")] as $ls
   | (if ($sec | length) > 0 and ($sec[0] | test("(?i)^([-*][ \t]+)?none([^a-z]|$)")) then [] else [$sec[] | refs[]] end)
     + (if ($ls[0] // "" | test("(?i)^Blocked by:")) then ($ls[0] | refs) else [] end)
   | map(tonumber) | unique | map(tostring) | join(",");'
+# A ticket's open questions (#1389): the items under its ## Not sure yet
+# (### from the task form), up to the next heading, that state no default.
+# An item is a bullet line, or the section's text when it has no bullet; a
+# section that opens with "_No response_" (an empty form field) or "None"
+# holds none. An item naming its default ("Default: …") does not count: the
+# rule in docs/agents/triage-labels.md.
+unsure='def unsure: [(.body // "") | split("\n")[] | sub("\r$"; "")]
+  | [reduce .[] as $l ({on: false, lines: []};
+      if ($l | test("^#{1,6}[ \t]")) then .on = ($l | test("(?i)^#{2,3}[ \t]+Not sure yet[ \t]*$"))
+      elif .on and ($l | test("\\S")) then .lines += [$l] else . end) | .lines] as [$sec]
+  | if ($sec | length) == 0 or ($sec[0] | test("(?i)^([-*][ \t]+)?(_no response_|none)([^a-z]|$)")) then 0
+    else ([$sec[] | select(test("^[ \t]*([-*]|[0-9]+[.)])[ \t]+"))] | if length > 0 then . else [$sec | join(" ")] end)
+      | map(select(test("(?i)\\bdefault\\b") | not)) | length end;'
 for_issues='def for_issues: [(.body // "") | scan("(?i)(?:^|[^a-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)[ \t]*:?[ \t]+#([0-9]+)") | .[0] | tonumber]
   | unique | map(tostring) | join(",");'
 
@@ -626,7 +639,7 @@ for_issues='def for_issues: [(.body // "") | scan("(?i)(?:^|[^a-z0-9_])(?:close[
 # only and the line says so (#905).
 read=100
 prs=""; merged=""; issues=""; failed=""
-issue_rows="$kind$refs$blockers"' sort_by(.number) | .[] | [.number, ([.labels[].name] | join(",")), (.title | '"$clean"'), kind, blockers] | @tsv'
+issue_rows="$kind$refs$blockers$unsure"' sort_by(.number) | .[] | [.number, ([.labels[].name] | join(",")), (.title | '"$clean"'), kind, blockers, unsure] | @tsv'
 # What happened so far (#1076), from one GraphQL call: when the repository
 # was made and last pushed to (a push to any branch, a bot's too), the true
 # totals, and the records below. Its own read: failing, started, so far and
@@ -1512,6 +1525,8 @@ elif [ -n "$people_prs" ]; then
     say "A pull request with checks running" "/run"
   fi
 elif [ -n "$pick" ]; then
+  q="$(awk -F '\t' -v n="$pick" '$1 == n { print $6 + 0; exit }' <<<"$issues${older:+$'\n'$older}")"
+  [ "${q:-0}" -eq 0 ] || note="issue #$pick's Not sure yet holds $q question(s) with no default: ask the person first, and write the answer in the issue before any code"
   before="/clear"; say "A ticket ready" "/implement #$pick"
 elif n="$(labelled needs-triage "$issues")" && [ -n "$n" ]; then
   note="issue #$n"; say "Something broke" "/triage"
@@ -1522,7 +1537,11 @@ elif n="$(awk -F '\t' '$2 == "none"' <<<"$specs" | head -1 | field 1)" && [ -n "
   say "A job bigger than one session" "/to-tickets #$n"
 elif [ -n "$fallback" ]; then
   # A ticket without ready-for-agent, on the same skips, by its body and the
-  # ready tickets' dependency edges: its own native blockers are not read.
+  # ready tickets' dependency edges: its own native blockers are not read,
+  # and the note says so (#1389).
+  q="$(awk -F '\t' -v n="$fallback" '$1 == n { print $6 + 0; exit }' <<<"$issues")"
+  note="issue #$fallback has no ready-for-agent label; its body names no open blocker, and its GitHub dependency links were not read: look at them on the issue first"
+  [ "${q:-0}" -eq 0 ] || note="$note; its Not sure yet holds $q question(s) with no default: ask the person first"
   before="/clear"; say "A ticket ready" "/implement #$fallback"
 elif n="$(awk -F '\t' '$4 == "reminder"' <<<"$issues" | head -1 | field 1)" && [ -n "$n" ]; then
   note="issue #$n is the monthly template reminder"; say "Between pieces of work" "/plinth:template-update"
