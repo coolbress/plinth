@@ -1065,11 +1065,13 @@ diff-size:
       patterns=()
       [ -z "$PLINTH_DIFF_SIZE_EXCLUDE" ] || read -r -a patterns <<< "$PLINTH_DIFF_SIZE_EXCLUDE"
       for p in ${patterns+"${patterns[@]}"}; do spec+=(":(exclude)${prefix}${p}"); done
+      measured=""
       if ! numstat="$(git diff --numstat "${base}...${head}" -- "${spec[@]}")"; then
         echo "Could not compute the diff (base=${base} head=${head})."
         say "fail: diff size, the diff could not be computed"; plinth_failed=1
         nx "update the branch from its base and push again, so both commits are fetched"
       else
+        measured=1
         added=0; removed=0
         while read -r a d _; do
           if [ -z "$a" ] || [ "$a" = "-" ]; then continue; fi   # blank line or binary
@@ -1087,8 +1089,14 @@ diff-size:
           say "pass: diff size, ${total} lines, within the limit of ${PLINTH_MAX_DIFF_LINES}"
         fi
       fi
-      BASE_SHA="$base" HEAD_SHA="$head" BODY="${CI_MERGE_REQUEST_DESCRIPTION:-}" \
-        TRUNCATED="${CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED:-}" python3 - <<'PY' || true
+      # The changes to the checks are a WARN, but a comparison that could not
+      # be made is not a pass (#1127): as on GitHub, a git call that fails
+      # fails the job with its own line, and so does the comparison stopping
+      # for any other reason. When the diff itself could not be computed, that
+      # line above is the cause, and this one is not yet confirmed.
+      unread="$PLINTH_TMP/changes-to-the-checks.unread"; rm -f "$unread"; cmp_rc=0
+      BASE_SHA="$base" HEAD_SHA="$head" BODY="${CI_MERGE_REQUEST_DESCRIPTION:-}" UNREAD="$unread" \
+        TRUNCATED="${CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED:-}" python3 - <<'PY' || cmp_rc=$?
       import os, re, subprocess, sys
 
       base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
@@ -1098,7 +1106,9 @@ diff-size:
           r = subprocess.run(["git", *args], capture_output=True)
           if r.returncode != 0:
               err = r.stderr.decode("utf-8", "replace").strip().replace("\n", " ")
-              print(f"WARN: git {args[0]} failed (base={base} head={head}): {err}; changes to the checks not compared")
+              print(err)
+              with open(os.environ["UNREAD"], "w", encoding="utf-8") as f:
+                  f.write(f"changes to the checks, git {args[0]} failed (base {base[:12]}, head {head[:12]}): {err}")
               sys.exit(1)
           return r.stdout.decode("utf-8", "surrogateescape")
 
@@ -1283,6 +1293,14 @@ diff-size:
       if os.environ.get("TRUNCATED") == "true":
           print("GitLab cut the description at 2700 characters: a path named past the cut reads as not named.")
       PY
+      if [ "$cmp_rc" != 0 ]; then
+        if [ -z "$measured" ]; then
+          say "not yet confirmed: changes to the checks. Why: the diff could not be computed, as the line above says. What confirms it: a run that reads the diff."
+        else
+          if [ -s "$unread" ]; then why="$(tr -d '\r\n' < "$unread")"; else why="changes to the checks, the comparison stopped (exit $cmp_rc) before it named them; the log above says why"; fi
+          say "fail: $why"; plinth_failed=1; nx "re-run this job"
+        fi
+      fi
       verdict
 
 build:
