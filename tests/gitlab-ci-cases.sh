@@ -748,6 +748,25 @@ expect "a named pipeline change is listed as named" 1 "named in the description:
 ends "diff-size: over the limit ends with the block (#1101)" diff-size "diff size, 31 lines, over the limit of 20" "split the change into merge requests"
 ds 0 "x"
 expect "max-diff-lines 0 measures without blocking" 0 "pass: diff size, measured and not enforced (max-diff-lines is 0): 31 lines"
+# A comparison of the changes to the checks that could not be made is not a
+# pass (#1127), as on GitHub: a git call that fails names itself, anything
+# else that stops it says so, and both fail the job.
+real_git="$(command -v git)"; mkdir -p "$tmp/gitfail" "$tmp/pyfail"
+printf '#!/bin/sh\n[ "$1" = merge-base ] && { echo "fatal: no merge base (stand-in)" >&2; exit 1; }\nexec "%s" "$@"\n' "$real_git" > "$tmp/gitfail/git"
+printf '#!/bin/sh\ncat > /dev/null; exit 3\n' > "$tmp/pyfail/python3"; chmod +x "$tmp/gitfail/git" "$tmp/pyfail/python3"
+PATH="$tmp/gitfail:$PATH" ds 400 "a change"
+expect "a git call that fails in the comparison: fail, naming it, not a pass" 1 \
+  "fail: changes to the checks, git merge-base failed (base ${base:0:12}, head ${head:0:12}): fatal: no merge base (stand-in)" \
+  "pass: diff size, 31 lines, within the limit of 400"
+ends "diff-size: a failed comparison ends with the block" diff-size "changes to the checks, git merge-base failed" "re-run this job"
+PATH="$tmp/pyfail:$PATH" ds 400 "a change"
+expect "the comparison stopping otherwise: fail, saying so" 1 \
+  "fail: changes to the checks, the comparison stopped (exit 3) before it named them; the log above says why"
+# The diff itself not computed: that line is the cause, the comparison only not yet confirmed.
+keep="$base"; base="0000000000000000000000000000000000000001"; ds 400 "a change"; base="$keep"
+expect "the diff not computed: its own fail, the comparison not yet confirmed" 1 \
+  "fail: diff size, the diff could not be computed" "not yet confirmed: changes to the checks. Why: the diff could not be computed"
+refuse "and no second fail line for the comparison" "fail: changes to the checks"
 
 # The archetype: line of .copier-answers.yml (#625): /plinth:floor-check reads
 # its conditional items from it, so a change to the line, or the file deleted or
