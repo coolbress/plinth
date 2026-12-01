@@ -1005,11 +1005,16 @@ def _wall() -> tuple[dict, ...]:
                                   "a login that administers the repository",
                         "unread": "private vulnerability reporting not verified (GitHub gave no answer this checker "
                                   "reads; a login with repository administration reads it)"}),
-        check("FC-E12", "rules govern the default branch", states=("fail", "unknown", "info"), handoff="admin",
+        check("FC-E12", "rules govern the default branch", states=("fail", "warn", "unknown", "info"), handoff="admin",
               docs=WALL_DOCS, hosts=gh, needs=net, baseline=("OSPS-AC-03.01",), not_keepable=WALL_IS_THE_RULES,
               fix="apply the door's ruleset to the default branch",
               messages={"unread": "could not read the rules of {branch} (API error)",
                         "none": "no rules govern {branch}: the wall is down",
+                        # A private repository whose plan does not enforce rulesets (#1343):
+                        # the web saves one and shows it Active, and a push is still accepted.
+                        "notenforced": "no ruleset is enforced on {branch}, including one the web settings page "
+                                       "shows as Active: GitHub answered \"{said}\". Make the repository public, "
+                                       "or move it to a plan that enforces rulesets",
                         # .plinth-adoption.yml's wall_due (#1112): the adopt order puts the
                         # ruleset after the first green run on the default branch.
                         "later": "the wall: later, after the first green run on {branch} (until {due}, "
@@ -1672,7 +1677,7 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R12", "every reference resolves, and every body is under GitHub's limit",
             states=("pass", "warn", "unknown"), fix="point the reference at a record that exists, or shorten the body",
             messages=msg),
-        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "info", "unknown"),
+        rec("FC-R13", "every merged pull request carries the AI trailer", states=("pass", "review", "unknown"),
             fix="", messages=msg),
         rec("FC-R14", "completed issues' unticked criteria, for a person to read", states=("info", "unknown"),
             fix="", messages=msg),
@@ -1699,9 +1704,12 @@ RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknow
 
 
 def records_state_path(repo: str) -> Path:
-    """The records' state file (#1109), outside the repository, beside floor-report's note."""
+    """The records' state file (#1109), outside the repository, beside floor-report's note:
+    the same folder name, `%`, `-` and `/` percent-encoded in the owner and the repository (#1225)."""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-    return Path(base) / "plinth" / f"github-{repo.replace('/', '-')}" / "records.json"
+    owner, _, name = repo.partition("/")
+    enc = lambda x: x.replace("%", "%25").replace("-", "%2D").replace("/", "%2F")
+    return Path(base) / "plinth" / f"github-{enc(owner)}-{enc(name)}" / "records.json"
 
 
 # The state file's start for "every record again": a run that read every record (no start)
@@ -1894,13 +1902,14 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R03", "FC-R04") and kind == "info":
+        if cid in ("FC-R03", "FC-R04", "FC-R13") and kind == "info":
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
         emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
              reason="not verified" if kind == "unknown" else None,
-             reader="the person, who knows whether the record says enough" if kind == "review" else None)
+             reader=(None if kind != "review" else "the person, who knows whether AI made it" if cid == "FC-R13"
+                     else "the person, who knows whether the record says enough"))
         last = cid
     rest_line(pending)
     # The next run starts where this one did, only when nothing in the window went unread:
@@ -2357,6 +2366,12 @@ def json_pages(text: str):
 NEXT_LINK = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
+# GitHub's own words for a 403, by the path asked (#1343): what the plan
+# refuses is a fact a line can say, where any other ERROR is only unread.
+REFUSALS: dict[str, str] = {}
+PLAN_REFUSAL = "make this repository public"
+
+
 def api(path: str, network: bool, paginate: bool = False):
     """GET api.github.com/<path>. Returns the JSON, ABSENT on 404, ERROR when
     offline or on any other failure. FLOOR_CHECK_API_DIR serves fixtures.
@@ -2400,6 +2415,12 @@ def api(path: str, network: bool, paginate: bool = False):
                 return ERROR
         if r is not None and "HTTP 404" in r.stderr:
             return ABSENT
+        if r is not None and "HTTP 403" in r.stderr:
+            # GitHub's words for the refusal are kept (#1343); the plain
+            # request below is still made, as for any answer but a 404.
+            m = re.search(r"gh: (.+?) \(HTTP 403\)", r.stderr)
+            if m:
+                REFUSALS.setdefault(path, m.group(1).strip())
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     url: str | None = f"https://api.github.com/{path}"
     pages: list = []
@@ -2423,6 +2444,14 @@ def api(path: str, network: bool, paginate: bool = False):
             url = link.group(1) if link else None
         return ERROR if url is not None else [x for p in pages for x in p]
     except urllib.error.HTTPError as e:
+        if e.code == 403:
+            try:
+                said = json.loads(e.read().decode("utf-8", "replace")).get("message")
+            # A body cut short (http.client.IncompleteRead) is no words: the 403 stays an ERROR (#1343 review).
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
+                said = None
+            if isinstance(said, str):
+                REFUSALS.setdefault(path, said.strip())
         return ABSENT if e.code == 404 else ERROR
     # http.client.InvalidURL (a space or a control character in the path) is
     # an HTTPException, not a ValueError, and on Python 3.9 a read that times
@@ -2567,8 +2596,30 @@ def workflow_triggers(text: str) -> set[str] | None:
         if value:
             if value[0] in "{[" and value.count(value[0]) != value.count("}" if value[0] == "{" else "]"):
                 return None   # a flow collection that goes on past this line
-            if value.startswith(("{", "[")) or re.fullmatch(r"[\w-]+", value):
-                return {re.split(r"\s*:", x.strip(" '\""))[0] for x in value.strip("{}[]").split(",") if x.strip()}
+            if re.fullmatch(r"[\w-]+", value):
+                return {value}
+            if value.startswith(("{", "[")):
+                # Each top-level entry's key, its quotes taken off after the
+                # colon is found, so `{'issues': {}}` reads `issues` (#1294).
+                keys = set()
+                entries = flow_entries(value)
+                if entries is None:
+                    return None   # a collection that does not read whole: not verified
+                for part in entries:
+                    key = flow_key(part).strip()
+                    if len(key) > 1 and key[0] == key[-1] and key[0] in "'\"":
+                        key = key[1:-1]
+                    if not re.fullmatch(r"[\w-]+", key):
+                        return None   # a key in a form not read here
+                    keys.add(key)
+                # Fail-safe (#1294 review, the third quote finding): the parse is
+                # trusted only where a plain word scan agrees. An untrusted trigger
+                # named as a word that the parse did not read as a key leaves the
+                # workflow not verified, never read as no such event.
+                named = {t for t in UNTRUSTED_TRIGGERS if re.search(rf"(?<![\w-]){t}(?![\w-])", value)}
+                if named - keys:
+                    return None
+                return keys
             return None
         events = set()
         child = None
@@ -2592,6 +2643,114 @@ def workflow_triggers(text: str) -> set[str] | None:
                 else:
                     events.add(km.group(2))
         return events
+    return None
+
+
+def flow_scan(text: str):
+    """Yield (index, character, depth, quoted) for each character of a flow
+    collection's text, as YAML reads it (#1294 review, for the whole kind): a
+    quote opens a scalar only where a scalar starts (the text's start, or
+    after `{`, `[`, `,` or `:`), so an apostrophe inside a plain scalar
+    (`[it's]`) is text; `\\` escapes inside double quotes, and `''` is a
+    quote inside single quotes. The last item is (len, "", depth, quote): a
+    quote still open or a depth not back to 0 means the text is not read."""
+    depth, quote, last, i = 0, None, "", 0
+    while i < len(text):
+        ch = text[i]
+        if quote == '"' and ch == "\\":
+            yield i, ch, depth, quote
+            i += 2
+            continue
+        if quote == "'" and ch == "'" and text[i + 1:i + 2] == "'":
+            yield i, ch, depth, quote
+            i += 2
+            continue
+        was = quote
+        if quote and ch == quote:
+            quote = None
+        elif not quote and ch in "'\"" and last in ("", "{", "[", ",", ":"):
+            quote = ch
+        elif not quote and ch in "{[":
+            depth += 1
+        elif not quote and ch in "}]":
+            depth -= 1
+        yield i, ch, depth, was or quote
+        if not ch.isspace():
+            last = ch if not (was or quote) or ch == was else last
+        i += 1
+    yield len(text), "", depth, quote
+
+
+def flow_entries(value: str) -> list[str] | None:
+    """The top-level entries of a one-line flow collection (`{a: {b: c}, d}`,
+    `[a, b]`), split at the commas outside nested collections and quotes, or
+    None when the collection does not read whole (a quote left open, a
+    bracket left unmatched)."""
+    body = value.strip()[1:-1]
+    parts, cur = [], ""
+    for i, ch, depth, quoted in flow_scan(body):
+        if i == len(body):
+            if quoted or depth != 0:
+                return None
+            break
+        if ch == "," and depth == 0 and not quoted:
+            parts.append(cur)
+            cur = ""
+            continue
+        cur += body[i:i + 2] if (quoted == '"' and ch == "\\") or (quoted == "'" and body[i:i + 2] == "''") else ch
+    parts.append(cur)
+    return [x for x in parts if x.strip()]
+
+
+def flow_key(entry: str) -> str:
+    """A flow entry's key: the text before its first `:` outside quotes and
+    nested collections, or the whole entry for a list item."""
+    text = entry.lstrip()
+    for i, ch, depth, quoted in flow_scan(text):
+        if ch == ":" and depth == 0 and not quoted:
+            return text[:i]
+    return text
+
+
+# A YAML node with an anchor (`&x`), an alias (`*x`) or a tag (`!x`): `&`, `*` or
+# `!` followed by a name, at the start of a value (after `key: ` or `- `) or of a
+# flow collection's entry (after `[`, `{`, `,` or `: ` inside one). Inside a
+# plain scalar (`run: a && b`, `if [ ! -f x ]`, `cp {*.whl,x}`) it is text,
+# and `&&`, `!=` or a `!` before a space is no node (#1294 review).
+NODE_START = re.compile(r"[&*!](?![&=\s])")
+FLOW_NODE = re.compile(r"[\[{,:]\s*[&*!](?![&=\s])")
+VALUE_OF = re.compile(r"""(?:['"]?[\w-]+['"]?|<<)\s*:(?:\s+(.*))?$""")
+
+
+def workflow_unread_form(text: str) -> str | None:
+    """Why the line reader cannot judge a workflow's agent shape, or None: a
+    node with an anchor, an alias or a tag anywhere in its syntax lines (a
+    `permissions: *shared`, a `jobs: &x`, a merge key `<<: *base`), a flow
+    collection standing on its own line (`jobs:` then `{a: …}` below it), or a
+    `jobs:` whose value is on its own line. Each form is not verified, never
+    read as nothing there (#1294). Quotes, comments, expressions and block
+    scalars' text are not read."""
+    anchor = "holds a YAML anchor, alias or tag, which this checker does not follow"
+    for n, ind, line in yaml_lines(text):
+        # An expression (`${{ !cancelled() }}`) is GitHub's, not YAML's.
+        bare = re.sub(r"\$\{\{.*?\}\}", "x", without_comments(line))
+        bare = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", bare).rstrip()
+        rest = re.sub(r"^\s*(?:-\s+)*", "", bare)
+        if rest.startswith("<<"):
+            return f"line {n} holds a YAML merge key, which this checker does not follow"
+        if NODE_START.match(rest):
+            return f"line {n} {anchor}"
+        m = VALUE_OF.match(rest)
+        value = (m.group(1) or "").strip() if m else rest
+        if m and NODE_START.match(value):
+            return f"line {n} {anchor}"
+        if value.startswith(("[", "{")) and FLOW_NODE.search(value):
+            return f"line {n} {anchor}"
+        if not m and rest.startswith(("[", "{")) and ind > 0:
+            return f"line {n} holds a flow collection on its own line, which this checker does not read"
+        k = WF_KEY.match(line)
+        if ind == 0 and k and k.group(2) == "jobs" and (k.group(3) or "").strip():
+            return f"line {n}'s `jobs:` is in a form this checker does not read"
     return None
 
 
@@ -2704,6 +2863,11 @@ def check_agent_workflows(root: Path) -> None:
             continue
         untrusted = sorted(events & set(UNTRUSTED_TRIGGERS))
         if not untrusted:
+            continue
+        form = workflow_unread_form(text)
+        if form:
+            unread += 1
+            emit("FC-D09", "unknown", "unread", {"rel": rel, "why": form}, reason="YAML form not read")
             continue
         raw = text.splitlines()
         syntax = {n - 1 for n, _, _ in yaml_lines(text)}
@@ -3062,14 +3226,17 @@ def filters_off(listing: bytes, env: dict[str, str]) -> dict[str, str]:
 
 
 def git(root: Path, *args: str, system_config: bool = False, filters: bool = True, **kw) -> subprocess.CompletedProcess:
-    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1 and
-    GIT_NO_LAZY_FETCH=1, and every
+    """`git -C <root> <args>` with GIT_SAFE, GIT_CONFIG_NOSYSTEM=1,
+    GIT_NO_LAZY_FETCH=1 and GIT_NO_REPLACE_OBJECTS=1, and every
     filter driver the checkout configures emptied (`filters_off`). When that
     config cannot be read, git is not run: the result is exit 128.
     `system_config` keeps the system level for a read whose subject is every
     level git reads (FC-G07's credential helpers): the system file is the
     machine's, not the repository's, and a `config` read runs no program."""
-    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    # GIT_NO_REPLACE_OBJECTS: an object is read as it is, not as a `git replace`
+    # ref of the checkout says (#1306 review): every blob, tree and commit the
+    # checker reads is what a push or the next commit carries.
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
     if not system_config:
         env["GIT_CONFIG_NOSYSTEM"] = "1"
     if filters:
@@ -3605,38 +3772,83 @@ def check_secret_files(root: Path) -> None:
         emit("FC-A29", "pass", "good", {"count": len(tracked), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
 
 
+def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
+    """`git ls-files -s -z` of root, for the paths ending in <suffix>: each
+    path's mode and blob id as git's index holds them, or None when git
+    cannot list them. A path is kept by its bytes (surrogateescape), so two
+    names that differ only in bytes that are not UTF-8 stay two entries
+    (#1306 review); shown() gives the name to print."""
+    try:
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
+                errors="surrogateescape")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out: dict[str, tuple[str, str]] = {}
+    for entry in r.stdout.split("\0"):
+        meta, tab, path = entry.partition("\t")
+        parts = meta.split()
+        if tab and len(parts) == 3 and path.endswith(suffix):
+            # A path in a merge conflict is listed once per stage: what the
+            # next commit carries is not decided, so none is read (#1306 review).
+            out[path] = (parts[0], parts[1]) if parts[2] == "0" else ("conflict", "")
+    return out
+
+
+def shown(path: str) -> str:
+    """A path kept with surrogateescape, as text that prints: its bytes that
+    are not UTF-8 written as U+FFFD."""
+    return path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def check_notebook_outputs(root: Path) -> None:
     """FC-A30: a tracked .ipynb with a cell whose `outputs` is not empty. Read
-    whenever a tracked notebook exists, whatever the archetype."""
-    tracked = tracked_files(root)
-    books = [f for f in tracked or [] if f.endswith(".ipynb")]
-    if tracked is None or not books:
+    whenever a tracked notebook exists, whatever the archetype. Each notebook
+    is read as git's index holds it, what the next commit carries, as FC-A29
+    reads its files (#1306): a notebook staged with outputs and cleared only
+    in the working copy is still a WARN. Its size is read first, so one over
+    NOTEBOOK_LIMIT is never read into memory."""
+    books = index_entries(root, ".ipynb")
+    if not books:
         return
     found = unread = 0
-    for f in books:
-        p = root / f
+    for f, (mode, oid) in books.items():
         doc, why = None, None
         try:
-            if p.is_symlink():
+            if mode == "120000":
                 why = "a symbolic link, not followed"
-            elif p.stat().st_size > NOTEBOOK_LIMIT:
-                why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+            elif mode == "160000":
+                why = "a submodule, not read"
+            elif mode == "conflict":
+                why = "in a merge conflict, so what the next commit carries is not decided"
             else:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-        except OSError:
-            why = "not read"
-        except ValueError:
+                size = git(root, "cat-file", "-s", oid, capture_output=True, timeout=30, encoding="utf-8")
+                if size.returncode != 0 or not size.stdout.strip().isdigit():
+                    why = "not read from git's index"
+                elif int(size.stdout) > NOTEBOOK_LIMIT:
+                    why = f"larger than {NOTEBOOK_LIMIT >> 20} MiB"
+                else:
+                    blob = git(root, "cat-file", "blob", oid, capture_output=True, timeout=30)
+                    if blob.returncode != 0:
+                        why = "not read from git's index"
+                    else:
+                        doc = json.loads(blob.stdout.decode("utf-8"))
+        except (OSError, subprocess.TimeoutExpired):
+            why = "not read from git's index"
+        except ValueError:   # UnicodeDecodeError included
             why = "not JSON"
         cells = doc.get("cells") if isinstance(doc, dict) else None
         if not isinstance(cells, list):
             unread += 1
-            emit("FC-A30", "unknown", "unread", {"file": f, "why": why or "no list of cells"}, reason="notebook not read")
+            emit("FC-A30", "unknown", "unread", {"file": shown(f), "why": why or "no list of cells"},
+                 reason="notebook not read")
             continue
         n = sum(1 for c in cells if isinstance(c, dict) and c.get("outputs"))
         if n:
             found += 1
-            emit("FC-A30", "warn", "bad", {"file": f, "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
-            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(f)})
+            emit("FC-A30", "warn", "bad", {"file": shown(f), "cells": n, "keep": "cell keeps" if n == 1 else "cells keep"})
+            emit("FC-A30", "info", "clear", {"quoted": shlex.quote(shown(f))})
     if not found and not unread:
         emit("FC-A30", "pass", "good", {"count": len(books)})
 
@@ -7797,9 +8009,24 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     hidden = hidden_security(repo, meta, network, actions_token)
     check_push_protection(repo, meta, actions_token, hidden)
     check_private_reporting(repo, meta, network, actions_token, root)
-    rules = api(f"repos/{repo}/rules/branches/{branch}", network)
+    rules_path = f"repos/{repo}/rules/branches/{branch}"
+    rules = api(rules_path, network)
     # The merge line is printed on these two paths as well (#583): the skill's
     # summary relays it, and the role alone decides much of it.
+    said = REFUSALS.get(rules_path, "")
+    if rules in (ERROR, ABSENT) and meta.get("private") is True and PLAN_REFUSAL in said.lower():
+        # A private repository on a plan that does not enforce rulesets
+        # (#1222's measurement, #1343): GitHub's words are quoted, the plan
+        # is not named from here. GitHub refused the read with those words;
+        # a plain request after it may answer 404, which is no ruleset read.
+        # The wall is down, a FAIL as "no rules" is, except in ci / floor-check
+        # (the Actions token), where a FAIL would stop every merge: a WARN.
+        due = wall_later()
+        state = "info" if due else ("warn" if actions_token else "fail")
+        emit("FC-E12", state, "notenforced", {"branch": branch, "said": said.replace('"', "'")[:200].rstrip(".")})
+        if merge is not None:
+            check_merge_setup(branch, meta, "unread", actions_token)
+        return
     if rules is ERROR:
         emit("FC-E12", "unknown", "unread", {"branch": branch}, reason="an API error")
         if merge is not None:

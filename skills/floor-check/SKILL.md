@@ -118,11 +118,12 @@ never before it. The report's lines are:
 
 - the first line is the verdict;
 - at most five action rows, those that cannot be undone or reach others
-  first, each one of three kinds: do it yourself (outside the repository,
+  first, each one of four kinds: do it yourself (outside the repository,
   the admin token, this machine); I can do it in one pull request (every file
-  item in one row, except one a pull request cannot undo, such as a tracked
-  secret, which has its own row and its lines); later, after what it names. A decision the person must
-  make is a question inside the row it gates, not a fourth kind;
+  item, except one it cannot undo, such as a tracked secret: its own row
+  and lines); I can do it now, on your word (labels, a record:
+  run none before a yes); later, after what it names. A decision is a
+  question inside the row it gates;
 - one line naming every other finding;
 - what changed since the last run, when there is a note: fixed, still
   missing, new;
