@@ -583,8 +583,9 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   why it is a WARN and experimental.
 - **A notebook keeps its outputs (FC-A30).** A tracked `.ipynb` with a cell
   whose `outputs` is not empty. Read whenever a tracked notebook exists,
-  whatever the archetype. A notebook that is a link, is over 64 MiB, or
-  is not JSON with a list of cells (nbformat 3's `worksheets` included)
+  whatever the archetype, as git's index holds it: what the next commit
+  carries, not the working copy. A notebook that is a link, is over 64 MiB,
+  is in a merge conflict, is one git cannot give from its index, or is not JSON with a list of cells (nbformat 3's `worksheets` included)
   is not verified. An output can hold data, a token or a path.
   `jupyter nbconvert --clear-output --inplace` clears them.
 - **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
@@ -624,7 +625,8 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   `.claude/settings.local.json` is FC-A29's.
 - **`.claude` is no link (FC-B17).** A tracked symbolic link reads the
   settings, hooks and skills from wherever it points. One that points
-  inside the repository is followed for FC-B16. One that points outside it
+  inside the repository, its root included (`.claude -> .` reads the root's
+  `settings.json`, `skills/` and `commands/`), is followed for FC-B16. One that points outside it
   is named as such, without the path.
 - **No editor task runs when the folder opens (FC-B18).** A tracked
   `.vscode/tasks.json` with a task's `runOptions.runOn: folderOpen`, or a
@@ -640,8 +642,10 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   a tracked `AGENTS.md` or `CLAUDE.md` (at any depth), `.claude/**`, a
   `SKILL.md` and the Markdown under `skills/`,
   `.github/copilot-instructions.md` and `.cursor/rules/**`.
-  - **How they are read:** as git's index holds them, UTF-16 when the file
-    starts with a UTF-16 byte-order mark, up to 16 MiB.
+  - **How they are read:** as git's index holds them, each asked for by
+    its blob id, so a file name holding a newline cannot shift a blob onto
+    another file; UTF-16 when the file starts with a UTF-16 byte-order
+    mark, up to 16 MiB.
   - **A tracked link** is read at its target when the target is tracked,
     and is not verified otherwise. plinth's own `CLAUDE.md` is such a link,
     to `AGENTS.md`.
@@ -697,7 +701,8 @@ do. Each line it prints comes out as one result:
   updated since then (a commit means its committer date), and leaves the
   state file as it is. Without it, the run reads from the start time of the
   last run without `--since` that read its whole window, kept in
-  `~/.cache/plinth/github-<owner>-<repo>/records.json` outside the
+  `~/.cache/plinth/github-<owner>-<repo>/records.json` (`%`, `-` and `/`
+  in a name written `%25`, `%2D` and `%2F`, as the note's folder) outside the
   repository; with no such file, or one naming another repository, the last
   90 days. `--all` judges every
   record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
@@ -720,7 +725,11 @@ do. Each line it prints comes out as one result:
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
-  comments and live revisions. github.com's own first path segments (`en`,
+  comments and live revisions. A URL's host is read in any case, without
+  its port or a trailing dot, as `github.com` or `www.github.com` over
+  `http` or `https`, and a bare `www.github.com/…` link counts (#1336); a
+  github link whose host cannot be parsed leaves the rule not verified,
+  never a pass. github.com's own first path segments (`en`,
   `settings` and the like) are not owners. A repository of this owner is
   read with `GET repos/<owner>/<name>` alone, the one read of another
   repository a run makes. A private one named while this repository is
@@ -789,6 +798,17 @@ The `code_scanning` rule is expected only where GitHub Code Security is
 enabled on the repository, and push protection only where GitHub Secret
 Protection is: both are paid products for Team and Enterprise. Every other
 item, the required check names first, is expected as on a public repository.
+
+On a plan that does not enforce rulesets for a private repository, GitHub
+answers the rules read with a 403 that names the upgrade ("make this
+repository public"), and the web settings page still saves a ruleset and
+shows it as Active, while a push to the default branch is accepted (#1222).
+The protection line (FC-E12) then says no ruleset is enforced, one shown
+as Active included, with GitHub's words quoted and the two ways out, public
+or a plan that enforces rulesets (#1343). It names no plan GitHub's answer
+did not. It is a FAIL, as no rules is, except in `ci / floor-check`, where it
+is a WARN: the Actions token gets the same answer, and a FAIL there would
+stop every merge.
 
 | The repository's security settings say | CodeQL rule missing | Push protection off |
 | --- | --- | --- |

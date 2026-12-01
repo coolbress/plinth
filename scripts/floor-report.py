@@ -23,7 +23,8 @@ PASS lines included; --area one area's results the same way.
 
 The last run is kept in one note on this machine,
 $XDG_CACHE_HOME/plinth/<host>-<owner>-<repo>/floor.json (~/.cache without
-it), and written only from a run on the repository's default branch with a
+it; `%`, `-` and `/` in the owner and the repository written as `%25`,
+`%2D` and `%2F`, so no two repositories share a note), and written only from a run on the repository's default branch with a
 clean working tree; nothing is written in the repository. --no-note neither
 reads nor writes it. Standard library only.
 """
@@ -42,8 +43,22 @@ ROWS = 5
 # A check's hand-off, as the row's kind: what the person reads in the row.
 KINDS = {"agent": "pr", "person": "you", "admin": "you", "ci": "later"}
 KIND_TEXT = {"pr": "I can do it in one pull request",
+             "live": "I can do it now, on your word, with these commands",
              "you": "Do it yourself",
              "later": "Later, after the next `ci / floor-check` run on the default branch"}
+# An agent's fix that is a live change, not a file, so no pull request makes
+# it (#1225): the repository's labels, and the records (an issue or pull
+# request edited in place). Its row keeps every command.
+LIVE = {"FC-E05"}
+LIVE_AREAS = {"records"}
+
+
+def kind_of(f: dict) -> str:
+    if f["handoff"] == "agent" and (f["id"] in LIVE or f["area"] in LIVE_AREAS):
+        return "live"
+    return KINDS[f["handoff"]]
+
+
 # Results the report leaves to the JSON and --all: facts, not findings (#1105).
 JSON_ONLY = {("FC-G10", "github"), ("FC-G10", "gitlab"), ("FC-G10", "askpass"),
              ("FC-E06", "expect"), ("FC-E30", "good"), ("FC-G02", "current"), ("FC-G02", "other"),
@@ -103,7 +118,7 @@ def rows(fs: list[dict]) -> list[dict]:
     out: list[dict] = []
     pr: dict | None = None
     for f in sorted(fs, key=rank):
-        kind = KINDS[f["handoff"]]
+        kind = kind_of(f)
         # One that cannot be kept (a tracked secret, say) keeps its own row
         # and its lines: what the pull request cannot undo is in them.
         if kind == "pr" and f["keepable"]:
@@ -123,7 +138,8 @@ def row_text(row: dict, branch: str | None = None) -> list[str]:
     f = row["members"][0]
     on = f" (the wall is read on {branch})" if branch and f["area"] == "wall" else ""
     text = [f"{KIND_TEXT[row['kind']]}: {'; '.join(f['parts'])}{on}."]
-    text += [f"   {line}" for line in f["lines"][:3]]
+    # A live change's commands are the change itself: every one is kept.
+    text += [f"   {line}" for line in (f["lines"] if row["kind"] == "live" else f["lines"][:3])]
     return text
 
 
@@ -152,10 +168,19 @@ def cache_dir() -> Path:
     return Path(base) / "plinth"
 
 
+def note_key(host: str, repo: str) -> str:
+    """`<host>-<owner>-<repo>`, with `%`, `-` and `/` in the owner and the
+    repository percent-encoded (#1225): `a-b/c` and `a/b-c` are two notes. As
+    guide-state.sh and floor-check.py's records_state_path write it."""
+    owner, _, name = repo.partition("/")
+    enc = lambda x: x.replace("%", "%25").replace("-", "%2D").replace("/", "%2F")
+    return f"{host}-{enc(owner)}-{enc(name)}"
+
+
 def note_path(doc: dict) -> Path | None:
     if not doc.get("repo"):
         return None
-    return cache_dir() / f"{doc['host']}-{doc['repo'].replace('/', '-')}" / "floor.json"
+    return cache_dir() / note_key(doc["host"], doc["repo"]) / "floor.json"
 
 
 def filters_off(listing: bytes) -> dict[str, str]:
@@ -332,8 +357,16 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
     if passed:
         out.append(f"Passed: {passed} check{'s' if passed != 1 else ''} (say \"show everything\" to see each).")
     out.append("Next: type `/plinth:guide`; it names in plain words the one command to type next.")
-    if any(row["kind"] == "pr" for row in rs):
+    # Only what the rows above show is asked about: a row in "N more" has no commands here (#1225 review).
+    shown = rs[:ROWS]
+    pr, live = any(row["kind"] == "pr" for row in shown), any(row["kind"] == "live" for row in shown)
+    if pr and live:
+        out.append("Shall I prepare the file items as one pull request for you to approve, and run the commands "
+                   "of the row that waits for your word?")
+    elif pr:
         out.append("Shall I prepare the file items as one pull request for you to approve?")
+    elif live:
+        out.append("Shall I run the commands of the row that waits for your word?")
     elif rs:
         out.append("Which of these do you want to start with?")
     else:
@@ -361,9 +394,13 @@ def main() -> int:
             areas = sorted({r["area"] for r in doc["results"]})
             print(f"No result in the area \"{a.area}\"; this run's areas: {', '.join(areas)}.")
             return 2
+        # A stopped run is said first, as the short report says it (#1225).
+        if doc.get("crashed"):
+            print(f"The check stopped early ({doc['crashed']['error']}): this is what it read before. Nothing was changed.")
         print("\n".join(full(res)))
-        n = doc["summary"]
-        print(f"-- {n['fail']} failed, {n['unknown']} not verified")
+        # --area counts its own results; --all the run's (#1225).
+        n = doc["summary"] if not a.area else {s: sum(r["state"] == s for r in res) for s in ("fail", "unknown")}
+        print(f"-- {n['fail']} failed, {n['unknown']} not verified" + (f" in the area {a.area}" if a.area else ""))
         return 0
     prev = now = None
     path = None if a.no_note else note_path(doc)
