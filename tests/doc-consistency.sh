@@ -1366,7 +1366,17 @@ has ¦ the step says "Only the groups picked are asked" ¦ table ¦ Only the gro
 has ¦ the step says "a code of conduct turned on asks its report contact before the table returns" ¦ table ¦ a code of conduct turned on asks its report contact before the table returns
 has ¦ the walk-through says "an empty answer is asked again" ¦ walk ¦ an empty answer is asked again
 has ¦ the step says "typed into Other ("make it private")" ¦ table ¦ typed into Other ("make it private")
-has ¦ the step says "A visibility changed this way asks the license again, with the new recommendation first" ¦ table ¦ A visibility changed this way asks the license again, with the new recommendation first
+has ¦ a visibility changed at the table asks the license and the records language again ¦ table ¦ A visibility changed this way asks the license and the records language again, each with the new recommendation first
+has ¦ the changed mark is said in the person's language ¦ table ¦ marked "(changed)", in the person's language
+-- ¦ the screens' wording, as measured on 2026-12-01 (#1369)
+lacks ¦ no screen names a file on this machine ¦ walk ¦ ${CLAUDE_PLUGIN_ROOT}/docs
+has ¦ the reviewer's later is a public link ¦ walk ¦ Later: <https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md>
+has ¦ what starts off links its steps publicly ¦ walk ¦ <https://github.com/coolbress/plinth/blob/main/docs/reference/off-by-default.md>
+has ¦ the skill never shows a path on this machine ¦ skills/new-project/SKILL.md ¦ Never show the person a path on this machine (`${CLAUDE_PLUGIN_ROOT}`, a home folder): give a page's public link.
+has ¦ headers are never said to the person ¦ skills/new-project/SKILL.md ¦ A header names the picker's chip only: never say one to the person
+has ¦ text mode goes one screen at a time ¦ skills/new-project/SKILL.md ¦ with their choices numbered, one screen at a time
+has ¦ where it runs says how to change it later ¦ questions ¦ For either question, say also how to change it later: moving where it runs is work done by hand in a pull request.
+has ¦ the description's recommendation gives its reason ¦ walk ¦ shown in full: it is your own words
 has ¦ the step says "each changed row marked" ¦ table ¦ each changed row marked
 has ¦ the step says "show the table again" ¦ table ¦ show the table again
 -- ¦ text mode
