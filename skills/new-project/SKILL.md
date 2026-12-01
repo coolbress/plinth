@@ -225,7 +225,7 @@ only: its deployment and checks are built for GitHub, so with `--host gitlab`
 the script refuses before it reads anything on GitLab, and says why. Render is
 the one place plinth builds and checks; where else the app can run, and what
 each place leaves to the person, is in
-`${CLAUDE_PLUGIN_ROOT}/docs/how-to/choose-where-a-web-app-runs.md`.
+<https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md>.
 
 `--archetype=dashboard`, `--scheduled-run` and `--calls-claude` are what
 step 4's table and step 8's screens say. `--hosting=render`,

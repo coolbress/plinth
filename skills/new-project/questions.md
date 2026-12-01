@@ -309,8 +309,9 @@ Then add `--hosting=local` (1) or `--hosting=render` (2). If the person does
 not answer, says they do not know, or asks you to choose, use
 `--hosting=local`.
 
-For either question, say also how to change it later: moving where it runs
-is work done by hand in a pull request.
+Say also how to change it later. A web app's move is done by hand, its
+data included, and untried by plinth: <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md#changing-your-mind-later>.
+A dashboard's is a pull request.
 
 ## 6. The name
 
