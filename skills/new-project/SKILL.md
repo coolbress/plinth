@@ -26,6 +26,8 @@ folder when it is inside one. What each value asks, and when it asks
 nothing, is [0. The folder](questions.md#0-the-folder) in the questions:
 a folder that already holds a project gets that one question before
 anything else, and only "New separate project" goes on to the host.
+A `plinth:` line (this session runs an older plinth than the one installed)
+is shown first, verbatim, with one plain sentence; it asks and stops nothing.
 
 Then, only once the folder step goes on to the host (no folder question, or
 **New separate project** chosen), and before reading the owner's files, read both
