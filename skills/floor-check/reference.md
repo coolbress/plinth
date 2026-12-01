@@ -724,6 +724,17 @@ do. Each line it prints comes out as one result:
   and moves forward only when no record in the window went unread and no
   question was left for a later run; after `--all` that left either, the
   next run reads every record again.
+- **Old debt (#1109):** a convention rule (FC-R11's ending, FC-R04's
+  criteria and ending, FC-R13's trailer) applies from the first commit
+  that added any spelling of its text the checker reads as the same (case,
+  spacing, the emphasis it strips), to any file (`git log -S`; the earlier of the author and
+  committer times). A record closed or merged before it is counted in one
+  "old debt: N" line, not judged; a pass then says it holds since that
+  date. A shallow clone, a rule also read from the owner's `.github`
+  repository, a name outside ASCII, or any one read that fails gives that
+  rule no cut-off, and
+  every record is judged. Fact checks (references, home paths, sizes,
+  hidden text) have none.
 - **Repository names (FC-R17, #1231):** the repositories a record names,
   as a `github.com` URL or `owner/name#N`, in its raw body (a name inside
   an HTML comment is public in the source), and with `--all` in its
