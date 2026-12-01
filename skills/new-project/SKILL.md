@@ -149,11 +149,11 @@ it before the first question. In order:
 1. **The host**, when there is no `--host`; then the preflight for it.
 2. **What to make**, when there is no `--archetype=`, in text.
 3. **Follow-ups**, only when that answer leaves the archetype open.
-4. **The archetype recommendation**: the person always picks. For `cli`
-   on GitHub, whether it also runs on GitHub on a schedule is part of it:
-   a schedule word with the computer off recommends `--scheduled-run`.
-   A Discord, Slack or Telegram bot recommends `backend` with
-   `--render-worker`.
+4. **The archetype recommendation**: the person always picks the kind.
+   A schedule word with the computer off points to `cli` with
+   `--scheduled-run`, a Discord, Slack or Telegram bot to `backend` with
+   `--render-worker`; the recommendation names them, and each is picked on
+   its own screen in step 8, not added with the kind.
 5. **Where a web app runs**, for `web` on GitHub with no `--hosting=`; the
    person can read `${CLAUDE_PLUGIN_ROOT}/docs/how-to/choose-where-a-web-app-runs.md`
    first. **Where a dashboard runs**, for `dashboard` on GitHub with no
@@ -161,7 +161,10 @@ it before the first question. In order:
    its address can read the page.
 6. **The name**, when the arguments carry none, each checked with `--check`.
 7. **Who may see the project**, when neither `--public` nor `--private` is given.
-8. **Every answer in one table, before anything is created**, checked once
+8. **The rest, screen by screen**: every choice still not given, related
+   ones sharing a screen, each explained, with its recommendation and how to change it later, then
+   what starts off, told and not asked.
+9. **Every answer in one table, before anything is created**, checked once
    with every flag it holds, then `Create` or `Change some`.
 
 Then run, with the arguments as typed and the flags the answers added:
