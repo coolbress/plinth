@@ -46,7 +46,9 @@ headings and add the form's label yourself.
 The body is the record and stays canonical; comments are conversation, and
 a decision made in a comment is moved into the body. Add one triage label
 from [triage-labels.md](triage-labels.md): `needs-triage` by default,
-`ready-for-agent` when the issue is fully specified.
+`ready-for-agent` when the issue is fully specified. A question for the person
+under "Not sure yet" keeps it `needs-info`, as
+[triage-labels.md](triage-labels.md) says.
 
 ## What a record has to carry
 
