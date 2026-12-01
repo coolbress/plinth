@@ -57,32 +57,32 @@ fi
 objects="$(gitr rev-list --all --objects --missing=print 2>/dev/null)" && ! grep -q '^?' <<<"$objects" \
   || { echo "history read: not verified: objects of the history are missing or unreadable here; the adopt pull request's ci / secrets reads the history"; exit 0; }
 
-# gitleaks runs `git log -p`: no program the repository's own config names may run (#1278).
-# Text conversion and external diffs are off on that git log itself (--no-textconv
-# --no-ext-diff through --log-opts: an emptied textconv stops git log, #1106 review), every
-# filter it configures is emptied through GIT_CONFIG_* (git 2.31+), signatures are not
-# checked (gpg.program would run), replace refs are not followed, and there is no fsmonitor,
-# hook or system config.
-envs=(GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1)
-n=0
-add() { envs+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
-add core.fsmonitor false; add core.hooksPath /dev/null; add log.showSignature false
-add gpg.program ""; add gpg.ssh.program ""; add gpg.x509.program ""
-while IFS= read -r key; do
-  case "$key" in
-    filter.*) d="${key%.*}"; add "$d.clean" ""; add "$d.smudge" ""; add "$d.process" ""; add "$d.required" false ;;
-    diff.*.textconv|diff.*.command) add "$key" "" ;;
-    diff.*.cachetextconv) add "$key" false ;;
-  esac
-done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$top" config --name-only --get-regexp '^(filter|diff)\.' 2>/dev/null | sort -u)
-envs+=("GIT_CONFIG_COUNT=$n")
-# gitleaks' own git log, with conversion off. gitleaks says "no leaks" when git log fails
-# inside it (#1106 review), so the same git log runs first, alone: if it fails, not verified.
+# What gitleaks reads must not depend on any setting of this repository or this machine: a
+# config key (log.showRoot false drops the root commit's patch, an emptied textconv stops git
+# log), an attribute (-diff shows a file as binary), the global or system config, or a GIT_*
+# variable (#1106 review, the kind closed rather than its keys one by one). So the scan runs on
+# a bare mirror of every ref in a temporary folder, through `env -i` with an empty HOME: no
+# config but the mirror's own, no global or system file, no attributes (an empty tree is their
+# source), no hook, fsmonitor, replace ref or lazy fetch. The mirror must hold the same commits
+# as every ref here, or the read is not verified.
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-history-secrets.XXXXXX")" || { echo "history read: not run: no temporary folder"; exit 0; }
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/home" "$tmp/run"
+clean=(env -i "PATH=$PATH" "HOME=$tmp/home" "XDG_CONFIG_HOME=$tmp/home" GIT_CONFIG_NOSYSTEM=1
+       GIT_CONFIG_GLOBAL=/dev/null GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
+       GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904)
+mirror="$tmp/history.git"
+not_whole() { echo "history read: not verified: $1; the adopt pull request's ci / secrets reads the history"; exit 0; }
+"${clean[@]}" git clone -q --mirror -- "$top" "$mirror" > /dev/null 2>&1 || not_whole "the history could not be copied to read apart from this repository's settings"
+here_commits="$(gitr rev-list --all 2>/dev/null | LC_ALL=C sort)" || not_whole "the history's commits could not be listed"
+copy_commits="$("${clean[@]}" git -C "$mirror" rev-list --all 2>/dev/null | LC_ALL=C sort)" || not_whole "the copied history's commits could not be listed"
+[ -n "$here_commits" ] && [ "$here_commits" = "$copy_commits" ] \
+  || not_whole "the copy of every ref does not hold the same commits as here (a detached HEAD, perhaps)"
+# gitleaks' own git log (its default options, conversion and external diffs off). gitleaks says
+# "no leaks" when git log fails inside it (#1106 review), so the same git log runs first, alone.
 log_opts=(--full-history --all --diff-filter=tuxdb --no-textconv --no-ext-diff)
-if ! env "${envs[@]}" git -C "$top" log -p -U0 "${log_opts[@]}" > /dev/null 2>&1; then
-  echo "history read: not verified: git log could not read the whole history here; the adopt pull request's ci / secrets reads the history"
-  exit 0
-fi
+"${clean[@]}" git -C "$mirror" log -p -U0 "${log_opts[@]}" > /dev/null 2>&1 \
+  || not_whole "git log could not read the whole history here"
 
 # The one exemption, decided last (#1106 review, #1316): only a history every gate above has
 # found whole (not shallow, not partial, no object missing, its git log read to the end) is
@@ -109,11 +109,12 @@ if [ -n "$template_repo" ] && [ "$from_first" = yes ] && made_by_plinth "$top/.c
   exit 0
 fi
 
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-history-secrets.XXXXXX")" || { echo "history read: not run: no temporary folder"; exit 0; }
-trap 'rm -rf "$tmp"' EXIT
+# The repository's own gitleaks config and .gitleaksignore are read as ci / secrets reads them
+# (it runs at the checkout's root); the mirror holds neither, and the run's folder is empty.
+gl_config=(); [ -f "$top/.gitleaks.toml" ] && [ ! -L "$top/.gitleaks.toml" ] && gl_config=(--config "$top/.gitleaks.toml")
 rc=0
-env "${envs[@]}" gitleaks git "$top" --no-banner --redact --log-opts="${log_opts[*]}" --exit-code 3 --report-format json \
-  --report-path "$tmp/report.json" > /dev/null 2>"$tmp/err" || rc=$?
+(cd "$tmp/run" && "${clean[@]}" gitleaks git "$mirror" --no-banner --redact --log-opts="${log_opts[*]}" ${gl_config[@]+"${gl_config[@]}"} \
+  --gitleaks-ignore-path "$top" --exit-code 3 --report-format json --report-path "$tmp/report.json") > /dev/null 2>"$tmp/err" || rc=$?
 case "$rc" in
   0) echo "history read: no secret found by gitleaks $have in any ref's history"; exit 0 ;;
   3) ;;

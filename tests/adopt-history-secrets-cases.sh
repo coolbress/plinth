@@ -12,13 +12,18 @@ script="$root/scripts/adopt-history-secrets.sh"
 want="$(sed -nE 's/^ *GITLEAKS_VERSION: "([0-9.]+)"$/\1/p' "$root/.github/workflows/python-ci.yml" | head -1)"
 real="$(command -v gitleaks || true)"
 mkdir -p "$work/bin"
-cat > "$work/bin/gitleaks" <<'MOCK'
+# The script runs gitleaks and git through env -i, so the mocks read their settings from a file
+# each run writes, not from the environment.
+cat > "$work/bin/gitleaks" <<MOCK
 #!/usr/bin/env bash
+. "$work/mock.vars"
+MOCK
+cat >> "$work/bin/gitleaks" <<'MOCK'
 echo "gitleaks $*" >> "$MOCK_LOG"
 [ -z "${MOCK_ABSENT:-}" ] || exit 127
 case "$1" in
   version) echo "${MOCK_VERSION:?}"; exit 0 ;;
-  git) env | grep -E '^GIT_(CONFIG_(COUNT|KEY_[0-9]+|VALUE_[0-9]+)|NO_REPLACE_OBJECTS)=' | sort > "$MOCK_ENV"
+  git) { env | grep -E '^(GIT_[A-Z_]+|HOME|XDG_CONFIG_HOME|GITLEAKS_[A-Z_]+|MOCK_STRAY)=' | sort; echo "source=$2"; } > "$MOCK_ENV"
        while [ $# -gt 0 ]; do [ "$1" = --report-path ] && { [ -n "${MOCK_REPORT:-}" ] && printf '%s' "$MOCK_REPORT" > "$2"; }; shift; done
        [ "${MOCK_RC:-0}" = 1 ] && echo "error: could not read the repository" >&2
        exit "${MOCK_RC:-0}" ;;
@@ -27,6 +32,8 @@ MOCK
 # git itself, failing only for the history's git log -p when a case asks it to.
 cat > "$work/bin/git" <<MOCK
 #!/usr/bin/env bash
+. "$work/mock.vars"
+[ -n "\${MOCK_MIRROR_SHORT:-}" ] && [[ " \$* " == *"/history.git rev-list --all "* ]] && { echo 0000000000000000000000000000000000000000; exit 0; }
 [ -n "\${MOCK_GITLOG_FAIL:-}" ] && [[ " \$* " == *" log -p "* ]] && { echo "fatal: unable to read files to diff" >&2; exit 128; }
 exec "$(command -v git)" "\$@"
 MOCK
@@ -36,7 +43,13 @@ export MOCK_LOG="$work/calls" MOCK_ENV="$work/env" MOCK_VERSION="$want"
 pass=0; fail=0
 ok() { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
-run() { : > "$MOCK_LOG"; PATH="$work/bin:$PATH" "$script" "$@" > "$work/out" 2>&1; }
+run() {
+  : > "$MOCK_LOG"
+  local v; for v in MOCK_LOG MOCK_ENV MOCK_VERSION MOCK_RC MOCK_REPORT MOCK_ABSENT MOCK_GITLOG_FAIL MOCK_MIRROR_SHORT; do
+    [ -z "${!v+x}" ] || printf '%s=%q\n' "$v" "${!v}"
+  done > "$work/mock.vars"
+  PATH="$work/bin:$PATH" "$script" "$@" > "$work/out" 2>&1
+}
 has() { grep -qF -- "$1" "$work/out"; }
 
 repo="$work/project"; mkdir -p "$repo"
@@ -68,14 +81,22 @@ MOCK_VERSION=8.0.0 run --root "$repo"; has "gitleaks 8.0.0 is installed, and ci 
 MOCK_ABSENT=1 run --root "$repo"; has "history read: not run here: gitleaks $want is not installed; the adopt pull request's ci / secrets reads the history" \
   && ok "no gitleaks: the first pull request's ci / secrets reads the history" || bad "absent"
 
-# A filter or textconv driver the repository configures is emptied for gitleaks' git log -p.
-git -C "$repo" config filter.evil.clean "touch $work/ran"; git -C "$repo" config diff.evil.textconv "touch $work/ran"
-run --root "$repo"
-grep -qx 'GIT_CONFIG_KEY_[0-9]*=filter.evil.clean' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_KEY_[0-9]*=diff.evil.textconv' "$MOCK_ENV" \
-  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=core.hooksPath' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_KEY_[0-9]*=log.showSignature' "$MOCK_ENV" \
-  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=gpg.program' "$MOCK_ENV" && grep -qx 'GIT_NO_REPLACE_OBJECTS=1' "$MOCK_ENV" \
-  && ok "the repository's filter and textconv drivers are emptied, signatures unchecked, replace refs not followed" || { cat "$MOCK_ENV" > "$work/out"; bad "drivers not emptied"; }
-git -C "$repo" config --unset filter.evil.clean; git -C "$repo" config --unset diff.evil.textconv
+# gitleaks reads a bare mirror through env -i: no setting of the repository's, the machine's
+# or the caller's environment reaches what it reads (#1106 review).
+git -C "$repo" config log.showRoot false; git -C "$repo" config diff.evil.textconv "touch $work/ran"
+MOCK_STRAY=1 GIT_CONFIG_PARAMETERS="'log.showroot=false'" run --root "$repo"
+grep -qE '^source=.*/plinth-history-secrets\.[^/]+/history\.git$' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_GLOBAL=/dev/null' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_NOSYSTEM=1' "$MOCK_ENV" \
+  && grep -qx 'GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904' "$MOCK_ENV" && grep -qx 'GIT_NO_REPLACE_OBJECTS=1' "$MOCK_ENV" \
+  && grep -qE '^HOME=.*/plinth-history-secrets\.[^/]+/home$' "$MOCK_ENV" && ! grep -qE '^(MOCK_STRAY|GIT_CONFIG_PARAMETERS|GIT_CONFIG_KEY_[0-9]+)=' "$MOCK_ENV" \
+  && ok "gitleaks reads a bare mirror, with no repository, global, system or inherited git setting and no attributes" || { cat "$MOCK_ENV" > "$work/out"; bad "the scan's environment"; }
+git -C "$repo" config --unset log.showRoot; git -C "$repo" config --unset diff.evil.textconv
+# A commit only a detached HEAD holds: the mirror keeps HEAD, so it is read.
+git -C "$repo" checkout -q --detach && git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m loose
+run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "a commit only a detached HEAD holds: copied and read" || bad "detached HEAD"
+git -C "$repo" checkout -q -
+# A copy holding other commits than every ref here: not verified, gitleaks not run.
+MOCK_MIRROR_SHORT=1 run --root "$repo"; has "history read: not verified: the copy of every ref does not hold the same commits as here" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "a copy that does not hold every commit: not verified, gitleaks not run" || bad "mirror short"
 
 # Plinth made it from the first commit: the answers file is in the root commit.
 made="$work/made"; mkdir -p "$made"
@@ -150,6 +171,20 @@ if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
   "$script" --root "$h" > "$work/out" 2>&1
   [ "$plain" = yes ] && [ ! -e "$work/ran-tc" ] && grep -qE '^  notes\.txt, commit [0-9a-f]{7}, rule ' "$work/out" && ! grep -qF "$key2" "$work/out" \
     && ok "gitleaks $want itself: the repository's textconv runs under plain gitleaks, not under the script, and the key behind it is still found" || bad "textconv (plain gitleaks ran it: $plain)"
+  # Settings that change what git log shows: the root commit's patch dropped (log.showRoot false,
+  # here and in the global config) and the file marked -diff. Plain gitleaks reads nothing then;
+  # the script reads the key in the root commit (#1106 review).
+  r="$work/root-key"; mkdir -p "$r"; git -C "$r" init -q
+  key3="AKIA$(LC_ALL=C tr -dc 'A-Z2-7' < /dev/urandom | head -c 16)"
+  printf 'aws_access_key_id = %s\n' "$key3" > "$r/creds.ini"; printf '*.ini -diff\n' > "$r/.gitattributes"
+  git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm root
+  echo x > "$r/b"; git -C "$r" add b && git -C "$r" -c user.name=t -c user.email=t@t commit -qm two
+  git -C "$r" config log.showRoot false
+  mkdir -p "$work/fakehome"; printf '[log]\n\tshowRoot = false\n' > "$work/fakehome/.gitconfig"
+  plain="$(cd "$r" && HOME="$work/fakehome" "$real" git . --no-banner --redact 2>&1 | tail -1)"
+  HOME="$work/fakehome" "$script" --root "$r" > "$work/out" 2>&1
+  grep -qF "no leaks found" <<<"$plain" && grep -qE '^  creds\.ini, commit [0-9a-f]{7}, rule ' "$work/out" && ! grep -qF "$key3" "$work/out" \
+    && ok "gitleaks $want itself: a key in the root commit, hidden from plain gitleaks by log.showRoot and -diff, is found" || bad "settings that hide the root commit (plain: $plain)"
 elif [ -n "${CI:-}" ]; then
   : > "$work/out"; bad "gitleaks $want is not installed in CI: the real scan of a deleted file's history did not run"
 else
