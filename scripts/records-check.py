@@ -869,9 +869,17 @@ def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
                 for text in dict.fromkeys(m.group(0) for m in re.finditer(rx, conv[path], re.IGNORECASE)):
                     out.setdefault(rule, []).append({"path": path, "text": text})
                 # Every spelling the checker takes as this name, the ones no file holds any more
-                # included (a case-only edit, #1366 review): a POSIX pattern for `git log -S
-                # --pickaxe-regex -i`, whose count a change of case or spacing does not move.
-                posix = "[[:space:]]+".join(re.sub(r"([.\[\]()*+?{}|^$\\])", r"\\\1", w) for w in n.split(" "))
+                # included (#1366 review): a POSIX pattern for `git log -S --pickaxe-regex -i`
+                # that matches whatever norm() reads as the name, so its count does not move when
+                # only case, spacing or the emphasis norm() strips (`*`, `_`) changes. A name the
+                # pattern cannot hold for certain (outside ASCII, where casefold() and -i differ)
+                # leaves the rule with no cut-off: unsure is no cut-off (the #1316 rule).
+                if not n.isascii():
+                    out.setdefault(rule, []).append({"path": path, "unsure": "a name outside ASCII"})
+                    continue
+                mark = "[*_]*"
+                posix = mark + "".join("[*_[:space:]]+" if ch == " " else re.sub(r"([.\[\]()*+?{}|^$\\])", r"\\\1", ch) + mark
+                                       for ch in n)
                 out.setdefault(rule, []).append({"path": path, "regex": posix + (":" if rule == "trailer" else "")})
     return out
 # The run's questions, (rule, line): every judgement check adds to it, and ask() prints them

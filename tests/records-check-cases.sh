@@ -684,13 +684,17 @@ hasnt "nothing is old debt then" "old debt"
 has "the references are a fact check: no cut-off touches them" "ref: #600 resolves to nothing"
 run --root "$plinthlike" --cutoff trailer=yesterday; [ "$rc" = 2 ] && ok "a --cutoff that is not a UTC time stops the run" || bad "bad cutoff: rc $rc"
 cj="$(python3 "$checker" --repo o/r --root "$plinthlike" --conventions 2>&1)"
-python3 -c 'import json,sys; d=json.loads(sys.argv[1])["rules"]; sys.exit(not (any(x.get("text") == "Assisted-by:" for x in d["trailer"]) and any(x.get("regex") == "assisted-by:" for x in d["trailer"]) and d.get("ending") and d.get("criteria")))' "$cj" \
+python3 -c 'import json,sys; d=json.loads(sys.argv[1])["rules"]; sys.exit(not (any(x.get("text") == "Assisted-by:" for x in d["trailer"]) and any((x.get("regex") or "").endswith("b[*_]*y[*_]*:") for x in d["trailer"]) and d.get("ending") and d.get("criteria")))' "$cj" \
   && ok "--conventions prints each rule's text and file, from this checkout only" || bad "conventions: $cj"
 python3 "$checker" --repo o/r --root "$none" --conventions | grep -qx '{"rules": {}}' && ok "--conventions with no convention file: no rule" || bad "conventions none"
 spell="$work/spell"; mkdir -p "$spell"
 printf '# Agents\n\nThe outcome of a run matters.\n\nClosing an issue writes its ending into the body: `## Outcome`.\n' >"$spell/AGENTS.md"
-python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; t={x.get("text") for x in r}; g={x.get("regex") for x in r}; sys.exit(not ({"outcome", "Outcome"} <= t and "outcome" in g))' \
+python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; t={x.get("text") for x in r}; g={x.get("regex") for x in r}; sys.exit(not ({"outcome", "Outcome"} <= t and "[*_]*o[*_]*u[*_]*t[*_]*c[*_]*o[*_]*m[*_]*e[*_]*" in g))' \
   && ok "--conventions gives every spelling of a rule's name, and a case-insensitive pattern, for the earliest cut-off" || bad "conventions spellings"
+# A name the pattern cannot hold for certain (outside ASCII) is marked unsure: floor-check sets no cut-off (#1366 review).
+printf '# Agents\n\nClosing an issue writes its ending into the body: `## R\xc3\xa9sultat`.\n' >"$spell/AGENTS.md"
+python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; sys.exit(not any("unsure" in x for x in r))' \
+  && ok "--conventions marks a name outside ASCII unsure, so its rule gets no cut-off" || bad "conventions unsure"
 
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"

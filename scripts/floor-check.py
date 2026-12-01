@@ -1741,6 +1741,9 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
         times: list[tuple[int, str]] = []
         failed = False
         for item in rules.get(rule) or []:
+            if "unsure" in item:   # a name the history search cannot hold for certain: no cut-off
+                failed = True
+                break
             try:
                 pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
                 g = git(root, "log", "--no-textconv", "--format=%at %ct", *pick,

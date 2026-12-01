@@ -5533,6 +5533,18 @@ git -C "$rmv" add -A && GIT_COMMITTER_DATE=2026-09-01T00:00:00Z GIT_AUTHOR_DATE=
 rec "$rmv" --all
 grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && ! grep -q 'Outcome' "$rmv/AGENTS.md" \
   && ok "--records: a heading whose case alone changed later keeps its first commit as the cut-off" || bad "records cutoff recased: $(grep 'cut-off' <<<"$out")"
+# A two-word heading with emphasis, later written plain (## Final **Outcome** to ## Final Outcome):
+# norm() reads both as one name, so the cut-off stays at the first commit (#1366 review).
+remph="$work/rec-emph"; rm -rf "$remph"; cp -R "$rroot" "$remph"; rm -rf "$remph/.git"
+printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Final **Outcome**`, saying what was verified.\n' > "$remph/AGENTS.md"
+git -C "$remph" init -q && git -C "$remph" add -A && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE=2026-06-01T00:00:00Z \
+  git -C "$remph" -c user.name=t -c user.email=t@t commit -qm records
+sed -i.bak 's/## Final \*\*Outcome\*\*/## Final Outcome/' "$remph/AGENTS.md"; rm -f "$remph/AGENTS.md.bak"
+git -C "$remph" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DATE=2026-08-01T00:00:00Z \
+  git -C "$remph" -c user.name=t -c user.email=t@t commit -qm plain
+rec "$remph" --all
+grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && grep -qF '## Final Outcome' "$remph/AGENTS.md" \
+  && ok "--records: emphasis removed from a two-word heading later keeps its first commit as the cut-off" || bad "records cutoff emphasis: $(grep 'cut-off' <<<"$out")"
 rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
 rec "$work/rec-shallow" --all
 grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \
