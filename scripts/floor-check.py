@@ -6438,10 +6438,13 @@ def check_javascript_project(project: Path) -> None:
         check_render_blueprint(project / "render.yaml")
 
 
-# Packaging and testing are judged apart (#1106): with none of these where the
-# project is read, the packaging items do not apply, and the test and lint items
-# keep their verdicts.
-PACKAGING_FILES = ("pyproject.toml", "setup.py", "setup.cfg")
+# Packaging and testing are judged apart (#1106): with none of these, the
+# packaging items do not apply, and the test and lint items keep their verdicts.
+# Anything that may say the repository is a Python package, at any depth, tracked or on disk at
+# the root: unsure, the items are judged as before (#1106 review).
+MAYBE_PACKAGED = re.compile(r"(?:^|/)(?:pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.(?:txt|in)"
+                            r"|requirements/[^/]+|Pipfile(?:\.lock)?|poetry\.lock|pdm\.lock|uv\.lock"
+                            r"|environment\.ya?ml|conda-lock\.ya?ml)$")
 LINT_CONFIG_FILES = ("pytest.ini", "ruff.toml", ".ruff.toml", "mypy.ini", ".mypy.ini", "pyrightconfig.json")
 LINT_TOOLS = re.compile(r"(?<![\w.-])(?:pytest|ruff|mypy|pyright)(?![\w-])")
 SCRIPT_PATH = re.compile(r"(?<![\w./-])(?:\./)?([\w.-]+(?:/[\w.-]+)*\.(?:sh|py|bash))(?![\w./-])")
@@ -6458,24 +6461,28 @@ def _text_or_none(path: Path) -> str | None:
 
 
 def unpackaged_project(project: Path, root: Path, archetype: str | None) -> bool:
-    """No Python packaging metadata at the root, and nothing else says it may
-    be a Python package: no --project (a directory the caller named is meant
-    as a project), no archetype from the answers or --archetype (a repository
-    the door made keeps its FAILs), and no pyproject.toml in any directory one
-    level down, one the --project hint skips included (a hidden, linked or
-    oddly named one), in a checkout git can list: unsure, the items are judged
-    as before (#221)."""
+    """No Python packaging metadata, and nothing that may say it is a Python
+    package: run at the root with no --project (a directory the caller named
+    is meant as a project), no archetype from the answers or --archetype (a
+    repository the door made keeps its FAILs), no file at any depth that may
+    hold Python packaging or dependency metadata (MAYBE_PACKAGED; tracked, or
+    on disk at the root, a broken link included), no pyproject.toml in any
+    directory one level down (a hidden, linked or oddly named one included),
+    in a checkout git can list. Unsure, the items are judged as before (#221)."""
     if project != root or archetype is not None or not root.is_dir() or root.is_symlink():
         return False
-    if any((root / n).is_file() for n in PACKAGING_FILES) or any(f.is_file() for f in root.glob("requirements*.txt")):
-        return False
     try:
-        if any((d / "pyproject.toml").exists() for d in root.iterdir()):
-            return False
+        for d in root.iterdir():
+            if MAYBE_PACKAGED.search(d.name) or (d.name == "requirements" and (d.is_dir() or d.is_symlink())):
+                return False
+            sub = d / "pyproject.toml"
+            if sub.exists() or sub.is_symlink():
+                return False
     except OSError:
         return False
     # A folder git cannot list is not judged a repository with no package: nothing says what it holds.
-    return tracked_files(root) is not None
+    tracked = tracked_files(root)
+    return tracked is not None and not any(MAYBE_PACKAGED.search(f) for f in tracked)
 
 
 def lint_configuration(project: Path, root: Path) -> list[str]:

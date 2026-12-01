@@ -298,9 +298,14 @@ read as before. `ci / floor-check` is not involved: it runs only from
 Packaging and testing are judged apart (#1106). At the root, run with no
 `--project`, with no `pyproject.toml`, `setup.py`, `setup.cfg` or
 `requirements*.txt`, no archetype (no `.copier-answers.yml`, no
-`--archetype`) and no `pyproject.toml` in any directory one level down (a
-hidden, linked or oddly named one the `--project` hint skips included), in a
-checkout git can list, the verdict is one INFO line: "no Python packaging metadata found". Tracked `*.py` files alone do not make a packaged
+`--archetype`), no file at any depth that may hold Python packaging or
+dependency metadata (`pyproject.toml`, `setup.py`, `setup.cfg`,
+`requirements*.txt` or `.in`, `requirements/`, `Pipfile`, `Pipfile.lock`,
+`poetry.lock`, `pdm.lock`, `uv.lock`, `environment.yml`, `conda-lock.yml`;
+tracked, or on disk at the root, a broken link included) and no
+`pyproject.toml` in any directory one level down (a hidden, linked or oddly
+named one the `--project` hint skips included), in a checkout git can list,
+the verdict is one INFO line: "no Python packaging metadata found". Tracked `*.py` files alone do not make a packaged
 project: the line counts them and goes on. The packaging items are `N/A`
 lines saying why: `pyproject.toml`, `uv.lock` and the archetype's items. They
 are counted as `K do not apply`, like a JavaScript repository's.

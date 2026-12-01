@@ -4760,6 +4760,15 @@ for meta in setup.py setup.cfg requirements.txt requirements-dev.txt; do
   js_run "$m" --no-network
   is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "$meta alone: packaging metadata, read as before (pyproject.toml missing)" || bad "$meta alone"
 done
+# Anything else that may say it is a Python package, at any depth, keeps the FAILs: unsure (#1106 review).
+for meta in Pipfile requirements/base.txt packages/a/pyproject.toml environment.yml requirements-dev.in poetry.lock; do
+  m="$work/bare-meta"; rm -rf "$m"; cp -R "$bare" "$m"; mkdir -p "$m/$(dirname "$meta")"; : > "$m/$meta"; git -C "$m" add -A
+  js_run "$m" --no-network
+  is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "$meta: it may be a Python package, so read as before" || bad "$meta: unsure, read as before"
+done
+m="$work/bare-meta"; rm -rf "$m"; cp -R "$bare" "$m"; ln -s nowhere "$m/pyproject.toml"
+js_run "$m" --no-network
+is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "a pyproject.toml that is a broken link: read as before" || bad "broken pyproject.toml link"
 js_run "$bare" --no-network --archetype cli
 is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "--archetype names a Python archetype: read as before" || bad "--archetype on no packaging"
 m="$work/bare-below"; rm -rf "$m"; cp -R "$bare" "$m"; mkdir "$m/backend"; printf '[project]\nname = "b"\n' > "$m/backend/pyproject.toml"; git -C "$m" add -A
