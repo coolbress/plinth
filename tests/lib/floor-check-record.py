@@ -4,8 +4,8 @@
 
 tests/floor-check-golden.sh puts a `python3` first on PATH that sends every
 `python3 <checker> ...` of tests/floor-check-cases.sh here. The checker runs
-unchanged, with its stdin and stderr; its stdout is passed through after it
-exits, and one JSON record is written: the arguments, the exit code, stdout,
+unchanged, with its stdin and stderr; its stdout is passed through once
+all three runs below have ended, and one JSON record is written: the arguments, the exit code, stdout,
 the --verdicts file, and the ids and states the checker emitted
 (FLOOR_CHECK_TRACE, copied to the caller's own trace when it set one). A run
 that asked for no --verdicts file is run a second time with one, and that
@@ -48,29 +48,43 @@ def again(base: dict[str, str]) -> dict[str, str]:
     return {**base, "XDG_CACHE_HOME": d}
 
 
-p = subprocess.run([sys.executable, checker, *args], stdout=subprocess.PIPE, env=env, check=False)
-sys.stdout.buffer.write(p.stdout)
-sys.stdout.buffer.flush()
-
+# The two extra runs start with the case's own run, not after it (#1364): each
+# reads its own copy of the records state taken above, writes only its own
+# file, and this returns only when all three have ended, so the fixture does
+# not change under them. Run one after another they made the golden step
+# three times the cases test.
 verdicts = second = None
+extra_v = None
+q = None
 if "--verdicts" in args[:-1]:
     v = Path(args[args.index("--verdicts") + 1])
     if not v.is_absolute():
         v = Path.cwd() / v
-    verdicts = v.read_text(encoding="utf-8") if v.is_file() else "<no file>"
 elif not any(a.startswith("--print-") for a in args):
-    v = Path(record_dir) / f"{stamp}.verdicts"
-    q = subprocess.run([sys.executable, checker, *args, "--verdicts", str(v)], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False, env=again(dict(os.environ)))
-    second = {"exit": q.returncode, "verdicts": v.read_text(encoding="utf-8") if v.is_file() else "<no file>"}
-    v.unlink(missing_ok=True)
-as_json = None
+    extra_v = Path(record_dir) / f"{stamp}.verdicts"
+    q = subprocess.Popen([sys.executable, checker, *args, "--verdicts", str(extra_v)], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=again(dict(os.environ)))
+j = None
 if not any(a.startswith("--print-") for a in args) and "--format" not in args:
     plain = [a for i, a in enumerate(args) if a != "--verdicts" and (i == 0 or args[i - 1] != "--verdicts")]
-    j = subprocess.run([sys.executable, checker, *plain, "--format", "json"], stdout=subprocess.PIPE,
-                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False,
-                       env=again({k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"}))
-    as_json = {"exit": j.returncode, "stdout": j.stdout.decode("utf-8", "replace")}
+    j = subprocess.Popen([sys.executable, checker, *plain, "--format", "json"], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                         env=again({k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"}))
+
+p = subprocess.run([sys.executable, checker, *args], stdout=subprocess.PIPE, env=env, check=False)
+
+if "--verdicts" in args[:-1]:
+    verdicts = v.read_text(encoding="utf-8") if v.is_file() else "<no file>"
+as_json = None
+if j is not None:
+    out, _ = j.communicate()
+    as_json = {"exit": j.returncode, "stdout": out.decode("utf-8", "replace")}
+if q is not None and extra_v is not None:
+    q.wait()
+    second = {"exit": q.returncode, "verdicts": extra_v.read_text(encoding="utf-8") if extra_v.is_file() else "<no file>"}
+    extra_v.unlink(missing_ok=True)
+sys.stdout.buffer.write(p.stdout)
+sys.stdout.buffer.flush()
 # Whether the run read a root with a .plinth-adoption.yml (#1112): the runs
 # without one stay byte for byte the golden ones through every ticket that reads it.
 root = Path(args[args.index("--root") + 1]) if "--root" in args[:-1] else Path.cwd()
