@@ -461,6 +461,25 @@ jobs:
       - name: Ruleset upgrade refuses names that never reported
         run: ./tests/upgrade-ruleset-guard.sh
 
+      # The pinned gitleaks, as python-ci.yml's secrets job installs it, so the history read's
+      # real cases run here (#1106 review); the case fails when the two pins disagree.
+      - name: Install gitleaks (official release, SHA256 verified)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/gitleaks"; mkdir -p "$d"
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} -o "$d/$f" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $d/$f" | sha256sum -c -
+          tar -xzf "$d/$f" -C "$d" gitleaks
+          echo "$d" >> "$GITHUB_PATH"
+      - name: The history's secrets before adopting are named by file, commit and rule, never their value
+        run: ./tests/adopt-history-secrets-cases.sh
+
       - name: The adopt preview stops on a dirty tree, writes nothing, and lists new, kept and leftover paths
         run: ./tests/adopt-preview-cases.sh
 
