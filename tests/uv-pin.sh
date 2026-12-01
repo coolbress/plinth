@@ -14,8 +14,9 @@
 # or a checkout whose HEAD is it: PLINTH_TEMPLATE_DIR=<path> TEMPLATE_REF=<branch>.
 # The template is read from one checkout at the pinned commit
 # (tests/lib/template-checkout.sh); the release's checksum over the network.
-# The template unreadable is a FAIL; the release unreadable is a FAIL except on
-# a pull request, where it is not verified (#1377). The must-not-pass cases run first.
+# The template unreadable is a FAIL; the release unreadable for the network's
+# reasons is a FAIL except on a pull request, where it is a warning and not
+# verified (#1377). The must-not-pass cases run first.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=tests/lib/template-checkout.sh
@@ -91,24 +92,28 @@ EOF
 
 # The release's checksum, read over the network (#1377). checksum <version> <sha>
 # [<base URL>]: PASS when the release publishes <sha>; FAIL when it publishes
-# another, everywhere. When it cannot be read after the retries, the reason
-# is said: on a pull request (GITHUB_EVENT_NAME pull_request or
-# pull_request_target) the check is not verified and the job goes on, since
-# the network failed, not the pin; on a push to main, a release or a local
-# run it is a FAIL, so a pin that cannot be verified is never released.
+# another, or when there is no such release (a 404), everywhere. When it cannot
+# be read for the network's reasons after the retries, the reason is said: on a
+# pull request (GITHUB_EVENT_NAME pull_request or pull_request_target, the
+# release pull request included) it is not verified, as a warning annotation,
+# and the job goes on; on the push to main that a merge makes, and on a local
+# run, it is a FAIL. scripts/make-release.sh does not run this test: the push
+# to main is where an unverified pin turns red before a release.
 release_base="${UV_PIN_RELEASE_BASE:-https://github.com/astral-sh/uv/releases/download}"
 checksum() {
-  local v="$1" want="$2" base="${3:-$release_base}" got err
+  local v="$1" want="$2" base="${3:-$release_base}" got err why
   err="$work/curl.err"; : > "$err"
   got="$(curl -fsSL --retry "${UV_PIN_RETRIES:-5}" --retry-all-errors --retry-delay 5 --max-time 60 \
     "$base/$v/$tarball.sha256" 2>"$err" | awk '{print $1}')"
+  why="$(tail -1 "$err" | tr -d '\r')"; why="${why:-an empty answer}"
   if [ -n "$got" ] && [ "$got" = "$want" ]; then ok "the checksum is the one uv $v's release publishes for $tarball"
   elif [ -n "$got" ]; then bad "uv $v's release publishes $got for $tarball; the pin says $want"
+  elif grep -q 'error: 404' "$err"; then bad "uv $v has no release with $tarball.sha256 ($why): the pin names a version that does not exist"
   else
-    local why; why="$(tail -1 "$err" | tr -d '\r')"; why="${why:-an empty answer}"
     case "${GITHUB_EVENT_NAME:-}" in
       pull_request|pull_request_target)
-        echo "  SKIP  uv $v's checksum not verified: its release could not be read ($why); a pull request goes on, a push to main or a release fails" ;;
+        echo "::warning title=uv pin not verified::uv $v's checksum could not be read from its release ($why); the push to main checks it again"
+        echo "  SKIP  uv $v's checksum not verified: its release could not be read ($why); a pull request goes on, the push to main and a local run fail" ;;
       *) bad "could not read uv $v's checksum from its release ($why); cannot verify" ;;
     esac
   fi
@@ -116,21 +121,29 @@ checksum() {
 # The three answers, against a release served from a folder (file://), before the real one.
 mkdir -p "$work/release/9.9.9"; printf '%s  %s\n' "$(printf 'a%.0s' $(seq 64))" "$tarball" > "$work/release/9.9.9/$tarball.sha256"
 # The retries are for the network; a folder answers at once (UV_PIN_RETRIES=0).
-cases_out="$(pass=0; fail=0; export UV_PIN_RETRIES=0
+# The job's own GITHUB_EVENT_NAME is not the cases': each case sets its own.
+cases_out="$(pass=0; fail=0; export UV_PIN_RETRIES=0; unset GITHUB_EVENT_NAME
   checksum 9.9.9 "$(printf 'a%.0s' $(seq 64))" "file://$work/release"
   checksum 9.9.9 "$(printf 'b%.0s' $(seq 64))" "file://$work/release"
   GITHUB_EVENT_NAME=pull_request checksum 9.9.9 "$(printf 'b%.0s' $(seq 64))" "file://$work/release"
   GITHUB_EVENT_NAME=pull_request checksum 8.8.8 x "file://$work/release"
   GITHUB_EVENT_NAME=push checksum 8.8.8 x "file://$work/release"
   checksum 8.8.8 x "file://$work/release"
+  # A release that does not exist (a 404) fails on a pull request too.
+  mkdir -p "$work/curl404"; printf '#!/bin/sh\necho "curl: (56) The requested URL returned error: 404" >&2\nexit 56\n' > "$work/curl404/curl"
+  chmod +x "$work/curl404/curl"
+  PATH="$work/curl404:$PATH" GITHUB_EVENT_NAME=pull_request checksum 0.0.999 x
   echo "counts $pass $fail")"
 expect() { grep -qF -- "$2" <<<"$(sed -n "${1}p" <<<"$cases_out")"; }
 if expect 1 "PASS  the checksum is the one uv 9.9.9's release publishes" \
    && expect 2 "FAIL  uv 9.9.9's release publishes" && expect 3 "FAIL  uv 9.9.9's release publishes" \
-   && expect 4 "SKIP  uv 8.8.8's checksum not verified: its release could not be read (curl:" \
-   && expect 5 "FAIL  could not read uv 8.8.8's checksum from its release (curl:" \
-   && expect 6 "FAIL  could not read uv 8.8.8's checksum" && expect 7 "counts 1 4"
-then ok "the checksum: a match passes; a mismatch fails, on a pull request too; an unread release is not verified on a pull request, with curl's reason, and fails on a push and locally"
+   && expect 4 "::warning title=uv pin not verified::uv 8.8.8's checksum could not be read from its release (curl:" \
+   && expect 5 "SKIP  uv 8.8.8's checksum not verified: its release could not be read (curl:" \
+   && expect 6 "FAIL  could not read uv 8.8.8's checksum from its release (curl:" \
+   && expect 7 "FAIL  could not read uv 8.8.8's checksum" \
+   && expect 8 "FAIL  uv 0.0.999 has no release with $tarball.sha256 (curl: (56) The requested URL returned error: 404)" \
+   && expect 9 "counts 1 5"
+then ok "the checksum: a match passes; a mismatch or a missing release fails, on a pull request too; an unread release is a warning and not verified on a pull request, with curl's reason, and fails on a push and locally"
 else bad "the checksum's verdicts:"; sed 's/^/        /' <<<"$cases_out"; fi
 
 # Must not pass.
