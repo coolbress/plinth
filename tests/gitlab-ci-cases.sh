@@ -121,7 +121,7 @@ for name in ("tool_table", "archetype", "markers", "shape", "named", "agent_what
 # with why; any other is drift, and an entry that no longer differs is
 # stale. An accidental difference that changes a verdict is fixed, not listed:
 # the one found, a git call that failed passing on GitLab, was fixed first.
-import ast, copy
+import ast, copy, difflib
 def keyed(nodes):   # each statement by what it binds, so the key reads the same on Python 3.9 and 3.12
     out, seen = {}, {}
     for st in nodes:
@@ -150,6 +150,15 @@ def drift(a, b, path, used):
     so a listed difference inside one never covers the rest of it."""
     out = []
     ka, kb = keyed(a), keyed(b)
+    # The statements both have run in the same order: one that moved is
+    # drift even when it reads the same, and a listed difference never
+    # covers a move.
+    sa, sb = [k for k in ka if k in kb], [k for k in kb if k in ka]
+    if sa != sb:
+        kept = set()
+        for m in difflib.SequenceMatcher(None, sa, sb, autojunk=False).get_matching_blocks():
+            kept.update(sa[m.a:m.a + m.size])
+        out += [(path + k, "moved") for k in sa if k not in kept]
     for k in list(ka) + [k for k in kb if k not in ka]:
         x, y, where = ka.get(k), kb.get(k), path + k
         if x is not None and y is not None and ast.dump(x) == ast.dump(y):
