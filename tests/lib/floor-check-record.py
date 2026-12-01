@@ -71,6 +71,26 @@ def under_work(p: Path) -> bool:
     return WORK in p.parents and Path(record_dir).resolve() not in (p, *p.parents)
 
 
+def outward_links(orig: Path, copy: Path) -> None:
+    """In a copy, a link that leaves the copied folder (`.gitconfig ->
+    ../gitconfig`, a fixture's own) is made absolute to what it named, so the
+    run reads the same file as the case's own run; a link inside the folder
+    stays relative and names the copy's file (#1364)."""
+    for dirpath, dirs, files in os.walk(copy, followlinks=False):
+        for n in dirs + files:
+            link = Path(dirpath) / n
+            if not link.is_symlink():
+                continue
+            target = os.readlink(link)
+            if os.path.isabs(target):
+                continue
+            was = Path(orig) / link.relative_to(copy)
+            resolved = Path(os.path.normpath(was.parent / target))
+            if resolved != orig and orig not in resolved.parents:
+                link.unlink()
+                link.symlink_to(resolved)
+
+
 class Isolated:
     """One extra run's own state: copies of its fixtures, TMPDIR, the cache."""
 
@@ -91,6 +111,7 @@ class Isolated:
             c = self.d / f"f{len(self.maps)}"
             try:
                 shutil.copytree(p, c, symlinks=True)
+                outward_links(p, c)
             except (OSError, shutil.Error):
                 # A fixture that cannot be copied whole (a file made unreadable on
                 # purpose, say) is not shared either: the run is made alone, after.
