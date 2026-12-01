@@ -1005,11 +1005,20 @@ def _wall() -> tuple[dict, ...]:
                                   "a login that administers the repository",
                         "unread": "private vulnerability reporting not verified (GitHub gave no answer this checker "
                                   "reads; a login with repository administration reads it)"}),
-        check("FC-E12", "rules govern the default branch", states=("fail", "warn", "unknown", "info"), handoff="admin",
+        check("FC-E12", "rules govern the default branch", states=("fail", "warn", "unknown", "review", "info"),
+              handoff="admin",
               docs=WALL_DOCS, hosts=gh, needs=net, baseline=("OSPS-AC-03.01",), not_keepable=WALL_IS_THE_RULES,
               fix="apply the door's ruleset to the default branch",
               messages={"unread": "could not read the rules of {branch} (API error)",
                         "none": "no rules govern {branch}: the wall is down",
+                        # Old-style branch protection, no ruleset, on an adopted repository before its
+                        # wall_due (#1104's measurement): branches/<b> says protected to any login
+                        # that can read the repository; what it enforces (branches/<b>/protection)
+                        # answers 404 to one that cannot administer it. Not the door's wall: a review.
+                        "oldstyle": "{branch} has old-style branch protection and no ruleset: what it "
+                                    "enforces is not read here (gh api repos/{repo}/branches/{branch}/protection "
+                                    "reads it, with a login that administers the repository); the door's "
+                                    "ruleset replaces it by {due} (.plinth-adoption.yml's wall_due)",
                         # A private repository whose plan does not enforce rulesets (#1343):
                         # the web saves one and shows it Active, and a push is still accepted.
                         "notenforced": "no ruleset is enforced on {branch}, including one the web settings page "
@@ -8087,7 +8096,16 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         return
     if rules is ABSENT or not rules:
         due = wall_later()
-        if due:
+        # Old-style protection is read only where the record already holds the wall off: an
+        # adopted repository before its wall_due (#1104). There it is a review in place of
+        # `later`, which CI did not count either. Anywhere else (no record, step done, past
+        # wall_due), a door-made repository whose ruleset was swapped for a weaker classic
+        # protection included, no rules stays the FAIL it was: CI cannot turn green on it.
+        old = api(f"repos/{repo}/branches/{branch}", network) if due else None
+        if due and isinstance(old, dict) and old.get("protected") is True:
+            emit("FC-E12", "review", "oldstyle", {"branch": branch, "due": due, "repo": repo},
+                 reader="a person with a login that administers the repository, reading the protection")
+        elif due:
             emit("FC-E12", "info", "later", {"branch": branch, "due": due})
         else:
             emit("FC-E12", "fail", "none", {"branch": branch})

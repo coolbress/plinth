@@ -823,6 +823,20 @@ did not. It is a FAIL, as no rules is, except in `ci / floor-check`, where it
 is a WARN: the Actions token gets the same answer, and a FAIL there would
 stop every merge.
 
+On an adopted repository before its `wall_due` (a valid
+`.plinth-adoption.yml` not at step `done`), where the wall is held off as
+`later`, the checker also reads `branches/<branch>`, which any login that can
+read the repository gets. When it says `protected: true`, the branch has
+old-style branch protection: the protection line (FC-E12) is a `review` for
+a person, in place of `later`, never a pass, naming the read a login that
+administers the repository makes (`gh api …/branches/<branch>/protection`),
+since what that protection enforces (`branches/<branch>/protection`) answers
+404 to any other login and the door's ruleset is not on it yet (#1104's
+measurement). Anywhere else (no record, step `done`, past `wall_due`), old-style
+protection is not read and no rules stays "the wall is down", a FAIL: a
+repository whose ruleset was swapped for a weaker classic protection cannot
+pass that way.
+
 | The repository's security settings say | CodeQL rule missing | Push protection off |
 | --- | --- | --- |
 | The product is enabled | FAIL, as on a public repository | WARN with its call, as on a public repository |
