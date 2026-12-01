@@ -29,11 +29,12 @@ jobs:
   # group took 3.7 to 6.7 minutes, setup included, and `ci / install` ended
   # 5.1 to 6.8 minutes (median 6.2) after the first group started:
   #   install-1  the plugin's contracts and the eval suite
-  #   install-2  the checks' cases, the floor checker's golden output, the pins,
-  #              what the docs and skills say against their sources
+  #   install-2  the checks' cases, the floor-check report, registry and write
+  #              gate, the pins, what the docs and skills say against their sources
   #   install-3  the floor checker's verdicts and the door
   #   install-4  the guide and the template update
   #   install-5  python-ci on fixtures, the template render and the README install
+  #   install-6  the floor checker's golden output alone, the longest step (#1364)
   # A test moves between groups freely; a new group is added to the install
   # job's `needs` too, or the verdict fails (tests/install-verdict-cases.sh).
   #
@@ -134,11 +135,8 @@ jobs:
 
   install-2:
     runs-on: ubuntu-latest
-    # 20, not 12 (#1220): floor-check-golden.sh runs the whole floor-check
-    # cases test again to record each run, so this job grows with every case.
-    # It took 524 to 691 s of its 720 on main's last four runs (2026-11-28),
-    # and was cut off twice at 12 minutes; the limit is for a hang.
-    timeout-minutes: 20
+    # 12 again (#1364): the golden moved to install-6, its own group.
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,11 +169,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./tests/doc-consistency.sh
-
-      # The same fixtures again, each checker run recorded and compared with
-      # its golden output byte for byte, and its ids read against the registry (#1103).
-      - name: Floor checker output unchanged, its ids registered
-        run: ./tests/floor-check-golden.sh
 
       # The skill's short report, made from the checker's JSON, and its
       # re-run note outside the repository (#1105).
@@ -366,13 +359,40 @@ jobs:
           [ "$v" = "$floor" ] || { echo "::error::expected claude $floor, got $v"; exit 1; }
           ./tests/install-smoke.sh
 
+  install-6:
+    runs-on: ubuntu-latest
+    # The golden alone (#1364): floor-check-golden.sh runs the whole floor-check
+    # cases test again and records each checker run, so it grows with every
+    # case. In install-2 it took 900 to 1033 s of that job's 1200 on main's
+    # last four green runs (2026-12-01) and was cut off on #1363; on its own,
+    # with its recorder's extra runs made at the same time as the case's own,
+    # see the pull request for #1364 for the times. The limit is for a hang.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The cases test reads the pinned template, as in install-2 (#953).
+      - name: Check out plinth-template at the commit the door pins
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/plinth-template"
+          ./tests/lib/template-checkout.sh "$d"
+          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
+
+      # The same fixtures again, each checker run recorded and compared with
+      # its golden output byte for byte, and its ids read against the registry (#1103).
+      - name: Floor checker output unchanged, its ids registered
+        run: ./tests/floor-check-golden.sh
+
   # `ci / install`, the required check: green only when every install-<n> job
   # is. `if: always()` makes it run, and fail, when a group fails or is
   # cancelled; without it the job would be skipped, and a skipped required
   # check counts as passed. It never skips. The verdict names each failed
   # group's failed step and the test it runs (tests/lib/install-verdict.sh).
   install:
-    needs: [install-1, install-2, install-3, install-4, install-5]
+    needs: [install-1, install-2, install-3, install-4, install-5, install-6]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
