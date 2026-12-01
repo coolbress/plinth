@@ -936,6 +936,24 @@ or quoted, each with a comment (a space, then `#`) after it or not (a `#` inside
 part of the value). [`scripts/plinth-adoption.schema.json`](../../scripts/plinth-adoption.schema.json)
 is its shape; `floor-check.py --print-adoption` prints the file in that shape.
 
+`floor-check.py --guess-archetype` (#1106, a flag `ci / floor-check` never
+passes) prints the record's `origin` as the files show it: `plinth` when
+`.copier-answers.yml`'s `_src_path` is the door's template,
+`other-template:<_src_path>` for another, `none` with no answers file or no
+`_src_path`. It also prints the archetype the files point to, each piece of
+evidence with the archetypes it fits:
+- a `[project.scripts]` entry, or `console_scripts`: cli;
+- a web framework among the dependencies: Django is web; FastAPI, Flask and
+  the like are backend; Streamlit and the like are dashboard;
+- a model library: data-ml;
+- a `Dockerfile`, `render.yaml`, `fly.toml` or `Procfile`: a service, so
+  backend, data-ml or web;
+- a package build with none of these: library.
+
+The guess is the one archetype every piece fits. Evidence that points two
+ways, or none, makes no guess. Either way it is a guess for the person to
+confirm in the plan, never a fact the checker acts on.
+
 - **A kept finding** (a FAIL or WARN whose id is in `kept`) prints as
   `INFO  kept by choice (<reason>): …` and is not counted. The entry applies
   to every line of that id; `path` says what was kept, for the reader. The

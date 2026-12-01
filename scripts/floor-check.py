@@ -5163,6 +5163,83 @@ def print_adoption(root: Path) -> int:
     return 0
 
 
+# --- Where a repository came from, and its archetype's guess (#1106) -----------------
+# Each piece of evidence names the archetypes it fits; the guess is the one archetype
+# every piece fits, else none (the person confirms the archetype in the plan anyway).
+FRAMEWORKS = (("django", ("web",), "Django"), ("fastapi", ("backend",), "FastAPI"),
+              ("flask", ("backend",), "Flask"), ("starlette", ("backend",), "Starlette"),
+              ("litestar", ("backend",), "Litestar"), ("aiohttp", ("backend",), "aiohttp"),
+              ("streamlit", ("dashboard",), "Streamlit"), ("dash", ("dashboard",), "Dash"),
+              ("gradio", ("dashboard",), "Gradio"), ("torch", ("data-ml",), "PyTorch"),
+              ("tensorflow", ("data-ml",), "TensorFlow"), ("scikit-learn", ("data-ml",), "scikit-learn"))
+SERVICE_FILES = ("Dockerfile", "render.yaml", "fly.toml", "Procfile")
+
+
+def repository_origin(root: Path) -> tuple[str, str]:
+    """(verdict, evidence): `plinth` when .copier-answers.yml names the door's
+    template, `other-template:<_src_path>` (the adoption record's form) when it
+    names another, `none` with no answers file or no `_src_path` in it."""
+    answers = copier_answers(root)
+    if answers is None:
+        return "none", "no .copier-answers.yml"
+    src = answers.get("_src_path", "")
+    if not src:
+        return "none", ".copier-answers.yml names no _src_path"
+    pin = new_project_pin()
+    if pin is not None and src == f"gh:{pin[0]}":
+        return "plinth", f".copier-answers.yml _src_path {src}"
+    return f"other-template:{src}", f".copier-answers.yml _src_path {src}"
+
+
+def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, ...]]]]:
+    """The archetype the files point to, and the evidence: (what was seen, the
+    archetypes it fits). Text reads only, no TOML parser (these scripts run on
+    Pythons without tomllib); a dependency counts where a requirements line or
+    a quoted pyproject entry starts with its name."""
+    ev: list[tuple[str, tuple[str, ...]]] = []
+    py = root / "pyproject.toml"
+    pyproject = read(py) if py.is_file() else ""
+    if re.search(r"^\[(project\.scripts|tool\.poetry\.scripts)\]", pyproject, re.MULTILINE):
+        ev.append(("pyproject.toml has a [project.scripts] entry", ("cli",)))
+    cfg = root / "setup.cfg"
+    if cfg.is_file() and re.search(r"^console_scripts\s*=", read(cfg), re.MULTILINE):
+        ev.append(("setup.cfg has console_scripts", ("cli",)))
+    reqs = "\n".join(read(f) for f in sorted(root.glob("requirements*.txt")) if f.is_file())
+    for name, fits, shown in FRAMEWORKS:
+        rx = re.escape(name)
+        if re.search(rf"^\s*{rx}\s*([<>=!~;\[]|$)", reqs, re.MULTILINE | re.IGNORECASE) \
+                or re.search(rf"[\"']{rx}\s*([<>=!~;\[\"']|$)", pyproject, re.MULTILINE | re.IGNORECASE):
+            ev.append((f"a {shown} dependency", fits))
+    for f in SERVICE_FILES:
+        if (root / f).is_file():
+            ev.append((f"{f} (a service)", CONDITIONAL_ARCHETYPES))
+    if not ev and re.search(r"^\[build-system\]", pyproject, re.MULTILINE):
+        ev.append(("pyproject.toml builds a package, with no entry point, framework or service", ("library",)))
+    if not ev:
+        return None, ev
+    fit = set(ev[0][1]).intersection(*(set(f) for _, f in ev[1:]))
+    return (fit.pop() if len(fit) == 1 else None), ev
+
+
+def print_guess(root: Path, fmt: str) -> int:
+    """--guess-archetype: where the repository came from, and the archetype its
+    files point to, each with its evidence. A flag ci / floor-check never passes."""
+    origin, why = repository_origin(root)
+    guess, ev = guess_archetype(root)
+    if fmt == "json":
+        print(json.dumps({"origin": origin, "origin_evidence": why, "archetype": guess,
+                          "evidence": [{"seen": s, "fits": list(f)} for s, f in ev]}, indent=2))
+        return 0
+    print(f"origin: {origin} ({why})")
+    if guess:
+        print(f"archetype: {guess} (a guess for the person to confirm)")
+    else:
+        print("archetype: no guess" + (" (the evidence points to more than one)" if ev else " (no evidence found)"))
+    for seen, fits in ev:
+        print(f"  evidence: {seen}; fits {', '.join(fits)}")
+    return 0
+
+
 def resolve_plinth_pin(root: Path) -> tuple[str | None, str | None]:
     """The commit of coolbress/plinth this repository's CI calls today
     (#219): read from its own workflow `uses:` lines, the live truth
@@ -9132,6 +9209,9 @@ def main() -> int:
                     help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
                          "licence, which ci / floor-check does not run until they are shown not to be noise")
     ap.add_argument("--print-conditional-archetypes", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--guess-archetype", action="store_true",
+                    help="print where the repository came from (plinth, another template, none) and the archetype "
+                         "its files point to, each with its evidence, and exit 0 (#1106); --format json too")
     ap.add_argument("--print-adoption", action="store_true",
                     help="print .plinth-adoption.yml as JSON, in the shape of scripts/plinth-adoption.schema.json, and "
                          "exit 0 (1, with the reason, when it is not read) (#1112)")
@@ -9199,6 +9279,8 @@ def main() -> int:
         ap.error("--move-archetype needs --print-update-command")
     if a.print_adoption:
         return print_adoption(root)
+    if a.guess_archetype:
+        return print_guess(root, a.format)
     if a.print_plinth_pins:
         return print_plinth_pins(root)
     if a.print_plinth_comments:

@@ -205,6 +205,9 @@ def start(run_args: list[str], base: dict[str, str], stdout) -> tuple[Isolated |
     return iso, proc
 
 
+# A mode that prints something else and exits makes no report, so no extra runs:
+# the --print-* flags, and --guess-archetype (#1106), which prints its own JSON.
+MODE = any(a.startswith("--print-") or a == "--guess-archetype" for a in args)
 verdicts = second = None
 extra_v = None
 q = q_iso = None
@@ -212,13 +215,13 @@ if "--verdicts" in args[:-1]:
     v = Path(args[args.index("--verdicts") + 1])
     if not v.is_absolute():
         v = Path.cwd() / v
-elif not any(a.startswith("--print-") for a in args):
+elif not MODE:
     extra_v = Path(record_dir) / f"{stamp}.verdicts"
     q_args = [*args, "--verdicts", str(extra_v)]
     q_iso, q = start(q_args, dict(os.environ), subprocess.DEVNULL)
 j = j_iso = None
 plain: list[str] = []
-if not any(a.startswith("--print-") for a in args) and "--format" not in args:
+if not MODE and "--format" not in args:
     plain = [a for i, a in enumerate(args) if a != "--verdicts" and (i == 0 or args[i - 1] != "--verdicts")]
     j_iso, j = start([*plain, "--format", "json"], {k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"},
                      subprocess.PIPE)

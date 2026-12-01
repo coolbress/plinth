@@ -5249,6 +5249,43 @@ then ok "every record the cases wrote: the checker and the schema agree on each 
 else bad "the checker and the schema disagree on a record the cases wrote"; sed 's/^/        /' <<<"$agree"; fi
 
 
+echo "-- where a repository came from, and its archetype's guess (#1106), with --guess-archetype"
+gfix="$work/guess"; rm -rf "$gfix"; mkdir -p "$gfix"
+gcase() { # <name> <description> <expected archetype line> [expected lines...]: runs --guess-archetype on $gfix/<name>
+  local d="$gfix/$1" desc="$2" want; shift 2
+  out="$(python3 "$checker" --root "$d" --guess-archetype 2>&1)"; rc=$?
+  for want in "$@"; do grep -qxF "$want" <<<"$out" || { bad "$desc (missing: $want)"; printf '%s\n' "$out" | sed 's/^/        /'; return; }; done
+  [ "$rc" = 0 ] && ok "$desc" || bad "$desc (exit $rc)"
+}
+mkdir -p "$gfix/service" "$gfix/cli" "$gfix/library" "$gfix/both" "$gfix/bare" "$gfix/plinth" "$gfix/other" "$gfix/nosrc"
+printf '[project]\nname = "svc"\ndependencies = ["fastapi>=0.110", "uvicorn"]\n' > "$gfix/service/pyproject.toml"; : > "$gfix/service/Dockerfile"
+printf '[project]\nname = "tool"\n\n[project.scripts]\ntool = "tool.main:run"\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/cli/pyproject.toml"
+printf '[project]\nname = "lib"\ndependencies = ["flask-cors"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/library/pyproject.toml"
+cp "$gfix/cli/pyproject.toml" "$gfix/both/"; : > "$gfix/both/Dockerfile"
+printf 'django>=5\n' > "$gfix/bare/requirements.txt"
+printf '_src_path: gh:coolbress/plinth-template\n_commit: v1.54.0\narchetype: cli\n' > "$gfix/plinth/.copier-answers.yml"
+printf '_src_path: gh:someone/other-template\n_commit: v1.0.0\n' > "$gfix/other/.copier-answers.yml"
+printf 'project_name: x\n' > "$gfix/nosrc/.copier-answers.yml"
+gcase service "a service: a FastAPI dependency and a Dockerfile guess backend, with both pieces of evidence" \
+  "origin: none (no .copier-answers.yml)" "archetype: backend (a guess for the person to confirm)" \
+  "  evidence: a FastAPI dependency; fits backend" "  evidence: Dockerfile (a service); fits backend, data-ml, web"
+gcase cli "cli: a [project.scripts] entry guesses cli" "archetype: cli (a guess for the person to confirm)" \
+  "  evidence: pyproject.toml has a [project.scripts] entry; fits cli"
+gcase library "library: a package with no entry point, framework or service guesses library (flask-cors is not Flask)" \
+  "archetype: library (a guess for the person to confirm)" \
+  "  evidence: pyproject.toml builds a package, with no entry point, framework or service; fits library"
+gcase both "evidence that points two ways (an entry point and a Dockerfile) makes no guess, and shows both" \
+  "archetype: no guess (the evidence points to more than one)" "  evidence: pyproject.toml has a [project.scripts] entry; fits cli"
+gcase bare "a requirements.txt naming Django guesses web" "archetype: web (a guess for the person to confirm)"
+mkdir -p "$gfix/empty"; gcase empty "nothing to read makes no guess" "archetype: no guess (no evidence found)"
+gcase plinth "made by plinth: the answers name the door's template" "origin: plinth (.copier-answers.yml _src_path gh:coolbress/plinth-template)"
+gcase other "another template: the adoption record's form, other-template:<source>" \
+  "origin: other-template:gh:someone/other-template (.copier-answers.yml _src_path gh:someone/other-template)"
+gcase nosrc "an answers file with no _src_path is no template" "origin: none (.copier-answers.yml names no _src_path)"
+out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
+jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
+  && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"
+
 echo "-- what merged work leaves on this machine (#1230), with --credentials"
 # --credentials reads this machine's logins: every run here gets an empty home and
 # none of the variables that move the gh or git configuration, so neither the

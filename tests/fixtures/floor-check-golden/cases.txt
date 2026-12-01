@@ -107907,6 +107907,82 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
   "step": "ci",
   "wall_due": "2026-11-20"
 }
+=== --root $WORK/guess/service --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: backend (a guess for the person to confirm)
+  evidence: a FastAPI dependency; fits backend
+  evidence: Dockerfile (a service); fits backend, data-ml, web
+=== --root $WORK/guess/cli --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: cli (a guess for the person to confirm)
+  evidence: pyproject.toml has a [project.scripts] entry; fits cli
+=== --root $WORK/guess/library --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: library (a guess for the person to confirm)
+  evidence: pyproject.toml builds a package, with no entry point, framework or service; fits library
+=== --root $WORK/guess/both --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (the evidence points to more than one)
+  evidence: pyproject.toml has a [project.scripts] entry; fits cli
+  evidence: Dockerfile (a service); fits backend, data-ml, web
+=== --root $WORK/guess/bare --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: web (a guess for the person to confirm)
+  evidence: a Django dependency; fits web
+=== --root $WORK/guess/empty --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (no evidence found)
+=== --root $WORK/guess/plinth --guess-archetype
+--- exit 0
+--- stdout
+origin: plinth (.copier-answers.yml _src_path gh:coolbress/plinth-template)
+archetype: no guess (no evidence found)
+=== --root $WORK/guess/other --guess-archetype
+--- exit 0
+--- stdout
+origin: other-template:gh:someone/other-template (.copier-answers.yml _src_path gh:someone/other-template)
+archetype: no guess (no evidence found)
+=== --root $WORK/guess/nosrc --guess-archetype
+--- exit 0
+--- stdout
+origin: none (.copier-answers.yml names no _src_path)
+archetype: no guess (no evidence found)
+=== --root $WORK/guess/service --guess-archetype --format json
+--- exit 0
+--- stdout
+{
+  "origin": "none",
+  "origin_evidence": "no .copier-answers.yml",
+  "archetype": "backend",
+  "evidence": [
+    {
+      "seen": "a FastAPI dependency",
+      "fits": [
+        "backend"
+      ]
+    },
+    {
+      "seen": "Dockerfile (a service)",
+      "fits": [
+        "backend",
+        "data-ml",
+        "web"
+      ]
+    }
+  ]
+}
 === --root $WORK/leftovers/r --no-network --repo o/r --credentials
 --- exit 1
 --- stdout
