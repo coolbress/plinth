@@ -31,7 +31,7 @@ py="$(command -v python3)" || { echo "  FAIL  no python3"; exit 1; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/floor-golden.XXXXXX")" || { echo "floor-check-golden: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$work"' EXIT
 work="$(cd "$work" && pwd -P)"
-mkdir -p "$work/bin" "$work/records" "$work/tmp"
+mkdir -p "$work/bin" "$work/records" "$work/tmp" "$work/iso"   # iso: the recorder's per-run copies, removed with $work
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/        /'; return 0; }
