@@ -1366,7 +1366,18 @@ has ¦ the step says "Only the groups picked are asked" ¦ table ¦ Only the gro
 has ¦ the step says "a code of conduct turned on asks its report contact before the table returns" ¦ table ¦ a code of conduct turned on asks its report contact before the table returns
 has ¦ the walk-through says "an empty answer is asked again" ¦ walk ¦ an empty answer is asked again
 has ¦ the step says "typed into Other ("make it private")" ¦ table ¦ typed into Other ("make it private")
-has ¦ the step says "A visibility changed this way asks the license again, with the new recommendation first" ¦ table ¦ A visibility changed this way asks the license again, with the new recommendation first
+has ¦ a visibility changed at the table asks the license and the records language again ¦ table ¦ A visibility changed this way asks the license and the records language again, each with the new recommendation first
+has ¦ the changed mark is said in the person's language ¦ table ¦ marked "(changed)", in the person's language
+-- ¦ the screens' wording, as measured on 2026-12-01 (#1369)
+lacks ¦ no question names a file on this machine ¦ questions ¦ ${CLAUDE_PLUGIN_ROOT}/docs
+has ¦ where a web app can run is a public link ¦ skills/new-project/SKILL.md ¦ is in <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md>.
+has ¦ the reviewer's later is a public link ¦ walk ¦ Later: <https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md>
+has ¦ what starts off links its steps publicly ¦ walk ¦ <https://github.com/coolbress/plinth/blob/main/docs/reference/off-by-default.md>
+has ¦ the skill never shows a path on this machine ¦ skills/new-project/SKILL.md ¦ Never show the person a path on this machine (`${CLAUDE_PLUGIN_ROOT}`, a home folder): give a page's public link.
+has ¦ headers are never said to the person ¦ skills/new-project/SKILL.md ¦ A header names the picker's chip only: never say one to the person
+has ¦ text mode goes one screen at a time ¦ skills/new-project/SKILL.md ¦ with their choices numbered, one screen at a time
+has ¦ where it runs says how to change it later, the data included ¦ questions ¦ A web app's move is done by hand, its data included, and untried by plinth: <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md#changing-your-mind-later>. A dashboard's is a pull request.
+has ¦ the description's recommendation gives its reason ¦ walk ¦ shown in full: it is your own words
 has ¦ the step says "each changed row marked" ¦ table ¦ each changed row marked
 has ¦ the step says "show the table again" ¦ table ¦ show the table again
 -- ¦ text mode

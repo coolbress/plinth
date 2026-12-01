@@ -138,7 +138,10 @@ typed text on its own, so never add one. Use the questions, labels and
 descriptions as written, translated into the person's language. Where
 the tool is not available (a `claude -p` run, for one) or a call comes back
 with no answer, ask the same questions in text instead, in the same order,
-with their choices numbered, one question at a time. Never answer a question
+with their choices numbered, one screen at a time. A header names the
+picker's chip only: never say one to the person ("the `Schedule` screen").
+Never show the person a path on this machine (`${CLAUDE_PLUGIN_ROOT}`, a
+home folder): give a page's public link. Never answer a question
 for the person. Never ask for a secret (a token, a password, an API key): none
 is typed into the chat, and none of the questions needs one.
 
@@ -154,9 +157,7 @@ it before the first question. In order:
    `--scheduled-run`, a Discord, Slack or Telegram bot to `backend` with
    `--render-worker`; the recommendation names them, and each is picked on
    its own screen in step 8, not added with the kind.
-5. **Where a web app runs**, for `web` on GitHub with no `--hosting=`; the
-   person can read `${CLAUDE_PLUGIN_ROOT}/docs/how-to/choose-where-a-web-app-runs.md`
-   first. **Where a dashboard runs**, for `dashboard` on GitHub with no
+5. **Where a web app runs**, for `web` on GitHub with no `--hosting=`. **Where a dashboard runs**, for `dashboard` on GitHub with no
    `--hosting=`: on the person's computer, or on Render, where anyone with
    its address can read the page.
 6. **The name**, when the arguments carry none, each checked with `--check`.
@@ -224,25 +225,12 @@ only: its deployment and checks are built for GitHub, so with `--host gitlab`
 the script refuses before it reads anything on GitLab, and says why. Render is
 the one place plinth builds and checks; where else the app can run, and what
 each place leaves to the person, is in
-`${CLAUDE_PLUGIN_ROOT}/docs/how-to/choose-where-a-web-app-runs.md`.
+<https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md>.
 
-`--archetype=dashboard` is a Streamlit page of tables and charts, with no
-login and no database. `--hosting=local` (the default) renders nothing to
-deploy; `--hosting=render` renders a `render.yaml` for one web service, on
-GitHub only: with `--host gitlab` the script refuses Render before it reads
-anything on GitLab. It has no release workflow, so no tag ruleset.
-
-`--scheduled-run` (cli only, GitHub only) also renders
-`.github/workflows/schedule.yml`, which runs the command on GitHub every day
-and by hand, even while the person's computer is off; each run's results are
-a download under Artifacts on the run's page, never a commit. The Actions
-allowlist and the ruleset are the same as without it: the workflow calls
-GitHub's own actions only. With `--host gitlab` the script refuses it before
-it reads anything on GitLab: a pipeline schedule was not tried.
-
-`--calls-claude` (cli, dashboard or backend, GitHub only) adds the Anthropic
-SDK and the one module that calls it; the key is never asked. With
-`--host gitlab` the script refuses it before it reads anything on GitLab.
+`--archetype=dashboard`, `--scheduled-run` and `--calls-claude` are what
+step 4's table and step 8's screens say. `--hosting=render`,
+`--scheduled-run` and `--calls-claude` are GitHub only: with `--host gitlab`
+the script refuses each before it reads anything on GitLab.
 
 With `--host gitlab` the target is a GitLab.com project. It checks `glab`
 (installed, recent enough, logged in to gitlab.com, with the api scope where
