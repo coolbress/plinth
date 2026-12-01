@@ -1026,6 +1026,22 @@ the Actions allowlist, private vulnerability reporting, the Actions token, the
 tag ruleset): relay it as printed, behind `with-admin-token.sh` in a separate
 terminal when the user's login cannot administer the repository.
 
+With no ruleset at all (`no rules govern main: the wall is down`), the line
+is `${CLAUDE_PLUGIN_ROOT}/scripts/with-admin-token.sh
+${CLAUDE_PLUGIN_ROOT}/scripts/create-ruleset.sh --archetype <archetype>
+owner/name`, run first with `--dry-run`. It creates the main ruleset only
+where it cannot lock the repository: every required name has reported on
+a merged pull request that ran today's `ci.yml`, `ci.yml`'s `ci` job calls
+plinth with no `if:` or `name:` and runs on every pull request, squash merging is on, and
+CodeQL is set up. It never
+writes a second one beside an existing wall. Otherwise it stops, creating
+nothing, and says why (#1107). Before writing it names the checks that
+become required and the pull requests that showed them; its last line after
+writing is the command that removes the new ruleset (`gh api -X DELETE
+repos/<owner/name>/rulesets/<id>`, a login that administers the repository).
+Relay that line. After it, the person watches the first pull request: if a
+required check never reports there, that line unlocks the repository.
+
 An INFO naming a product the plan lacks (GitHub Code Security or Secret
 Protection on a private repository) is a fact about the plan: buying it is the
 user's choice, never a step to run or to recommend as a repair.

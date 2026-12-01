@@ -2355,7 +2355,7 @@ if printf '%s\n' "$defaults_step" | grep -qF 'header `Create`'
 then ok skill-visibility "the table step is read as step 9, up to the next heading"
 else bad skill-visibility "the table step is not step 9 as this test reads it, so the checks below read nothing"; defaults_step=""; fi
 for phrase in '| 3 | Visibility |' 'Create `VISIBILITY` repository `owner/name`' \
-              'A visibility changed this way asks the license again, with the new recommendation first'; do
+              'A visibility changed this way asks the license and the records language again, each with the new recommendation first'; do
   if printf '%s\n' "$defaults_step" | grep -qF -- "$phrase"; then ok skill-visibility "the table step says \"$phrase\""
   else bad skill-visibility "the table step does not say \"$phrase\""; fi
 done
@@ -2431,7 +2431,7 @@ for phrase in 'With `--host` in the arguments the host is not asked' \
               'list **Only people you add (private) (Recommended)** first instead and say why' \
               'read the plan now, not at the end' \
               '**Public instead** (`--public`' '**Upgrade the plan and start again**' '**Stop**: nothing is created' \
-              'in the same order, with their choices numbered, one question at a time' \
+              'in the same order, with their choices numbered, one screen at a time' \
               'A description about charts, graphs, a dashboard or seeing data ("see my sales as charts", "see my data") names it: `dashboard`.' \
               '**Only look at tables and charts** (dashboard)' \
               'For `dashboard`, say also that it runs on their computer, has no login, and that where it runs is asked next.' \

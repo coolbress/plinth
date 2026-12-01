@@ -309,6 +309,10 @@ Then add `--hosting=local` (1) or `--hosting=render` (2). If the person does
 not answer, says they do not know, or asks you to choose, use
 `--hosting=local`.
 
+Say also how to change it later. A web app's move is done by hand, its
+data included, and untried by plinth: <https://github.com/coolbress/plinth/blob/main/docs/how-to/choose-where-a-web-app-runs.md#changing-your-mind-later>.
+A dashboard's is a pull request.
+
 ## 6. The name
 
 Asked when the arguments carry none. Header `Name`: "What should
@@ -423,15 +427,15 @@ person.
   language most readers, contributors and search share. For a private one,
   the language the person writes in (Recommended) first: only the people
   you add read it. The other of the two second; another language typed
-  into Other, named in English (`Korean`, not `ko` or `한국어`). Each
+  into Other, named in English. Each
   becomes `--records-language=<language>`. Later: one line in the
   project's `AGENTS.md`, changed in a pull request; records already
   written stay as they are.
 - **Description**, header `Description`: "A one-line description for the
   repository's page and the top of its README?" **Use this line
   (Recommended)**: the sentence of step 2 shortened to one line of at
-  most 350 characters in its own language, shown in full
-  (`--description=<line>`). **None** (`--no-description`). A line typed
+  most 350 characters in its own language, shown in full: it is your own
+  words (`--description=<line>`). **None** (`--no-description`). A line typed
   into Other replaces it, shortened the same way. When step 2 was not
   asked or was "I don't know", **None** is recommended and a line is
   typed into Other. Later: the About box on the repository's page, and
@@ -445,7 +449,7 @@ person.
   result, which reports and is not required, so a pull request still
   merges without it; the last lines say what to do right away: turn the
   reviewer on for the new repository. Later:
-  `${CLAUDE_PLUGIN_ROOT}/docs/how-to/configure-the-third-party-reviewer.md`
+  <https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md>
   adds it.
 - **Code of conduct**, on GitHub only. When neither
   `--code-of-conduct=` nor `--no-code-of-conduct` is given, first read
@@ -514,8 +518,7 @@ person.
   (once a second person shares it); topics (once you want GitHub's search
   to find it); turning off the wiki (once the documents live in the
   repository). The steps for each are in
-  `${CLAUDE_PLUGIN_ROOT}/docs/reference/off-by-default.md`; the last lines
-  list them again. None is a flag.
+  <https://github.com/coolbress/plinth/blob/main/docs/reference/off-by-default.md>; the last lines list them again. None is a flag.
 
 A typed answer to `License`, `Reviewer`, `Conduct`, `Schedule`, `Claude`,
 `Worker` or `User model` that is none of its choices is asked again.
@@ -607,13 +610,14 @@ The visibility, the kind and the host are changed by what is typed into
 Other ("make it private"), which goes back to that question: step 7, step
 4 (and step 5 for `web` or `dashboard`, and the kind's options), or step 1
 with its preflight and the name's check again. A visibility changed this
-way asks the license again, with the new recommendation first. A host
+way asks the license and the records language again, each with the new
+recommendation first. A host
 changed this way drops or adds the rows only GitHub carries. "Stop" ends
 it, with nothing created. A typed answer that is none of these is asked
 again.
 
-Then show the table again, each changed row marked "(changed)" after its
-value, and ask header `Create` again.
+Then show the table again, each changed row marked "(changed)", in the
+person's language, after its value, and ask header `Create` again.
 
 A row changed at the table replaces its flag among the arguments: the
 check, the run and the command said before it carry the new flag only,
