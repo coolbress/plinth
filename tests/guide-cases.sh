@@ -1145,16 +1145,21 @@ state "every ready ticket blocked: an unlabelled ticket that waits too is passed
 # so (#1389).
 state "the unlabelled ticket offered: its dependency links were not read, and the note says so" "$d" \
   "note: issue #5 has no ready-for-agent label; its body names no open blocker, and its GitHub dependency links were not read: look at them on the issue first"
+put "$d/issues.json" "$(tkt 2 'Pick the queue' ready-for-human)" "$(tkt 3 'Queue worker' ready-for-agent 'Blocked by: #2')" \
+  "$(tkt 5 'Unlabelled' '' $'### Not sure yet\n\nWhich delimiter? Default: comma.\n\nQuote every field?')"
+state "the unlabelled ticket offered with a question in Not sure yet: the note says both" "$d" \
+  "command: /implement #5" \
+  "note: issue #5 has no ready-for-agent label; its body names no open blocker, and its GitHub dependency links were not read: look at them on the issue first; its Not sure yet holds 1 question(s) with no default: ask the person first"
 # A ready ticket whose Not sure yet holds a question (#1389): picked as
 # before, with one line to ask first. An empty section, the form's
 # _No response_, a None line and items that each state a default hold none.
-for body in '' $'### Not sure yet\n\n_No response_' $'## Not sure yet\n\nNone.' \
+for body in '' $'## Not sure yet\n\n## Not building\n\n- y' $'### Not sure yet\n\n_No response_' $'## Not sure yet\n\nNone.' \
     $'## Not sure yet\n\n- Keep a draft? Default: no.\n- Show the count? Default: yes.'; do
   put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent "$body")"
   state "a Not sure yet with no open question ($(head -c 30 <<<"${body:-none}" | tr '\n' ' ')): no note" "$d" \
     "command: /implement #5" "!note: issue #5's Not sure yet"
 done
-put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent $'## What to build\n\nx\n\n## Not sure yet\n\n- Keep a draft? Default: no.\n- Which delimiter, comma or tab?\n- Quote every field?\n\n## Not building\n\n- y')" \
+put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent $'## What to build\n\nx\n\n## Not sure yet\n\n- Keep a draft? Default: no.\n- Should the default delimiter be comma or tab?\n- Quote every field?\n\n## Not building\n\n- y')" \
   "$(tkt 6 'Import' ready-for-agent)"
 state "a Not sure yet with two open questions: still picked, with one line to ask the person first" "$d" \
   "command: /implement #5" "ticket to take: #5, not blocked; the lowest number of the 2 left" \

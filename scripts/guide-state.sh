@@ -613,17 +613,18 @@ blockers='def blockers: [(.body // "") | split("\n")[] | sub("\r$"; "")] as $ls
   | map(tonumber) | unique | map(tostring) | join(",");'
 # A ticket's open questions (#1389): the items under its ## Not sure yet
 # (### from the task form), up to the next heading, that state no default.
-# An item is a bullet line, or the section's text when it has no bullet; a
+# An item is a bullet line, or each line when the section has no bullet; a
 # section that opens with "_No response_" (an empty form field) or "None"
-# holds none. An item naming its default ("Default: …") does not count: the
-# rule in docs/agents/triage-labels.md.
+# holds none. An item that states its default ("Default: …") does not count,
+# the rule in docs/agents/triage-labels.md; "the default" inside a question
+# is not one.
 unsure='def unsure: [(.body // "") | split("\n")[] | sub("\r$"; "")]
   | [reduce .[] as $l ({on: false, lines: []};
       if ($l | test("^#{1,6}[ \t]")) then .on = ($l | test("(?i)^#{2,3}[ \t]+Not sure yet[ \t]*$"))
       elif .on and ($l | test("\\S")) then .lines += [$l] else . end) | .lines] as [$sec]
   | if ($sec | length) == 0 or ($sec[0] | test("(?i)^([-*][ \t]+)?(_no response_|none)([^a-z]|$)")) then 0
-    else ([$sec[] | select(test("^[ \t]*([-*]|[0-9]+[.)])[ \t]+"))] | if length > 0 then . else [$sec | join(" ")] end)
-      | map(select(test("(?i)\\bdefault\\b") | not)) | length end;'
+    else ([$sec[] | select(test("^[ \t]*([-*]|[0-9]+[.)])[ \t]+"))] | if length > 0 then . else $sec end)
+      | map(select(test("(?i)\\bdefault[ \t]*:") | not)) | length end;'
 for_issues='def for_issues: [(.body // "") | scan("(?i)(?:^|[^a-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)[ \t]*:?[ \t]+#([0-9]+)") | .[0] | tonumber]
   | unique | map(tostring) | join(",");'
 
