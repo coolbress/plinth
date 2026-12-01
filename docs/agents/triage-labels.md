@@ -16,6 +16,10 @@ When a skill names a role (for example "apply the AFK-ready triage label"), use
 the string in the right-hand column. To use different words, change only that
 column.
 
+A task or feature whose "Not sure yet" holds a question for the person is
+`needs-info` until the answer is written in its body, then `ready-for-agent`;
+an item there that states its default does not hold the ticket back.
+
 The first four describe the state of an open issue, so closing an issue removes
 them: `scripts/merge-when-green.sh` takes them off each issue its merge closed,
 and whoever closes one by hand removes them too. `wontfix` stays, since it says
