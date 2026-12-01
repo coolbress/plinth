@@ -5,5 +5,8 @@
   request's `ci / secrets` will: `gitleaks git --redact` at the version
   `python-ci.yml` pins. Each finding is named by file, commit and rule, never
   its value, with "revoke it at its issuer first". It does not run on a
-  repository plinth made, says when gitleaks is missing or another version,
-  and runs no filter or textconv driver the repository configures.
+  repository plinth made from its first commit. It says "not verified" for a
+  shallow or partial clone, a missing object, or a report it cannot read, and
+  says when gitleaks is missing or another version. It runs no filter,
+  textconv or signature program the repository configures, and follows no
+  replace ref.

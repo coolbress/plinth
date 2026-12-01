@@ -32,7 +32,15 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 top="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null rev-parse --show-toplevel 2>/dev/null)" \
   || { echo "history read: not run: $root is not a git checkout"; exit 0; }
 template_repo="$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$here/new-project.sh")"
-if [ -n "$template_repo" ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
+gitr() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git -C "$top" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
+# Plinth made it from its first commit: the answers file names the door's template and is in
+# every root commit (#1106 review). An answers file added later, by hand or by an adoption,
+# says nothing of the history before it, so the history is read.
+from_first=yes
+roots="$(gitr rev-list --max-parents=0 HEAD 2>/dev/null)" || from_first=no
+[ -n "$roots" ] || from_first=no
+for r in $roots; do gitr cat-file -e "$r:.copier-answers.yml" 2>/dev/null || from_first=no; done
+if [ -n "$template_repo" ] && [ "$from_first" = yes ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
   echo "history read: not run: plinth made this repository, and ci / secrets has read its history since the first commit"
   exit 0
 fi
@@ -49,13 +57,26 @@ if [ "$have" != "$want" ]; then
   exit 0
 fi
 
+# A history not all here cannot be read whole, and gitleaks says "no leaks" when git log fails
+# inside it (#1106 review): a shallow or partial clone, or any object missing, is not verified.
+shallow="$(gitr rev-parse --is-shallow-repository 2>/dev/null)"
+promisor="$(gitr config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' 2>/dev/null)"
+if [ "$shallow" != false ] || [ -n "$promisor" ]; then
+  echo "history read: not verified: this checkout is shallow or a partial clone, so its history is not all here; the adopt pull request's ci / secrets reads the history"
+  exit 0
+fi
+objects="$(gitr rev-list --all --objects --missing=print 2>/dev/null)" && ! grep -q '^?' <<<"$objects" \
+  || { echo "history read: not verified: objects of the history are missing or unreadable here; the adopt pull request's ci / secrets reads the history"; exit 0; }
+
 # gitleaks runs `git log -p`: no program the repository's own config names may run (#1278).
 # Every filter and diff driver it configures is emptied through GIT_CONFIG_* (git 2.31+),
-# with no fsmonitor, hooks or system config.
-envs=(GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1)
+# signatures are not checked (gpg.program would run), replace refs are not followed, and
+# there is no fsmonitor, hook or system config.
+envs=(GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1)
 n=0
 add() { envs+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
-add core.fsmonitor false; add core.hooksPath /dev/null
+add core.fsmonitor false; add core.hooksPath /dev/null; add log.showSignature false
+add gpg.program ""; add gpg.ssh.program ""; add gpg.x509.program ""
 while IFS= read -r key; do
   case "$key" in
     filter.*) d="${key%.*}"; add "$d.clean" ""; add "$d.smudge" ""; add "$d.process" ""; add "$d.required" false ;;

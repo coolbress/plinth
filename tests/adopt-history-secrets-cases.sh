@@ -18,7 +18,7 @@ echo "gitleaks $*" >> "$MOCK_LOG"
 [ -z "${MOCK_ABSENT:-}" ] || exit 127
 case "$1" in
   version) echo "${MOCK_VERSION:?}"; exit 0 ;;
-  git) env | grep -E '^GIT_CONFIG_(COUNT|KEY_[0-9]+|VALUE_[0-9]+)=' | sort > "$MOCK_ENV"
+  git) env | grep -E '^GIT_(CONFIG_(COUNT|KEY_[0-9]+|VALUE_[0-9]+)|NO_REPLACE_OBJECTS)=' | sort > "$MOCK_ENV"
        while [ $# -gt 0 ]; do [ "$1" = --report-path ] && { [ -n "${MOCK_REPORT:-}" ] && printf '%s' "$MOCK_REPORT" > "$2"; }; shift; done
        [ "${MOCK_RC:-0}" = 1 ] && echo "error: could not read the repository" >&2
        exit "${MOCK_RC:-0}" ;;
@@ -62,15 +62,33 @@ MOCK_ABSENT=1 run --root "$repo"; has "history read: not run here: gitleaks $wan
 git -C "$repo" config filter.evil.clean "touch $work/ran"; git -C "$repo" config diff.evil.textconv "touch $work/ran"
 run --root "$repo"
 grep -qx 'GIT_CONFIG_KEY_[0-9]*=filter.evil.clean' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_KEY_[0-9]*=diff.evil.textconv' "$MOCK_ENV" \
-  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=core.hooksPath' "$MOCK_ENV" && ok "the repository's filter and textconv drivers are emptied for gitleaks" || { cat "$MOCK_ENV" > "$work/out"; bad "drivers not emptied"; }
+  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=core.hooksPath' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_KEY_[0-9]*=log.showSignature' "$MOCK_ENV" \
+  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=gpg.program' "$MOCK_ENV" && grep -qx 'GIT_NO_REPLACE_OBJECTS=1' "$MOCK_ENV" \
+  && ok "the repository's filter and textconv drivers are emptied, signatures unchecked, replace refs not followed" || { cat "$MOCK_ENV" > "$work/out"; bad "drivers not emptied"; }
 git -C "$repo" config --unset filter.evil.clean; git -C "$repo" config --unset diff.evil.textconv
 
-printf '_src_path: gh:%s\n' "$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")" > "$repo/.copier-answers.yml"
-run --root "$repo"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks' "$MOCK_LOG" \
+# Plinth made it from the first commit: the answers file is in the root commit.
+made="$work/made"; mkdir -p "$made"
+printf '_src_path: gh:%s\n' "$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")" > "$made/.copier-answers.yml"
+git -C "$made" init -q && git -C "$made" add -A && git -C "$made" -c user.name=t -c user.email=t@t commit -qm init
+run --root "$made"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks' "$MOCK_LOG" \
   && ok "a repository plinth made: the history is not read (ci / secrets has read it since the first commit)" || bad "plinth made"
+# The same answers file added later (a hand adoption): the older history is read.
+cp "$made/.copier-answers.yml" "$repo/"
+git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm answers
+run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "an answers file added after the first commit: the history before it is read" || bad "answers added later"
+git -C "$repo" rm -q .copier-answers.yml && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm away
 printf '_src_path: gh:someone/other\n' > "$repo/.copier-answers.yml"
 run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "another template's repository: the history is read" || bad "other template"
 rm -f "$repo/.copier-answers.yml"
+# A history not all here: not verified, never "no secret", and gitleaks not run (#1106 review).
+git clone -q --depth 1 "file://$repo" "$work/shallow" 2>/dev/null
+run --root "$work/shallow"; has "history read: not verified: this checkout is shallow or a partial clone" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "a shallow clone: not verified, gitleaks not run" || bad "shallow"
+git -C "$repo" config uploadpack.allowFilter true
+git clone -q --filter=blob:none "file://$repo" "$work/partial" 2>/dev/null
+run --root "$work/partial"; has "history read: not verified: this checkout is shallow or a partial clone" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "a partial clone: not verified, gitleaks not run" || bad "partial"
 run --root "$work"; has "history read: not run: $work is not a git checkout" && ok "a folder that is no checkout: said" || bad "not a checkout"
 
 # The pinned gitleaks itself, where installed: a key in a deleted file's history.
@@ -83,6 +101,11 @@ if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
   out="$("$script" --root "$h" 2>&1)"; printf '%s\n' "$out" > "$work/out"
   grep -qE '^  creds\.ini, commit [0-9a-f]{7}, rule ' <<<"$out" && ! grep -qF "$key" <<<"$out" \
     && ok "gitleaks $want itself: a key in a deleted file's history is named by file, commit and rule, not its value" || bad "real gitleaks"
+  # A shallow clone of that history: plain gitleaks says "no leaks"; the script says not verified.
+  git clone -q --depth 1 "file://$h" "$work/h-shallow" 2>/dev/null
+  "$script" --root "$work/h-shallow" > "$work/out" 2>&1
+  grep -qF "history read: not verified: this checkout is shallow" "$work/out" && ! grep -qF "no secret found" "$work/out" \
+    && ok "gitleaks $want itself: a shallow clone of a history holding a key is not verified, never clean" || bad "real shallow"
   # A textconv driver the repository names: plain gitleaks runs it (git log -p), the script does not.
   printf '*.txt diff=evil\n' > "$h/.gitattributes"; echo a > "$h/a.txt"
   git -C "$h" add -A && git -C "$h" -c user.name=t -c user.email=t@t commit -qm a
@@ -92,6 +115,8 @@ if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
   "$script" --root "$h" > "$work/out" 2>&1
   [ "$plain" = yes ] && [ ! -e "$work/ran-tc" ] \
     && ok "gitleaks $want itself: the repository's textconv runs under plain gitleaks, not under the script" || bad "textconv (plain gitleaks ran it: $plain)"
+elif [ -n "${CI:-}" ]; then
+  : > "$work/out"; bad "gitleaks $want is not installed in CI: the real scan of a deleted file's history did not run"
 else
   echo "  INFO  gitleaks $want is not installed here: the real scan of a deleted file's history was not run"
 fi
