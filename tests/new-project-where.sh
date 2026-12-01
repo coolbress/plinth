@@ -23,6 +23,7 @@ for t in gh glab curl wget ssh; do
 done
 : > "$work/calls.log"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+unset CLAUDE_CONFIG_DIR
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 # where <case> <folder> <expected folder: line> [<expected toplevel>]
@@ -94,6 +95,56 @@ out="$(cd "$work/empty" && env -u HOME PATH="$work/bin:$PATH" "$door" --where 2>
 if [ "$out" = "folder: empty" ]; then ok "no HOME: folder: empty, and nothing on stderr"
 else bad "no HOME: wanted only \"folder: empty\", got:"; sed 's/^/        /' <<<"$out"; fi
 
+echo "-- the session's plinth against the one Claude Code installed"
+# Claude Code 2.1.333 records each install in <config>/plugins/installed_plugins.json,
+# plugins."plinth@plinth"[].version (CLAUDE_CONFIG_DIR, else ~/.claude); a stub of it each case.
+running="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$root/.claude-plugin/plugin.json")"
+IFS=. read -r r_major r_minor r_patch <<<"$running"
+newer="$r_major.$((r_minor+1)).0"; older="$r_major.$r_minor.$r_patch"
+[ "$r_patch" -gt 0 ] && older="$r_major.$r_minor.$((r_patch-1))" || older="$((r_major-1)).99.0"
+mkdir -p "$work/cfg/plugins" "$work/proj" "$work/elsewhere"
+installed() { printf '%s\n' "$1" > "$work/cfg/plugins/installed_plugins.json"; }
+entry() { printf '{"scope":"%s","version":"%s"%s}' "$1" "$2" "${3:+,\"projectPath\":\"$3\"}"; }
+# stale <case> <wanted line or empty> [<folder>]
+stale() {
+  local name="$1" want="$2" d="${3:-$work/proj}" out rc got
+  out="$(cd "$d" && HOME="$work/home" CLAUDE_CONFIG_DIR="$work/cfg" PATH="$work/bin:$PATH" "$door" --where 2>&1)"; rc=$?
+  got="$(grep -v '^folder: \|^toplevel: ' <<<"$out")"
+  if [ "$rc" = 0 ] && [ "$got" = "$want" ]; then ok "$name: ${want:-nothing printed}"
+  else bad "$name: exit $rc, wanted \"${want:-nothing}\", got:"; sed 's/^/        /' <<<"$out"; fi
+}
+line="plinth: this session runs $running; $newer is installed: restart Claude Code (or /reload-plugins) to use it"
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$newer")]}}"
+stale newer-installed "$line"
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$r_major.$((r_minor+52)).0")]}}"
+stale "a minor read as a number, not text" "plinth: this session runs $running; $r_major.$((r_minor+52)).0 is installed: restart Claude Code (or /reload-plugins) to use it"
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$running")]}}"
+stale equal ""
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$older")]}}"
+stale older-installed ""
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$running"),$(entry project "$newer" "$work/proj")]}}"
+stale "a newer project install for this folder" "$line"
+mkdir -p "$work/proj/sub"; stale "a newer project install, from its subfolder" "$line" "$work/proj/sub"
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$running"),$(entry project "$newer" "$work/elsewhere")]}}"
+stale "a newer project install for another folder" ""
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$newer"),$(entry local "$running" "$work/proj")]}}"
+stale "a newer user install, this folder's own install equal: the narrower one counts" ""
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry project "$newer" "$work/pro")]}}"
+stale "a project path that is only a prefix of this folder's name" ""
+rm -f "$work/cfg/plugins/installed_plugins.json"; stale "unreadable: no file" ""
+installed '{"version":2,"plugins":{'; stale "unreadable: not JSON" ""
+installed '{"version":2,"plugins":{"other@market":[{"version":"99.0.0"}]}}'; stale "unreadable: plinth not installed" ""
+installed '{"version":2,"plugins":{"plinth@plinth":[{"version":"latest"}]}}'; stale "unreadable: not a dotted version" ""
+installed '{"version":2,"plugins":{"plinth@plinth":{"version":"99.0.0"}}}'; stale "unreadable: an object, not a list" ""
+installed "{\"version\":2,\"plugins\":{\"plinth@plinth\":[$(entry user "$newer")]}}"
+out="$(cd "$work/proj" && HOME="$work/home" CLAUDE_CONFIG_DIR="$work/cfg" PATH="$work/bin:$PATH" "$door" --where 2>&1)"
+if [ -s "$work/calls.log" ]; then bad "the version read made a call it must not:"; sed 's/^/        /' "$work/calls.log"; : > "$work/calls.log"
+else ok "the version read makes no gh, glab, curl, wget or ssh call"; fi
+mkdir -p "$work/home/.claude/plugins"; cp "$work/cfg/plugins/installed_plugins.json" "$work/home/.claude/plugins/"
+out="$(cd "$work/proj" && HOME="$work/home" PATH="$work/bin:$PATH" "$door" --where 2>&1)"
+if grep -qxF "$line" <<<"$out"; then ok "no CLAUDE_CONFIG_DIR: read from ~/.claude"; else bad "no CLAUDE_CONFIG_DIR: wanted the line, got:"; sed 's/^/        /' <<<"$out"; fi
+rm -rf "$work/home/.claude"
+
 echo "-- made by plinth: one test, shared with the guide"
 for f in "$root/scripts/guide-state.sh" "$door"; do
   if grep -q 'scripts/lib/copier-answers.sh' "$f" && grep -q 'made_by_plinth ' "$f"; then ok "$(basename "$f") uses made_by_plinth from scripts/lib/copier-answers.sh"
@@ -121,7 +172,7 @@ for p in '`files`' '`git-no-remote`' '`git-remote <host>' '`git-remote-other <ho
          'runs no preflight' 'print the command' 'never run it yourself' 'never call the Skill tool' \
          'every hand-off is run from its top folder' 'print `cd <top folder>` first' \
          'ends as Cancel' 'naming the top folder' 'only once the folder step goes on to the host' \
-         'open a new session there'; do
+         'open a new session there' 'A `plinth:` line' 'it asks and stops nothing'; do
   if grep -qF -- "$p" <<<"$flat"; then ok "the skill says \"$p\""; else bad "the skill does not say \"$p\""; fi
 done
 
