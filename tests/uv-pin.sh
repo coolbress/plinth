@@ -101,10 +101,15 @@ EOF
 # to main is where an unverified pin turns red before a release.
 release_base="${UV_PIN_RELEASE_BASE:-https://github.com/astral-sh/uv/releases/download}"
 checksum() {
-  local v="$1" want="$2" base="${3:-$release_base}" got err why
-  err="$work/curl.err"; : > "$err"
-  got="$(curl -fsSL --retry "${UV_PIN_RETRIES:-5}" --retry-all-errors --retry-delay 5 --max-time 60 \
-    "$base/$v/$tarball.sha256" 2>"$err" | awk '{print $1}')"
+  local v="$1" want="$2" base="${3:-$release_base}" got="" err why out
+  err="$work/curl.err"; : > "$err"; out="$work/checksum.txt"; rm -f "$out"
+  # To a file, not a pipe: curl resets a file between its retries, while a
+  # pipe keeps what an attempt cut short had sent (#1380 review). The file is
+  # read only after a download that succeeded, its first line's first field.
+  if curl -fsSL --retry "${UV_PIN_RETRIES:-5}" --retry-all-errors --retry-delay 5 --max-time 60 \
+      -o "$out" "$base/$v/$tarball.sha256" 2>"$err"; then
+    got="$(awk 'NR == 1 { print $1 }' "$out")"
+  fi
   why="$(tail -1 "$err" | tr -d '\r')"; why="${why:-an empty answer}"
   if [ -n "$got" ] && [ "$got" = "$want" ]; then ok "the checksum is the one uv $v's release publishes for $tarball"
   elif [ -n "$got" ]; then bad "uv $v's release publishes $got for $tarball; the pin says $want"
