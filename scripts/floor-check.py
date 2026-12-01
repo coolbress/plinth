@@ -5172,13 +5172,21 @@ FRAMEWORKS = (("django", ("web",), "Django"), ("fastapi", ("backend",), "FastAPI
               ("streamlit", ("dashboard",), "Streamlit"), ("dash", ("dashboard",), "Dash"),
               ("gradio", ("dashboard",), "Gradio"), ("torch", ("data-ml",), "PyTorch"),
               ("tensorflow", ("data-ml",), "TensorFlow"), ("scikit-learn", ("data-ml",), "scikit-learn"))
-SERVICE_FILES = ("Dockerfile", "render.yaml", "fly.toml", "Procfile")
+# Which archetypes each service file fits: a Dockerfile is the container the service
+# archetypes carry; render.yaml is a Render service, which web, dashboard and a backend's
+# worker use; fly.toml and a Procfile run a web process.
+SERVICE_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (("Dockerfile", CONDITIONAL_ARCHETYPES), ("render.yaml", ("backend", "dashboard", "web")),
+                 ("fly.toml", ("backend", "dashboard", "web")), ("Procfile", ("backend", "dashboard", "web")))
 
 
 def repository_origin(root: Path) -> tuple[str, str]:
     """(verdict, evidence): `plinth` when .copier-answers.yml names the door's
     template, `other-template:<_src_path>` (the adoption record's form) when it
-    names another, `none` with no answers file or no `_src_path` in it."""
+    names another, `none` with no answers file or no `_src_path` in it, and
+    `unknown` when the door's own template cannot be read here (#1106 review:
+    never `other-template` for what may be the door's). A source that is a local
+    path, or that holds a space or a character that does not print, is not
+    printed: it may name the owner's machine."""
     answers = copier_answers(root)
     if answers is None:
         return "none", "no .copier-answers.yml"
@@ -5186,34 +5194,60 @@ def repository_origin(root: Path) -> tuple[str, str]:
     if not src:
         return "none", ".copier-answers.yml names no _src_path"
     pin = new_project_pin()
-    if pin is not None and src == f"gh:{pin[0]}":
+    if pin is None:
+        return "unknown", "the door's template could not be read beside the checker: check needed"
+    if src == f"gh:{pin[0]}":
         return "plinth", f".copier-answers.yml _src_path {src}"
+    if not src.isprintable() or re.search(r"\s", src) or src.startswith(("/", "~", ".")) or re.match(r"[A-Za-z]:\\", src):
+        return "other-template:local", ".copier-answers.yml _src_path is a local path or not printable (not printed)"
     return f"other-template:{src}", f".copier-answers.yml _src_path {src}"
+
+
+def _dependency_array(pyproject: str) -> str | None:
+    """The text of [project]'s `dependencies = [...]`, or None when there is none."""
+    sec = re.search(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", pyproject, re.MULTILINE | re.DOTALL)
+    m = re.search(r"^dependencies\s*=\s*\[(.*?)\]", sec.group(1), re.MULTILINE | re.DOTALL) if sec else None
+    return m.group(1) if m else None
 
 
 def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, ...]]]]:
     """The archetype the files point to, and the evidence: (what was seen, the
     archetypes it fits). Text reads only, no TOML parser (these scripts run on
-    Pythons without tomllib); a dependency counts where a requirements line or
-    a quoted pyproject entry starts with its name."""
+    Pythons without tomllib). A wrong confident guess is worse than none (#1106
+    review): dependencies are read only from [project]'s `dependencies` array and
+    requirements files, and a place this does not read (setup.py, Poetry's
+    tables, a framework among optional dependencies) is evidence that fits no
+    archetype, so no guess is made."""
     ev: list[tuple[str, tuple[str, ...]]] = []
     py = root / "pyproject.toml"
     pyproject = read(py) if py.is_file() else ""
-    if re.search(r"^\[(project\.scripts|tool\.poetry\.scripts)\]", pyproject, re.MULTILINE):
+    if re.search(r"^\[project\.scripts\]", pyproject, re.MULTILINE):
         ev.append(("pyproject.toml has a [project.scripts] entry", ("cli",)))
     cfg = root / "setup.cfg"
     if cfg.is_file() and re.search(r"^console_scripts\s*=", read(cfg), re.MULTILINE):
         ev.append(("setup.cfg has console_scripts", ("cli",)))
-    reqs = "\n".join(read(f) for f in sorted(root.glob("requirements*.txt")) if f.is_file())
+    if re.search(r"^\[tool\.poetry", pyproject, re.MULTILINE):
+        ev.append(("pyproject.toml has Poetry tables, which this guess does not read", ()))
+    if (root / "setup.py").is_file():
+        ev.append(("setup.py, which this guess does not read", ()))
+    deps = _dependency_array(pyproject) or ""
+    extra = re.search(r"^\[(project\.optional-dependencies|dependency-groups)\]\s*$(.*?)(?=^\[|\Z)", pyproject,
+                      re.MULTILINE | re.DOTALL)
+    reqs = "\n".join(read(f) for f in sorted([*root.glob("requirements*.txt"), *root.glob("requirements/*.txt")])
+                     if f.is_file())
+    follow = r"\s*([<>=!~;\[@#,]|$)"   # after a name in a requirements line
+    quoted = r"\s*([<>=!~;\[@,\"'])"    # after a name inside a quoted entry
     for name, fits, shown in FRAMEWORKS:
         rx = re.escape(name)
-        if re.search(rf"^\s*{rx}\s*([<>=!~;\[]|$)", reqs, re.MULTILINE | re.IGNORECASE) \
-                or re.search(rf"[\"']{rx}\s*([<>=!~;\[\"']|$)", pyproject, re.MULTILINE | re.IGNORECASE):
+        if re.search(rf"^\s*{rx}{follow}", reqs, re.MULTILINE | re.IGNORECASE) \
+                or re.search(rf"[\"']{rx}{quoted}", deps, re.IGNORECASE):
             ev.append((f"a {shown} dependency", fits))
-    for f in SERVICE_FILES:
+        elif extra and re.search(rf"[\"']{rx}{quoted}", extra.group(2), re.IGNORECASE):
+            ev.append((f"{shown} among optional dependencies, which may or may not run", ()))
+    for f, serves in SERVICE_FILES:
         if (root / f).is_file():
-            ev.append((f"{f} (a service)", CONDITIONAL_ARCHETYPES))
-    if not ev and re.search(r"^\[build-system\]", pyproject, re.MULTILINE):
+            ev.append((f"{f} (a service)", serves))
+    if not ev and _dependency_array(pyproject) is not None and re.search(r"^\[build-system\]", pyproject, re.MULTILINE):
         ev.append(("pyproject.toml builds a package, with no entry point, framework or service", ("library",)))
     if not ev:
         return None, ev
@@ -5234,9 +5268,11 @@ def print_guess(root: Path, fmt: str) -> int:
     if guess:
         print(f"archetype: {guess} (a guess for the person to confirm)")
     else:
-        print("archetype: no guess" + (" (the evidence points to more than one)" if ev else " (no evidence found)"))
+        why = (" (a place this guess does not read)" if any(not f for _, f in ev)
+               else " (the evidence points to more than one)" if ev else " (no evidence found)")
+        print("archetype: no guess" + why)
     for seen, fits in ev:
-        print(f"  evidence: {seen}; fits {', '.join(fits)}")
+        print(f"  evidence: {seen}; fits {', '.join(fits) or 'no archetype'}")
     return 0
 
 

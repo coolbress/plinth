@@ -5282,6 +5282,24 @@ gcase plinth "made by plinth: the answers name the door's template" "origin: pli
 gcase other "another template: the adoption record's form, other-template:<source>" \
   "origin: other-template:gh:someone/other-template (.copier-answers.yml _src_path gh:someone/other-template)"
 gcase nosrc "an answers file with no _src_path is no template" "origin: none (.copier-answers.yml names no _src_path)"
+# A wrong confident guess is worse than none (#1106 review): each of these once guessed wrong.
+mkdir -p "$gfix/poetry" "$gfix/kw" "$gfix/optdep" "$gfix/local" "$gfix/reqcomment" "$gfix/render"
+printf '[tool.poetry]\nname = "app"\n\n[tool.poetry.dependencies]\ndjango = "^5.0"\n\n[build-system]\nrequires = ["poetry-core"]\n' > "$gfix/poetry/pyproject.toml"
+gcase poetry "Poetry's tables are not read: no guess, never library" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml has Poetry tables, which this guess does not read; fits no archetype"
+printf '[project]\nname = "kw"\nkeywords = ["torch", "utilities"]\ndependencies = ["numpy"]\n\n[tool.mypy]\nplugins = ["django"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/kw/pyproject.toml"
+gcase kw "a quoted name outside [project]'s dependencies (keywords, a mypy plugin) is no dependency" \
+  "archetype: library (a guess for the person to confirm)"
+printf '[project]\nname = "lib"\ndependencies = ["httpx"]\n\n[project.optional-dependencies]\nserver = ["fastapi>=0.100"]\n\n[build-system]\nrequires = ["hatchling"]\n' > "$gfix/optdep/pyproject.toml"
+gcase optdep "a framework among optional dependencies makes no guess" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: FastAPI among optional dependencies, which may or may not run; fits no archetype"
+printf '_src_path: /Users/someone/my tmpl\n' > "$gfix/local/.copier-answers.yml"
+gcase local "a local template path is not printed" "origin: other-template:local (.copier-answers.yml _src_path is a local path or not printable (not printed))"
+grep -q someone <<<"$out" && bad "the local path's folder printed" || ok "the local path's folder is not in the output"
+printf 'django  # the web app\n' > "$gfix/reqcomment/requirements.txt"
+gcase reqcomment "a requirements line with a comment is read" "archetype: web (a guess for the person to confirm)"
+printf 'streamlit\n' > "$gfix/render/requirements.txt"; : > "$gfix/render/render.yaml"
+gcase render "render.yaml fits a dashboard too: Streamlit with render.yaml guesses dashboard" "archetype: dashboard (a guess for the person to confirm)"
 out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"
