@@ -48,8 +48,14 @@ gitq() {
 
 top="$(gitq rev-parse --show-toplevel 2>/dev/null)" || { echo "adopt-preview: $root is not a git checkout; nothing rendered" >&2; exit 1; }
 root="$top"
-changes="$(gitq status --porcelain --untracked-files=normal 2>/dev/null)" \
+# Not into submodules: their own config could name a program (#1106 review); their changes
+# are not what the preview compares.
+changes="$(gitq status --porcelain --untracked-files=normal --ignore-submodules=all 2>/dev/null)" \
   || { echo "adopt-preview: the working tree's state could not be read; nothing rendered" >&2; exit 1; }
+# A file marked assume-unchanged or skip-worktree (a sparse checkout marks every file outside
+# its cone so) hides its state from status: not verified, so nothing rendered.
+hidden="$(gitq ls-files -v 2>/dev/null | grep -cE '^([a-z]|S) ' || true)"
+[ "$hidden" = 0 ] || { echo "adopt-preview: $hidden files are marked assume-unchanged or skip-worktree (a sparse checkout, perhaps), so their state is not read: nothing rendered" >&2; exit 1; }
 if [ -n "$changes" ]; then
   echo "adopt-preview: the working tree has changes ($(grep -c . <<<"$changes") paths); commit or set them aside first, then run this again: nothing rendered" >&2
   exit 1
@@ -63,24 +69,29 @@ copier_version="$(copier_pin_version "$here/..")"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-preview.XXXXXX")" || { echo "adopt-preview: no temporary folder" >&2; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
-name="$(basename "$root" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed -E 's/^-+//; s/-+$//')"
 started=$SECONDS
 if ! copier_pinned "$here/.." env -u GH_TOKEN -u GITHUB_TOKEN uvx --quiet --from "copier==$copier_version" \
-    copier copy --defaults --quiet --data "project_name=${name:-project}" --data "license=MIT" --data "archetype=$arch" \
+    copier copy --defaults --quiet --data "project_name=preview-project" --data "license=MIT" --data "archetype=$arch" \
     --vcs-ref "$template_sha" "gh:$template_repo" "$tmp/render" < /dev/null >/dev/null 2>"$tmp/err"; then
   echo "adopt-preview: copier could not render the template ($(tail -1 "$tmp/err")); nothing compared" >&2
   exit 1
 fi
 rm -rf "$tmp/render/.git"
 
+# What the repository has is what git tracks (#1106 review): an ignored or local file is not
+# the repository's, and a symlink is a path like any other.
+tracked="$(gitq ls-files 2>/dev/null)" || { echo "adopt-preview: the tracked files could not be read; nothing compared" >&2; exit 1; }
 new=0; there=0; left=0
 echo "-- preview: plinth-template ${template_sha:0:7}, archetype $arch, against $(basename "$root") (nothing written)"
 while IFS= read -r p; do
-  if [ -e "$root/$p" ]; then echo "  there    $p  (the repository has it: left untouched)"; there=$((there + 1))
+  if grep -qxF -- "$p" <<<"$tracked"; then echo "  there    $p  (the repository has it: left untouched)"; there=$((there + 1))
   else echo "  new      $p"; new=$((new + 1)); fi
-done < <(cd "$tmp/render" && find . -type f ! -name .copier-answers.yml | sed 's|^\./||' | LC_ALL=C sort)
-# The repository's own workflows the template does not render: ci.yml may take their role.
+done < <(cd "$tmp/render" && find . \( -type f -o -type l \) ! -name .copier-answers.yml | sed 's|^\./||' | LC_ALL=C sort)
+# The repository's own workflows the template does not render. Only where the template's
+# ci.yml would be added (the repository has none) may it take their role.
+role="ci.yml may take its role"; grep -qxF .github/workflows/ci.yml <<<"$tracked" && role="the repository's own ci.yml stays"
 while IFS= read -r w; do
-  [ -e "$tmp/render/$w" ] || { echo "  leftover $w  (a workflow the template does not render: ci.yml may take its role)"; left=$((left + 1)); }
-done < <(cd "$root" && find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | LC_ALL=C sort)
+  [ -e "$tmp/render/$w" ] || [ -L "$tmp/render/$w" ] \
+    || { echo "  leftover $w  (a workflow the template does not render; $role)"; left=$((left + 1)); }
+done < <(grep -E '^\.github/workflows/[^/]+\.ya?ml$' <<<"$tracked" | LC_ALL=C sort)
 echo "-- new $new · already there $there · leftover candidates $left; your code and tests: 0 lines changed ($((SECONDS - started)) s)"

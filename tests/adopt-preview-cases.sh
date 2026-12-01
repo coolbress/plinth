@@ -21,7 +21,8 @@ cat > "$work/bin/uvx" <<'MOCK'
 echo "uvx $*" >> "$MOCK_LOG"
 [ -z "${MOCK_COPIER_FAIL:-}" ] || { echo "copier: could not fetch the template" >&2; exit 1; }
 out="${*: -1}"; mkdir -p "$out/.github/workflows" "$out/.git"
-for f in README.md AGENTS.md pyproject.toml .github/workflows/ci.yml .copier-answers.yml; do echo x > "$out/$f"; done
+for f in README.md AGENTS.md pyproject.toml uv.lock .github/workflows/ci.yml .copier-answers.yml; do echo x > "$out/$f"; done
+ln -s AGENTS.md "$out/CLAUDE.md"   # the template renders CLAUDE.md as a symlink (_preserve_symlinks)
 MOCK
 chmod +x "$work/bin/uv" "$work/bin/uvx"
 export PATH="$work/bin:$PATH" MOCK_LOG="$work/calls"
@@ -34,7 +35,9 @@ bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
 repo="$work/project"; mkdir -p "$repo/.github/workflows" "$repo/src"
 echo "# mine" > "$repo/README.md"; echo x > "$repo/src/app.py"
 echo x > "$repo/.github/workflows/build.yml"; echo x > "$repo/.github/workflows/ci.yml"
+printf 'uv.lock\n' > "$repo/.gitignore"
 git -C "$repo" init -q && git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm init
+echo local > "$repo/uv.lock"   # ignored, so not the repository's: the template's is new
 before="$(cd "$repo" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)"
 
 run() { : > "$MOCK_LOG"; "$root/scripts/adopt-preview.sh" "$@" > "$work/out" 2>&1; }
@@ -43,22 +46,34 @@ run --archetype cli --root "$repo"; rc=$?
 if [ "$rc" = 0 ] && grep -qxF "  new      AGENTS.md" "$work/out" && grep -qxF "  new      pyproject.toml" "$work/out" \
    && grep -qxF "  there    README.md  (the repository has it: left untouched)" "$work/out" \
    && grep -qxF "  there    .github/workflows/ci.yml  (the repository has it: left untouched)" "$work/out" \
+   && grep -qxF "  new      CLAUDE.md" "$work/out" && grep -qxF "  new      uv.lock" "$work/out" \
    && ! grep -qF ".copier-answers.yml" "$work/out"; then
-  ok "a clean tree: each rendered path is new or already there (left untouched)"
+  ok "a clean tree: each rendered path, a symlink too, is new or tracked here (left untouched); an ignored local file is not the repository's"
 else bad "clean tree (exit $rc)"; fi
-if grep -qxF "  leftover .github/workflows/build.yml  (a workflow the template does not render: ci.yml may take its role)" "$work/out"; then
-  ok "the repository's own workflow the template does not render is a leftover candidate"
+if grep -qxF "  leftover .github/workflows/build.yml  (a workflow the template does not render; the repository's own ci.yml stays)" "$work/out"; then
+  ok "the repository's own workflow the template does not render is a leftover candidate; its own ci.yml stays"
 else bad "leftover workflow"; fi
-grep -qE '^-- new 2 · already there 2 · leftover candidates 1; your code and tests: 0 lines changed' "$work/out" \
+grep -qE '^-- new 4 · already there 2 · leftover candidates 1; your code and tests: 0 lines changed' "$work/out" \
   && ok "one summary line: new, already there, leftover candidates" || bad "summary line"
 grep -qF -- "--archetype" "$work/out" && bad "the archetype flag leaked into the output" || :
-grep -qF -- "--data archetype=cli" "$MOCK_LOG" && grep -qF -- "--vcs-ref $(sed -nE 's/^template_sha="([0-9a-f]{40})"$/\1/p' "$root/scripts/new-project.sh")" "$MOCK_LOG" \
+grep -qF -- "--data archetype=cli" "$MOCK_LOG" && grep -qF -- "--data project_name=preview-project" "$MOCK_LOG" && grep -qF -- "--vcs-ref $(sed -nE 's/^template_sha="([0-9a-f]{40})"$/\1/p' "$root/scripts/new-project.sh")" "$MOCK_LOG" \
   && ok "the render is the door's: the confirmed archetype, the template at new-project.sh's pin" || bad "render arguments"
 after="$(cd "$repo" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)"
 [ "$before" = "$after" ] && [ -z "$(git -C "$repo" status --porcelain)" ] && ok "nothing in the repository changed" || bad "the repository changed"
 left=("${TMPDIR:-/tmp}"/plinth-adopt-preview.*)
 if [ -e "${left[0]}" ]; then bad "a temporary render was left behind: ${left[*]}"; else ok "the temporary render is removed"; fi
 
+# With no ci.yml of its own, the template's would be added: it may take the leftover's role.
+git -C "$repo" rm -q .github/workflows/ci.yml && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm no-ci
+run --archetype cli --root "$repo"
+grep -qxF "  leftover .github/workflows/build.yml  (a workflow the template does not render; ci.yml may take its role)" "$work/out" \
+  && ok "no ci.yml of its own: the template's ci.yml may take the leftover's role" || bad "leftover wording without ci.yml"
+# A file marked skip-worktree hides its state: not verified, nothing rendered.
+git -C "$repo" update-index --skip-worktree README.md
+run --archetype cli --root "$repo"; rc=$?
+[ "$rc" = 1 ] && grep -qF "1 files are marked assume-unchanged or skip-worktree" "$work/out" && ! grep -q '^uvx' "$MOCK_LOG" \
+  && ok "a skip-worktree file stops it without rendering" || bad "skip-worktree (exit $rc)"
+git -C "$repo" update-index --no-skip-worktree README.md
 # A dirty working tree: stop before rendering.
 echo change >> "$repo/src/app.py"
 run --archetype cli --root "$repo"; rc=$?
