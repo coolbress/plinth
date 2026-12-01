@@ -28,6 +28,12 @@ from pathlib import Path
 record_dir, checker, *args = sys.argv[1:]
 stamp = f"{time.time_ns():020d}.{os.getpid()}"
 trace = Path(record_dir) / f"{stamp}.trace"
+# GIT_OPTIONAL_LOCKS=0 for all three runs: they run at once, and `git status`
+# otherwise refreshes the index under an index.lock that another run's look at
+# a worktree's git directory can see (#1364: CI read one such run as "holds
+# more than a quiet worktree's"). The checker only reads, so nothing it prints
+# depends on that refresh.
+os.environ["GIT_OPTIONAL_LOCKS"] = "0"
 env = {**os.environ, "FLOOR_CHECK_TRACE": str(trace)}
 # `floor-check records` keeps a state file in the cache (#1109): the first run
 # writes it, so each run again below starts from a copy of the state the first
