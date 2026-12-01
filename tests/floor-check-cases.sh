@@ -5311,6 +5311,15 @@ gcase commented "a commented-out dependency is no dependency" "archetype: librar
 printf '[project\nname = "x"\n' > "$gfix/broken/pyproject.toml"
 gcase broken "a pyproject.toml that does not parse makes no guess" "archetype: no guess (a place this guess does not read)" \
   "  evidence: pyproject.toml, which does not parse as TOML; fits no archetype"
+# Metadata declared elsewhere is not read, so no guess (#1378 review round 2).
+mkdir -p "$gfix/dynamic" "$gfix/setupcfg"
+printf '[project]\nname = "t"\ndependencies = []\ndynamic = ["scripts"]\n\n[build-system]\nrequires = ["setuptools"]\n' > "$gfix/dynamic/pyproject.toml"
+gcase dynamic "scripts declared dynamic are not read: no guess, never library" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: pyproject.toml declares scripts dynamic, which this guess does not read; fits no archetype"
+printf '[build-system]\nrequires = ["setuptools"]\n' > "$gfix/setupcfg/pyproject.toml"
+printf '[options]\ninstall_requires = django>=5\n\n[options.entry_points]\nconsole_scripts =\n    t = t:main\n' > "$gfix/setupcfg/setup.cfg"
+gcase setupcfg "setup.cfg's [options] are not read: no guess, never cli beside an unread Django" \
+  "archetype: no guess (a place this guess does not read)" "  evidence: setup.cfg's [options], which this guess does not read; fits no archetype"
 out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"

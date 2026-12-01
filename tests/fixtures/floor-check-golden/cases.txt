@@ -108013,6 +108013,18 @@ archetype: library (a guess for the person to confirm)
 origin: none (no .copier-answers.yml)
 archetype: no guess (a place this guess does not read)
   evidence: pyproject.toml, which does not parse as TOML; fits no archetype
+=== --root $WORK/guess/dynamic --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (a place this guess does not read)
+  evidence: pyproject.toml declares scripts dynamic, which this guess does not read; fits no archetype
+=== --root $WORK/guess/setupcfg --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (a place this guess does not read)
+  evidence: setup.cfg's [options], which this guess does not read; fits no archetype
 === --root $WORK/guess/service --guess-archetype --format json
 --- exit 0
 --- stdout

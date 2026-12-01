@@ -5236,9 +5236,18 @@ def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, 
     tool: dict = got if isinstance(got, dict) else {}
     if project.get("scripts"):
         ev.append(("pyproject.toml has a [project.scripts] entry", ("cli",)))
+    # Metadata declared elsewhere is not read (#1378 review): a dynamic field, other entry
+    # points, or setup.cfg's [options] (its dependencies sit beside its console_scripts).
+    dynamic = project.get("dynamic")
+    unread = [d for d in (dynamic if isinstance(dynamic, list) else [])
+              if d in ("scripts", "gui-scripts", "entry-points", "dependencies", "optional-dependencies")]
+    if unread:
+        ev.append((f"pyproject.toml declares {', '.join(map(str, unread))} dynamic, which this guess does not read", ()))
+    if project.get("gui-scripts") or project.get("entry-points"):
+        ev.append(("pyproject.toml has gui-scripts or entry-points, which this guess does not read", ()))
     cfg = root / "setup.cfg"
-    if cfg.is_file() and re.search(r"^console_scripts\s*=", read(cfg), re.MULTILINE):
-        ev.append(("setup.cfg has console_scripts", ("cli",)))
+    if cfg.is_file() and re.search(r"^\[options(\.[a-z_]+)?\]", read(cfg), re.MULTILINE):
+        ev.append(("setup.cfg's [options], which this guess does not read", ()))
     if "poetry" in tool:
         ev.append(("pyproject.toml has Poetry tables, which this guess does not read", ()))
     if (root / "setup.py").is_file():

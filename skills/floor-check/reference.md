@@ -943,7 +943,7 @@ passes) prints the record's `origin` as the files show it: `plinth` when
 path, which is not printed), `none` with no answers file or no `_src_path`,
 `unknown` when the door's own template cannot be read beside the checker. It also prints the archetype the files point to, each piece of
 evidence with the archetypes it fits:
-- a `[project.scripts]` entry, or `console_scripts`: cli;
+- a `[project.scripts]` entry: cli;
 - a web framework among the dependencies: Django is web; FastAPI, Flask and
   the like are backend; Streamlit and the like are dashboard;
 - a model library: data-ml;
@@ -955,8 +955,9 @@ evidence with the archetypes it fits:
 hand; dependencies are `[project]`'s `dependencies` and the requirements
 files, by each entry's package name. A place it does not read is evidence
 that fits no archetype: `pyproject.toml` on an older Python or one that does
-not parse, Poetry's tables, `setup.py`, a framework among optional
-dependencies.
+not parse, a field declared `dynamic`, gui-scripts or other entry points,
+Poetry's tables, `setup.py`, `setup.cfg`'s `[options]`, a framework among
+optional dependencies.
 The guess is the one archetype every piece fits. Evidence that points two
 ways, a place not read, or none makes no guess. Either way it is a guess for the person to
 confirm in the plan, never a fact the checker acts on.
