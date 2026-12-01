@@ -165,6 +165,15 @@ def drift(a, b, path, used):
             continue
         if where in INTENDED:
             used.add(where); continue
+        if where in SET_ASIDE and x is not None and y is not None:
+            used.add(where)
+            term = SET_ASIDE[where][0]
+            src = ast.unparse(x)
+            if src.count(term) != 1:
+                out.append((where, f"its set-aside term `{term}` is not in python-ci.yml's line once"))
+            elif ast.dump(ast.parse(src.replace(term, "")).body[0]) != ast.dump(y):
+                out.append((where, "differs beyond its set-aside term"))
+            continue
         if x is not None and y is not None and type(x) is type(y) and hasattr(x, "body"):
             if bare(x) != bare(y):
                 out.append((where + " (its own line)", "differs"))
@@ -224,7 +233,6 @@ INTENDED = {   # key: why the two differ on purpose
     "def what > if if web:": "the web archetype's rows are GitHub only (#604)",
     "def what > if if pipeline(new) or pipeline(old):": "GitLab's pipeline definition stands where GitHub's workflows do",
     "def what > if if ANSWERS in (name, old.rsplit('/', 1)[-1]) and (status in ": "the archetype: line: GitLab checks it here, GitHub first thing in web_what(), in the same order",
-    "while while i < len(fields) and fields[i]: > = whys": "GitHub adds the web archetype's public routes (#604)",
     "while while i < len(fields) and fields[i]: > if if whys: > expr found.append((new if status != 'D' else old, old, '; '.join(": "GitHub keeps the kinds an admin approves, for its approval step",
     "def pipeline": "GitLab's pipeline definition (.gitlab-ci.yml, .gitlab/ci/) stands where GitHub's workflows do",
     "def cell": "GitHub's job summary is a Markdown table; GitLab has none",
@@ -237,6 +245,13 @@ INTENDED = {   # key: why the two differ on purpose
     "if if unnamed:": "GitHub's summary says it, GitLab's log does",
     "if if os.environ.get('TRUNCATED') == 'true':": "GitLab cuts the description at 2700 characters; GitHub does not",
 }
+# A statement both have that differs by one term only: python-ci.yml's line
+# with that term taken out must equal gitlab's, so the term is all the
+# reason covers (#1397). key: (the term as ast.unparse writes it, why)
+SET_ASIDE = {
+    "while while i < len(fields) and fields[i]: > = whys":
+        (" + routes(status, old, new)", "GitHub adds the web archetype's public routes (#604)"),
+}
 a = ast.parse(compared(gh, "Name changes to the checks the description does not")).body
 b = ast.parse(compared(gl, None)).body
 if len(a) < 20 or len(b) < 20:
@@ -245,8 +260,8 @@ else:
     used = set()
     for where, side in drift(a, b, "", used):
         fails.append(f"changes to the checks: `{where}` ({side}) is drift: make the two equal, or list it in INTENDED with why")
-    for k in sorted(set(INTENDED) - used):
-        fails.append(f"changes to the checks: `{k}` is listed but is not a difference: take it off INTENDED")
+    for k in sorted((set(INTENDED) | set(SET_ASIDE)) - used):
+        fails.append(f"changes to the checks: `{k}` is listed but is not a difference: take it off INTENDED or SET_ASIDE")
 if not re.search(r"^  image: [^\s@]+@sha256:[0-9a-f]{64}$", gl, re.M):
     fails.append("the image is not pinned by digest")
 if not re.search(r'OSV_SCANNER_SHA256: "[0-9a-f]{64}"', gl) or "sha256sum -c" not in gl.split("plinth_osv()", 1)[1].split("\n      }\n", 1)[0]:
@@ -926,6 +941,30 @@ expect ".copier-answers.yml deleted: listed whatever its content" 0 \
 sed -i.bak 's/^_commit: v1.21.0$/_commit: v1.22.0/' "$arepo/.copier-answers.yml"; rm "$arepo/.copier-answers.yml.bak"; dsa "Updates the template."
 expect ".copier-answers.yml changed with the archetype: line kept: not listed" 0 "0 change(s) to the checks, 0 not named in the description."
 refuse "and the archetype row is not in the log" "archetype: line"
+
+# A test file that loses lines, or gains a skip or a suppression, is listed
+# (#1397): shape() names both, and the drift contract alone did not notice its
+# call removed from GitLab's line.
+trepo="$tmp/ds-shape"; mkdir -p "$trepo/tests"
+git -C "$trepo" init -q -b main; git -C "$trepo" config user.email t@example.com; git -C "$trepo" config user.name t
+git -C "$trepo" config commit.gpgsign false
+printf 'import pytest\n\n\ndef test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n' > "$trepo/tests/test_a.py"
+git -C "$trepo" add -A; git -C "$trepo" commit -qm base; tbase="$(git -C "$trepo" rev-parse HEAD)"
+printf 'import pytest\n\n\n@pytest.mark.skip(reason="x")\ndef test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n' > "$trepo/tests/test_a.py"
+git -C "$trepo" add -A; git -C "$trepo" commit -qm skip; tskip="$(git -C "$trepo" rev-parse HEAD)"
+printf 'import pytest\n\n\ndef test_a():\n    assert 1\n' > "$trepo/tests/test_a.py"
+git -C "$trepo" add -A; git -C "$trepo" commit -qm lost; tlost="$(git -C "$trepo" rev-parse HEAD)"
+dst() { # <base> <head>
+  (cd "$trepo" && CI_MERGE_REQUEST_IID=1 CI_MERGE_REQUEST_DIFF_BASE_SHA="$1" CI_COMMIT_SHA="$2" CI_MERGE_REQUEST_DESCRIPTION="Refactor." \
+     PLINTH_WORKDIR=. PLINTH_MAX_DIFF_LINES=400 PLINTH_DIFF_SIZE_EXCLUDE="" run_job diff-size \
+     && printf '%s\n%s' "$rc" "$out" > "$tmp/o"); rc="$(head -1 "$tmp/o")"; out="$(cat "$tmp/o")"
+}
+dst "$tbase" "$tskip"
+expect "a skip added to a test file: listed, a WARN when the description does not name it" 0 \
+  "WARN: tests/test_a.py: a skip or a suppression added (mark.skip), and the description does not name it."
+dst "$tskip" "$tlost"
+expect "a test file that lost lines: listed, a WARN when the description does not name it" 0 \
+  "WARN: tests/test_a.py: a test file lost lines, and the description does not name it."
 
 # The agent's own rules (#657), as on GitHub (#651): a project with the five
 # kinds as plinth-template renders them, plus files that only look like them.
