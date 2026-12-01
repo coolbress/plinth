@@ -947,6 +947,34 @@ or quoted, each with a comment (a space, then `#`) after it or not (a `#` inside
 part of the value). [`scripts/plinth-adoption.schema.json`](../../scripts/plinth-adoption.schema.json)
 is its shape; `floor-check.py --print-adoption` prints the file in that shape.
 
+`floor-check.py --guess-archetype` (#1106, a flag `ci / floor-check` never
+passes) prints the record's `origin` as the files show it: `plinth` when
+`.copier-answers.yml`'s `_src_path` is the door's template,
+`other-template:<_src_path>` for another (`other-template:local` for a local
+path, which is not printed), `none` with no answers file or no `_src_path`,
+`unknown` when the door's own template cannot be read beside the checker. It also prints the archetype the files point to, each piece of
+evidence with the archetypes it fits:
+
+- a `[project.scripts]` entry: cli;
+- a web framework among the dependencies: Django is web; FastAPI, Flask and
+  the like are backend; Streamlit and the like are dashboard;
+- a model library: data-ml;
+- a `Dockerfile`: backend, data-ml or web; `render.yaml`, `fly.toml` or a
+  `Procfile`: backend, dashboard or web;
+- a package build with none of these: library.
+
+`pyproject.toml` is read with `tomllib` (Python 3.11 or later), never by
+hand; dependencies are `[project]`'s `dependencies` and the requirements
+files, by each entry's package name. A place it does not read is evidence
+that fits no archetype: `pyproject.toml` on an older Python or one that does
+not parse, a field declared `dynamic`, gui-scripts or other entry points,
+Poetry's tables, `setup.py`, `setup.cfg`'s `[options]`, an option line in a
+requirements file (`-r` and the like), a framework among optional
+dependencies.
+The guess is the one archetype every piece fits. Evidence that points two
+ways, a place not read, or none makes no guess. Either way it is a guess for the person to
+confirm in the plan, never a fact the checker acts on.
+
 - **A kept finding** (a FAIL or WARN whose id is in `kept`) prints as
   `INFO  kept by choice (<reason>): …` and is not counted. The entry applies
   to every line of that id; `path` says what was kept, for the reader. The
