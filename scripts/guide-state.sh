@@ -1199,7 +1199,7 @@ plinth_jobs() { # <name of the caller job>\t<plinth workflow file>\t<the version
       END { flush() }' "$f"
   done
 }
-broken=""; plinth_failing=""; own_failing=""
+broken=""; plinth_failing=""; own_failing=""; cause_read=""
 { [ "$people_merged" -gt 0 ] || [ -n "$past_first" ]; } && broken="$(awk -F '\t' '$4 == "fail"' <<<"$people_prs" | head -1)"
 if [ -n "$broken" ]; then
   n="$(field 1 <<<"$broken")"
@@ -1213,20 +1213,25 @@ if [ -n "$broken" ]; then
       echo "  $check: a plinth job (the project calls coolbress/plinth's $whose)"
       plinth_failing="${plinth_failing:+$plinth_failing, }$check"
       # The cause, as the check itself says it (#1371): from v2.47.0 a plinth job
-      # that fails ends with one annotation titled with its check's name ("ci /
-      # test"), its cause and the next step. One read per failing plinth check;
-      # none for an older pin, or a read that fails, and no line then: GitHub's
-      # own "Process completed" annotation is never taken for the cause.
-      if [ -n "$job" ]; then
-        cause="$(cd "$top" && gh api "repos/$repo/check-runs/$job/annotations" \
+      # that fails ends with an annotation titled with its check's name ("ci /
+      # test"), its cause and the next step, written by its exit trap, so the
+      # last one so titled is plinth's: a project's step can print one earlier.
+      # Read for the first failing plinth check only, so a run stays within its
+      # call budget (#1180); none for an older pin or a read that fails, and no
+      # line then: GitHub's own "Process completed" is never taken for it.
+      if [ -n "$job" ] && [ -z "$cause_read" ]; then
+        cause_read=yes
+        cause="$(cd "$top" && gh api "repos/$repo/check-runs/$job/annotations?per_page=100" \
           --jq '.[] | [(.title // ""), (.message // "")] | @tsv' 2>/dev/null |
-          awk -F '\t' -v c="$check" 'BEGIN { gsub(/ \([^)]*\)/, "", c) } $1 == c && $2 != "" { print $2; exit }')" || cause=""
+          awk -F '\t' -v c="$check" 'BEGIN { gsub(/ \([^)]*\)/, "", c) }
+            $1 == c && $2 != "" { m = $2 }
+            END { gsub(/\\\\/, "\001", m); gsub(/\\[ntr]/, " ", m); gsub(/\001/, "\\", m); if (m != "") print m }')" || cause=""
       fi
     else
       echo "  $check: the project's own"
       own_failing="${own_failing:+$own_failing, }$check"
     fi
-    [ -z "$cause" ] || echo "    cause: ${cause//\\n/ }"
+    [ -z "$cause" ] || echo "    cause: $cause"
     [ -z "$job" ] || echo "    log: gh run view --job $job --log-failed"
   done < <(field 8 <<<"$broken" | tr '\036' '\n')
   # By people, not bots: the REST read says which an author is.
