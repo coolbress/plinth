@@ -30,13 +30,15 @@ case "$*" in
                           [ -f "$d/ci.yml" ] || { echo "HTTP 404" >&2; exit 1; }
                           jq -n --arg c "$(base64 < "$d/ci.yml")" '{content: $c}' | jqmaybe "$@" ;;
   *"/code-scanning/default-setup"*) printf '{"state":"%s"}' "${SETUP:-configured}" | jqmaybe "$@" ;;
+  *"/commits?sha="*"path=.github/workflows/ci.yml"*)
+                          printf '[{"commit":{"committer":{"date":"%s"}}}]' "${CI_CHANGED:-2026-11-01T00:00:00Z}" | jqmaybe "$@" ;;
   *"/commits?sha="*)      printf '[{"sha":"s1"}]' | jqmaybe "$@" ;;
   *"/pulls?state=closed"*) jqmaybe "$@" < "$d/pulls.json" ;;
   *"/commits/s1/check-runs"*) jqmaybe "$@" < "$d/runs-main.json" ;;
   *"/commits/s2/check-runs"*) jqmaybe "$@" < "$d/runs.json" ;;
   *"/commits/s3/check-runs"*) jqmaybe "$@" < "$d/runs.json" ;;
   *"repos/o/r "*|*"repos/o/r")
-                          printf '{"private":%s,"default_branch":"main"}' "${PRIVATE:-false}" | jqmaybe "$@" ;;
+                          printf '{"private":%s,"default_branch":"main","allow_squash_merge":%s}' "${PRIVATE:-false}" "${SQUASH:-true}" | jqmaybe "$@" ;;
   *) echo "mock gh: unexpected: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -82,7 +84,7 @@ stops() { # <description> <said> [env assignments...]: exit 1, no POST, the reas
 }
 
 reset; jq '.check_runs |= map(select(.name != "ci / deps"))' "$work/d/runs.json" > "$work/d/r" && mv "$work/d/r" "$work/d/runs.json"
-stops "a required name that has not reported stops it, naming the name" "or a merged pull request: ci / deps"
+stops "a required name that has not reported stops it, naming the name" "since ci.yml last changed (2026-11-01T00:00:00Z): ci / deps"
 # Only a pull request merged into main counts: an open or unmerged one may carry a ci.yml main does not have.
 reset; printf '[{"merged_at":null,"head":{"sha":"s3"}}]' > "$work/d/pulls.json"
 stops "names seen only on a pull request not merged do not count" "have not reported from GitHub Actions"
@@ -110,6 +112,13 @@ stops "a branch ruleset that already carries pull_request stops it: never a seco
 reset; printf '[{"id":3,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"merge_queue"}]}' > "$work/d/ruleset-3.json"
 stops "a merge queue with no merge_group trigger in ci.yml stops it" "has no merge_group trigger"
 reset; stops "a private repository stops it" "a private repository" PRIVATE=true
+# Review round 2 (#1372): each a path that could create a ruleset that locks the repository.
+reset; stops "squash merging off (the ruleset allows only squash) stops it" "allows none of the merge methods the ruleset allows (squash)" SQUASH=false
+reset; printf '%s\n' "${good_ci/  ci:/  canary:}" > "$work/d/ci.yml"
+stops "a caller job not named ci stops it, whatever older runs reported" "ci.yml has no caller job named ci"
+reset; stops "names seen only before ci.yml last changed do not count" "since ci.yml last changed (2026-12-01T00:00:00Z)" CI_CHANGED=2026-12-01T00:00:00Z
+reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/types: [closed] # no synchronize event}" > "$work/d/ci.yml"
+stops "synchronize named in a comment, not in the types list, stops it" "ci.yml filters its pull_request runs (types without synchronize)"
 reset; stops "CodeQL not set up stops it" "CodeQL's default setup is not-configured" SETUP=not-configured
 reset; stops "rulesets that cannot be listed stop it" "its rulesets could not be listed" LIST_FAIL=1
 

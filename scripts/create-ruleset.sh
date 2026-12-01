@@ -21,6 +21,11 @@
 #     with a required check that never runs, is written in a form this script
 #     does not read for certain (only two-space block style is), or cannot be
 #     read;
+#   - ci.yml's caller job is not `ci` calling plinth's python-ci.yml (the
+#     names are `<caller job> / <job>`), or a name was seen only before ci.yml
+#     last changed (a renamed job reports under its new name from then on);
+#   - the repository allows none of the merge methods the ruleset allows
+#     (squash only): no pull request could merge;
 #   - a ruleset turns the merge queue on and that workflow has no merge_group
 #     trigger (with no merge queue, merge_group is never sent, so it is not
 #     asked for);
@@ -64,6 +69,15 @@ meta="$(gh api "repos/$repo" 2>/dev/null)" || stop "the repository could not be 
 private="$(jq -r '.private' <<<"$meta")"; branch="$(jq -r '.default_branch // empty' <<<"$meta")"
 [ "$private" = false ] || stop "a private repository (or its visibility unread): the door's private path is not handled here"
 [ -n "$branch" ] || stop "no default branch reported"
+# The ruleset allows these merge methods only; the repository must allow one of them (#1372 review).
+allowed="$(jq -r '.rules[] | select(.type == "pull_request") | .parameters.allowed_merge_methods // [] | .[]' <<<"$body")"
+ok_method=""
+for m in $allowed; do
+  case "$m" in squash) key=allow_squash_merge ;; merge) key=allow_merge_commit ;; rebase) key=allow_rebase_merge ;; *) key="" ;; esac
+  [ -n "$key" ] && [ "$(jq -r ".$key" <<<"$meta")" = true ] && ok_method=1
+done
+[ -n "$ok_method" ] || stop "the repository allows none of the merge methods the ruleset allows ($(tr '\n' ' ' <<<"$allowed" | sed 's/ $//')), or its settings are unread: no pull request could merge" \
+  "turn squash merging on in Settings → General → Pull Requests, then run this again"
 
 # A wall already there is edited by upgrade-ruleset.sh, never created twice.
 ids="$(gh api --paginate "repos/$repo/rulesets?per_page=100" --jq '.[] | select(.target == "branch") | .id' 2>/dev/null)" \
@@ -96,7 +110,11 @@ verdict="$(awk '
   /^  [a-z_]+:[[:space:]]*(#.*)?$/ {pr = ($1 == "pull_request:"); if (pr) seen=1; trig=1; next}
   /^  [^ ]/ {print "form: " $0; exit}
   !/^    / || !trig {print "form: " $0; exit}
-  pr && /^    types:[[:space:]]*\[[^]]*\][[:space:]]*(#.*)?$/ { if ($0 !~ /synchronize/) print "filter: types without synchronize"; next }
+  pr && /^    types:[[:space:]]*\[[^]]*\][[:space:]]*(#.*)?$/ {
+    list = $0; sub(/^[^[]*\[/, "", list); sub(/\].*$/, "", list); n = split(list, ev, ",")
+    has = 0; for (i = 1; i <= n; i++) { e = ev[i]; gsub(/[[:space:]"'"'"']/, "", e); if (e == "synchronize") has = 1 }
+    if (!has) print "filter: types without synchronize"
+    next }
   pr {print "filter: " $1; exit}
   END {if (!seen) print "none"}' <<<"$ci")"
 case "$verdict" in
@@ -110,6 +128,15 @@ if [ "$queue" = 1 ] && ! awk '/^on:/ {on=1; next} on && /^[^ #]/ {on=0} on && /^
   stop "a ruleset turns the merge queue on and ci.yml has no merge_group trigger: a queued merge would wait for checks that never run"
 fi
 
+# The names are `<caller job> / <job>`: the caller must be `ci`, calling plinth's python-ci.yml.
+awk '/^jobs:/ {j=1; next} j && /^[^ #]/ {j=0} j && /^  ci:[[:space:]]*(#.*)?$/ {c=1; next} j && /^  [^ #]/ {c=0}
+     c && /^    uses:[[:space:]]*coolbress\/plinth\/\.github\/workflows\/python-ci\.yml@/ {f=1} END {exit !f}' <<<"$ci" \
+  || stop "ci.yml has no caller job named ci that uses coolbress/plinth's python-ci.yml: the required ci / * names would never report"
+# Evidence counts only from after ci.yml last changed on the default branch: a job renamed
+# since reports under its new name, and older runs would vouch for names that never come again.
+since="$(gh api "repos/$repo/commits?sha=$branch&path=.github/workflows/ci.yml&per_page=1" --jq '.[0].commit.committer.date // empty' 2>/dev/null)" \
+  && [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]] || stop "when ci.yml last changed on $branch could not be read"
+
 setup="$(gh api "repos/$repo/code-scanning/default-setup" --jq .state 2>/dev/null)" || setup=""
 [ "$setup" = configured ] || stop "CodeQL's default setup is ${setup:-unread}, not configured: the code_scanning rule would wait for results that never come" \
   "turn it on in Settings → Code security, then run this again"
@@ -119,9 +146,9 @@ setup="$(gh api "repos/$repo/code-scanning/default-setup" --jq .state 2>/dev/nul
 # requests merged into it: some checks report on pull requests only, and only a
 # merged one ran the ci.yml main now holds (#1107 review).
 seen="$( {
-  gh api "repos/$repo/commits?sha=$branch&per_page=3" --jq '.[].sha' || echo "unread"
+  gh api "repos/$repo/commits?sha=$branch&since=$since&per_page=3" --jq '.[].sha' || echo "unread"
   gh api "repos/$repo/pulls?state=closed&base=$branch&per_page=10" \
-    --jq '.[] | select(.merged_at != null) | .head.sha' || echo "unread"
+    --jq ".[] | select(.merged_at != null and .merged_at >= \"$since\") | .head.sha" || echo "unread"
 } 2>/dev/null | sort -u | while read -r sha; do
   [ -n "$sha" ] || continue
   [ "$sha" != unread ] || { echo "<unread>"; continue; }
@@ -131,7 +158,7 @@ done | sort -u )"
 grep -qxF '<unread>' <<<"$seen" && stop "the checks that reported could not all be read"
 unseen=()
 for n in "${names[@]}"; do grep -qxF "$n" <<<"$seen" || unseen+=("$n"); done
-[ "${#unseen[@]}" = 0 ] || stop "these required names have not reported from GitHub Actions on a recent commit of $branch or a merged pull request: ${unseen[*]}" \
+[ "${#unseen[@]}" = 0 ] || stop "these required names have not reported from GitHub Actions on a commit of $branch or a merged pull request since ci.yml last changed ($since): ${unseen[*]}" \
   "a required name that never arrives means nothing merges; merge a pull request with ci green first"
 
 echo "-- $repo: every required name has reported (${#names[@]}); ci.yml runs on every pull request"
