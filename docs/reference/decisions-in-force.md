@@ -37,7 +37,8 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - The door never overwrites an owner's shared issue or pull-request templates; changing them happens only on a maintainer's word, as a draft pull request. 2026-09-19, #88
 - Questions come host first (each host's readiness shown), then what the project is, then name and visibility; every answer stays a flag. 2026-11-24, #1067
 - Every answer is shown in one table before anything is created; only the rows picked are asked again. 2026-11-24, #1068 (decided; not built yet: #1068)
-- Choices that change the wall are offered: required ones asked, the rest behind one recommended-defaults question, tuning values not asked. 2026-11-02, #765
+- Choices that change the wall are offered: required ones asked, tuning values not asked. 2026-11-02, #765
+- Every choice the door takes as a flag is shown before the table on its own screen: a plain explanation, its options, the recommendation with its reason and how to change it later; the records language is one of them, and no "take every recommendation" shortcut is offered. 2026-12-01, #1369 (decided; not built yet: #1369)
 - What a new project starts with turned off is told at the end and in the guide, not asked. 2026-11-02, #763
 - On a private repository the door reads Code Security and Secret Protection and never turns them on; a paid charge is a person's decision. 2026-10-02, #350
 - new-project says how long it runs, and the agent waits for that run instead of starting another. 2026-11-13, #919

@@ -12,7 +12,8 @@
 5. [Where a web app or a dashboard runs](#5-where-a-web-app-or-a-dashboard-runs)
 6. [The name](#6-the-name)
 7. [Who may see the project](#7-who-may-see-the-project)
-8. [Every answer in one table, before anything is created](#8-every-answer-in-one-table-before-anything-is-created)
+8. [The rest, one screen each](#8-the-rest-one-screen-each)
+9. [Every answer in one table, before anything is created](#9-every-answer-in-one-table-before-anything-is-created)
 
 ## 0. The folder
 
@@ -94,8 +95,8 @@ Asked when there is no `--archetype=`, in text (it has no
 choices): "What do you want to make? A sentence or two in your own words
 is enough; \"I don't know\" is an answer too." Keep the answer: the
 archetype's reason quotes it, the names translate it, the visibility
-reads it, and the table of step 8 shortens it into the description and
-names its language as the records language. With `--archetype=` given, steps 2, 3 and 4 are not asked.
+reads it, and step 8 shortens it into the description and recommends
+the records language from it. With `--archetype=` given, steps 2, 3 and 4 are not asked.
 
 ## 3. Follow-ups
 
@@ -123,24 +124,23 @@ Ask only what decides between the kinds still open:
   "run it on my machine" or "on my computer" recommends `cli` with
   `--no-scheduled-run`: it runs only while the computer is on, started by a
   scheduler there (cron, launchd) that plinth does not set up. One that says
-  neither asks header `Schedule`: "Should it keep running on GitHub while
-  your computer is off?" **On GitHub on a schedule** (`--scheduled-run`).
-  **Only on my computer** (`--no-scheduled-run`). On GitLab.com it is not
+  neither recommends the computer only. Either way the person picks on the
+  `Schedule` screen of step 8. On GitLab.com it is not
   asked: say it runs on the computer only, since a GitLab pipeline schedule
-  was not tried. With `--archetype=cli` given and neither flag, nothing is
-  asked and it runs on the computer only, the default. When the table's
+  was not tried. When the table's
   check stops with "does not ask scheduled_run", the plinth installed
   renders a template from before the scheduled run: show the message, say
   so, and offer `--no-scheduled-run` (on the computer only) or waiting for
   a plinth release that has it.
 - A chatbot, an assistant or AI answers calls Claude: in a terminal,
   `cli`; a page, `dashboard`; a service or a bot, `backend`; each with
-  `--calls-claude`. No interface named asks `Use`. Never ask for the API
-  key. Not on GitLab.com. A check stopping with "does not ask
+  `--calls-claude`, picked on the `Claude` screen of step 8. No interface
+  named asks `Use`. Never ask for the API key. Not on GitLab.com. A check stopping with "does not ask
   calls_claude" means an older template: say so, offer `--no-calls-claude`.
 - A Discord, Slack or Telegram bot recommends `backend` with
-  `--render-worker`: it runs all the time as a Render background worker,
-  and `docs/how-to/run-a-<platform>-bot.md` connects it. Never ask for the
+  `--render-worker`, picked on the `Worker` screen of step 8: it runs all
+  the time as a Render background worker, and
+  `docs/how-to/run-a-<platform>-bot.md` connects it. Never ask for the
   token. Not on GitLab.com. "does not ask render_worker" means an older
   template: say so, offer `--no-render-worker`.
 
@@ -165,6 +165,8 @@ For `cli` with a scheduled run, the recommendation names it: "I recommend
 `calls Claude` row's `MAKES` added and its `NOT`. With `--render-worker`:
 "I recommend `backend`, as a Render background worker: `REASON`", naming
 the platform's page, with the `Render worker` row's `MAKES` and `NOT`.
+**Use** sets the kind only: each option it names is picked on its own
+screen in step 8, recommended there.
 
 Until plinth has them, add one sentence for the gap the description falls
 into: `cli` runs only on the person's computer unless it runs on GitHub on
@@ -350,8 +352,8 @@ explained the same way, and the name is asked again.
 ## 7. Who may see the project
 
 Asked when neither `--public` nor `--private` is
-given: ask it alone, before the table, since it decides the license
-recommended, what the wall can hold on the account's plan and who can read
+given: ask it alone, before step 8, since it decides the license and
+records language recommended, what the wall can hold on the account's plan and who can read
 the code. Header `Visibility`: "Who may see this project's code?" On
 GitHub, list **Anyone on the internet (public) (Recommended)** first: GitHub
 Free cannot keep the ruleset on a private repository. When step 2 signals
@@ -383,26 +385,140 @@ at the ruleset: show the line, say that if GitHub refuses the ruleset the
 repository is deleted again, and ask the same `Plan` question with
 **Private anyway** in place of the upgrade.
 
-## 8. Every answer in one table, before anything is created
+## 8. The rest, one screen each
+
+After the visibility, every choice left is shown on its own screen, one
+question per call, before the table: what it is in one or two plain
+sentences, what each option does, the one recommended for this project and
+why, and whether and how it can be changed later. Put the explanation in the
+question, the options' effects in their descriptions, and the
+recommendation first, marked (Recommended). A choice given as a flag is not
+shown; arguments that give every choice see no screen. There is no "take
+every recommendation" shortcut: each choice is explained and picked. In
+text, the same screens, one question at a time, choices numbered. Never
+pick for the person.
+
+- **License**, header `License`: "A license says what others may do with
+  your code. Which one?" Three choices, each saying what it grants; for a
+  private repository **Proprietary (Recommended)** first, for a public one
+  **MIT (Recommended)**, saying why: the visibility. **MIT**: anyone may
+  use, copy, change and sell the code, keeping your copyright line; short,
+  the usual choice for a public project (`--license=mit`). **Apache-2.0**:
+  the same, plus a patent grant; when a company or the project you build
+  on asks for it (`--license=apache-2.0`). **Proprietary**: grants
+  nothing; nobody else may use, copy or share the code without your
+  written permission (`--license=proprietary`). Later: replace `LICENSE`
+  in a pull request; code already shared keeps the license it had.
+- **Records language**, header `Records`: "Which language should the
+  project's issues, pull requests, commit messages and documents be
+  written in? I keep talking to you in yours; headings tools read, commit
+  types and code stay in English." For a public repository **English
+  (Recommended)** first: anyone may read its pages, and English is the
+  language most readers, contributors and search share. For a private one,
+  the language the person writes in (Recommended) first: only the people
+  you add read it. The other of the two second; another language typed
+  into Other, named in English (`Korean`, not `ko` or `한국어`). Each
+  becomes `--records-language=<language>`. Later: one line in the
+  project's `AGENTS.md`, changed in a pull request; records already
+  written stay as they are.
+- **Description**, header `Description`: "A one-line description for the
+  repository's page and the top of its README?" **Use this line
+  (Recommended)**: the sentence of step 2 shortened to one line of at
+  most 350 characters in its own language, shown in full
+  (`--description=<line>`). **None** (`--no-description`). A line typed
+  into Other replaces it, shortened the same way. When step 2 was not
+  asked or was "I don't know", **None** is recommended and a line is
+  typed into Other. Later: the About box on the repository's page, and
+  the first line of `README.md`.
+- **Reviewer**, on GitHub only, header `Reviewer`, asked as a fact the
+  person knows, not a preference: "A third-party reviewer is an AI, such
+  as Codex's, that comments on each pull request. Is one already connected
+  to your GitHub account?" **No, or not sure (Recommended)**:
+  `--no-third-party-review`; nothing waits for a review. **Yes**:
+  `--third-party-review`; each pull request gets a `third-party / review`
+  result, which reports and is not required, so a pull request still
+  merges without it; the last lines say what to do right away: turn the
+  reviewer on for the new repository. Later:
+  `${CLAUDE_PLUGIN_ROOT}/docs/how-to/configure-the-third-party-reviewer.md`
+  adds it.
+- **Code of conduct**, on GitHub only. When neither
+  `--code-of-conduct=` nor `--no-code-of-conduct` is given, first read
+  whether the owner already publishes one:
+
+  ```bash
+  ${CLAUDE_PLUGIN_ROOT}/scripts/owner-files.sh [<owner>]
+  ```
+
+  with the owner from the name, or nothing for a bare name. A
+  `code_of_conduct: yes` line means the owner's applies: say so in one
+  line, ask nothing and add no flag, since the script ignores
+  `--code-of-conduct` then. Any other line (`no`, or `unknown: …`) asks
+  header `Conduct`: "A code of conduct is a page of rules for how people
+  treat each other in the project, and says where to report bad
+  behaviour. Add one?" **No (Recommended)**: `--no-code-of-conduct`; most
+  small projects start without one, and `/plinth:floor-check` does not ask
+  for it. **Yes, the Contributor Covenant**: the most used one, version
+  3.0, written as `CODE_OF_CONDUCT.md`. Then its report contact, in text,
+  since it has no choices: "Where should reports under the code of
+  conduct go? An email address or a web page; anyone who can read the
+  repository can read it." The answer becomes
+  `--code-of-conduct=<answer>`; an empty answer is asked again. Later:
+  add `CODE_OF_CONDUCT.md` in a pull request. The script stops on its own
+  if the owner's lookup fails again.
+- **The kind's own options**, each on its screen, recommended from step
+  2's words as step 3 says, quoting them; with no such words, the
+  recommendation is the option off. Take what it makes and does not make
+  from step 4's table. Later, each is work done by hand in a pull request.
+  - `Schedule` (`cli` on GitHub): "Should it also run on GitHub every
+    day, even while your computer is off?" **On GitHub on a schedule**
+    (`--scheduled-run`), its cost from step 4. **Only on my computer**
+    (`--no-scheduled-run`).
+  - `Claude` (`cli`, `dashboard` or `backend` on GitHub): "Should it call
+    Claude, through Anthropic's API?" **Yes** (`--calls-claude`); the key
+    is made later and never typed here. **No** (`--no-calls-claude`).
+  - `Worker` (`backend` on GitHub): "Should it run all the time as a
+    Render background worker, a bot or a service?" **Yes**
+    (`--render-worker`), its cost from step 4. **No**
+    (`--no-render-worker`).
+  - `User model` (`web`): "Should the app start with its own user model,
+    `accounts.User`, so you can add fields to a user later?" **Yes
+    (Recommended)** (`--custom-user-model`): Django sets it before the
+    first `migrate`, and changing it afterwards is done by hand. **No,
+    Django's `auth.User`** (`--no-custom-user-model`).
+
+  Where it runs (`--hosting=`) is step 5's.
+- **Folder**, header `Folder`: "Where should the local copy go? It is the
+  folder you open to work on the project." **`~/<name>` (Recommended)**, a
+  new folder in your home directory (`--dir=<home>/<name>`, written out),
+  and, when `--where` said `empty`, **This folder** (`--dir=<this
+  folder>`, written out); never the home folder itself. Another path is
+  typed into Other and becomes `--dir=<path>`. It must not exist yet, or
+  hold nothing at all: the table's check stops on a folder with anything
+  in it, `.DS_Store` included, and then only `~/<name>` is offered. Later:
+  move the folder; nothing on GitHub depends on where it is.
+- **What starts off**, on GitHub, told and not asked: one screen, in text,
+  naming what the project starts without and when a person would turn
+  each on: immutable releases (a release's files and tag can never change:
+  once it publishes releases others download, for `cli`, `library`,
+  `backend` and `data-ml`); a support file (once people ask for help in
+  issues); sponsorship (once you accept money for it); a citation file
+  (for `library` and `data-ml`, once people may cite it); code owners
+  (once a second person shares it); topics (once you want GitHub's search
+  to find it); turning off the wiki (once the documents live in the
+  repository). The steps for each are in
+  `${CLAUDE_PLUGIN_ROOT}/docs/reference/off-by-default.md`; the last lines
+  list them again. None is a flag.
+
+A typed answer to `License`, `Reviewer`, `Conduct`, `Schedule`, `Claude`,
+`Worker` or `User model` that is none of its choices is asked again.
+
+## 9. Every answer in one table, before anything is created
 
 In a chat
 there is no Back button: the table is the way back, so it holds every
 answer, the two that cannot be taken back (the name and the visibility)
-among them. The answers the questions above left open take their
-defaults. On GitHub, when neither `--code-of-conduct=` nor
-`--no-code-of-conduct` is given, read first whether the owner already
-publishes a code of conduct:
-
-```bash
-${CLAUDE_PLUGIN_ROOT}/scripts/owner-files.sh [<owner>]
-```
-
-with the owner from the name, or nothing for a bare name. A
-`code_of_conduct: yes` line means the owner's applies: row 6 says so, it
-adds no flag, and **Reviewer and code of conduct** asks the reviewer only,
-since the script ignores `--code-of-conduct` then. Any other line (`no`,
-or `unknown: …`) leaves row 6 to its default; the script stops on its own
-if the lookup fails again.
+among them. It is the last look at what the person chose, not the first
+place a choice is seen.
 
 Before showing the table, check it once with every flag it holds, as
 step 6 checked the name:
@@ -424,23 +540,17 @@ again. Any other stop is shown and explained as
 Then show the table, its labels in the person's language and each flag
 as written:
 
-| # | Row | Default when not asked | Flag |
+| # | Row | Value | Flag |
 | --- | --- | --- | --- |
 | 1 | Repository and host | `owner/name` on GitHub, or on GitLab.com; a bare name is shown under the login | `--host=github` or `--host=gitlab`, and the name |
-| 2 | Kind | The archetype of step 4, for `web` or `dashboard` where it runs, for `cli` on GitHub whether it runs on GitHub on a schedule, whether it calls Claude, and for `backend` whether it runs as a Render worker | `--archetype=`, `--hosting=` for `web` or `dashboard`, `--scheduled-run` or `--no-scheduled-run` for `cli` on GitHub, `--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub, and `--render-worker` or `--no-render-worker` for `backend` on GitHub |
+| 2 | Kind | The archetype of step 4, for `web` or `dashboard` where it runs, and the kind's own options of step 8 | `--archetype=`, `--hosting=` for `web` or `dashboard`, `--scheduled-run` or `--no-scheduled-run` for `cli` on GitHub, `--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub, `--render-worker` or `--no-render-worker` for `backend` on GitHub, and `--custom-user-model` or `--no-custom-user-model` for `web` |
 | 3 | Visibility | The answer of step 7 | `--public` or `--private` |
-| 4 | License | MIT for a public project, Proprietary for a private one | `--license=mit`, `--license=apache-2.0` or `--license=proprietary` |
-| 5 | Third-party reviewer | None | `--no-third-party-review` or `--third-party-review` |
-| 6 | Code of conduct | None; "the owner's applies (`<owner>/.github`)" when `owner-files.sh` says yes | `--no-code-of-conduct` or `--code-of-conduct=<contact>`; none when the owner's applies |
-| 7 | Description | The sentence of step 2, shortened to one line of at most 350 characters in its own language; none when step 2 was not asked or its answer was "I don't know" | `--description=<line>` or `--no-description` |
-| 8 | Records language | The language the sentence of step 2 is written in, or the one the person writes in when there is none, named in English (`Korean`, not `ko`) | `--records-language=<language>` |
-| 9 | Local folder | `~/<name>`, written out as an absolute path | `--dir=<path>` |
-
-The description is the repository's one line on its page and under the
-title in `README.md`. The records language is the language the new
-project's `AGENTS.md` asks its issues, pull requests, commit messages and
-documents to be written in; headings tools read, commit types and code
-stay in English.
+| 4 | License | The answer of step 8 | `--license=mit`, `--license=apache-2.0` or `--license=proprietary` |
+| 5 | Third-party reviewer | The answer of step 8 | `--no-third-party-review` or `--third-party-review` |
+| 6 | Code of conduct | The answer of step 8; "the owner's applies (`<owner>/.github`)" when `owner-files.sh` said yes | `--no-code-of-conduct` or `--code-of-conduct=<contact>`; none when the owner's applies |
+| 7 | Description | The answer of step 8 | `--description=<line>` or `--no-description` |
+| 8 | Records language | The answer of step 8, named in English (`Korean`, not `ko`) | `--records-language=<language>` |
+| 9 | Local folder | The answer of step 8, written out as an absolute path | `--dir=<path>` |
 
 On GitLab.com leave out rows 5 and 6, and keep the other rows' numbers:
 the reviewer and the code of conduct are GitHub only.
@@ -472,39 +582,27 @@ host, type it into Other." Its choices are groups of rows:
 | Reviewer and code of conduct | rows 5 and 6 |
 
 On GitLab.com leave out **Reviewer and code of conduct**, as its rows
-are. Only the groups picked are asked, in one
-call:
+are. Only the groups picked are asked, each with its step 8 screen again,
+the row's value first as **Keep `VALUE`**:
 
-- **Name and folder**: the name of step 6, then the folder (below). A
+- **Name and folder**: the name of step 6, then `Folder`. A
   new name is checked with the table's check above, the new name in place
   of the old: step 6's command would pass the old one again in
   `$ARGUMENTS` and stop (`one name only`).
-- **Records language and description**: header `Description`: "A
-  one-line description for the repository's page and its README?" **Keep
-  it**: the row's line. **None**: `--no-description`; it can be added
-  later on the repository's page. A line typed into Other replaces it,
-  shortened the same way. Then header `Records`: "Which language should
-  the project's issues, pull requests and documents be written in?"
-  **Keep `LANGUAGE`**: the row's. **English**:
-  `--records-language=English`. Another language typed into Other is
-  named in English and becomes `--records-language=<language>`.
-- **License**: header `License` (below).
-- **Reviewer and code of conduct**: headers `Reviewer` and `Conduct`
-  (below), `Conduct` left out when the owner's applies.
-
-A code of conduct turned on asks its report contact before the table
-returns, in text, since it has no choices: "Where should reports under
-the code of conduct go? An email address or a web page; anyone who can
-read the repository can read it." The answer becomes
-`--code-of-conduct=<answer>`. An empty answer is asked again.
+- **Records language and description**: `Description`, then `Records`.
+- **License**: `License`.
+- **Reviewer and code of conduct**: `Reviewer` and `Conduct`, `Conduct`
+  left out when the owner's applies; a code of conduct turned on asks
+  its report contact before the table returns.
 
 The visibility, the kind and the host are changed by what is typed into
 Other ("make it private"), which goes back to that question: step 7, step
-4 (and step 5 for `web` or `dashboard`), or step 1 with its preflight and the name's
-check again. A visibility changed this way asks the license again, with
-the new recommendation first. A host changed this way drops or adds the
-rows only GitHub carries. "Stop" ends it, with nothing created. A typed
-answer that is none of these is asked again.
+4 (and step 5 for `web` or `dashboard`, and the kind's options), or step 1
+with its preflight and the name's check again. A visibility changed this
+way asks the license again, with the new recommendation first. A host
+changed this way drops or adds the rows only GitHub carries. "Stop" ends
+it, with nothing created. A typed answer that is none of these is asked
+again.
 
 Then show the table again, each changed row marked "(changed)" after its
 value, and ask header `Create` again.
@@ -525,44 +623,6 @@ the numbers are the rows', and only 0 creates. "Stop" ends it, with nothing crea
 row's question in text, rows 1 to 3 going back to their question as
 above; then the table again, the changed rows marked.
 
-The questions the groups ask:
-
-- Header `License`: "Which license?" Three choices, each saying what
-  it grants; for a private repository list **Proprietary
-  (Recommended)** first, for a public one **MIT (Recommended)**.
-  **MIT**: anyone may use, copy, change and sell the code, keeping your
-  copyright line; short, the usual choice for a public project
-  (`--license=mit`). **Apache-2.0**: the same, plus a patent grant; when
-  a company or the project you build on asks for it
-  (`--license=apache-2.0`). **Proprietary**: grants nothing; nobody
-  else may use, copy or share the code without your written permission
-  (`--license=proprietary`).
-- Header `Reviewer`, on GitHub only, asked as a fact the person knows,
-  not a preference: "Is a code reviewer, such as Codex's, already
-  connected to your GitHub account?" **No, or not sure (Recommended)**:
-  `--no-third-party-review`; the last lines say when to turn it on.
-  **Yes**: `--third-party-review`; each pull request gets a
-  `third-party / review` result, which reports and is not required, so a
-  pull request still merges without it. The last lines then say what to
-  do right away: turn the reviewer on for the new repository.
-- Header `Conduct`: "Add a code of conduct?" **No (Recommended)**:
-  `--no-code-of-conduct`; most small projects start without one, and
-  `/plinth:floor-check` does not ask for it. **Yes, the Contributor
-  Covenant**: the most used one, version 3.0, written as
-  `CODE_OF_CONDUCT.md`; it names where reports of bad behaviour go, so
-  its contact is asked next.
-- Header `Folder`: "Where should the local copy go?" with
-  **`~/<name>` (Recommended)**, a new folder in your home directory
-  (`--dir=<home>/<name>`, written out), and, when `--where` said `empty`,
-  **This folder** (`--dir=<this folder>`, written out); never the home
-  folder itself. Another path is typed into Other and becomes
-  `--dir=<path>`. It must not exist yet, or hold nothing at all: the
-  table's check stops on a folder with anything in it, `.DS_Store`
-  included, and then only `~/<name>` is offered.
-
-A typed answer to `License`, `Reviewer` or `Conduct` that is none of its
-choices is asked again.
-
 Every row becomes a flag, a default included, so that the command said
 before the run (below) asks nothing when typed again: the host
 (`--host=github` or `--host=gitlab`), `--archetype=`, `--public` or
@@ -570,9 +630,6 @@ before the run (below) asks nothing when typed again: the host
 as an absolute path, the description's, `--records-language=`, and on
 GitHub the reviewer's, the code of conduct's (none when the owner's
 applies), for `cli`, `--scheduled-run` or `--no-scheduled-run`, and for
-`cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`, and for `backend`, `--render-worker` or `--no-render-worker`. For `web`, add `--custom-user-model` without asking, unless
-the arguments give `--no-custom-user-model`: the new
-project starts with its own user model (`accounts.User`), which Django
-sets before the first `migrate` and which is changed later only by hand;
-the table shows no row for it, and a person who wants Django's
-`auth.User` types `--no-custom-user-model` as an argument.
+`cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`,
+for `backend`, `--render-worker` or `--no-render-worker`, and for `web`,
+`--custom-user-model` or `--no-custom-user-model`.
