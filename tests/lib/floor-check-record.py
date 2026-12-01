@@ -28,11 +28,9 @@ from pathlib import Path
 record_dir, checker, *args = sys.argv[1:]
 stamp = f"{time.time_ns():020d}.{os.getpid()}"
 trace = Path(record_dir) / f"{stamp}.trace"
-# GIT_OPTIONAL_LOCKS=0 for all three runs: they run at once, and `git status`
-# otherwise refreshes the index under an index.lock that another run's look at
-# a worktree's git directory can see (#1364: CI read one such run as "holds
-# more than a quiet worktree's"). The checker only reads, so nothing it prints
-# depends on that refresh.
+# GIT_OPTIONAL_LOCKS=0 for all three runs: `git status` otherwise refreshes
+# the index under an index.lock (#1364). The checker only reads, so nothing it
+# prints depends on that refresh.
 os.environ["GIT_OPTIONAL_LOCKS"] = "0"
 env = {**os.environ, "FLOOR_CHECK_TRACE": str(trace)}
 # `floor-check records` keeps a state file in the cache (#1109): the first run
@@ -42,52 +40,130 @@ cache = os.environ.get("XDG_CACHE_HOME")
 states = {f.relative_to(cache): f.read_bytes() for f in Path(cache).glob("plinth/*/records.json")} if cache else {}
 scratch: list[str] = []
 
+# The two extra runs (--verdicts, --format json) start with the case's own run
+# (#1364), and each runs in state of its own, so no run can see a file another
+# writes (#1316: the kind, not the one index.lock CI showed). Each gets its own
+# copy of the root it reads and of HOME, when they are fixtures under the
+# golden test's folder, and its own TMPDIR and XDG_CACHE_HOME (with a copy of
+# the records state). A copy's path is written back as the original's in what
+# the run printed, so the records are the same as a run in place. A fixture
+# too large to copy is not shared at the same time: that run is made alone,
+# after the case's own run has ended. What stays shared is only read: the
+# checker, the plinth checkout, the API fixtures, and the stand-in tools.
+WORK = Path(record_dir).resolve().parent
+COPY_LIMIT = 2000   # files in a fixture copied for a run; a larger one runs alone
 
-def again(base: dict[str, str]) -> dict[str, str]:
-    if not cache:
-        return base
-    d = tempfile.mkdtemp()
-    scratch.append(d)
-    for rel, data in states.items():
-        (Path(d) / rel).parent.mkdir(parents=True, exist_ok=True)
-        (Path(d) / rel).write_bytes(data)
-    return {**base, "XDG_CACHE_HOME": d}
+
+def files_in(d: Path, limit: int) -> int:
+    n = 0
+    for _, dirs, fs in os.walk(d, followlinks=False):
+        n += len(fs) + len(dirs)
+        if n > limit:
+            break
+    return n
 
 
-# The two extra runs start with the case's own run, not after it (#1364): each
-# reads its own copy of the records state taken above, writes only its own
-# file, and this returns only when all three have ended, so the fixture does
-# not change under them. Run one after another they made the golden step
-# three times the cases test.
+def under_work(p: Path) -> bool:
+    return WORK in p.parents and Path(record_dir).resolve() not in (p, *p.parents)
+
+
+class Isolated:
+    """One extra run's own state: copies of its fixtures, TMPDIR, the cache."""
+
+    def __init__(self, run_args: list[str], base: dict[str, str]):
+        self.d = Path(tempfile.mkdtemp(dir=str(WORK / "iso") if (WORK / "iso").is_dir() else None))
+        scratch.append(str(self.d))
+        self.maps: list[tuple[str, str]] = []   # (copy, original), longest original first
+        self.alone = False
+        root = Path(run_args[run_args.index("--root") + 1]) if "--root" in run_args[:-1] else Path.cwd()
+        home = Path(base.get("HOME", "")) if base.get("HOME") else None
+        wanted = [p.resolve() for p in (root, home) if p is not None and p.is_dir()]
+        for p in sorted({w for w in wanted if under_work(w)}, key=lambda x: len(str(x))):
+            if any(str(p).startswith(o + os.sep) or str(p) == o for _, o in self.maps):
+                continue   # inside a fixture already copied
+            if files_in(p, COPY_LIMIT) > COPY_LIMIT:
+                self.alone = True
+                continue
+            c = self.d / f"f{len(self.maps)}"
+            shutil.copytree(p, c, symlinks=True)
+            self.maps.append((str(c), str(p)))
+        self.maps.sort(key=lambda m: -len(m[1]))
+        self.args = [self.forward(a) for a in run_args]
+        self.cwd = self.forward(str(Path.cwd().resolve()))
+        e = {**base, "TMPDIR": str(self.d / "tmp")}
+        (self.d / "tmp").mkdir()
+        if home is not None:
+            e["HOME"] = self.forward(str(home.resolve()))
+        if cache:
+            c = self.d / "cache"
+            for rel, data in states.items():
+                (c / rel).parent.mkdir(parents=True, exist_ok=True)
+                (c / rel).write_bytes(data)
+            c.mkdir(exist_ok=True)
+            e["XDG_CACHE_HOME"] = str(c)
+        self.env = e
+
+    def forward(self, s: str) -> str:
+        for c, o in self.maps:
+            r = os.path.realpath(s) if s.startswith(os.sep) else s
+            for x in (s, r):
+                if x == o or x.startswith(o + os.sep):
+                    return c + x[len(o):]
+        return s
+
+    def back(self, text: str) -> str:
+        for c, o in self.maps:
+            text = text.replace(c, o)
+        return text
+
+
+def start(run_args: list[str], base: dict[str, str], stdout) -> tuple[Isolated, subprocess.Popen | None]:
+    iso = Isolated(run_args, base)
+    if iso.alone:
+        return iso, None
+    return iso, subprocess.Popen([sys.executable, checker, *iso.args], stdout=stdout, stderr=subprocess.DEVNULL,
+                                 stdin=subprocess.DEVNULL, env=iso.env, cwd=iso.cwd)
+
+
 verdicts = second = None
 extra_v = None
-q = None
+q = q_iso = None
 if "--verdicts" in args[:-1]:
     v = Path(args[args.index("--verdicts") + 1])
     if not v.is_absolute():
         v = Path.cwd() / v
 elif not any(a.startswith("--print-") for a in args):
     extra_v = Path(record_dir) / f"{stamp}.verdicts"
-    q = subprocess.Popen([sys.executable, checker, *args, "--verdicts", str(extra_v)], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=again(dict(os.environ)))
-j = None
+    q_args = [*args, "--verdicts", str(extra_v)]
+    q_iso, q = start(q_args, dict(os.environ), subprocess.DEVNULL)
+j = j_iso = None
+plain: list[str] = []
 if not any(a.startswith("--print-") for a in args) and "--format" not in args:
     plain = [a for i, a in enumerate(args) if a != "--verdicts" and (i == 0 or args[i - 1] != "--verdicts")]
-    j = subprocess.Popen([sys.executable, checker, *plain, "--format", "json"], stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                         env=again({k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"}))
+    j_iso, j = start([*plain, "--format", "json"], {k: v for k, v in os.environ.items() if k != "FLOOR_CHECK_TRACE"},
+                     subprocess.PIPE)
 
 p = subprocess.run([sys.executable, checker, *args], stdout=subprocess.PIPE, env=env, check=False)
+
+# A run whose fixture was too large to copy is made now, alone.
+if q_iso is not None and q is None:
+    q = subprocess.Popen([sys.executable, checker, *q_iso.args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         stdin=subprocess.DEVNULL, env=q_iso.env, cwd=q_iso.cwd)
+    q.wait()
+if j_iso is not None and j is None:
+    j = subprocess.Popen([sys.executable, checker, *j_iso.args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         stdin=subprocess.DEVNULL, env=j_iso.env, cwd=j_iso.cwd)
 
 if "--verdicts" in args[:-1]:
     verdicts = v.read_text(encoding="utf-8") if v.is_file() else "<no file>"
 as_json = None
-if j is not None:
+if j is not None and j_iso is not None:
     out, _ = j.communicate()
-    as_json = {"exit": j.returncode, "stdout": out.decode("utf-8", "replace")}
-if q is not None and extra_v is not None:
+    as_json = {"exit": j.returncode, "stdout": j_iso.back(out.decode("utf-8", "replace"))}
+if q is not None and q_iso is not None and extra_v is not None:
     q.wait()
-    second = {"exit": q.returncode, "verdicts": extra_v.read_text(encoding="utf-8") if extra_v.is_file() else "<no file>"}
+    second = {"exit": q.returncode,
+              "verdicts": q_iso.back(extra_v.read_text(encoding="utf-8")) if extra_v.is_file() else "<no file>"}
     extra_v.unlink(missing_ok=True)
 sys.stdout.buffer.write(p.stdout)
 sys.stdout.buffer.flush()
