@@ -351,6 +351,14 @@ print_depth() {
 # chore/release branch, or `map release`): the records read in full. After a
 # plinth update: the plinth version floor-check's last note recorded is not
 # the installed one (a note from before #1113 records none). No hook runs it.
+# floor_note <owner/name> <host>: the path of floor-check's note for that repository on this
+# machine, as floor-report.py's note_key writes it: `%`, `-` and `/` percent-encoded (#1225).
+floor_note() {
+  local o="${1%%/*}" n="${1#*/}"
+  o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"; n="${n//\//%2F}"
+  printf '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$2-$o-$n/floor.json"
+}
+
 floor_moment() {
   local branch ver host note recorded
   # The folder's own branch, and none where there is no repository (#1113 review).
@@ -363,10 +371,7 @@ floor_moment() {
   [ -n "${repo_name:-}" ] || return 0
   ver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
   host="$(copier_answer "${answers:-}" host 2>/dev/null)"; host="${host:-github}"
-  # floor-report.py's note_key: `%`, `-` and `/` percent-encoded in the owner and the name (#1225).
-  local o="${repo_name%%/*}" n="${repo_name#*/}"
-  o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"; n="${n//\//%2F}"
-  note="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/$host-$o-$n/floor.json"
+  note="$(floor_note "$repo_name" "$host")"
   [ -f "$note" ] && [ -n "$ver" ] || return 0
   # A note it cannot read says nothing about the version: no line (#1113 review).
   recorded="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("plinth"); print(v if isinstance(v, str) else "")' "$note" 2>/dev/null)" || return 0
@@ -464,9 +469,7 @@ if ! made_by_plinth "$answers" "$template_repo"; then
   if repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
      && [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
      && headc="$(git_safe -C "$top" rev-parse --verify --quiet HEAD 2>/dev/null)"; then
-    o="${repo%%/*}" n="${repo#*/}"
-    o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"
-    fnote="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/github-$o-$n/floor.json"
+    fnote="$(floor_note "$repo" github)"
     # The same commit, by this plinth (a newer one may check more), with something listed:
     # an empty list, or one read by an older plinth, keeps the floor-check row (#1106 review).
     fver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
