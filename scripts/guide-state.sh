@@ -457,6 +457,24 @@ if ! made_by_plinth "$answers" "$template_repo"; then
          say "An adopted repository, its first run on main green" "/plinth:floor-check wall"; finish ;;
     esac
   fi
+  # floor-check has read this very commit (#1106): its note on this machine names HEAD, so its
+  # list stands and the guide does not send the person back to it. The note is written only
+  # from a run on the default branch with a clean tree; any other commit, an unread note or
+  # repository keeps the floor-check row (a change since is what a new run reads).
+  if repo="$(cd "$top" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" \
+     && [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
+     && headc="$(git_safe -C "$top" rev-parse --verify --quiet HEAD 2>/dev/null)"; then
+    o="${repo%%/*}" n="${repo#*/}"
+    o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"
+    fnote="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/github-$o-$n/floor.json"
+    read_at="$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); c, w = d.get("commit"), d.get("when")
+print(w[:10] if c == sys.argv[2] and isinstance(w, str) else "")' "$fnote" "$headc" 2>/dev/null)" || read_at=""
+    if [ -n "$read_at" ]; then
+      echo "floor-check read: this commit, ${headc:0:7}, on $read_at"; echo
+      say "A repository plinth did not make, its list read" "none: work through the list /plinth:floor-check printed for this commit, one fix at a time"
+      finish
+    fi
+  fi
   echo
   say "A repository plinth did not make" "/plinth:floor-check"
   finish
