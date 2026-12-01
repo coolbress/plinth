@@ -66,7 +66,10 @@ the admin-token path (below).
 ## What the script printed
 
 Every stop, every `warning:`, `not verified:` and `not raised:` line, a
-rollback's lines and the command to run again are shown verbatim, in a
+rollback's lines, the command to run again, and every line that says
+what the person must do or never do (`where it runs:`, `calls Claude:`,
+`first commit on main:`, a push to repeat, a token to extend, GitLab's
+`token scopes:` and `next:`) are shown verbatim, in a
 code block, as the script printed them, untranslated: they are what a
 person searches for. The rest of a finished run's lines are not printed:
 the report below says them in plain words. When the person asks for the
@@ -283,19 +286,18 @@ What to do with the output:
   not the script's lines with a gloss of each, in this order:
   1. It is made: the repository's link, and its folder written out.
   2. The one thing to do now: open the first pull request (its link),
-     wait for its checks to turn green, and merge it with squash. A `to do
-     now` block comes first: turning the third-party reviewer on, without
-     which each pull request waits 20 minutes, then shows a failed check.
-  3. What was set up, in a few lines, as the final lines say: the rules
-     on `main`, CodeQL, tag rules, the template version, and for a private
-     repository each part left out; the `administration:` line as above.
+     wait for its checks to turn green, and merge it with squash (on
+     GitLab.com, as its `next:` line says). A `to do now` block comes
+     first: turning the third-party reviewer on, without which each pull
+     request waits 20 minutes, then shows a failed check.
+  3. What was set up, in a few lines: the rules on `main`, CodeQL, tag
+     rules, the template version, and for a private repository each part
+     left out; the `administration:` line as above.
   4. What is off, from the `starts off` block, one line each: what it is
      and when to turn it on. Turn none of them on.
   5. What this kind does not make, from step 4's table.
 
-  Then the lines kept verbatim (above), each with its plain sentence. On
-  GitHub, end
-  with one line: try typing `/plinth:guide` in the new repository's
+  Then the lines kept verbatim, as above. On GitHub, end with one line: try typing `/plinth:guide` in the new repository's
   folder; it names the command to type next and, until the first merge,
   explains this step and the next in plain words, and
   `/plinth:guide map` shows the whole way on one screen, and

@@ -1381,7 +1381,8 @@ lacks ¦ the skill no longer says "| Customize |" ¦ skill+questions ¦ | Custom
 lacks ¦ the skill no longer says "It never names the host or the visibility." ¦ skill+questions ¦ It never names the host or the visibility.
 -- ¦ the ending (#1369): one plain report, the lines a person searches for kept verbatim
 has ¦ a finished run ends in one plain report ¦ skills/new-project/SKILL.md ¦ one plain report in the person's language, not the script's lines with a gloss of each
-has ¦ stops, warning:, not verified: and the rerun command stay verbatim ¦ skills/new-project/SKILL.md ¦ Every stop, every `warning:`, `not verified:` and `not raised:` line, a rollback's lines and the command to run again are shown verbatim
+has ¦ stops, warning:, not verified: and the rerun command stay verbatim ¦ skills/new-project/SKILL.md ¦ Every stop, every `warning:`, `not verified:` and `not raised:` line, a rollback's lines, the command to run again, and every line that says what the person must do or never do
+has ¦ the lines with a must or a never stay verbatim, by name ¦ skills/new-project/SKILL.md ¦ (`where it runs:`, `calls Claude:`, `first commit on main:`, a push to repeat, a token to extend, GitLab's `token scopes:` and `next:`) are shown verbatim
 has ¦ the rest of a finished run's lines are not printed ¦ skills/new-project/SKILL.md ¦ The rest of a finished run's lines are not printed
 has ¦ "show the output" prints the door's lines ¦ skills/new-project/SKILL.md ¦ When the person asks for the output ("show the output"), print the script's lines in full, verbatim
 has ¦ the report says it is made, with the link ¦ skills/new-project/SKILL.md ¦ It is made: the repository's link
