@@ -5012,6 +5012,19 @@ kept:
 a_run 2026-11-10
 expect "an id marked not keepable is not applied, and a FAIL says it cannot be kept and why" \
   'is "$out" FC-F09 fail && grep -qF "keeps FC-A28, which cannot be kept (a tracked secret reaches everyone" <<<"$out" && [ "$rc" = 1 ]'
+# Every secret check (#1112): a tracked secret file, a literal secret value, push protection and an
+# open secret alert cannot be kept, on any repository, whatever the why says (revoked or not).
+for sid in FC-A29 FC-C17 FC-E09 FC-E33; do
+  adoption "$record_head
+kept:
+  - id: $sid
+    path: .
+    reason: deliberately-different
+    why: the secret was revoked"
+  a_run 2026-11-10
+  expect "$sid (a secret) cannot be kept, even with a why that says it was revoked" \
+    'is "$out" FC-F09 fail && grep -qF "keeps $sid, which cannot be kept (" <<<"$out" && [ "$rc" = 1 ]'
+done
 
 adoption "$record_head
 kept:
@@ -5095,11 +5108,15 @@ adoption "$record_head"
 a_wall 2026-11-20
 expect "no ruleset, on wall_due: the wall prints as later and is not counted" \
   'is "$out" FC-E12 info && grep -qF "the wall: later, after the first green run on main (until 2026-11-20" <<<"$out" && ! is "$out" FC-E12 fail'
+expect "no ruleset, on wall_due: required checks dropped is not printed or counted either" \
+  '! grep -q "required checks dropped" <<<"$out" && ! is "$out" FC-E19 fail && grep -q -- "^-- 0 failed" <<<"$out"'
 a_wall 2026-11-21
 expect "no ruleset, the day after wall_due: the wall is down again, a FAIL" 'is "$out" FC-E12 fail && ! is "$out" FC-E12 info'
 a_wall 2026-11-20 --actions-token --verdicts "$work/adopt.verdicts"
 expect "in the CI form, before wall_due, the wall is no fail line in the verdicts file" \
   '! grep -q "the wall is down" "$work/adopt.verdicts" && is "$out" FC-E12 info'
+expect "in the CI form, before wall_due, required checks dropped is no fail line either" \
+  '! grep -q "required checks dropped" "$work/adopt.verdicts" && head -1 "$work/adopt.verdicts" | grep -q "^pass: "'
 adoption "${record_head/step: ci/step: done}"
 a_wall 2026-11-10
 expect "at step done wall_due holds nothing off: no rules is a FAIL" 'is "$out" FC-E12 fail'
