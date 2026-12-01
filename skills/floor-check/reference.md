@@ -542,8 +542,17 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   - **The `if:`.** It is searched for those names, not evaluated. One that
     names the author beside `!=`, `!` or `||` may let anyone through, so it
     is not verified rather than passed.
+  - **The YAML forms read** (#1294): `on:` as one event, a block mapping,
+    a block list (indented or not), or a one-line flow mapping or list,
+    its keys quoted or not; `jobs:` as a block mapping; `permissions:` as
+    a block mapping, a one-line flow mapping or `read-all`/`write-all`.
   - **Not verified either:** a job that calls a reusable workflow, which is
-    not followed, and an `on:` in a form the line reader does not read. zizmor at
+    not followed, and every other form: an `on:` the line reader does not
+    read, a `jobs:` with a value on its line (a flow mapping), a flow
+    collection standing on a line of its own, and a node with an anchor
+    (`&`), an alias (`*`, a `<<:` merge key included) or a tag (`!`)
+    anywhere in the workflow, at a value's start or in a flow collection;
+    in a plain scalar (`run: a && b`) they are text. zizmor at
   `--min-severity medium` reported nothing on this shape with 1.29.0
   (2026-11-25), nor with 1.33.1 for `issues`,
   `pull_request_review_comment`, `discussion` and `discussion_comment`
