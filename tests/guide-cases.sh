@@ -329,10 +329,20 @@ expect "a local copy of the template is not the door's form either" "$d" "A repo
 d="$(repo read-by-fc none)"
 git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 fcache="$work/fc-cache"; fnote="$fcache/plinth/github-o-r/floor.json"; mkdir -p "${fnote%/*}"
-printf '{"schema":"floor-note/1","when":"2026-12-01T10:00:00Z","commit":"%s","findings":{}}' "$(git -C "$d" rev-parse HEAD)" > "$fnote"
+fver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -1)"
+fnote_at() { # <plinth version> <findings JSON>: the note for this HEAD
+  printf '{"schema":"floor-note/1","when":"2026-12-01T10:00:00Z","commit":"%s","plinth":"%s","findings":%s}' \
+    "$(git -C "$d" rev-parse HEAD)" "$1" "$2" > "$fnote"; }
+fnote_at "$fver" '{"FC-A01":"README.md"}'
+
 XDG_CACHE_HOME="$fcache" expect "floor-check read this commit: work through its list, not floor-check again" "$d" \
   "A repository plinth did not make, its list read" "none: work through the list /plinth:floor-check printed for this commit, one fix at a time" \
   "floor-check read: this commit, $(git -C "$d" rev-parse --short=7 HEAD), on 2026-12-01"
+fnote_at 0.0.1 '{"FC-A01":"README.md"}'
+XDG_CACHE_HOME="$fcache" expect "a read by an older plinth: floor-check again (a newer one may check more)" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+fnote_at "$fver" '{}'
+XDG_CACHE_HOME="$fcache" expect "a read that listed nothing: floor-check again, never an empty list to work through" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
+fnote_at "$fver" '{"FC-A01":"README.md"}'
 git -C "$d" -c user.name=t -c user.email=t@t commit -q --allow-empty -m change
 XDG_CACHE_HOME="$fcache" expect "a commit since floor-check's read: floor-check again" "$d" "A repository plinth did not make (step 1)" "/plinth:floor-check"
 printf '{' > "$fnote"

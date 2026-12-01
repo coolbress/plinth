@@ -467,8 +467,13 @@ if ! made_by_plinth "$answers" "$template_repo"; then
     o="${repo%%/*}" n="${repo#*/}"
     o="${o//%/%25}"; o="${o//-/%2D}"; n="${n//%/%25}"; n="${n//-/%2D}"
     fnote="${XDG_CACHE_HOME:-$HOME/.cache}/plinth/github-$o-$n/floor.json"
+    # The same commit, by this plinth (a newer one may check more), with something listed:
+    # an empty list, or one read by an older plinth, keeps the floor-check row (#1106 review).
+    fver="$(sed -nE 's/^ *"version": *"([^"]+)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -1)"
     read_at="$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); c, w = d.get("commit"), d.get("when")
-print(w[:10] if c == sys.argv[2] and isinstance(w, str) else "")' "$fnote" "$headc" 2>/dev/null)" || read_at=""
+f = d.get("findings")
+print(w[:10] if c == sys.argv[2] and isinstance(w, str) and d.get("plinth") == sys.argv[3] and isinstance(f, dict) and f else "")' \
+      "$fnote" "$headc" "$fver" 2>/dev/null)" || read_at=""
     if [ -n "$read_at" ]; then
       echo "floor-check read: this commit, ${headc:0:7}, on $read_at"; echo
       say "A repository plinth did not make, its list read" "none: work through the list /plinth:floor-check printed for this commit, one fix at a time"
