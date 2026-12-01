@@ -83,6 +83,13 @@ printf '_src_path: gh:%s\n' "$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$root
 git -C "$made" init -q && git -C "$made" add -A && git -C "$made" -c user.name=t -c user.email=t@t commit -qm init
 run --root "$made"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks' "$MOCK_LOG" \
   && ok "a repository plinth made: the history is not read (ci / secrets has read it since the first commit)" || bad "plinth made"
+# An orphan plinth branch checked out, the history from before it kept on another branch: read.
+git -C "$made" branch -q keep && git -C "$made" checkout -q --orphan legacy && git -C "$made" rm -rqf . \
+  && echo x > "$made/old.env" && git -C "$made" add -A && git -C "$made" -c user.name=t -c user.email=t@t commit -qm legacy \
+  && git -C "$made" checkout -q keep
+run --root "$made"; grep -q '^gitleaks git ' "$MOCK_LOG" && ! has "plinth made this repository" \
+  && ok "a plinth root checked out, another branch's root without answers: the history is read" || bad "root on another ref"
+git -C "$made" branch -q -D legacy
 # The same answers file added later (a hand adoption): the older history is read.
 cp "$made/.copier-answers.yml" "$repo/"
 git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm answers

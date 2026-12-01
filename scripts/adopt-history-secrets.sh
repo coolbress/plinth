@@ -36,9 +36,11 @@ gitr() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git 
 # Plinth made it from its first commit: the answers file in every root commit, read as that
 # commit holds it, names the door's template, and so does today's (#1106 review). An answers
 # file added later, or one that named another template at first, says nothing of the history
-# before plinth's ci / secrets, so the history is read.
+# before plinth's ci / secrets, so the history is read. The roots are those of every ref, the
+# scan's own scope (--all), not HEAD's alone: a branch or tag keeping the history from before an
+# orphan plinth branch is read too (#1106 review).
 from_first=yes
-roots="$(gitr rev-list --max-parents=0 HEAD 2>/dev/null)" || from_first=no
+roots="$(gitr rev-list --max-parents=0 --all 2>/dev/null)" || from_first=no
 [ -n "$roots" ] || from_first=no
 root_answers="$(mktemp "${TMPDIR:-/tmp}/plinth-root-answers.XXXXXX")" || from_first=no
 for r in $roots; do
