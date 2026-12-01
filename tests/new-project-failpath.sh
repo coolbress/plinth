@@ -2350,13 +2350,12 @@ then ok skill-visibility "the visibility answer becomes a flag, so the command s
 else bad skill-visibility "the skill does not turn the visibility answer into --public or --private"; fi
 # The table step names the visibility in its Create label and as a row, and
 # its license follows the visibility, a change through Other included.
-defaults_step="$(awk '/^## 8\. Every answer in one table/ {on=1; print; next} on && /^## / {exit} on' "$questions" | tr '\n' ' ' | tr -s ' ')"
+defaults_step="$(awk '/^## 9\. Every answer in one table/ {on=1; print; next} on && /^## / {exit} on' "$questions" | tr '\n' ' ' | tr -s ' ')"
 if printf '%s\n' "$defaults_step" | grep -qF 'header `Create`'
-then ok skill-visibility "the table step is read as step 8, up to the next heading"
-else bad skill-visibility "the table step is not step 8 as this test reads it, so the checks below read nothing"; defaults_step=""; fi
-for phrase in '| 3 | Visibility |' 'Create `VISIBILITY` repository `owner/name`' 'MIT for a public project, Proprietary for a private one' \
-              'A visibility changed this way asks the license again, with the new recommendation first' \
-              'for a private repository list **Proprietary (Recommended)** first'; do
+then ok skill-visibility "the table step is read as step 9, up to the next heading"
+else bad skill-visibility "the table step is not step 9 as this test reads it, so the checks below read nothing"; defaults_step=""; fi
+for phrase in '| 3 | Visibility |' 'Create `VISIBILITY` repository `owner/name`' \
+              'A visibility changed this way asks the license again, with the new recommendation first'; do
   if printf '%s\n' "$defaults_step" | grep -qF -- "$phrase"; then ok skill-visibility "the table step says \"$phrase\""
   else bad skill-visibility "the table step does not say \"$phrase\""; fi
 done
@@ -2366,11 +2365,38 @@ done
 prev=0
 for step in '1\. \*\*The host\*\*' '2\. \*\*What to make\*\*' '3\. \*\*Follow-ups\*\*' \
             '4\. \*\*The archetype recommendation\*\*' '5\. \*\*Where a web app runs\*\*' \
-            '6\. \*\*The name\*\*' '7\. \*\*Who may see the project\*\*' '8\. \*\*Every answer in one table'; do
+            '6\. \*\*The name\*\*' '7\. \*\*Who may see the project\*\*' '8\. \*\*The rest, screen by screen' \
+            '9\. \*\*Every answer in one table'; do
   at="$(grep -nE "^$step" "$skill" | head -n 1 | cut -d: -f1)"
   if [ -n "$at" ] && [ "$at" -gt "$prev" ]; then ok skill-order "\"$step\" comes next, at line $at"; prev="$at"
   else bad skill-order "\"$step\" is missing or out of order (line ${at:-none}, after $prev)"; fi
 done
+# Every choice the door takes as a flag has a screen before the table (#1369):
+# each flag its usage lists, but the modes and the stop-only --force-defaults,
+# is named in its own step's section: the host in step 1, the kind in step 4,
+# where it runs in step 5, the visibility in step 7, every other in step 8,
+# the walk-through. A prose mention in another step does not count, so a
+# screen removed from step 8 fails here, as does a new flag with none. The
+# same read of a made-up flag must fail, so the case can fail at all.
+section() { awk -v h="^## $1\\. " '$0 ~ h {on=1; next} on && /^## / {exit} on' "$questions"; }
+usage_flags="$(sed -nE 's/^usage="usage: new-project\.sh (.*)"$/\1/p' "$root/scripts/new-project.sh" | grep -oE -- '--[a-z][a-z-]*' | sort -u)"
+if [ "$(grep -c . <<<"$usage_flags")" -ge 15 ]; then ok skill-walk "the door's usage lists $(grep -c . <<<"$usage_flags") flags"
+else bad skill-walk "the door's usage line was not read: $(tr '\n' ' ' <<<"$usage_flags")"; fi
+has_screen() {
+  local step=8
+  case "$1" in --host) step=1 ;; --archetype) step=4 ;; --hosting) step=5 ;; --public|--private) step=7 ;; esac
+  grep -qE -- "\`$1(=|\`)" <<<"$(section "$step")"
+}
+if [ "$(section 8 | grep -c .)" -gt 50 ]; then ok skill-walk "step 8, the walk-through, is read as its own section"
+else bad skill-walk "step 8 was not read as a section, so the cases below read nothing"; fi
+for f in $usage_flags; do
+  case "$f" in --preflight|--check|--readiness|--where|--force-defaults) continue ;; esac
+  if has_screen "$f"; then ok skill-walk "$f is shown before the table"
+  else bad skill-walk "$f has no screen before the table"; fi
+done
+if has_screen --made-up-flag; then bad skill-walk "a made-up flag reads as shown: the case cannot fail"
+else ok skill-walk "a made-up flag has no screen: the case can fail"; fi
+
 # The readiness read comes before the host question, and the preflight for the
 # chosen host before what to make; the free text before any archetype choice.
 ready_at="$(both | grep -nF 'new-project.sh --readiness' | head -n 1 | cut -d: -f1)"
@@ -2422,7 +2448,7 @@ done
 # prerequisites line says where the results are and the 60-day rule.
 for phrase in 'says the computer is off ("even when my laptop is off", "while I sleep") recommends `cli` with `--scheduled-run`' \
               '"run it on my machine" or "on my computer" recommends `cli` with `--no-scheduled-run`' \
-              'asks header `Schedule`: "Should it keep running on GitHub while your computer is off?"' \
+              '`Schedule` (`cli` on GitHub): "Should it also run on GitHub every day, even while your computer is off?"' \
               'On GitLab.com it is not asked: say it runs on the computer only' \
               'The results are a download under Artifacts on each run'"'"'s page, kept 90 days; in a public repository GitHub turns the schedule off after 60 days with no activity' \
               '`--scheduled-run` or `--no-scheduled-run` for `cli` on GitHub' \
@@ -2435,14 +2461,13 @@ else bad skill-schedule "the makes table has no row for a cli on a schedule"; fi
 # Calling Claude (#1071): a chatbot or assistant recommends the kind its
 # interface fits with --calls-claude, the key is never asked, and the
 # prerequisites line says it comes later with a spend limit.
-for phrase in 'A chatbot, an assistant or AI answers calls Claude: in a terminal, `cli`; a page, `dashboard`; a service or a bot, `backend`; each with `--calls-claude`.' \
+for phrase in 'A chatbot, an assistant or AI answers calls Claude: in a terminal, `cli`; a page, `dashboard`; a service or a bot, `backend`; each with `--calls-claude`, picked on the `Claude` screen of step 8.' \
               'Never ask for the API key.' \
               'Not on GitLab.com.' \
               'A check stopping with "does not ask calls_claude" means an older template: say so, offer `--no-calls-claude`.' \
               'With `--calls-claude`: an Anthropic API key later, billed per use up to its spend limits; never typed into this chat.' \
               '"I recommend `ARCHETYPE`, calling Claude: `REASON`"' \
-              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub,' \
-              'and for `cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`,'; do
+              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub,'; do
   if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-claude "the skill says \"$phrase\""
   else bad skill-claude "the skill does not say \"$phrase\""; fi
 done
@@ -2452,13 +2477,12 @@ else bad skill-claude "the makes table has no row for calling Claude"; fi
 # --render-worker and names the platform's page, the token is never asked,
 # and the prerequisites line says where it goes; the gap sentence no longer
 # says a bot has no place to run.
-for phrase in 'A Discord, Slack or Telegram bot recommends `backend` with `--render-worker`: it runs all the time as a Render background worker, and `docs/how-to/run-a-<platform>-bot.md` connects it.' \
+for phrase in 'A Discord, Slack or Telegram bot recommends `backend` with `--render-worker`, picked on the `Worker` screen of step 8: it runs all the time as a Render background worker, and `docs/how-to/run-a-<platform>-bot.md` connects it.' \
               'Never ask for the token.' \
               '"does not ask render_worker" means an older template: say so, offer `--no-render-worker`.' \
               'With `--render-worker`: a bot token from the platform and a Render account; the token goes into Render, never into this chat.' \
               '"I recommend `backend`, as a Render background worker: `REASON`", naming the platform'"'"'s page' \
-              '`--render-worker` or `--no-render-worker` for `backend` on GitHub |' \
-              'and for `backend`, `--render-worker` or `--no-render-worker`.'; do
+              '`--render-worker` or `--no-render-worker` for `backend` on GitHub, and `--custom-user-model`'; do
   if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-worker "the skill says \"$phrase\""
   else bad skill-worker "the skill does not say \"$phrase\""; fi
 done
