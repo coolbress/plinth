@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Read the secrets in a repository's history before adopting plinth's template
+# (#1106), the way the adopt pull request's `ci / secrets` will: `gitleaks git
+# --redact` over every ref, at the gitleaks version python-ci.yml pins. Each
+# finding is named by file, commit and rule, never by its value. Reads only:
+# nothing is written to the repository.
+#
+#   adopt-history-secrets.sh [--root <dir>]
+#
+# It does not run on a repository plinth made: `ci / secrets` has read its
+# history since the first commit. Where gitleaks is not installed, or is not
+# the pinned version, it says so and that the first pull request's
+# `ci / secrets` reads the history; a scan by another version may find other
+# things than CI will. A key found is revoked at its issuer first: removing it
+# from the history does not undo its exposure. A `.gitleaksignore` line goes
+# into the adopt pull request only for a key the person says is revoked.
+# The exit is 0 whatever is found (2 for a usage error): the lines are the answer.
+set -uo pipefail
+
+usage="usage: adopt-history-secrets.sh [--root <dir>]"
+root="."
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) root="${2:?$usage}"; shift 2 ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+done
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/copier-answers.sh
+. "$here/lib/copier-answers.sh"
+
+top="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null rev-parse --show-toplevel 2>/dev/null)" \
+  || { echo "history read: not run: $root is not a git checkout"; exit 0; }
+template_repo="$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$here/new-project.sh")"
+if [ -n "$template_repo" ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
+  echo "history read: not run: plinth made this repository, and ci / secrets has read its history since the first commit"
+  exit 0
+fi
+
+want="$(sed -nE 's/^ *GITLEAKS_VERSION: "([0-9.]+)"$/\1/p' "$here/../.github/workflows/python-ci.yml" | head -1)"
+[ -n "$want" ] || { echo "history read: not run: the gitleaks version python-ci.yml pins could not be read; the adopt pull request's ci / secrets reads the history"; exit 0; }
+have="$(gitleaks version 2>/dev/null | head -1)"; have="${have#v}"
+if [ -z "$have" ]; then
+  echo "history read: not run here: gitleaks $want is not installed; the adopt pull request's ci / secrets reads the history"
+  exit 0
+fi
+if [ "$have" != "$want" ]; then
+  echo "history read: not run here: gitleaks $have is installed, and ci / secrets runs $want, which may find other things; the adopt pull request's ci / secrets reads the history"
+  exit 0
+fi
+
+# gitleaks runs `git log -p`: no program the repository's own config names may run (#1278).
+# Every filter and diff driver it configures is emptied through GIT_CONFIG_* (git 2.31+),
+# with no fsmonitor, hooks or system config.
+envs=(GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1)
+n=0
+add() { envs+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
+add core.fsmonitor false; add core.hooksPath /dev/null
+while IFS= read -r key; do
+  case "$key" in
+    filter.*) d="${key%.*}"; add "$d.clean" ""; add "$d.smudge" ""; add "$d.process" ""; add "$d.required" false ;;
+    diff.*.textconv|diff.*.command) add "$key" "" ;;
+  esac
+done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$top" config --name-only --get-regexp '^(filter|diff)\.' 2>/dev/null | sort -u)
+envs+=("GIT_CONFIG_COUNT=$n")
+
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-history-secrets.XXXXXX")" || { echo "history read: not run: no temporary folder"; exit 0; }
+trap 'rm -rf "$tmp"' EXIT
+rc=0
+env "${envs[@]}" gitleaks git "$top" --no-banner --redact --exit-code 3 --report-format json \
+  --report-path "$tmp/report.json" > /dev/null 2>"$tmp/err" || rc=$?
+case "$rc" in
+  0) echo "history read: no secret found by gitleaks $have in any ref's history"; exit 0 ;;
+  3) ;;
+  *) echo "history read: not verified: gitleaks stopped (exit $rc: $(tail -1 "$tmp/err" | cut -c1-120)); the adopt pull request's ci / secrets reads the history"; exit 0 ;;
+esac
+# By file, commit and rule only: the report's Secret, Match and Line fields are never read.
+lines="$(python3 - "$tmp/report.json" <<'PY'
+import json, re, sys
+try:
+    found = json.load(open(sys.argv[1], encoding="utf-8"))
+except (OSError, ValueError):
+    sys.exit(1)
+if not isinstance(found, list) or not found:
+    sys.exit(1)
+safe = lambda v, rx: v if isinstance(v, str) and re.fullmatch(rx, v) else "(unreadable)"
+for x in found:
+    x = x if isinstance(x, dict) else {}
+    f = x.get("File") if isinstance(x.get("File"), str) and x["File"].isprintable() else "(unreadable)"
+    print(f"  {f}, commit {safe(x.get('Commit'), r'[0-9a-f]{7,64}')[:7]}, rule {safe(x.get('RuleID'), r'[A-Za-z0-9_.-]{1,80}')}")
+PY
+)" || { echo "history read: not verified: gitleaks reported a leak and its report could not be read; the adopt pull request's ci / secrets reads the history"; exit 0; }
+echo "history read: $(grep -c . <<<"$lines") secrets found by gitleaks $have in the history, named by file, commit and rule (never the value):"
+printf '%s\n' "$lines"
+echo "  revoke each key at its issuer first: removing it from the history does not undo its exposure"
+echo "  a .gitleaksignore line goes into the adopt pull request only for a key you say is revoked"

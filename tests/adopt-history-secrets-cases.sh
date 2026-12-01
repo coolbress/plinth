@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# scripts/adopt-history-secrets.sh (#1106): the history's secrets read before the
+# adopt plan, as ci / secrets will. gitleaks is mocked for each answer it can
+# give; where the pinned gitleaks itself is installed, one more case runs it on
+# a key in a deleted file's history (the key is assembled here, never a literal).
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)" || { echo "adopt-history-secrets-cases: could not make a temp folder" >&2; exit 1; }
+trap 'rm -rf "$work"' EXIT
+script="$root/scripts/adopt-history-secrets.sh"
+want="$(sed -nE 's/^ *GITLEAKS_VERSION: "([0-9.]+)"$/\1/p' "$root/.github/workflows/python-ci.yml" | head -1)"
+real="$(command -v gitleaks || true)"
+mkdir -p "$work/bin"
+cat > "$work/bin/gitleaks" <<'MOCK'
+#!/usr/bin/env bash
+echo "gitleaks $*" >> "$MOCK_LOG"
+[ -z "${MOCK_ABSENT:-}" ] || exit 127
+case "$1" in
+  version) echo "${MOCK_VERSION:?}"; exit 0 ;;
+  git) env | grep -E '^GIT_CONFIG_(COUNT|KEY_[0-9]+|VALUE_[0-9]+)=' | sort > "$MOCK_ENV"
+       while [ $# -gt 0 ]; do [ "$1" = --report-path ] && { [ -n "${MOCK_REPORT:-}" ] && printf '%s' "$MOCK_REPORT" > "$2"; }; shift; done
+       [ "${MOCK_RC:-0}" = 1 ] && echo "error: could not read the repository" >&2
+       exit "${MOCK_RC:-0}" ;;
+esac
+MOCK
+chmod +x "$work/bin/gitleaks"
+export MOCK_LOG="$work/calls" MOCK_ENV="$work/env" MOCK_VERSION="$want"
+
+pass=0; fail=0
+ok() { pass=$((pass+1)); echo "  PASS  $1"; }
+bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
+run() { : > "$MOCK_LOG"; PATH="$work/bin:$PATH" "$script" "$@" > "$work/out" 2>&1; }
+has() { grep -qF -- "$1" "$work/out"; }
+
+repo="$work/project"; mkdir -p "$repo"
+echo x > "$repo/app.py"
+git -C "$repo" init -q && git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm init
+
+run --root "$repo"; rc=$?
+[ "$rc" = 0 ] && has "history read: no secret found by gitleaks $want in any ref's history" && grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "the pinned gitleaks finds nothing: said, exit 0" || bad "nothing found"
+grep -q -- '--redact' "$MOCK_LOG" && ok "gitleaks runs with --redact, as ci / secrets does" || bad "no --redact"
+
+secret_field="plant-$RANDOM-value"   # what the report's Secret, Match and Line hold: never printed
+MOCK_RC=3 MOCK_REPORT="[{\"File\":\"config/old.env\",\"Commit\":\"0123456789abcdef0123456789abcdef01234567\",\"RuleID\":\"generic-api-key\",\"Secret\":\"$secret_field\",\"Match\":\"$secret_field\",\"Line\":\"$secret_field\"}]" run --root "$repo"; rc=$?
+if [ "$rc" = 0 ] && has "history read: 1 secrets found by gitleaks $want in the history, named by file, commit and rule (never the value):" \
+   && has "  config/old.env, commit 0123456, rule generic-api-key" && has "revoke each key at its issuer first" \
+   && has "a .gitleaksignore line goes into the adopt pull request only for a key you say is revoked" && ! has "$secret_field"; then
+  ok "a finding: named by file, commit and rule, never its value; revoke first; .gitleaksignore only for a revoked key"
+else bad "a finding (exit $rc)"; fi
+
+MOCK_RC=1 run --root "$repo"; has "history read: not verified: gitleaks stopped (exit 1" && ok "gitleaks failing: not verified, never 'no secret'" || bad "gitleaks error"
+MOCK_RC=3 MOCK_REPORT='not json' run --root "$repo"; has "history read: not verified: gitleaks reported a leak and its report could not be read" \
+  && ok "a leak with an unreadable report: not verified, never 'no secret'" || bad "unreadable report"
+MOCK_VERSION=8.0.0 run --root "$repo"; has "gitleaks 8.0.0 is installed, and ci / secrets runs $want" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
+  && ok "another gitleaks version: not run here, and ci / secrets named" || bad "other version"
+MOCK_ABSENT=1 run --root "$repo"; has "history read: not run here: gitleaks $want is not installed; the adopt pull request's ci / secrets reads the history" \
+  && ok "no gitleaks: the first pull request's ci / secrets reads the history" || bad "absent"
+
+# A filter or textconv driver the repository configures is emptied for gitleaks' git log -p.
+git -C "$repo" config filter.evil.clean "touch $work/ran"; git -C "$repo" config diff.evil.textconv "touch $work/ran"
+run --root "$repo"
+grep -qx 'GIT_CONFIG_KEY_[0-9]*=filter.evil.clean' "$MOCK_ENV" && grep -qx 'GIT_CONFIG_KEY_[0-9]*=diff.evil.textconv' "$MOCK_ENV" \
+  && grep -qx 'GIT_CONFIG_KEY_[0-9]*=core.hooksPath' "$MOCK_ENV" && ok "the repository's filter and textconv drivers are emptied for gitleaks" || { cat "$MOCK_ENV" > "$work/out"; bad "drivers not emptied"; }
+git -C "$repo" config --unset filter.evil.clean; git -C "$repo" config --unset diff.evil.textconv
+
+printf '_src_path: gh:%s\n' "$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")" > "$repo/.copier-answers.yml"
+run --root "$repo"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks' "$MOCK_LOG" \
+  && ok "a repository plinth made: the history is not read (ci / secrets has read it since the first commit)" || bad "plinth made"
+printf '_src_path: gh:someone/other\n' > "$repo/.copier-answers.yml"
+run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "another template's repository: the history is read" || bad "other template"
+rm -f "$repo/.copier-answers.yml"
+run --root "$work"; has "history read: not run: $work is not a git checkout" && ok "a folder that is no checkout: said" || bad "not a checkout"
+
+# The pinned gitleaks itself, where installed: a key in a deleted file's history.
+if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
+  h="$work/history"; mkdir -p "$h"; git -C "$h" init -q
+  key="AKIA$(LC_ALL=C tr -dc 'A-Z2-7' < /dev/urandom | head -c 16)"
+  printf 'aws_access_key_id = %s\n' "$key" > "$h/creds.ini"
+  git -C "$h" add -A && git -C "$h" -c user.name=t -c user.email=t@t commit -qm add
+  git -C "$h" rm -q creds.ini && git -C "$h" -c user.name=t -c user.email=t@t commit -qm remove
+  out="$("$script" --root "$h" 2>&1)"; printf '%s\n' "$out" > "$work/out"
+  grep -qE '^  creds\.ini, commit [0-9a-f]{7}, rule ' <<<"$out" && ! grep -qF "$key" <<<"$out" \
+    && ok "gitleaks $want itself: a key in a deleted file's history is named by file, commit and rule, not its value" || bad "real gitleaks"
+  # A textconv driver the repository names: plain gitleaks runs it (git log -p), the script does not.
+  printf '*.txt diff=evil\n' > "$h/.gitattributes"; echo a > "$h/a.txt"
+  git -C "$h" add -A && git -C "$h" -c user.name=t -c user.email=t@t commit -qm a
+  echo b >> "$h/a.txt"; git -C "$h" -c user.name=t -c user.email=t@t commit -qam b
+  git -C "$h" config diff.evil.textconv "sh -c 'touch $work/ran-tc; cat \"\$1\"' -"
+  (cd "$h" && "$real" git . --no-banner --redact >/dev/null 2>&1); plain=no; [ -e "$work/ran-tc" ] && plain=yes; rm -f "$work/ran-tc"
+  "$script" --root "$h" > "$work/out" 2>&1
+  [ "$plain" = yes ] && [ ! -e "$work/ran-tc" ] \
+    && ok "gitleaks $want itself: the repository's textconv runs under plain gitleaks, not under the script" || bad "textconv (plain gitleaks ran it: $plain)"
+else
+  echo "  INFO  gitleaks $want is not installed here: the real scan of a deleted file's history was not run"
+fi
+
+echo "-- $pass passed, $fail failed"
+[ "$fail" = 0 ]

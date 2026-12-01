@@ -461,6 +461,9 @@ jobs:
       - name: Ruleset upgrade refuses names that never reported
         run: ./tests/upgrade-ruleset-guard.sh
 
+      - name: The history's secrets before adopting are named by file, commit and rule, never their value
+        run: ./tests/adopt-history-secrets-cases.sh
+
       - name: The adopt preview stops on a dirty tree, writes nothing, and lists new, kept and leftover paths
         run: ./tests/adopt-preview-cases.sh
 
