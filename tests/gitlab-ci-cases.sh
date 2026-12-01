@@ -159,8 +159,18 @@ def drift(a, b, path, used):
         if x is not None and y is not None and type(x) is type(y) and hasattr(x, "body"):
             if bare(x) != bare(y):
                 out.append((where + " (its own line)", "differs"))
-            for f in ("body", "orelse"):
-                out += drift(getattr(x, f, []), getattr(y, f, []), f"{where} {'> ' if f == 'body' else 'else > '}", used)
+            for f, label in (("body", "> "), ("orelse", "else > "), ("finalbody", "finally > ")):
+                out += drift(getattr(x, f, []), getattr(y, f, []), f"{where} {label}", used)
+            hx, hy = getattr(x, "handlers", []), getattr(y, "handlers", [])
+            for n in range(max(len(hx), len(hy))):   # each except, by place: its own line, then its body
+                h, g = (hx[n] if n < len(hx) else None), (hy[n] if n < len(hy) else None)
+                at = f"{where} except #{n + 1}"
+                if h is None or g is None:
+                    out.append((at, "python-ci.yml only" if g is None else "gitlab only"))
+                elif ast.dump(h) != ast.dump(g):
+                    if bare(h) != bare(g):
+                        out.append((at + " (its own line)", "differs"))
+                    out += drift(h.body, g.body, at + " > ", used)
             continue
         out.append((where, "python-ci.yml only" if y is None else "gitlab only" if x is None else "differs"))
     return out
