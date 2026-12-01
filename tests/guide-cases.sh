@@ -1384,7 +1384,7 @@ d="$work/idle"
 out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
 # Off by default: the sorting rule, flattened, its links reduced to their words.
 rule="$(grep -E '^  why: ' <<<"$out")"
-if grep -qF 'A choice they cannot judge yet starts off and is told, in the list below, with when it is worth turning on and how (progressive disclosure).' <<<"$rule" &&
+if grep -qF 'A choice they cannot judge yet starts off and is told, on one screen at creation and in the list below, with when it is worth turning on and how (progressive disclosure).' <<<"$rule" &&
    grep -qF 'because it needs an account outside the repository' <<<"$rule" && ! grep -q 'https://' <<<"$rule" && [ "$(grep -c . <<<"$rule")" = 1 ]
 then ok "one why: line under off by default, the list's sorting rule in its words"
 else bad "off-by-default why: got: $rule"; fi

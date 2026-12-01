@@ -2467,8 +2467,7 @@ for phrase in 'A chatbot, an assistant or AI answers calls Claude: in a terminal
               'A check stopping with "does not ask calls_claude" means an older template: say so, offer `--no-calls-claude`.' \
               'With `--calls-claude`: an Anthropic API key later, billed per use up to its spend limits; never typed into this chat.' \
               '"I recommend `ARCHETYPE`, calling Claude: `REASON`"' \
-              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub,' \
-              'and for `cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`,'; do
+              '`--calls-claude` or `--no-calls-claude` for `cli`, `dashboard` or `backend` on GitHub,'; do
   if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-claude "the skill says \"$phrase\""
   else bad skill-claude "the skill does not say \"$phrase\""; fi
 done
@@ -2483,8 +2482,7 @@ for phrase in 'A Discord, Slack or Telegram bot recommends `backend` with `--ren
               '"does not ask render_worker" means an older template: say so, offer `--no-render-worker`.' \
               'With `--render-worker`: a bot token from the platform and a Render account; the token goes into Render, never into this chat.' \
               '"I recommend `backend`, as a Render background worker: `REASON`", naming the platform'"'"'s page' \
-              '`--render-worker` or `--no-render-worker` for `backend` on GitHub, and `--custom-user-model`' \
-              'for `backend`, `--render-worker` or `--no-render-worker`, and for `web`, `--custom-user-model` or `--no-custom-user-model`.'; do
+              '`--render-worker` or `--no-render-worker` for `backend` on GitHub, and `--custom-user-model`'; do
   if printf '%s\n' "$flat" | grep -qF -- "$phrase"; then ok skill-worker "the skill says \"$phrase\""
   else bad skill-worker "the skill does not say \"$phrase\""; fi
 done

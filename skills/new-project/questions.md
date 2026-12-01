@@ -624,13 +624,6 @@ the numbers are the rows', and only 0 creates. "Stop" ends it, with nothing crea
 row's question in text, rows 1 to 3 going back to their question as
 above; then the table again, the changed rows marked.
 
-Every row becomes a flag, a default included, so that the command said
-before the run (below) asks nothing when typed again: the host
-(`--host=github` or `--host=gitlab`), `--archetype=`, `--public` or
-`--private`, `--license=`, `--dir=` with the home directory written out
-as an absolute path, the description's, `--records-language=`, and on
-GitHub the reviewer's, the code of conduct's (none when the owner's
-applies), for `cli`, `--scheduled-run` or `--no-scheduled-run`, and for
-`cli`, `dashboard` or `backend`, `--calls-claude` or `--no-calls-claude`,
-for `backend`, `--render-worker` or `--no-render-worker`, and for `web`,
-`--custom-user-model` or `--no-custom-user-model`.
+Every row becomes a flag, a default included, as its Flag cell says, so
+that the command said before the run (below) asks nothing when typed
+again.

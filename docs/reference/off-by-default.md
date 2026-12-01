@@ -29,7 +29,7 @@ ask one choice at a time; there is no shortcut past them, since the reader is
 a beginner. Who may see it is asked first, since it decides the license
 recommended and what the wall can hold; a flag that gives the answer is
 never asked. A choice they cannot judge
-yet starts off and is told, on one screen before the table and in the list below, with when it is worth turning
+yet starts off and is told, on one screen at creation and in the list below, with when it is worth turning
 on and how ([progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)).
 What plinth cannot do for them, because it needs an account outside the
 repository, is named with its link, as the Codex settings row below is.

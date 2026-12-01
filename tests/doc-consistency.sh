@@ -1400,8 +1400,9 @@ lacks ¦ concepts.md no longer says 9 jobs ¦ docs/explanation/concepts.md ¦ 9 
 has ¦ concepts.md says "each CI run is 13 jobs (14 for backend, data-ml and web" ¦ concepts ¦ each CI run is 13 jobs (14 for backend, data-ml and web
 -- ¦ every answer stays a flag, so the command said before the run asks nothing
 has ¦ the step says "Every row becomes a flag, a default included" ¦ table ¦ Every row becomes a flag, a default included
-has ¦ the step says "the description's, `--records-language=`, and on GitHub the reviewer's" ¦ table ¦ the description's, `--records-language=`, and on GitHub the reviewer's
-has ¦ the step says "for `web`, `--custom-user-model` or `--no-custom-user-model`" ¦ table ¦ for `web`, `--custom-user-model` or `--no-custom-user-model`
+has ¦ the step says each row's flag is its Flag cell ¦ table ¦ as its Flag cell says, so that the command said before the run (below) asks nothing when typed again
+has ¦ the kind row carries the user model's flag ¦ row:2:Kind ¦ `--custom-user-model` or `--no-custom-user-model` for `web`
+has ¦ the description row carries its flag ¦ row:7:Description ¦ `--description=<line>` or `--no-description`
 has ¦ the step says "`--no-custom-user-model`" ¦ table ¦ `--no-custom-user-model`
 has ¦ the step says "When the arguments give every row, show the table and ask nothing" ¦ table ¦ When the arguments give every row, show the table and ask nothing
 has ¦ the step says "A row changed at the table replaces its flag among the arguments" ¦ table ¦ A row changed at the table replaces its flag among the arguments
