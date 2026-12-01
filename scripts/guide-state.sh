@@ -1208,13 +1208,25 @@ if [ -n "$broken" ]; then
   while IFS=$'\037' read -r check job; do
     [ -n "$check" ] || continue
     whose="$(awk -F '\t' -v c="$check" 'index(c, $1 " / ") == 1 || index(c, $1 " (") == 1 { print $2 " at " $3; exit }' <<<"$callers")"
+    cause=""
     if [ -n "$whose" ]; then
       echo "  $check: a plinth job (the project calls coolbress/plinth's $whose)"
       plinth_failing="${plinth_failing:+$plinth_failing, }$check"
+      # The cause, as the check itself says it (#1371): from v2.47.0 a plinth job
+      # that fails ends with one annotation titled with its check's name ("ci /
+      # test"), its cause and the next step. One read per failing plinth check;
+      # none for an older pin, or a read that fails, and no line then: GitHub's
+      # own "Process completed" annotation is never taken for the cause.
+      if [ -n "$job" ]; then
+        cause="$(cd "$top" && gh api "repos/$repo/check-runs/$job/annotations" \
+          --jq '.[] | [(.title // ""), (.message // "")] | @tsv' 2>/dev/null |
+          awk -F '\t' -v c="$check" 'BEGIN { gsub(/ \([^)]*\)/, "", c) } $1 == c && $2 != "" { print $2; exit }')" || cause=""
+      fi
     else
       echo "  $check: the project's own"
       own_failing="${own_failing:+$own_failing, }$check"
     fi
+    [ -z "$cause" ] || echo "    cause: ${cause//\\n/ }"
     [ -z "$job" ] || echo "    log: gh run view --job $job --log-failed"
   done < <(field 8 <<<"$broken" | tr '\036' '\n')
   # By people, not bots: the REST read says which an author is.
