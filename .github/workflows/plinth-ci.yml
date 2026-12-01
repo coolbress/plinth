@@ -441,6 +441,9 @@ jobs:
       - name: Ruleset upgrade refuses names that never reported
         run: ./tests/upgrade-ruleset-guard.sh
 
+      - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
+        run: ./tests/create-ruleset-guard.sh
+
       - name: Adding a rule kind only adds
         run: ./tests/add-ruleset-rule.sh
 

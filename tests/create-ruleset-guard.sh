@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# The guards of `scripts/create-ruleset.sh` (#1107). No network: `gh` is mocked.
+#
+# One property: the main ruleset is created only when it cannot lock the
+# repository. Each stop creates nothing (no POST) and says why; only a
+# repository where every required name has reported, ci.yml's pull_request
+# runs are not filtered and CodeQL is set up gets it, read back after.
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)" || { echo "create-ruleset-guard: could not make a temp folder" >&2; exit 1; }
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+
+# The fixture: environment switches pick each case's state. POSTs are logged.
+cat > "$work/bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+set -u
+d="$MOCK_DIR"
+jqmaybe() { case "$*" in *" --jq "*) jq -r "${@: -1}" ;; *) cat ;; esac; }
+case "$*" in
+  *"rulesets"*"-X POST"*) echo "POST" >> "$d/posts"; cp "${@: -3:1}" "$d/created.json" 2>/dev/null
+                          printf '{"id":9}' | jqmaybe "$@" ;;
+  *"/rulesets/9"*)        jq '. + {id: 9, _links: {}}' "$d/created.json" | jqmaybe "$@" ;;
+  *"/rulesets/"[0-9]*)    all="$*"; id="${all##*/rulesets/}"; id="${id%% *}"
+                          [ -f "$d/ruleset-$id.json" ] || { echo "HTTP 404" >&2; exit 1; }
+                          jqmaybe "$@" < "$d/ruleset-$id.json" ;;
+  *"/rulesets?"*)         [ -z "${LIST_FAIL:-}" ] || exit 1; cat "$d/rulesets.json" | jqmaybe "$@" ;;
+  *"/contents/.github/workflows/ci.yml"*)
+                          [ -f "$d/ci.yml" ] || { echo "HTTP 404" >&2; exit 1; }
+                          jq -n --arg c "$(base64 < "$d/ci.yml")" '{content: $c}' | jqmaybe "$@" ;;
+  *"/code-scanning/default-setup"*) printf '{"state":"%s"}' "${SETUP:-configured}" | jqmaybe "$@" ;;
+  *"/commits?sha="*)      printf '[{"sha":"s1"}]' | jqmaybe "$@" ;;
+  *"/pulls?state"*)       printf '[{"head":{"sha":"s2"}}]' | jqmaybe "$@" ;;
+  *"/check-runs"*)        cat "$d/runs.json" | jqmaybe "$@" ;;
+  *"repos/o/r "*|*"repos/o/r")
+                          printf '{"private":%s,"default_branch":"main"}' "${PRIVATE:-false}" | jqmaybe "$@" ;;
+  *) echo "mock gh: unexpected: $*" >&2; exit 1 ;;
+esac
+MOCK
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH" MOCK_DIR="$work/d"
+
+pass=0; fail=0
+ok() { pass=$((pass+1)); echo "  PASS  $1"; }
+bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
+
+all_names="$(python3 "$root/scripts/floor-check.py" --print-ruleset --ruleset "$root/ruleset.json" --archetype cli \
+  | jq -c '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]')"
+good_ci='name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+jobs:
+  ci:
+    uses: coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000'
+reset() { # a repository ready for the wall: no ruleset, every name reported, CodeQL set up
+  rm -rf "$work/d"; mkdir -p "$work/d"; : > "$work/d/posts"
+  printf '[]' > "$work/d/rulesets.json"
+  printf '%s\n' "$good_ci" > "$work/d/ci.yml"
+  jq -n --argjson n "$all_names" '{check_runs: [$n[] | {name: .}]}' > "$work/d/runs.json"
+}
+run() { "$root/scripts/create-ruleset.sh" "$@" >"$work/out" 2>&1; }
+stops() { # <description> <said> [env assignments...]: exit 1, no POST, the reason printed
+  local desc="$1" said="$2"; shift 2
+  env "$@" "$root/scripts/create-ruleset.sh" --archetype cli o/r >"$work/out" 2>&1; local rc=$?
+  if [ "$rc" = 1 ] && [ ! -s "$work/d/posts" ] && grep -qF "$said" "$work/out" && grep -qF "nothing created" "$work/out"; then ok "$desc"
+  else bad "$desc (exit $rc, posts $(wc -l < "$work/d/posts" | tr -d ' '))"; fi
+}
+
+reset; jq '.check_runs |= map(select(.name != "ci / deps"))' "$work/d/runs.json" > "$work/d/r" && mv "$work/d/r" "$work/d/runs.json"
+stops "a required name that has not reported stops it, naming the name" "have not reported on a recent commit or pull request: ci / deps"
+
+reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/paths: ['src/**']}" > "$work/d/ci.yml"
+stops "ci.yml filtering its pull_request runs by paths stops it" "ci.yml filters its pull_request runs (paths:)"
+reset; printf '%s\n' "${good_ci/types: \[opened, synchronize, reopened, edited\]/branches: [main]}" > "$work/d/ci.yml"
+stops "ci.yml filtering its pull_request runs by branches stops it" "ci.yml filters its pull_request runs (branches:)"
+reset; rm "$work/d/ci.yml"
+stops "ci.yml that cannot be read stops it" "ci.yml on main could not be read"
+
+reset; printf '[{"id":1,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"deletion"},{"type":"pull_request"}]}' > "$work/d/ruleset-1.json"
+stops "a branch ruleset that already carries pull_request stops it: never a second wall" "ruleset 1 already carries"
+reset; printf '[{"id":3,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"merge_queue"}]}' > "$work/d/ruleset-3.json"
+stops "a merge queue with no merge_group trigger in ci.yml stops it" "has no merge_group trigger"
+reset; stops "a private repository stops it" "a private repository" PRIVATE=true
+reset; stops "CodeQL not set up stops it" "CodeQL's default setup is not-configured" SETUP=not-configured
+reset; stops "rulesets that cannot be listed stop it" "its rulesets could not be listed" LIST_FAIL=1
+
+reset; printf '[{"id":3,"target":"branch"}]' > "$work/d/rulesets.json"; printf '{"rules":[{"type":"merge_queue"}]}' > "$work/d/ruleset-3.json"
+printf '%s\n  merge_group:\n' "$(sed -n '1,6p' <<<"$good_ci")" > "$work/d/ci.yml"; sed -n '7,$p' <<<"$good_ci" >> "$work/d/ci.yml"
+run --dry-run --archetype cli o/r; rc=$?
+if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ ! -s "$work/d/posts" ]; then ok "a merge queue with a merge_group trigger passes (dry run: nothing written)"
+else bad "merge queue with merge_group"; fi
+
+reset; run --dry-run --archetype cli o/r; rc=$?
+if [ "$rc" = 0 ] && grep -qF "would create 'main protection'" "$work/out" && [ ! -s "$work/d/posts" ]; then ok "every name reported: --dry-run says what it would create and writes nothing"
+else bad "dry run"; fi
+reset; run --archetype cli o/r; rc=$?
+if [ "$rc" = 0 ] && [ "$(wc -l < "$work/d/posts" | tr -d ' ')" = 1 ] && grep -qF "created ruleset 9" "$work/out" \
+   && [ "$(jq -c '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]' "$work/d/created.json")" = "$all_names" ]; then
+  ok "every name reported: one POST of the archetype's ruleset, read back"
+else bad "create"; fi
+
+if grep -qE '^# .*needs repository administration' "$root/scripts/create-ruleset.sh"; then ok "its header says it needs repository administration"
+else : > "$work/out"; bad "header"; fi
+
+echo "-- $pass passed, $fail failed"
+[ "$fail" = 0 ]
