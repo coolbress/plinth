@@ -5320,6 +5320,13 @@ printf '[build-system]\nrequires = ["setuptools"]\n' > "$gfix/setupcfg/pyproject
 printf '[options]\ninstall_requires = django>=5\n\n[options.entry_points]\nconsole_scripts =\n    t = t:main\n' > "$gfix/setupcfg/setup.cfg"
 gcase setupcfg "setup.cfg's [options] are not read: no guess, never cli beside an unread Django" \
   "archetype: no guess (a place this guess does not read)" "  evidence: setup.cfg's [options], which this guess does not read; fits no archetype"
+# An option line in a requirements file (-r and the like) is a source not followed: no guess (#1378 review round 3).
+mkdir -p "$gfix/reqinclude/deploy"
+printf '[project]\nname = "t"\ndependencies = []\n\n[project.scripts]\nt = "t:main"\n' > "$gfix/reqinclude/pyproject.toml"
+printf -- '-r deploy/runtime.txt\n' > "$gfix/reqinclude/requirements.txt"; printf 'django>=5\n' > "$gfix/reqinclude/deploy/runtime.txt"
+gcase reqinclude "a requirements file that includes another (-r) makes no guess, never cli beside an unread Django" \
+  "archetype: no guess (a place this guess does not read)" \
+  "  evidence: requirements.txt has an option line (-r), which this guess does not follow; fits no archetype"
 out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"

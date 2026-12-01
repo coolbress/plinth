@@ -5262,7 +5262,9 @@ def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, 
         if rf.is_file():
             for ln in read(rf).splitlines():
                 ln = re.sub(r"(^|\s)#.*$", "", ln).strip()   # a comment, whole-line or after a space
-                if ln and not ln.startswith("-") and (n := _dist_name(ln)):
+                if ln.startswith("-"):   # -r, -c, -e and the rest: a source not read, so no guess (#1378 review)
+                    ev.append((f"{rf.name} has an option line ({ln.split()[0]}), which this guess does not follow", ()))
+                elif ln and (n := _dist_name(ln)):
                     deps.add(n)
     for name, fits, shown in FRAMEWORKS:
         if name in deps:
