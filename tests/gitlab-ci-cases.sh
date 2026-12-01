@@ -167,12 +167,14 @@ def drift(a, b, path, used):
             used.add(where); continue
         if where in SET_ASIDE and x is not None and y is not None:
             used.add(where)
-            term = SET_ASIDE[where][0]
-            src = ast.unparse(x)
-            if src.count(term) != 1:
-                out.append((where, f"its set-aside term `{term}` is not in python-ci.yml's line once"))
-            elif ast.dump(ast.parse(src.replace(term, "")).body[0]) != ast.dump(y):
-                out.append((where, "differs beyond its set-aside term"))
+            term = ast.parse(SET_ASIDE[where][0], mode="eval").body
+            v = getattr(x, "value", None)
+            if not (isinstance(v, ast.BinOp) and isinstance(v.op, ast.Add) and ast.dump(v.right) == ast.dump(term)):
+                out.append((where, f"python-ci.yml's line does not end in `+ {SET_ASIDE[where][0]}`"))
+            else:
+                c = copy.copy(x); c.value = v.left
+                if ast.dump(c) != ast.dump(y):
+                    out.append((where, "differs beyond its set-aside term"))
             continue
         if x is not None and y is not None and type(x) is type(y) and hasattr(x, "body"):
             if bare(x) != bare(y):
@@ -246,11 +248,11 @@ INTENDED = {   # key: why the two differ on purpose
     "if if os.environ.get('TRUNCATED') == 'true':": "GitLab cuts the description at 2700 characters; GitHub does not",
 }
 # A statement both have that differs by one term only: python-ci.yml's line
-# with that term taken out must equal gitlab's, so the term is all the
-# reason covers (#1397). key: (the term as ast.unparse writes it, why)
+# ends in `+ <term>`, and without it equals gitlab's, so the term is all the
+# reason covers (#1397). key: (the term, why)
 SET_ASIDE = {
     "while while i < len(fields) and fields[i]: > = whys":
-        (" + routes(status, old, new)", "GitHub adds the web archetype's public routes (#604)"),
+        ("routes(status, old, new)", "GitHub adds the web archetype's public routes (#604)"),
 }
 a = ast.parse(compared(gh, "Name changes to the checks the description does not")).body
 b = ast.parse(compared(gl, None)).body
