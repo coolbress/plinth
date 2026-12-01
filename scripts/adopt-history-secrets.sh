@@ -8,7 +8,8 @@
 #   adopt-history-secrets.sh [--root <dir>]
 #
 # It does not run on a repository plinth made: `ci / secrets` has read its
-# history since the first commit. Where gitleaks is not installed, or is not
+# history since the first commit. That exemption is the last gate, asked only
+# of a history found whole here; any doubt on the way reads the history. Where gitleaks is not installed, or is not
 # the pinned version, it says so and that the first pull request's
 # `ci / secrets` reads the history; a scan by another version may find other
 # things than CI will. A key found is revoked at its issuer first: removing it
@@ -33,27 +34,6 @@ top="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" -c core.fsmonitor=false -c core.hook
   || { echo "history read: not run: $root is not a git checkout"; exit 0; }
 template_repo="$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$here/new-project.sh")"
 gitr() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 git -C "$top" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
-# Plinth made it from its first commit: the answers file in every root commit, read as that
-# commit holds it, names the door's template, and so does today's (#1106 review). An answers
-# file added later, or one that named another template at first, says nothing of the history
-# before plinth's ci / secrets, so the history is read. The roots are those of every ref, the
-# scan's own scope (--all), not HEAD's alone: a branch or tag keeping the history from before an
-# orphan plinth branch is read too (#1106 review).
-from_first=yes
-roots="$(gitr rev-list --max-parents=0 --all 2>/dev/null)" || from_first=no
-[ -n "$roots" ] || from_first=no
-root_answers="$(mktemp "${TMPDIR:-/tmp}/plinth-root-answers.XXXXXX")" || from_first=no
-for r in $roots; do
-  [ "$from_first" = yes ] || break
-  gitr cat-file blob "$r:.copier-answers.yml" > "$root_answers" 2>/dev/null \
-    && [ -n "$template_repo" ] && made_by_plinth "$root_answers" "$template_repo" || from_first=no
-done
-[ -z "$root_answers" ] || rm -f "$root_answers"
-if [ -n "$template_repo" ] && [ "$from_first" = yes ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
-  echo "history read: not run: plinth made this repository, and ci / secrets has read its history since the first commit"
-  exit 0
-fi
-
 want="$(sed -nE 's/^ *GITLEAKS_VERSION: "([0-9.]+)"$/\1/p' "$here/../.github/workflows/python-ci.yml" | head -1)"
 [ -n "$want" ] || { echo "history read: not run: the gitleaks version python-ci.yml pins could not be read; the adopt pull request's ci / secrets reads the history"; exit 0; }
 have="$(gitleaks version 2>/dev/null | head -1)"; have="${have#v}"
@@ -101,6 +81,31 @@ envs+=("GIT_CONFIG_COUNT=$n")
 log_opts=(--full-history --all --diff-filter=tuxdb --no-textconv --no-ext-diff)
 if ! env "${envs[@]}" git -C "$top" log -p -U0 "${log_opts[@]}" > /dev/null 2>&1; then
   echo "history read: not verified: git log could not read the whole history here; the adopt pull request's ci / secrets reads the history"
+  exit 0
+fi
+
+# The one exemption, decided last (#1106 review, #1316): only a history every gate above has
+# found whole (not shallow, not partial, no object missing, its git log read to the end) is
+# asked whether plinth made it, so a history not all here never lends the exemption a root it
+# lacks. Anything that cannot be read on the way reads the history.
+# Plinth made it from its first commit: the answers file in every root commit, read as that
+# commit holds it, names the door's template, and so does today's. An answers
+# file added later, or one that named another template at first, says nothing of the history
+# before plinth's ci / secrets, so the history is read. The roots are those of every ref, the
+# scan's own scope (--all), not HEAD's alone: a branch or tag keeping the history from before an
+# orphan plinth branch is read too (#1106 review).
+from_first=yes
+roots="$(gitr rev-list --max-parents=0 --all 2>/dev/null)" || from_first=no
+[ -n "$roots" ] || from_first=no
+root_answers="$(mktemp "${TMPDIR:-/tmp}/plinth-root-answers.XXXXXX")" || from_first=no
+for r in $roots; do
+  [ "$from_first" = yes ] || break
+  gitr cat-file blob "$r:.copier-answers.yml" > "$root_answers" 2>/dev/null \
+    && [ -n "$template_repo" ] && made_by_plinth "$root_answers" "$template_repo" || from_first=no
+done
+[ -z "$root_answers" ] || rm -f "$root_answers"
+if [ -n "$template_repo" ] && [ "$from_first" = yes ] && made_by_plinth "$top/.copier-answers.yml" "$template_repo"; then
+  echo "history read: not run: plinth made this repository, and ci / secrets has read its history since the first commit"
   exit 0
 fi
 

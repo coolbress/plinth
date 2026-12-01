@@ -81,8 +81,14 @@ git -C "$repo" config --unset filter.evil.clean; git -C "$repo" config --unset d
 made="$work/made"; mkdir -p "$made"
 printf '_src_path: gh:%s\n' "$(sed -nE 's/^template_repo="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")" > "$made/.copier-answers.yml"
 git -C "$made" init -q && git -C "$made" add -A && git -C "$made" -c user.name=t -c user.email=t@t commit -qm init
-run --root "$made"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks' "$MOCK_LOG" \
+run --root "$made"; has "history read: not run: plinth made this repository" && ! grep -q '^gitleaks git ' "$MOCK_LOG" \
   && ok "a repository plinth made: the history is not read (ci / secrets has read it since the first commit)" || bad "plinth made"
+# The exemption is the last gate: a history not found whole here is never exempt (#1106 review).
+git clone -q --depth 1 "file://$made" "$work/made-shallow" 2>/dev/null
+run --root "$work/made-shallow"; has "history read: not verified: this checkout is shallow" && ! has "plinth made this repository" \
+  && ok "a shallow clone of a repository plinth made: not verified, never exempt" || bad "plinth made, shallow"
+MOCK_GITLOG_FAIL=1 run --root "$made"; has "history read: not verified: git log could not read the whole history here" && ! has "plinth made this repository" \
+  && ok "a repository plinth made whose git log fails here: not verified, never exempt" || bad "plinth made, git log fails"
 # An orphan plinth branch checked out, the history from before it kept on another branch: read.
 git -C "$made" branch -q keep && git -C "$made" checkout -q --orphan legacy && git -C "$made" rm -rqf . \
   && echo x > "$made/old.env" && git -C "$made" add -A && git -C "$made" -c user.name=t -c user.email=t@t commit -qm legacy \
@@ -94,6 +100,10 @@ git -C "$made" branch -q -D legacy
 cp "$made/.copier-answers.yml" "$repo/"
 git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm answers
 run --root "$repo"; grep -q '^gitleaks git ' "$MOCK_LOG" && ok "an answers file added after the first commit: the history before it is read" || bad "answers added later"
+# A depth-1 clone of that later commit holds only plinth's root: not verified, never exempt.
+git clone -q --depth 1 "file://$repo" "$work/later-shallow" 2>/dev/null
+run --root "$work/later-shallow"; has "history read: not verified: this checkout is shallow" && ! has "plinth made this repository" \
+  && ok "a depth-1 clone after plinth's answers were added: not verified, never exempt" || bad "answers added later, shallow"
 git -C "$repo" rm -q .copier-answers.yml && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm away
 # Another template's answers in the root commit, plinth's written over them later (an adoption).
 other="$work/other"; mkdir -p "$other"; printf '_src_path: gh:someone/other\n' > "$other/.copier-answers.yml"
