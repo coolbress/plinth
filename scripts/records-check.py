@@ -868,6 +868,11 @@ def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
                 rx = r"\s+".join(map(re.escape, n.split(" "))) + (":" if rule == "trailer" else "")
                 for text in dict.fromkeys(m.group(0) for m in re.finditer(rx, conv[path], re.IGNORECASE)):
                     out.setdefault(rule, []).append({"path": path, "text": text})
+                # Every spelling the checker takes as this name, the ones no file holds any more
+                # included (a case-only edit, #1366 review): a POSIX pattern for `git log -S
+                # --pickaxe-regex -i`, whose count a change of case or spacing does not move.
+                posix = "[[:space:]]+".join(re.sub(r"([.\[\]()*+?{}|^$\\])", r"\\\1", w) for w in n.split(" "))
+                out.setdefault(rule, []).append({"path": path, "regex": posix + (":" if rule == "trailer" else "")})
     return out
 # The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
 # in turn at the run's end, at most MAX_QUESTIONS, so one cap holds for the run (#1109).

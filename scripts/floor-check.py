@@ -1742,7 +1742,8 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
         failed = False
         for item in rules.get(rule) or []:
             try:
-                g = git(root, "log", "--no-textconv", "--format=%at %ct", f"-S{item['text']}",
+                pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
+                g = git(root, "log", "--no-textconv", "--format=%at %ct", *pick,
                         capture_output=True, text=True, timeout=120)
                 ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
             except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
