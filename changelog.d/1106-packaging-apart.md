@@ -1,7 +1,7 @@
 ### Changed
 
 - `floor-check.py` judges packaging and testing apart (#1106). Run at the
-  root with no `--project`, with no `pyproject.toml`, `setup.py`, `setup.cfg`
+  root with no `--project` given (`--project .` counts as given), with no `pyproject.toml`, `setup.py`, `setup.cfg`
   or `requirements*.txt`, no archetype, and nothing else at any depth that
   may hold Python packaging or dependency metadata (a `Pipfile`, a lockfile,
   anything below a `requirements/` directory, a `pyproject.toml` further down), it says "no Python

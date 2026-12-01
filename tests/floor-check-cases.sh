@@ -4784,6 +4784,19 @@ mkdir -p "$bare/tools"; git -C "$bare" add -A
 js_run "$bare" --no-network --project tools
 is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
   && ok "a --project the caller named: read as a project, as before" || bad "--project on no packaging"
+# A --project naming the root is still a --project the caller gave: what was asked, not
+# where it points, decides (#1399 review round 2).
+for p in . ./ "$bare"; do
+  js_run "$bare" --no-network --project "$p"
+  is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! is "$out" FC-C30 not_applicable && ! grep -qF "no Python packaging metadata" <<<"$out" \
+    && ok "--project '${p/#$bare/<root>}' names the root: read as a project, as before" || bad "--project '$p' naming the root"
+done
+# python-ci.yml's Floor check step, as it runs: --root . --project "$WORKDIR" from the
+# checkout, WORKDIR the working-directory input (default "."). Its FAILs stay FAILs.
+out="$(cd "$bare" && WORKDIR=. bash -c 'python3 "$0" --root . --project "$WORKDIR" --no-network --verdicts "$1"' "$checker" "$work/ci-step.verdicts" 2>&1)"
+is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
+  && grep -q '^fail: pyproject.toml' "$work/ci-step.verdicts" \
+  && ok "the ci step's own call (--root . --project .): its FAILs are FAILs, as before" || bad "ci step call on no packaging"
 
 echo "-- what the door sets beside the wall, and the project's own answers (#772)"
 # The tag ruleset, for a releasing archetype (the fixture is a backend). The

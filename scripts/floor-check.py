@@ -6462,8 +6462,9 @@ def _text_or_none(path: Path) -> str | None:
 
 def unpackaged_project(project: Path, root: Path, archetype: str | None) -> bool:
     """No Python packaging metadata, and nothing that may say it is a Python
-    package: run at the root with no --project (a directory the caller named
-    is meant as a project), no archetype from the answers or --archetype (a
+    package: run at the root with no --project (the caller checks that none
+    was given: a --project naming the root, as python-ci.yml's Floor check
+    passes, is still meant as a project, #1399 review round 2), no archetype from the answers or --archetype (a
     repository the door made keeps its FAILs), no file at any depth that may
     hold Python packaging or dependency metadata (MAYBE_PACKAGED; tracked, or
     on disk at the root, a broken link included), no pyproject.toml in any
@@ -9395,7 +9396,7 @@ def check_database_urls(root: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".", help="repository checkout")
-    ap.add_argument("--project", default=".", help="project root, relative to --root and inside it (the repository itself, or a directory under it)")
+    ap.add_argument("--project", default=None, help="project root, relative to --root and inside it (the repository itself, or a directory under it); default the repository itself")
     ap.add_argument("--repo", help="owner/name on GitHub, or group/name on GitLab.com; enables inheritance and wall checks")
     ap.add_argument("--host", choices=("github", "gitlab"),
                     help="where the repository lives; default: `host:` in .copier-answers.yml, else github")
@@ -9486,7 +9487,7 @@ def main() -> int:
     global out_format
     out_format = a.format
     # Known before anything is read, so a run that raises still says what it read.
-    run_info.update(root=str(Path(a.root).resolve()), project=a.project, host=a.host or "github", repo=a.repo)
+    run_info.update(root=str(Path(a.root).resolve()), project=a.project or ".", host=a.host or "github", repo=a.repo)
     if a.verdicts:
         global next_action
         next_action = NEXT_ACTION
@@ -9530,7 +9531,7 @@ def main() -> int:
                                   a.repo.split("/")[0] if a.repo else None)
     if a.print_update_command:
         return print_update_command(root, not a.no_network, a.host, a.repo)
-    project = (root / a.project).resolve()
+    project = (root / (a.project or ".")).resolve()
     if project != root and root not in project.parents:
         # Every item reads one repository: .github/, AGENTS.md, the ruleset at
         # --root and the project under it. A project elsewhere on disk used to
@@ -9561,7 +9562,7 @@ def main() -> int:
     if javascript:
         check_javascript_project(project)
         archetype = None
-    elif unpackaged_project(project, root, archetype):
+    elif a.project is None and unpackaged_project(project, root, archetype):
         check_unpackaged_project(project, root)
     else:
         check_project(project, root, archetype, host)

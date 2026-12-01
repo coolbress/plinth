@@ -327,7 +327,7 @@ What it leaves out: a `[pytest]` or `[mypy]` section in `setup.cfg` (that
 file is packaging metadata, so the project is read as before), and a step
 whose tool is installed or named some other way. A repository with any one
 piece of packaging metadata, an archetype, or a `pyproject.toml` one
-directory down, and a run with `--project`, are read as before:
+directory down, and a run with `--project` (even `--project .`, as `python-ci.yml`'s Floor check passes), are read as before:
 `pyproject.toml missing` is still a FAIL there. So is a folder git cannot list:
 unsure, the items are judged as before. The report built from the JSON says
 the packaging items do not apply because no Python packaging metadata was
