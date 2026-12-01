@@ -461,6 +461,9 @@ jobs:
       - name: Ruleset upgrade refuses names that never reported
         run: ./tests/upgrade-ruleset-guard.sh
 
+      - name: The adopt preview stops on a dirty tree, writes nothing, and lists new, kept and leftover paths
+        run: ./tests/adopt-preview-cases.sh
+
       - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
         run: ./tests/create-ruleset-guard.sh
 
