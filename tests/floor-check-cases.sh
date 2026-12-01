@@ -387,6 +387,57 @@ exp "FC-D09: an if: inside the agent's prompt block is no gate" \
   "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n        with:\n          prompt: |\n            if: github.actor == github.repository_owner\n' > .github/workflows/a.yml" "FC-D09 warn"
 exp "FC-D09: an on: it cannot read is not verified, not passed" \
   "printf 'on: &t\n  issues:\njobs:\n  g:\n    steps:\n      - uses: $agent\n' > .github/workflows/g.yml" "FC-D09 unknown"
+# The forms the review on #1287 found (#1294): each read, or not verified,
+# never passed.
+exp "FC-D09: a flow-style jobs: mapping is not verified, not passed" \
+  "printf 'on: issues\njobs: {a: {runs-on: x, steps: [{uses: $agent}]}}\n' > .github/workflows/a.yml" "FC-D09 unknown"
+exp "FC-D09: a quoted key in a flow on: is read" \
+  "printf \"on: {'issues': {}}\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n\" > .github/workflows/a.yml" "FC-D09 warn"
+exp "FC-D09: a double-quoted key in a flow on: with nested types is read" \
+  "printf 'on: {\"issue_comment\": {types: [created, edited]}, push: {}}\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
+exp "FC-D09: a job's permissions alias is not verified, not passed" \
+  "printf 'on: issues\nx-perms: &shared\n  contents: write\njobs:\n  a:\n    permissions: *shared\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 unknown"
+# Every anchor, alias, tag or flow form under on:, jobs: or permissions: is
+# planted; one that passes fails the test.
+for form in "on: issues|jobs: &j" "on: issues|jobs: !!map" "on: issues|jobs:\n  a: *other" \
+            "on: {issues: *ev}|jobs:" "on: !!map {issues: {}}|jobs:" "on:\n  issues: &ev {}|jobs:" \
+            "on: issues\npermissions: &p\n  contents: read|jobs:" "on: issues\npermissions: !!map {contents: read}|jobs:" \
+            "on: issues\npermissions:\n  <<: *base|jobs:"; do
+  fon="${form%%|*}"; fjobs="${form#*|}"
+  exp "FC-D09: $(printf '%s' "$form" | tr '\n' ' ') is not verified, never a pass" \
+    "printf '$fon\n$fjobs\n  b:\n    permissions:\n      contents: read\n    steps:\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 pass" absent
+done
+exp "FC-D09: a flow-style jobs: mapping on the next line is not verified, not passed" \
+  "printf 'on: issues\njobs:\n  {a: {runs-on: x, steps: [{uses: $agent}]}}\n' > .github/workflows/a.yml" "FC-D09 unknown"
+for plain in "if [ ! -f x ]; then exit 1; fi" "cp dist/{*.whl,*.tar.gz} out"; do
+  exp "FC-D09: a plain run: line ($plain) is no YAML node" \
+    "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    steps:\n      - run: %s\n      - uses: $agent\n' '$plain' > .github/workflows/a.yml" "FC-D09 warn"
+done
+exp "FC-D09: a plain if: continued on a line that starts with && is no YAML node" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: github.event_name == %s\n      && github.x != %s\n    steps:\n      - uses: $agent\n' \"'issues'\" \"'y'\" > .github/workflows/a.yml" "FC-D09 warn"
+# A quote escaped inside a double-quoted flow scalar does not end it (#1294
+# review): the events after it are still read. As functions, so no new run.
+if fq="$(python3 - "$checker" <<'PY' 2>&1
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.argv = ["fc"]; spec.loader.exec_module(fc)
+jobs = "\njobs:\n  a:\n    runs-on: x\n"
+for on in ('on: {push: {branches: ["feature/\\"quoted"]}, issues: {}}', "on: {push: {branches: ['it''s']}, issues: {}}",
+           "on: {push: {branches: [it's]}, issues: {}}"):
+    got = fc.workflow_triggers(on + jobs)
+    print("ok" if got == {"push", "issues"} else f"{on}: {got}")
+# A collection that does not read whole (a quote left open) is not verified, never a guess.
+got = fc.workflow_triggers("on: {push: {branches: ['open}]}" + jobs)
+print("ok" if got is None else f"unbalanced: {got}")
+# Fail-safe: an untrusted trigger named as a word that the parse missed is not verified.
+got = fc.workflow_triggers('on: {push: {branches: [foo:"bar]}, issues: {}, workflow_dispatch: {inputs: {x: {description: "baz[x"}}}}' + jobs)
+print("ok" if got is None else f"a colon in a plain scalar: {got}")
+PY
+)" && [ "$(sort -u <<<"$fq")" = ok ]
+then ok "FC-D09: an escaped, doubled or plain-scalar quote in a flow on: does not hide the events after it; an open one, or a trigger the parse missed, is not verified"
+else bad "FC-D09: a quote in a flow on: hid events"; printf '%s\n' "$fq" | sed 's/^/        /'; fi
+exp "FC-D09: && in a run: line and ! in an expression are no YAML node" \
+  "printf 'on: issues\npermissions:\n  contents: write\njobs:\n  a:\n    if: \${{ !cancelled() }}\n    steps:\n      - run: make && make test\n      - uses: $agent\n' > .github/workflows/a.yml" "FC-D09 warn"
 out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$planted"); python3 "$checker" --root "$work/case" --no-network 2>&1)"
 if ! grep -qE 'AI agent|registry token' <<<"$out"; then ok "FC-D09, FC-D10: without --experimental neither prints a line"
 else bad "an experimental read printed without --experimental"; grep -E 'AI agent|registry token' <<<"$out" | sed 's/^/        /'; fi
