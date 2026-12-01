@@ -71,7 +71,8 @@ for k in ("UV_VERSION", "UV_SHA256", "GITLEAKS_VERSION", "GITLEAKS_SHA256"):
 def heredocs(text, tag):
     return [textwrap.dedent(m) for m in re.findall(rf"<<'{tag}'[^\n]*\n(.*?)\n[ \t]*{tag}\n", text, re.S)]
 for tag, mark in (("REQ", "coverage==7"), ("REQ", "diff-cover=="), ("PY", "diff-cover did not finish"),
-                  ("PY", "run:source_pkgs"), ("PY", "build plan of a uv workspace")):
+                  ("PY", "run:source_pkgs"), ("PY", "build plan of a uv workspace"),
+                  ("PY", 'FLOOR = {"critical"')):
     a = [h for h in heredocs(gh, tag) if mark in h]; b = [h for h in heredocs(gl, tag) if mark in h]
     if len(a) != 1 or len(b) != 1 or a[0] != b[0]:
         fails.append(f"the {tag} block holding {mark!r} differs ({len(a)} in python-ci.yml, {len(b)} in gitlab)")
@@ -114,6 +115,87 @@ for name in ("tool_table", "archetype", "markers", "shape", "named", "agent_what
     a, b = func(gh, name), func(gl, name)
     if not a or a != b:
         fails.append(f"the diff-size function {name} differs")
+# The Python both pipelines run to name changes to the checks (#1127): one
+# copy on each side, compared statement by statement (comments and layout
+# aside). A statement on one side only, or one that differs, is listed here
+# with why; any other is drift, and an entry that no longer differs is
+# stale. An accidental difference that changes a verdict is fixed, not listed:
+# the one found, a git call that failed passing on GitLab, was fixed first.
+import ast
+def statements(src):
+    out, seen = {}, {}
+    for st in ast.parse(src).body:
+        if isinstance(st, (ast.FunctionDef, ast.ClassDef)):
+            k = "def " + st.name
+        elif isinstance(st, ast.Assign):   # by the names bound, which reads the same on every Python
+            k = "= " + ", ".join(n.id for t in st.targets for n in ast.walk(t) if isinstance(n, ast.Name))
+        elif isinstance(st, ast.For):
+            k = "for " + ", ".join(n.id for n in ast.walk(st.target) if isinstance(n, ast.Name)) + " in " + ast.unparse(st.iter)
+        else:
+            k = type(st).__name__.lower() + " " + ast.unparse(st).split("\n")[0][:60]
+        seen[k] = seen.get(k, 0) + 1
+        out[k if seen[k] == 1 else f"{k} #{seen[k]}"] = ast.dump(st)
+    return out
+def compared(text, run_step):
+    if run_step:   # a `shell: python` step: its run block
+        part = text.split(f"- name: {run_step}\n", 1)[1].split("run: |\n", 1)[1]
+        lines = []
+        for l in part.split("\n"):
+            if l.strip() and not l.startswith(" " * 10):
+                break
+            lines.append(l)
+        return textwrap.dedent("\n".join(lines))
+    found = [h for h in heredocs(text, "PY") if "changes to the checks" in h]
+    return found[0] if len(found) == 1 else ""
+INTENDED = {   # key: why the two differ on purpose
+    "import import json, os, re, subprocess, sys": "GitHub hands the listed changes to the approval step as JSON",
+    "import import os, re, subprocess, sys": "GitLab has no approval step, so no JSON",
+    "= MORE": "GitHub's failure block links its check; GitLab's shell verdict() does that",
+    "def block": "GitHub ends its log with the check's block; GitLab's shell verdict() does that",
+    "= HOW": "GitHub's warning annotation links how to name a path; a GitLab log line has no annotation",
+    "def fit": "a GitHub annotation is cut to 300 characters; a GitLab log line is not",
+    "= base, head": "GitHub reads them itself and may get none; GitLab's shell has stopped before this off a merge request",
+    "= summary": "GitHub writes a job summary; GitLab has none",
+    "def emit": "GitHub writes a job summary; GitLab has none",
+    "if if not base or not head:": "GitHub reports a push here; GitLab's shell has stopped before this off a merge request",
+    "def git": "each says a failed git call its own way: GitHub's block, GitLab's reason file for the shell's fail line; both fail the job",
+    "= CONFIG": "ruleset.json is GitHub's wall; GitLab's wall is not a file",
+    "= WEB": "the web archetype is GitHub only (#604)",
+    "= ACCESS": "the web archetype is GitHub only (#604)",
+    "def web_what": "the web archetype is GitHub only (#604); the archetype: line it starts with is in GitLab's what()",
+    "def what": "GitHub's workflow kind and web rows, GitLab's pipeline definition and the archetype: line, in the same order",
+    "def public_names": "the web archetype's public routes are GitHub only (#604)",
+    "= PUBLIC": "the web archetype's public routes are GitHub only (#604)",
+    "def routes": "the web archetype's public routes are GitHub only (#604)",
+    "while while i < len(fields) and fields[i]:": "GitHub also lists public routes, and keeps the kinds an admin approves",
+    "def command_safe": "a GitHub warning must not start another workflow command",
+    "def flat": "a GitLab log line must not start another line",
+    "def pipeline": "GitLab's pipeline definition (.gitlab-ci.yml, .gitlab/ci/) stands where GitHub's workflows do",
+    "def cell": "GitHub's job summary is a Markdown table; GitLab has none",
+    "if if os.environ.get('CHANGES_FILE'):": "GitHub hands the listed changes to the approval step",
+    "= rows, unnamed": "GitHub also builds the summary's rows",
+    "= unnamed": "GitLab counts only",
+    "for path, old, why, _ in found": "GitHub writes annotations and summary rows",
+    "for path, old, why in found": "GitLab writes log lines",
+    "if if found:": "GitHub's summary table",
+    "if if unnamed:": "GitHub's summary says it, GitLab's log does",
+    "if if os.environ.get('TRUNCATED') == 'true':": "GitLab cuts the description at 2700 characters; GitHub does not",
+}
+a = statements(compared(gh, "Name changes to the checks the description does not"))
+b = statements(compared(gl, None))
+if len(a) < 20 or len(b) < 20:
+    fails.append(f"changes to the checks: the Python was not found ({len(a)} statements in python-ci.yml, {len(b)} in gitlab)")
+else:
+    for k in sorted(set(a) | set(b)):
+        differs = a.get(k) != b.get(k)
+        if differs and k not in INTENDED:
+            side = "python-ci.yml only" if k not in b else "gitlab only" if k not in a else "differs"
+            fails.append(f"changes to the checks: `{k}` ({side}) is drift: make the two equal, or list it in INTENDED with why")
+        elif not differs and k in INTENDED:
+            fails.append(f"changes to the checks: `{k}` is listed as a difference but is the same: take it off INTENDED")
+    for k in INTENDED:
+        if k not in a and k not in b:
+            fails.append(f"changes to the checks: `{k}` is listed but on neither side: take it off INTENDED")
 if not re.search(r"^  image: [^\s@]+@sha256:[0-9a-f]{64}$", gl, re.M):
     fails.append("the image is not pinned by digest")
 if not re.search(r'OSV_SCANNER_SHA256: "[0-9a-f]{64}"', gl) or "sha256sum -c" not in gl.split("plinth_osv()", 1)[1].split("\n      }\n", 1)[0]:
