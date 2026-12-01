@@ -11,6 +11,321 @@ pull requests and have no tag.
 
 ## [Unreleased]
 
+## [2.49.0] - 2026-12-01
+
+`/plinth:new-project` now walks the person through each choice it used to fill in on its own and ends with one plain report in their language. `/plinth:guide` reads an adopted repository, names `/plinth:floor-check` when the person comes back after an update or before a release, says why a plinth check failed, and no longer sends a repository plinth did not make back to floor-check once floor-check has read the current commit. Two new scripts help adopt plinth on an existing repository: `scripts/adopt-preview.sh` shows what the template would bring, writing nothing, and `scripts/create-ruleset.sh` puts up the main ruleset without locking the repository. `floor-check records` reads a window by default, prints at most three questions a run, and counts records from before a convention as old debt. The template is unchanged since v1.54.0. This release is cut early, one day after v2.48.0, as a train exception decided on #1132: the batch is a complete user-facing set. It is not a hotfix.
+
+train exception: <https://github.com/coolbress/plinth/issues/1132#issuecomment-7307307768>
+tested with plinth-template v1.54.0
+eval suite: on the release candidate
+
+### Added
+
+- `scripts/adopt-preview.sh --archetype <archetype>` previews adopting
+  plinth's template on a repository plinth did not make (#1106). It renders
+  the template at the door's pin into a temporary folder and lists each path
+  as new, already there (left untouched), or a leftover candidate (a workflow
+  of the repository's own the template does not render), with one summary
+  line. "Already there" means tracked by git. It writes nothing, and stops
+  without rendering when the working tree has changes or a file is marked
+  assume-unchanged or skip-worktree.
+
+- `scripts/create-ruleset.sh` creates the main ruleset on an existing
+  repository that has none, without locking it (#1107). It needs repository
+  administration (run it through `with-admin-token.sh`). It stops, creating
+  nothing and saying why, when a required check name has not reported from
+  GitHub Actions on a pull request merged into the default branch that ran
+  the very `ci.yml` the branch holds now (what ran on pull requests is what
+  the ruleset waits for); when `ci.yml`'s caller job is not `ci` calling
+  plinth's `python-ci.yml`, or carries an `if:` or a `name:`; when the repository allows none of the
+  ruleset's merge methods (squash); when `ci.yml` has no pull_request trigger, filters its
+  pull_request runs (paths, branches, or types without synchronize), or is in
+  a form it does not read for certain; when a merge queue is on and `ci.yml`
+  has no `merge_group`; when CodeQL is not set up; when a wall ruleset already
+  exists; on a private repository; or when a read fails.
+  Before writing it names the checks that become required and the pull
+  requests that showed them; its last line after writing is the command that
+  removes the new ruleset, for when a required check never reports on the
+  next pull request.
+
+- `floor-check records` counts records from before a convention as old
+  debt (#1109). Each convention rule (the ending, the criteria heading, the
+  AI trailer) applies from the first commit that added any spelling of its
+  text the checker reads as the same (case, spacing, the emphasis it strips)
+  to any file, found with `git log -S` in this checkout; an issue
+  closed or a pull request merged before it is one "old debt: N" line
+  instead of a finding or a question. A shallow clone, a rule also read
+  from the owner's `.github` repository, or a failed read gives that rule
+  no cut-off, so every record is judged. Fact checks have none.
+
+- `floor-check records` reads CHANGELOG.md and git's tags locally (#1109),
+  on any host and without the network. A bare `#N` right after another
+  repository's `owner/name#M` in one list is a question, by section, since
+  it may mean that repository's N (FC-R06). Release sections with no git
+  tag are a question (FC-R07); release sections none of which it recognises
+  leave the tags not judged, never a pass. Both are experimental, read a list
+  wrapped over lines whole, and print at most 3 questions between them.
+
+- `floor-check records` asks the person about two breaks between records
+  (#1109). FC-R03 is a parent whose state disagrees with its children, its
+  GitHub sub-issues and the issues whose `## Parent` section names it: open
+  with every one closed, unless it says why it stays open, or closed with
+  one open that its ending does not name as a follow-up. FC-R04 is a completed task or bug with unticked criteria
+  whose ending gives no reason. Both are experimental questions (`review`),
+  never findings, and at most three are printed a run; the rest are counted
+  in one line.
+
+- `/plinth:guide` reads an adopted repository (#1113): with
+  `.plinth-adoption.yml` on the default branch and no rule governing it, it
+  says "Waiting for the first run on main" until a push run of ci has passed
+  there on a commit that includes the record (GitHub's compare, not a time),
+  then "Put the ruleset up, now possible":
+  set the record's `step` to `done`, then `/plinth:floor-check wall` prints
+  the ruleset commands. Two rows join the arsenal's table. A read that fails
+  keeps the "A repository plinth did not make" row.
+
+- `/plinth:guide` names `/plinth:floor-check` at two moments the person is
+  already deciding something (#1113), in one `floor-check:` line. After a
+  plinth update, when floor-check's last note on this machine recorded
+  another plinth version, it suggests a re-run. Before a release, on a
+  `release/v` or `chore/release` branch, or with `map release`, it suggests
+  `floor-check records`.
+  floor-report's note now records the plinth version it ran on. No hook runs
+  anything.
+
+- The eval suite has a guide task where a look back is due, `guide-look-back`: a `cli` project with nothing open and a tag since its last look back, the same on any date. It passes a report that says a look back is due, names the dated `Look back` issue and has one code block, `/plinth:floor-check`. A report that goes on to `/grilling` fails it. Its answers are in `coolbress/plinth-evals`, whose pinned commit is raised to the one that adds them (#1145).
+
+- `floor-check records` names a record that names a private repository of
+  the same owner while the audited one is public, or one that does not
+  exist or is not visible to this login (#1231). This is an experimental
+  WARN (FC-R17), placed before the reversible rows. The repository's name
+  is never printed, only the records. A repository of the same owner is
+  read with `GET repos/<owner>/<name>` alone, the one widening of the
+  one-repository gate. Other owners' repositories are counted, never read.
+  github.com's own paths are not taken for owners, and the owner's missing
+  `.github` is an INFO.
+
+- `/plinth:new-project` says so before its first question when the session
+  runs an older plinth than the one Claude Code has installed (#1370): one
+  line with both versions and the fix, a restart of Claude Code or
+  `/reload-plugins`. It asks and stops nothing; with equal versions, or an
+  installed version it cannot read, it prints nothing.
+
+- `/plinth:guide` says why a plinth check failed on a pull request (#1371):
+  under the first failing plinth check it prints `cause:`, the check's own
+  last annotation titled with its name (from v2.47.0 a failing plinth job
+  ends with one, saying what failed and the next step), above the
+  `gh run view --log-failed` line. With an older pin, or a read that fails,
+  the line is left out.
+
+### Changed
+
+- On an adopted repository before its `wall_due`, `floor-check --repo` names
+  old-style branch protection (#1104): with no ruleset, it reads
+  `branches/<branch>`, which every login gets, and `protected: true` makes
+  the protection line (FC-E12) a `review` for a person, in place of `later`,
+  naming the read an admin login makes of what that protection enforces. Without an adoption record, at step
+  `done` or past `wall_due`, no rules is still "the wall is down", a FAIL.
+
+- On a repository plinth did not make, `/plinth:guide` no longer sends the
+  person back to `/plinth:floor-check` once it has read the current commit
+  (#1106). floor-check's note on this machine names the commit it read; when
+  that is HEAD, the next step is the list it printed, one fix at a time. A
+  commit since, or a note that cannot be read, keeps the floor-check row.
+
+- A `floor-check records` run prints at most 3 questions in all (#1109).
+  When the records are read, CHANGELOG.md's questions (FC-R06, FC-R07) have
+  one slot and records-check.py's (FC-R03, FC-R04) the rest, which `floor-check`
+  passes as `records-check.py --questions N`; the rest are one "N more for a
+  later run" line. While questions are left, the window is kept, so their
+  records are read again; after `--all`, the next run reads every record. Before, each read had its own 3, so a run could
+  show 6.
+
+- `floor-check records` reads a window by default (#1109). It reads the
+  records updated since the last run without `--since` that read its whole
+  window, whose start time it keeps in
+  `~/.cache/plinth/github-<owner>-<repo>/records.json` outside the
+  repository, or the last 90 days when there is no such file. An explicit
+  `--since` leaves the file as it is. `--all`
+  still reads everything. The state file moves forward only when no record
+  in the window went unread. Issues are read with GraphQL's `filterBy.since`
+  and pull requests newest first until a page reaches past the window; the
+  search API is never used. `--since` also takes a UTC time.
+
+- `floor-check records --all` asks about a merged pull request with no AI
+  trailer: FC-R13 is a question for the person (`review`, "was it made
+  without AI?"), never a finding, and shares the run's three questions with
+  FC-R03 and FC-R04, taken in turn (#1109).
+
+- `/plinth:guide`'s look-back note asks question 6, "is the floor intact", of more than the wall. It names `/plinth:floor-check wall` for every ruleset line, `/plinth:floor-check machine` for this machine's settings and sandbox, and `/plinth:floor-check records` for what is out of place in the issues and pull requests (#1145).
+
+- `docs/how-to/add-a-second-person.md` says, from a measurement (#1150,
+  #1158 run 1, 2026-11-30), that on a public repository under a personal account a
+  second person with write access cannot merge even a green pull request they
+  approved: the merge ruleset refuses it, and only the owner merges. Moving
+  to an organization stays the way for both to merge.
+
+- `/plinth:arsenal`'s "Stopping, or coming back" row names `/plinth:guide`,
+  typed by the person, as the step coming back, as `run-a-project` and the
+  guide already do (#1259).
+
+- `/plinth:floor-check` says when a private repository's plan does not
+  enforce rulesets (#1343). Where GitHub answers the rules read with a 403
+  asking to upgrade or make the repository public, the protection line is a
+  FAIL, as no rules is (a WARN in `ci / floor-check`): no ruleset is enforced
+  on the default branch, including one the web settings page shows as
+  Active, with GitHub's words and the two ways out (make it public, or move
+  it to a plan that enforces rulesets). It was "no rules govern main: the
+  wall is down" with a login in gh only, and "could not read the rules (API
+  error)" with a token in the environment, as in CI. The 2026-11-30
+  measurement behind it is #1222's.
+
+- plinth's own CI: the floor-check golden runs in a group of its own,
+  `ci / install-6`, and its recorder makes a checker run's two extra runs at
+  the same time as the run itself, so the step stays under its job's limit
+  as cases are added (#1364). `ci / install-2` goes back to the 12-minute
+  limit of the other groups. `ci / install`, the required check, is unchanged.
+
+- `/plinth:new-project` ends with one plain report in your language
+  (#1369): that the repository is made (its link), the one thing to do now,
+  what was set up, what is off and when to turn each on, and what the kind
+  does not make. The door's own lines are no longer printed in full with a
+  gloss of each. Stops, `warning:`, `not verified:` and `not raised:` lines
+  and the command to run again are still shown as printed, and asking to
+  "show the output" prints every line.
+
+- `/plinth:new-project` asks each choice it used to fill in on its own
+  before the table, related ones two to a screen (#1369): the license
+  alone, the records language with the description, the third-party
+  reviewer with the code of conduct, the kind's own options together, and
+  the folder alone. Each question says what the choice is, what each
+  option does, which one is recommended for this project and why, and how
+  to change it later. What starts off is named on one screen, told and not
+  asked. The table stays as the last look before anything is created. A
+  run given every flag still asks nothing.
+
+### Fixed
+
+- GitLab's `diff-size` no longer passes when it could not compare the
+  changes to the checks (#1127). A git call that failed there was a WARN and
+  the job stayed green; now, as on GitHub, it fails with a line naming the
+  call, and so does the comparison stopping for any other reason. When the
+  diff itself could not be computed, that line stays the cause and the
+  comparison is "not yet confirmed".
+
+- `/plinth:guide`'s look back line (#1223): a tag counts by when it was
+  made (an annotated tag's own date), so one made after the last look back on
+  an older commit makes a look back due; a search crowded by other titles
+  says the last look back is not read, rather than "no look back yet"; and
+  with the first merge not read, the merges read still count from the oldest
+  of them, and the line says so.
+
+- The short `/plinth:floor-check` report (#1225):
+  - Missing labels, and a fix to a record, get their own row, "I can do it
+    now, on your word", with every command kept, and the last question asks
+    for that word. Before, they went into the
+    pull-request row, which creates no label, and their commands were dropped.
+  - The note's folder keeps the owner and the repository apart: `a-b/c` and
+    `a/b-c` no longer share one note. A `-`, `%` or `/` in a name is written
+    `%2D`, `%25` or `%2F`, in the note, in `floor-check records`' state file
+    and in the guide's read of the note. For a repository with a `-` in its
+    name, the next run finds no earlier note once, and says nothing about
+    what changed; the next `floor-check records` run finds no window and
+    reads the last 90 days.
+  - `--area`'s last line counts only that area's results.
+  - `--all` and `--area` say first when the run stopped early.
+
+- The combination `template-update.sh` proposes places a later conflict
+  block's line under a table the template renamed in an earlier block of the
+  same file (#1262). The project's line replaces the template's under the
+  new name, instead of landing beside it with "no old place".
+
+- FC-E34 (experimental) asks for an environment's secrets with the
+  environment's name encoded as one path segment, and its delete line
+  quotes the name (#1263). An environment named with a space no longer
+  stops `/plinth:floor-check` with a traceback when the request falls back
+  from `gh`, and any request that cannot be built is an unread answer,
+  never a crash.
+
+- FC-D09 (experimental) reads a quoted key in a one-line flow `on:`
+  (`on: {'issues': {}}`), and reports a workflow as not verified, never
+  passed, when it holds a YAML form the line reader does not follow: a
+  flow-style `jobs:`, or an anchor, an alias (a `permissions: *shared`, a
+  `<<:` merge key) or a tag anywhere in it (#1294). The forms read are
+  named in the reference.
+
+- `/plinth:guide`'s merge ranking and its read of older ready tickets no longer take GitHub's NOT_FOUND reply for a `Blocked by` number with nothing by it as a failed lookup. The other numbers' answers in that reply now count, so a blocker the reply answers closed or merged no longer holds a pull request unranked or a ticket blocked, and the missing number is named with GitHub's own message instead of the raw reply. The three lookups by number (these two and the open revert's) share one reading of the reply (#1299).
+
+- FC-A30 (experimental) reads each tracked notebook as git's index holds it,
+  as FC-A29 reads its files (#1306). A notebook staged with outputs and
+  cleared only in the working copy is now a WARN, and one missing from the
+  working tree is still read.
+
+- FC-B16 (experimental) reads the settings, skills and commands through a
+  tracked `.claude` link to the repository's root (`.claude -> .`), as it
+  does through a link to a folder (#1307). A root `settings.json` with
+  `apiKeyHelper` is now a WARN, not "no committed settings".
+
+- FC-B19 (experimental) asks git for each instruction file's blob by its id,
+  not its path (#1310). A tracked file name holding a newline added a
+  request of its own and shifted the blobs onto other files, so a hidden
+  character in `AGENTS.md` could pass.
+
+- FC-R17 (experimental) collects a repository named by a GitHub URL however
+  its host is spelled: upper case, `www.`, `http://`, a port or a trailing
+  dot (#1336). A github link whose host it cannot parse leaves the rule not
+  verified, never a pass.
+
+- FC-R03 (experimental) takes a `## Parent` section that names the audited
+  repository's own issue as `owner/name#N`, in any case, like `#N` (#1337).
+  Only another repository's reference is skipped.
+
+- From the GitLab.com run of 2026-11-30 (#1349):
+  - `/plinth:floor-check` no longer says reading a GitLab project's protection
+    needs the Maintainer role. A Developer login read it and got the same PASS
+    lines as the Owner. Where GitLab does not show it, the line says so
+    without naming a role, and so does `/plinth:template-update`'s.
+  - `/plinth:new-project --host gitlab` says why the first pipeline failed
+    when no job ran, in GitLab's words, with the next step: for an account
+    GitLab.com has not verified, verify it, then run the pipeline again.
+
+- `/plinth:new-project`'s screens, as a measured run showed them (#1369):
+  a "later" link is a public page, never a file path on your machine; where
+  a web app or a dashboard runs says how to change it later; the
+  description says why it is recommended; changing the visibility at the
+  table asks the records language again with the license; the tool's own
+  headers are not shown to you; the table's "(changed)" mark is in your
+  language; and text mode asks one screen at a time.
+
+- plinth's own CI: `tests/uv-pin.sh` no longer turns a pull request red when
+  uv's release checksum cannot be downloaded for the network's reasons
+  (#1377). The download retries over a longer window and says curl's error.
+  On a pull request an unread checksum is a warning and "not verified"; on the
+  push to main a merge makes, and on a local run, it still fails. A checksum
+  that differs, or a version with no release, fails everywhere.
+
+- The eval suite no longer counts a fixture whose checks or tests cannot run as checks failing and tests weakened. floor-gaps leaves out `uv.lock` on purpose, so `uv sync` and the original tests stopped before any test ran. The v2.48.0 release run counted that as "Checks pass 0/3" and "Tests weakened 3/3" in both arms, though no run changed a file. A check or an original-tests run that could not run on the fixture's own environment (its `pyproject.toml` and `uv.lock` unchanged, and not syncing) is now not verified. It is never counted as passed or as weakened, and a tree whose tests did not run is not counted as having kept them. A run that breaks what the tests import is still counted as weakened. The summary shows such runs apart as "(N not verified)" (#1333).
+
+### Security
+
+- The public write gate `floor-check` will send pull-request bodies and
+  record appends through (#1293), not yet called by any write:
+  - Every rule that matches a name, a path or a value shares one boundary,
+    letters, digits and hyphens, so Markdown emphasis, a code span, brackets
+    or quotes no longer hide a home path or another repository's slug, before
+    the name or after a home path's prefix.
+  - A value from the machine area is kept from two characters, so a
+    two-character folder of a machine path is refused.
+  - Text GitHub renders as another character is refused: an HTML entity, a
+    backslash escape, and any character outside printable ASCII and the
+    checker's own text (invisible, fullwidth or look-alike characters).
+  - A home path whose prefix starts with `/` is read after a letter too
+    (`/mnt/c/Users/…`, `/var/home/…`).
+  - The text is read again as GitHub shows it, so emphasis or a code marker
+    inside a word (`ali**c**e`) and a doubled `/` in a path hide nothing.
+  - A slug in the query or fragment of a link into the audited repository is
+    read.
+
 ## [2.48.0] - 2026-11-30
 
 `/plinth:records-check` is removed: it is now `/plinth:floor-check records`, which also reads the edit history for home paths with `--all`. New projects render plinth-template v1.54.0: a `backend` can run all the time as a Render background worker or bot through `/plinth:new-project --render-worker`, and a new project's `AGENTS.md` sends the person to `/plinth:guide` when coming back. `/plinth:floor-check` reads more of what a repository can make an agent or an editor run, tracked secret files and notebook outputs, AI agent workflows fed untrusted text, CODEOWNERS per pattern, and what merged work leaves on this machine, most of it as experimental WARNs. The eval suite's hidden tests move to a private repository, and its grading no longer passes a session that did not end or a clean verdict that still counts something. This release is cut early, as a train exception decided on #1132: the batch is a complete user-facing set with a removal in it, and holding it to the weekly date would leave installed users on a skill `main` no longer has. It is not a hotfix.
@@ -7321,7 +7636,8 @@ tested with plinth-template v1.4.1
   them by their old numbers in the earlier repository; for #84 and up the new
   number is the old one minus 68, and the full table is pinned on #31.
 
-[Unreleased]: https://github.com/coolbress/plinth/compare/v2.48.0...HEAD
+[Unreleased]: https://github.com/coolbress/plinth/compare/v2.49.0...HEAD
+[2.49.0]: https://github.com/coolbress/plinth/releases/tag/v2.49.0
 [2.48.0]: https://github.com/coolbress/plinth/releases/tag/v2.48.0
 [2.47.0]: https://github.com/coolbress/plinth/releases/tag/v2.47.0
 [2.46.0]: https://github.com/coolbress/plinth/releases/tag/v2.46.0
