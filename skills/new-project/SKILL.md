@@ -26,6 +26,8 @@ folder when it is inside one. What each value asks, and when it asks
 nothing, is [0. The folder](questions.md#0-the-folder) in the questions:
 a folder that already holds a project gets that one question before
 anything else, and only "New separate project" goes on to the host.
+A `plinth:` line (this session runs an older plinth than the one installed)
+is shown first, verbatim, with one plain sentence; it asks and stops nothing.
 
 Then, only once the folder step goes on to the host (no folder question, or
 **New separate project** chosen), and before reading the owner's files, read both
@@ -65,9 +67,16 @@ the admin-token path (below).
 
 ## What the script printed
 
-Every stop, every `warning:` line and the final lines are shown verbatim, in
-a code block, as the script printed them, untranslated: they are what a
-person searches for. Under the block, add one plain sentence for each line,
+Every stop, every `warning:`, `not verified:` and `not raised:` line, a
+rollback's lines, the command to run again, and every line that says
+what the person must do or never do (`where it runs:`, `calls Claude:`,
+`first commit on main:`, a push to repeat, a token to extend, GitLab's
+`token scopes:` and `next:`) are shown verbatim, in a
+code block, as the script printed them, untranslated: they are what a
+person searches for. The rest of a finished run's lines are not printed:
+the report below says them in plain words. When the person asks for the
+output ("show the output"), print the script's lines in full, verbatim, in
+a code block. Under a block, add one plain sentence for each line,
 in the language the person writes to you in, whatever it is, and in the same
 order: what it means for them, not a word-for-word translation. A
 line indented under another (a `fix:` or a continuation) shares its
@@ -256,10 +265,9 @@ project is private unless `--public` is given.
 
 What to do with the output:
 
-- **It stopped before creating anything** (exit 2): show the user the message
-  verbatim and explain it, with the fix in the `!` form, as
-  [What the script printed](#what-the-script-printed) says. It names the one
-  fix. Do not work around it; do not run `gh repo create`, `gh auth`, or the
+- **It stopped before creating anything** (exit 2): show it as
+  [What the script printed](#what-the-script-printed) says. Do not work
+  around it; do not run `gh repo create`, `gh auth`, or the
   script with different arguments.
 - **It asks for the admin path**: the message contains three short lines, a
   `P=` assignment, a call through it to `with-admin-token.sh` ending in a
@@ -268,42 +276,39 @@ What to do with the output:
   runs a line without a terminal, so the token prompt gets nothing. It
   prompts for a token at that terminal; never put a token on a command line
   or in a file, and never ask the user to paste one into the chat.
-- **It rolled back** (exit 1): show the message. If it says `ROLLBACK FAILED`,
+- **It rolled back** (exit 1): if it says `ROLLBACK FAILED`,
   repeat the URL and that the repository exists without a wall.
-- **It created the GitLab project** (`--host gitlab`, exit 0): show the
-  `create gitlab.com/…` plan line, the `token scopes:` line when there is
-  one, any `warning:` line about a label, and every line from `done:` on: the
-  first merge request (or why it was not opened, with the command that opens
-  it), the first pipeline on `main`, the wall, both GitLab Free limits, and
-  `next:`. A `not confirmed` or `failed` pipeline is said as it is, never as
-  passed.
-- **The GitLab run rolled back** (exit 1): show the message. If it says
+- **It created the GitLab project** (`--host gitlab`, exit 0): the plain
+  report below, with the first merge request in place of the pull request
+  (or why it was not opened, with the command that opens it), the first
+  pipeline on `main` (a `not confirmed` or `failed` pipeline said as it is,
+  never as passed), and both GitLab Free limits among what is not made.
+- **The GitLab run rolled back** (exit 1): if it says
   `ROLLBACK FAILED` or `ROLLBACK PARTLY DONE`, repeat the URL and that the
   project exists with part of its wall or none.
-- **It finished** (exit 0): show the final lines, the `administration:` line,
-  the `where it runs:` line and the `first commit on main:` line among them, and for a private repository every `private:`, `not raised:`
-  and `not verified:` line as printed. When there is a `to do now` block,
-  show it first, every line under it, as the person's next step: with the
-  third-party reviewer chosen, turning it on for this repository, without
-  which each pull request waits 20 minutes for a review and then shows a
-  failed check. Show the `starts off` block as
-  printed, every line under it: what the project starts with turned off, when
-  each is worth turning on, and where its steps are (the list is
-  `${CLAUDE_PLUGIN_ROOT}/docs/reference/off-by-default.md`). Do not turn any
-  of them on. Under the lines, the plain sentence for each, as
-  [What the script printed](#what-the-script-printed) says, the
-  `administration:` line's included. The next step for the user is to open
-  the pull request URL, wait for the checks, and merge with squash. On
-  GitHub, end with one line in the person's language: try typing
-  `/plinth:guide` in the new repository's folder; it names the command to
-  type next and, until the first merge, explains this step and the next in
-  plain words, and
+- **It finished** (exit 0): one plain report in the person's language,
+  not the script's lines with a gloss of each, in this order:
+  1. It is made: the repository's link, and its folder written out.
+  2. The one thing to do now: open the first pull request (its link),
+     wait for its checks to turn green, and merge it with squash (on
+     GitLab.com, as its `next:` line says). A `to do now` block comes
+     first: turning the third-party reviewer on, without which each pull
+     request waits 20 minutes, then shows a failed check.
+  3. What was set up, in a few lines: the rules on `main`, CodeQL, tag
+     rules, the template version, and for a private repository each part
+     left out; the `administration:` line as above.
+  4. What is off, from the `starts off` block, one line each: what it is
+     and when to turn it on. Turn none of them on.
+  5. What this kind does not make, from step 4's table.
+
+  Then the lines kept verbatim, as above. On GitHub, end with one line: try typing `/plinth:guide` in the new repository's
+  folder; it names the command to type next, and
   `/plinth:guide map` shows the whole way on one screen, and
   `/plinth:guide map <step>` one step in depth.
   When `--where` said anything but `empty` or `home` (the session started
   inside another folder or project), say first, in one line, where the new
   project is (its folder, written out) and that this session stays in the
   old folder: to work on the new project, open a new session there (`cd`
-  into it, then `claude`).
+  into it, then `claude`). In text, the same report.
 
 Do not edit the generated repository in this session.

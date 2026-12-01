@@ -1410,6 +1410,22 @@ lacks ¦ the skill no longer says "header `Defaults`" ¦ skill+questions ¦ head
 lacks ¦ the skill no longer says "Use the recommended defaults?" ¦ skill+questions ¦ Use the recommended defaults?
 lacks ¦ the skill no longer says "| Customize |" ¦ skill+questions ¦ | Customize |
 lacks ¦ the skill no longer says "It never names the host or the visibility." ¦ skill+questions ¦ It never names the host or the visibility.
+-- ¦ the ending (#1369): one plain report, the lines a person searches for kept verbatim
+has ¦ a finished run ends in one plain report ¦ skills/new-project/SKILL.md ¦ one plain report in the person's language, not the script's lines with a gloss of each
+has ¦ stops, warning:, not verified: and the rerun command stay verbatim ¦ skills/new-project/SKILL.md ¦ Every stop, every `warning:`, `not verified:` and `not raised:` line, a rollback's lines, the command to run again, and every line that says what the person must do or never do
+has ¦ the lines with a must or a never stay verbatim, by name ¦ skills/new-project/SKILL.md ¦ (`where it runs:`, `calls Claude:`, `first commit on main:`, a push to repeat, a token to extend, GitLab's `token scopes:` and `next:`) are shown verbatim
+has ¦ the rest of a finished run's lines are not printed ¦ skills/new-project/SKILL.md ¦ The rest of a finished run's lines are not printed
+has ¦ "show the output" prints the door's lines ¦ skills/new-project/SKILL.md ¦ When the person asks for the output ("show the output"), print the script's lines in full, verbatim
+has ¦ the report says it is made, with the link ¦ skills/new-project/SKILL.md ¦ It is made: the repository's link
+has ¦ the report names the one thing to do now ¦ skills/new-project/SKILL.md ¦ The one thing to do now: open the first pull request (its link), wait for its checks to turn green, and merge it with squash
+has ¦ the report says what was set up ¦ skills/new-project/SKILL.md ¦ What was set up, in a few lines
+has ¦ the report says what is off and when to turn it on ¦ skills/new-project/SKILL.md ¦ What is off, from the `starts off` block, one line each: what it is and when to turn it on
+has ¦ the report says what the kind does not make ¦ skills/new-project/SKILL.md ¦ What this kind does not make, from step 4's table
+has ¦ the GitLab run ends in the same report ¦ skills/new-project/SKILL.md ¦ the plain report below, with the first merge request in place of the pull request
+has ¦ text mode ends in the same report ¦ skills/new-project/SKILL.md ¦ In text, the same report.
+lacks ¦ the skill no longer shows a finished run's final lines ¦ skills/new-project/SKILL.md ¦ show the final lines
+lacks ¦ the skill no longer prints the starts-off block as printed ¦ skills/new-project/SKILL.md ¦ Show the `starts off` block as printed
+lacks ¦ the skill no longer prints every line from done: on ¦ skills/new-project/SKILL.md ¦ every line from `done:` on
 
 # ---- From tests/arsenal-freshness.sh: the arsenal says what ships (#833).
 # Fixtures first, issue states from the stub; then the network and the

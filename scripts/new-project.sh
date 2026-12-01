@@ -151,6 +151,8 @@ tutorial="https://github.com/coolbress/plinth/blob/main/docs/tutorials/getting-s
 #                              `none` with no remote on either host
 # A subfolder of a repository reads as the repository, named by `toplevel:`;
 # a repository at the home folder itself (dotfiles) is not counted.
+# Then `plinth: this session runs X; Y is installed: …` when Claude Code has a
+# newer plinth installed than the copy running (#1370); otherwise nothing.
 host=github; rest=(); host_next=0; check=0; readiness=0; where=0
 for a in "$@"; do
   if [ "$host_next" = 1 ]; then host="$a"; host_next=0; continue; fi
@@ -190,6 +192,39 @@ if [ "$where" = 1 ]; then
     done
     echo "folder: $state"
   fi
+  # A session started before an update runs the older plinth's files, and
+  # with them the older template pin (#1370). Claude Code records what it
+  # installed in plugins/installed_plugins.json under its config folder:
+  # plugins."plinth@plinth"[].version, one entry per scope, a project or
+  # local one with its projectPath. A project or local entry for this folder
+  # is the one compared, being the narrower scope; else the user entry. A
+  # newer one than this copy's plugin.json is one line. A file
+  # that cannot be read, or a version that is not dotted digits, prints
+  # nothing: a failed read is not a warning.
+  python3 -I - "${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}/plugins/installed_plugins.json" \
+    "$here/../.claude-plugin/plugin.json" "$(pwd -P)" <<'PY' 2>/dev/null || true
+import json, os, sys
+def ver(s):
+    parts = str(s).split(".")
+    return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
+installed_file, plugin_file, here = sys.argv[1:4]
+running = json.load(open(plugin_file))["version"]
+near, user = [], []
+for e in json.load(open(installed_file))["plugins"].get("plinth@plinth", []):
+    pp = e.get("projectPath")
+    if not pp:
+        user.append(e)
+    elif (here + "/").startswith(os.path.realpath(pp).rstrip("/") + "/"):
+        near.append(e)
+best = None
+for e in near or user:
+    v = ver(e.get("version"))
+    if v and (best is None or v > best[0]):
+        best = (v, e["version"])
+r = ver(running)
+if r and best and best[0] > r:
+    print("plinth: this session runs %s; %s is installed: restart Claude Code (or /reload-plugins) to use it" % (running, best[1]))
+PY
   exit 0
 fi
 if [ "$readiness" = 1 ]; then
