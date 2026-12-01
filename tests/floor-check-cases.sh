@@ -853,29 +853,57 @@ wall "an intact wall against the fixture counts only the label read as not verif
 wall "invisible bypass actors are counted as not verified" "-- 0 failed, 2 not verified" "printf '{}' > \"$api/repos/o/r/rulesets/1.json\""
 wall "an unreadable repository is counted, not passed" "-- 0 failed, 2 not verified" "printf '[]' > \"$api/repos/o/r.json\""
 # Old-style branch protection and no ruleset, as measured on a test repository
-# for #1104 (2026-11-25): with either token rules/branches/main and rulesets are
-# [], branches/main says protected: true, and branches/main/protection is the
-# rule set to an admin token and a 403 to the Actions token (contents: read),
-# served here as unparseable, which is how a fixture says the API failed. The
-# checker reads neither branches path today and calls that wall down; the state
-# the adopter path gives it is `review` (#1103's model, a person reads the old
-# protection; #1107). This pins today's verdict so that change is made on purpose.
+# for #1104 (2026-11-25, and again 2026-12-01 with a second account that has write
+# access): with any token rules/branches/main and rulesets are [], branches/main
+# says protected: true (protection.enabled, required_status_checks off), and
+# branches/main/protection is the rule set to an admin token, 404 to the write
+# token and a 403 to the Actions token (contents: read). Only an adopted
+# repository before its wall_due (.plinth-adoption.yml, #1112) reads branches/main,
+# which every token gets, and gives the old protection to a person with admin as a
+# review in place of `later`. Anywhere else no rules stays the FAIL: a door-made
+# repository whose ruleset was swapped for a weaker classic protection cannot pass.
 oapi="$work/api-oldstyle"; rm -rf "$oapi"; cp -R "$api" "$oapi"
 mkdir -p "$oapi/repos/o/r/branches/main"
 printf '[]' > "$oapi/repos/o/r/rules/branches/main.json"; printf '[]' > "$oapi/repos/o/r/rulesets?per_page=100.json"
-printf '%s' '{"name":"main","protected":true,"protection":{"enabled":true,"required_status_checks":{"enforcement_level":"non_admins","contexts":["test"],"checks":[{"context":"test","app_id":15368}]}}}' \
+printf '%s' '{"name":"main","protected":true,"protection":{"enabled":true,"required_status_checks":{"enforcement_level":"off","contexts":[],"checks":[]}}}' \
   > "$oapi/repos/o/r/branches/main.json"
-old_protection='{"required_status_checks":{"strict":true,"contexts":["test"],"checks":[{"context":"test","app_id":15368}]},"required_pull_request_reviews":{"dismiss_stale_reviews":false,"require_code_owner_reviews":false,"require_last_push_approval":false,"required_approving_review_count":0},"required_signatures":{"enabled":false},"enforce_admins":{"enabled":false},"required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false},"block_creations":{"enabled":false},"required_conversation_resolution":{"enabled":false},"lock_branch":{"enabled":false},"allow_fork_syncing":{"enabled":false}}'
-oldstyle() { # <description> <protection body> [checker args...]
-  local desc="$1" out rc; printf '%s' "$2" > "$oapi/repos/o/r/branches/main/protection.json"; shift 2
-  out="$(FLOOR_CHECK_API_DIR="$oapi" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" \
-         --expect-checks "ci / a, ci / b" "$@" 2>&1)"; rc=$?
-  if [ "$rc" = 1 ] && is "$out" FC-E12 fail \
-     && ! grep -qiE 'protected|branch protection' <<<"$out"; then ok "$desc"
-  else bad "$desc (rc=$rc)"; grep -E 'FAIL|wall|protect' <<<"$out" | sed 's/^/        /'; fi
+# The admin token's protection body as measured 2026-12-01 (a pull request, no approvals, no
+# status checks, admins not enforced); the checker does not read it: it pins the responses only.
+old_protection='{"url":"https://api.github.com/repos/o/r/branches/main/protection","required_status_checks":null,"required_pull_request_reviews":{"dismiss_stale_reviews":false,"require_code_owner_reviews":false,"require_last_push_approval":false,"required_approving_review_count":0},"enforce_admins":{"enabled":false},"required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false}}'
+oadopt="$work/oldstyle-adopted"; rm -rf "$oadopt"; cp -R "$good" "$oadopt"
+printf 'schema: 1\nplinth: v2.45.0\norigin: none\narchetype: backend\nstarted: 2026-11-01\nstep: ci\nwall_due: 2026-11-20\n' \
+  > "$oadopt/.plinth-adoption.yml"
+orun() { # <root> <today> <protection body, or "" for a 404> [checker args...]: sets out and rc
+  local r="$1" d="$2"; rm -f "$oapi/repos/o/r/branches/main/protection.json"
+  [ -z "$3" ] || printf '%s' "$3" > "$oapi/repos/o/r/branches/main/protection.json"; shift 3
+  out="$(FLOOR_CHECK_TODAY="$d" FLOOR_CHECK_API_DIR="$oapi" python3 "$checker" --root "$r" --no-network --repo o/r \
+         --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" "$@" 2>&1)"; rc=$?
 }
-oldstyle "old-style protection, admin token: today the wall is down, the protection unread" "$old_protection"
-oldstyle "old-style protection, Actions token (403): today the wall is down, the protection unread" "HTTP 403 Resource not accessible by integration" --actions-token
+oreview() { # <description>
+  if is "$out" FC-E12 review && ! is "$out" FC-E12 fail && ! is "$out" FC-E12 pass \
+     && grep -qF "main has old-style branch protection and no ruleset: what it enforces is not read here (gh api repos/o/r/branches/main/protection reads it, with a login that administers the repository); the door's ruleset replaces it by 2026-11-20" <<<"$out"; then ok "$1"
+  else bad "$1 (rc=$rc)"; grep -E 'FAIL|wall|protect|REVIEW' <<<"$out" | sed 's/^/        /'; fi
+}
+ofail() { # <description>
+  if [ "$rc" = 1 ] && is "$out" FC-E12 fail && grep -qF "no rules govern main: the wall is down" <<<"$out" && ! is "$out" FC-E12 review; then ok "$1"
+  else bad "$1 (rc=$rc)"; grep -E 'FAIL|wall|protect|REVIEW' <<<"$out" | sed 's/^/        /'; fi
+}
+orun "$oadopt" 2026-11-10 "$old_protection"; oreview "adopted, before wall_due, admin token: old-style protection is a review in place of later, never a pass"
+orun "$oadopt" 2026-11-10 ""; oreview "adopted, before wall_due, write token (protection 404): the same review, from branches/main alone"
+orun "$oadopt" 2026-11-10 "HTTP 403 Resource not accessible by integration" --actions-token; oreview "adopted, before wall_due, Actions token (403): the same review"
+orun "$oadopt" 2026-11-21 "$old_protection"; ofail "adopted, past wall_due: old-style protection is no wall, a FAIL"
+orun "$good" 2026-11-10 "$old_protection" --actions-token
+ofail "no adoption record (a door-made repository whose ruleset was swapped for a classic protection): a FAIL, CI stays red"
+sed -i.bak 's/^step: ci$/step: done/' "$oadopt/.plinth-adoption.yml"
+orun "$oadopt" 2026-11-10 "$old_protection"; ofail "adopted at step done: old-style protection is no wall, a FAIL"
+sed -i.bak 's/^step: done$/step: ci/' "$oadopt/.plinth-adoption.yml"
+printf '%s' '{"name":"main","protected":false,"protection":{"enabled":false,"required_status_checks":{"enforcement_level":"off","contexts":[],"checks":[]}}}' \
+  > "$oapi/repos/o/r/branches/main.json"
+orun "$oadopt" 2026-11-10 ""
+is "$out" FC-E12 info && grep -qF "the wall: later" <<<"$out" && ok "adopted, before wall_due, not protected: later, as before" || bad "oldstyle unprotected"
+printf 'not json' > "$oapi/repos/o/r/branches/main.json"
+orun "$oadopt" 2026-11-10 ""
+is "$out" FC-E12 info && grep -qF "the wall: later" <<<"$out" && ok "adopted, before wall_due, branches/main unreadable: later, never a guess of protection" || bad "oldstyle unread"
 # The merge ruleset (ruleset-merge.json, #568): the one ruleset allowed a
 # bypass actor, and only in its exact shape. Its own copy of the fixture API.
 mapi="$work/api-merge"; rm -rf "$mapi"; cp -R "$api" "$mapi"
