@@ -10,22 +10,33 @@ checker="$root/scripts/floor-check.py"
 # a fixture): captured once so the fixtures stay a PASS across a pin raise.
 target_ref="$(sed -nE 's/^template_ref="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
 target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
-# The cases run in parallel groups (#1135): with no PLINTH_CASES_GROUP this
-# process starts one per `region` line below, the last first, as many at once
-# as the machine has cores (PLINTH_CASES_JOBS sets another number), and prints their output
-# in group order with one total. Outside CI it first takes one of the
-# machine's heavy slots (scripts/heavy.sh), unless its caller holds one
-# (PLINTH_HEAVY_HELD=1, as tests/floor-check-golden.sh does). A group that
-# ends with no total fails the run, named. PLINTH_CASES_SERIAL=1 runs every
-# case in this one process, as before.
-if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ]; then
+# Outside CI the cases run in parallel groups (#1135): with no
+# PLINTH_CASES_GROUP this process takes one of the machine's heavy slots
+# (scripts/heavy.sh; a caller that holds one sets PLINTH_HEAVY_HELD=1, as
+# tests/floor-check-golden.sh does; no slot is exit 75, not verified), fetches
+# the pinned template once for every group, and starts one process per
+# `region` line below, the last first, as many at once as the machine has
+# cores (PLINTH_CASES_JOBS sets another number); it prints their output in
+# group order with one total. A group that ends with no total, runs no case,
+# or never reaches its region fails the run, named, and so do region lines
+# that are not 1 to N in order. CI, and PLINTH_CASES_SERIAL=1, run every case
+# in this one process, as before: there the trace below holds every run.
+if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ] && [ -z "${CI:-}" ]; then
   self="$root/tests/floor-check-cases.sh"
-  if [ -z "${PLINTH_HEAVY_HELD:-}" ] && [ -z "${CI:-}" ]; then
+  if [ -z "${PLINTH_HEAVY_HELD:-}" ]; then
     PLINTH_HEAVY_HELD=1 exec "$root/scripts/heavy.sh" "$self"
   fi
-  groups="$(grep -c '^region [0-9][0-9]*$' "$self")"
+  regions="$(grep '^region ' "$self" | tr '\n' ' ')"; groups="$(grep -c '^region ' "$self")"
+  if [ "$groups" -lt 1 ] || [ "$regions" != "$(seq 1 "$groups" | sed 's/^/region /' | tr '\n' ' ')" ]; then
+    echo "  FAIL  the region lines are not region 1 to N in order, each alone at the start of a line: $regions"; echo "-- 0 passed, 1 failed"; exit 1
+  fi
   jobs="${PLINTH_CASES_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
   logs="$(mktemp -d)" || { echo "floor-check-cases: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$logs"' EXIT
+  if [ -z "${PLINTH_TEMPLATE_DIR:-}" ]; then   # one fetch for every group; a failed one is each group's case to report
+    # shellcheck source=tests/lib/template-checkout.sh
+    . "$root/tests/lib/template-checkout.sh"
+    template_checkout "$logs" >/dev/null 2>&1 && export PLINTH_TEMPLATE_DIR="$template_dir"
+  fi
   # The last groups start first: they run the most lines before their own.
   seq "$groups" -1 1 | xargs -P "$jobs" -I{} sh -c 'PLINTH_CASES_GROUP=$1 "$0" > "$2/$1.log" 2>&1; echo $? > "$2/$1.rc"' "$self" {} "$logs"
   pass=0; fail=0
@@ -33,6 +44,7 @@ if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ]; then
     last="$(tail -1 "$logs/$g.log" 2>/dev/null)"
     if [[ "$last" =~ ^--\ ([0-9]+)\ passed,\ ([0-9]+)\ failed$ ]]; then
       sed '$d' "$logs/$g.log"; pass=$((pass + BASH_REMATCH[1])); fail=$((fail + BASH_REMATCH[2]))
+      [ $((BASH_REMATCH[1] + BASH_REMATCH[2])) -gt 0 ] || { fail=$((fail + 1)); echo "  FAIL  group $g of $groups ran no case"; }
     else
       cat "$logs/$g.log" 2>/dev/null
       fail=$((fail + 1)); echo "  FAIL  group $g of $groups ended with no total (exit $(cat "$logs/$g.rc" 2>/dev/null || echo unknown))"
@@ -63,13 +75,19 @@ pass=0; fail=0
 # fixtures are as the lines before left them, but there the checker is not
 # run (the python3 and env below answer for it, with nothing) and nothing is
 # printed or counted; at the next region it prints its total and stops.
-cases_group="${PLINTH_CASES_GROUP:-}"; cases_region=0
+cases_group="${PLINTH_CASES_GROUP:-}"; cases_region=0; cases_reached=0
+case "$cases_group" in ''|[1-9]|[1-9][0-9]) ;; *) echo "  FAIL  PLINTH_CASES_GROUP is '$cases_group', not a group number"; echo "-- 0 passed, 1 failed"; exit 1 ;; esac
+cases_end() { # this group's total; a group that never reached its region fails
+  exec 1>&3 2>&4
+  [ -z "$cases_group" ] || [ "$cases_reached" = 1 ] || { fail=$((fail + 1)); echo "  FAIL  group $cases_group never reached its region"; }
+  echo "-- $pass passed, $fail failed"; [ "$fail" = 0 ]; exit
+}
 mine() { [ -z "$cases_group" ] || [ "$cases_region" = "$cases_group" ]; }
 exec 3>&1 4>&2
 region() { # <n>: the cases from here to the next region are group n's
   cases_region="$1"; [ -n "$cases_group" ] || return 0
-  if [ "$1" -gt "$cases_group" ]; then exec 1>&3 2>&4; echo "-- $pass passed, $fail failed"; [ "$fail" = 0 ]; exit; fi
-  if mine; then exec 1>&3 2>&4; else exec 1>/dev/null 2>&1; fi
+  [ "$1" -gt "$cases_group" ] && cases_end
+  if mine; then cases_reached=1; exec 1>&3 2>&4; else exec 1>/dev/null 2>&1; fi
 }
 python3() { if [ "${1:-}" = "$checker" ] && ! mine; then return 0; fi; command python3 "$@"; }
 env() { local a; if ! mine; then for a in "$@"; do [ "$a" = "$checker" ] && return 0; done; fi; command env "$@"; }
@@ -82,6 +100,8 @@ bad() { mine || return 0; fail=$((fail+1)); echo "  FAIL  $1"; }
 export FLOOR_CHECK_TRACE="$work/emitted"; : > "$FLOOR_CHECK_TRACE"
 # A line two checks print alike is credited to neither: the trace holds every
 # run so far, so it cannot say which printed it here (a case names its text).
+# In a group (#1135) it holds only that group's runs, the checker being
+# answered by nothing before its region: CI's serial run holds them all.
 states() { # <output>: the `<id> <state>` of each of its lines
   awk -F'\t' 'NR==FNR { if (NF > 1) m[$2] = ($2 in m && m[$2] != $1) ? "?" : $1; next }
                ($0 in m) && m[$0] != "?" { print m[$0] }' "$FLOOR_CHECK_TRACE" - <<<"$1"
@@ -6077,5 +6097,4 @@ is "$out" FC-R06 info && is "$out" FC-R07 info && ! is "$out" FC-R06 pass && ! i
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r 2>&1)"
 ! grep -qE 'issues and [0-9]+ pull requests read|home-path:' <<<"$out" && ok "without --records the records are not read (the default run and CI)" || bad "records read by default"
 
-echo "-- $pass passed, $fail failed"
-[ "$fail" = 0 ]
+cases_end
