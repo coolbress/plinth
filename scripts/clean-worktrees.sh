@@ -141,7 +141,13 @@ read_cwds() {
 }
 read_cwds
 
-is_cache() { local base="${1%/}"; base="${base##*/}"; case " $CACHES " in *" $base "*) return 0 ;; esac; return 1; }
+# is_cache <path>: its last name is one entry of CACHES, compared whole.
+is_cache() {
+  local base="${1%/}" c
+  base="${base##*/}"
+  for c in $CACHES; do [ "$base" = "$c" ] && return 0; done
+  return 1
+}
 # cache_dir <file>: the file's path up to its first folder named in CACHES
 # (with the slash), or the file when its own name is one; empty otherwise.
 cache_dir() {
@@ -238,6 +244,11 @@ local_checks() {
         while IFS= read -r -d '' f; do
           [ -n "$f" ] || continue
           c="$(cache_dir "$f")"
+          # Only files git lists one by one can be shown and pinned in a plan.
+          # A folder it still lists whole (a repository inside it) is opaque:
+          # what is in it, now or later, cannot be shown, so it keeps the
+          # worktree, --ignored-ok or not.
+          case "$f" in */) [ -n "$c" ] || { why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1; } ;; esac
           if [ -n "$c" ]; then c="$(printable "$c")"; case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
           else others="$others${others:+, }$(printable "$f")"; others_hex="$others_hex$(hexname "$f")
 "; fi

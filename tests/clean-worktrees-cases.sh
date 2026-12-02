@@ -280,6 +280,27 @@ out="$(run --yes --plan "$id")"
 has_wt det2 && expect_line "a worktree that detached and committed during --yes: kept, named" "$out" "keep          worktree .claude/worktrees/det2" ||
   bad "a worktree whose HEAD changed during --yes was removed: $out"
 
+# A cache name is matched whole, against each entry: a name made of two cache
+# names with a space between is not a cache.
+fresh
+h="$(worktree twocache)"; pr feat/twocache 93 MERGED "$h"
+printf 'venv node_modules\n' >>"$R/.git/info/exclude"; echo notes >"$R/.claude/worktrees/twocache/venv node_modules"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a name made of two cache names: not a cache, keep" "$out" "keep          worktree .claude/worktrees/twocache (feat/twocache)" "venv node_modules"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ -f "$R/.claude/worktrees/twocache/venv node_modules" ] && ok "that file survives --yes" || bad "a file named like two caches was removed"
+
+# An ignored folder git does not list file by file (a repository inside it):
+# what is in it cannot be shown, so its worktree stays, --ignored-ok or not.
+fresh
+h="$(worktree nested)"; pr feat/nested 94 MERGED "$h"
+printf 'private/\n' >>"$R/.git/info/exclude"; git init -q "$R/.claude/worktrees/nested/private"; echo a >"$R/.claude/worktrees/nested/private/first"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "an ignored repository inside: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/nested (feat/nested)" "private/"
+echo b >"$R/.claude/worktrees/nested/private/second"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ -f "$R/.claude/worktrees/nested/private/second" ] && ok "files in it survive --yes" || bad "a file in an ignored inner repository was removed"
+
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
