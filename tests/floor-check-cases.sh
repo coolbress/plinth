@@ -4634,7 +4634,7 @@ dev="setp ../o%2Fr.json '{\"permissions\":{\"project_access\":{\"access_level\":
 glw "a Developer's answer gives the same PASS lines" "$dev" "^-- 0 failed, 0 not verified$"
 # And one INFO line says it cannot merge (#1349, decided 2026-12-02), never a WARN or a FAIL.
 glw "a Developer login: one INFO line says it cannot merge and a Maintainer does" "$dev" \
-  "INFO  the merge: this login is a Developer on o/r, below Maintainer, so it cannot merge into main; a Maintainer merges, as the protection says"
+  "INFO  the merge: this login is a Developer on o/r as the project's answer shows \(access through a shared group is not read\), below Maintainer, so it cannot merge into main; a Maintainer merges, as the protection says"
 reports "$out" "FC-E01 pass" && ok "a Developer login: the protection still passes" || bad "a Developer login: FC-E01 pass missing"
 nomerge() { # <description> <permissions JSON>
   glw "$1" "setp ../o%2Fr.json '{\"permissions\":$2}'" "FC-E01 pass"

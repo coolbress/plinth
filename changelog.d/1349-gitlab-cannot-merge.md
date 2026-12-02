@@ -1,3 +1,3 @@
 ### Changed
 
-- `/plinth:floor-check` on GitLab: a login below Maintainer gets one INFO line, "the merge: this login is a Developer on <group>/<project>, below Maintainer, so it cannot merge into main; a Maintainer merges, as the protection says", the counterpart of GitHub's `the merge:` line. The protection lines are unchanged (#1349).
+- `/plinth:floor-check` on GitLab: a login below Maintainer, as the project's answer shows its access, gets one INFO line that it cannot merge into the default branch and a Maintainer does, the counterpart of GitHub's `the merge:` line. There is no line when GitLab returns no access for the login, or when the protection lets it merge. Access through a shared group is not read, and the line says so. The protection lines are unchanged (#1349).

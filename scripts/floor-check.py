@@ -890,8 +890,9 @@ def _wall() -> tuple[dict, ...]:
                                 "to push and merge: No one; Allowed to merge: Maintainers; Allowed to force push: off)",
                         "good": "{branch} is protected on {repo}: no one pushes, Maintainers merge, no force push "
                                 "(rules that apply: {names})",
-                        "nomerge": "the merge: this login is {role} on {repo}, below Maintainer, so it cannot merge "
-                                   "into {branch}; a Maintainer merges, as the protection says"}),
+                        "nomerge": "the merge: this login is {role} on {repo} as the project's answer shows (access "
+                                   "through a shared group is not read), below Maintainer, so it cannot merge into "
+                                   "{branch}; a Maintainer merges, as the protection says"}),
         check("FC-E02", "a GitLab merge request merges only on a green pipeline",
               states=("pass", "fail", "unknown", "info"), handoff="admin", docs=GITLAB_DOCS, hosts=gl, needs=net,
               baseline=("OSPS-QA-03.01",), not_keepable=WALL_IS_THE_RULES,
