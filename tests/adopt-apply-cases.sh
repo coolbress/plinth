@@ -153,16 +153,29 @@ mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" >
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
 [ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "core.sshcommand" "$work/out" \
   && ok "a program key in a file the checkout's config includes: nothing written" || bad "included program key (rc $rc)"
-git -C "$repo" config --unset include.path; git -C "$repo" config core.fsmonitor true
+git -C "$repo" config --unset include.path
 approve; MOCK_FLOOR_EXIT=0 run
 [ "$rc" = 0 ] && [ "$(cat "$repo/notes.local")" = keep ] \
-  && ok "commit.gpgSign alone and core.fsmonitor (run with none): applied, unsigned, the ignored file kept" || bad "gpgsign without program (rc $rc)"
+  && ok "commit.gpgSign alone (no program named): applied, unsigned, the ignored file kept" || bad "gpgsign without program (rc $rc)"
 
-echo "-- the repository's filter programs are not run"
-fixture "$work/project"; git -C "$repo" config filter.evil.clean "touch $work/ran-filter"
-printf '* filter=evil\n' >> "$repo/.gitattributes"; gt -c filter.evil.clean=cat add .gitattributes; gt -c filter.evil.clean=cat commit -qm attrs
-approve; rm -f "$work/ran-filter"; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 0 ] && [ ! -e "$work/ran-filter" ] && ok "a filter driver the repository configures is not run by the apply" || bad "filter ran (rc $rc)"
+echo "-- no program of the checkout's runs, in the apply or in the way back it prints"
+# A filter driver or core.fsmonitor in the checkout's config stops it too: the person's plain
+# git after it, the printed way back included, would run them (#1403 review round 4).
+for kv in "filter.evil.smudge=touch $work/ran-filter" "core.fsmonitor=$work/signer"; do
+  fixture "$work/project"; printf '.env filter=evil\n' >> "$repo/.gitattributes"; gt add .gitattributes; gt commit -qm attrs
+  git -C "$repo" config "${kv%%=*}" "${kv#*=}"
+  approve; before="$(state)"; rm -f "$work/ran-filter"; MOCK_FLOOR_EXIT=0 run
+  [ "$rc" = 1 ] && [ ! -e "$work/ran-filter" ] && [ "$(state)" = "$before" ] && grep -qF "${kv%%=*}" "$work/out" \
+    && ok "${kv%%=*} in the checkout's config: nothing run, nothing written" || bad "${kv%%=*} (rc $rc)"
+done
+# A hook file is not config: the printed way back runs with none.
+fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
+printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/post-checkout"; chmod +x "$repo/.git/hooks/post-checkout"
+approve; run
+back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
+(cd "$repo" && eval "$back") > /dev/null 2>&1
+[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] \
+  && ok "the printed way back runs no hook: on main again, the ignored file kept" || bad "way back ran a hook: $back"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
