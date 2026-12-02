@@ -60,7 +60,10 @@ if [ -n "$yes" ] && [ -z "$plan" ]; then
 fi
 [ -z "$plan" ] || [ -n "$yes" ] || { echo "clean-worktrees: --plan goes with --yes" >&2; exit 2; }
 
-common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "clean-worktrees: not in a git repository" >&2; exit 1; }
+# The git folder all worktrees share, made absolute here (an older git has no
+# --path-format).
+common="$(git rev-parse --git-common-dir 2>/dev/null)" && [ -n "$common" ] && common="$(cd "$common" 2>/dev/null && pwd -P)" ||
+  { echo "clean-worktrees: not in a git repository" >&2; exit 1; }
 porcelain="$(git worktree list --porcelain 2>&1)" || { echo "clean-worktrees: could not list the worktrees: $porcelain" >&2; exit 1; }
 main="$(sed -n '1s/^worktree //p' <<<"$porcelain")"
 plans="$common/plinth-clean-worktrees"
@@ -172,8 +175,13 @@ others_allowed() {
 # rec <verdict> <kind> <path> <branch> <commit> <action> <others> <reason>:
 # one line of the list, "-" for an empty field.
 records=""
-rec() { local f a=(); for f in "$@"; do a+=("${f:--}"); done; records="$records$(IFS="$TAB"; printf '%s' "${a[*]}")
+rec() { local f a=(); for f in "$@"; do f="${f//$'\n'/ }"; a+=("${f:--}"); done; records="$records$(IFS="$TAB"; printf '%s' "${a[*]}")
 "; }
+
+# One scratch index under the plans folder, overwritten for each worktree (so
+# nothing is ever deleted); none when the folder cannot be made.
+fresh_index=""
+mkdir -p "$plans" 2>/dev/null && : >"$plans/compare.index" 2>/dev/null && fresh_index="$plans/compare.index"
 
 # Worktrees: blocks of the porcelain list; the first is the main checkout.
 checked_out=""
@@ -184,6 +192,19 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
   pr_read "$b"; pr_reason "$h"
   [ -z "$why" ] || { rec keep worktree "$p" "$b" "$h" - - "$why"; return; }
   st="$(git -C "$p" status --porcelain --untracked-files=all 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not read its status: $(head -n1 <<<"$st")"; return; }
+  # The worktree's own index can hide an edit (--assume-unchanged,
+  # --skip-worktree), and git worktree remove trusts it. So the files are also
+  # compared with HEAD through an index read fresh from HEAD, which has no
+  # flags: what is known to match HEAD is clean, and nothing else is.
+  if [ -z "$st" ]; then
+    if [ -z "$fresh_index" ]; then
+      rec keep worktree "$p" "$b" "$h" - - "could not make an index to compare its files with HEAD under $plans"; return
+    fi
+    st="$(GIT_INDEX_FILE="$fresh_index" git -C "$p" read-tree HEAD 2>&1 &&
+      GIT_INDEX_FILE="$fresh_index" git -C "$p" status --porcelain --untracked-files=all 2>&1)" ||
+      { rec keep worktree "$p" "$b" "$h" - - "could not compare its files with HEAD: $(head -n1 <<<"$st")"; return; }
+    [ -z "$st" ] || st="$st (an edit its index hides)"
+  fi
   if [ -n "$st" ]; then
     rec keep worktree "$p" "$b" "$h" - - "modified or untracked files: $(cut -c4- <<<"$st" | head -n5 | paste -sd ',' - | sed 's/,/, /g')$([ "$(wc -l <<<"$st")" -le 5 ] || echo ', …')"; return
   fi

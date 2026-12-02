@@ -15,7 +15,10 @@
   when one of them goes. Ignored names are read NUL-separated and
   compared whole, so no character in a name can match another one.
   Just before a branch is deleted, whether any worktree has it checked out
-  is read again; if one does, or that cannot be read, it stays. It reads `gh` on GitHub and `glab` on a
+  is read again; if one does, or that cannot be read, it stays.
+  A worktree's files are also compared with HEAD through an index read
+  fresh from HEAD, so an edit hidden by `--assume-unchanged` or
+  `--skip-worktree` keeps it. It reads `gh` on GitHub and `glab` on a
   GitLab host. `/plinth:guide`'s "between pieces of work" row and
   [run a project](https://github.com/coolbress/plinth/blob/main/docs/how-to/run-a-project.md)
   name it.

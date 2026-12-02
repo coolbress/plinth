@@ -231,6 +231,32 @@ has_br feat/t && git -C "$R/.claude/worktrees/t" rev-parse -q --verify HEAD >/de
   expect_line "a branch checked out by a worktree during --yes: kept, named" "$out" "keep          branch feat/t" "checked out" ||
   bad "the branch a worktree checked out during --yes was deleted: $out"
 
+# Local edits hidden by index flags: the worktree is compared with HEAD through
+# an index of its own, with no flags, so an edit the worktree's index hides is
+# still a change.
+fresh
+for flag in assume-unchanged skip-worktree; do
+  h="$(worktree "$flag")"; w="$R/.claude/worktrees/$flag"
+  echo one >"$w/config"; git -C "$w" add config; git -C "$w" commit -q -m config
+  pr "feat/$flag" 81 MERGED "$(git -C "$w" rev-parse HEAD)"
+  git -C "$w" update-index "--$flag" config; echo two >"$w/config"
+done
+git -C "$R/.claude/worktrees/assume-unchanged" status --porcelain | grep -q . && bad "setup: assume-unchanged did not hide the edit from status"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "an edit hidden by --assume-unchanged: keep, named" "$out" "keep          worktree .claude/worktrees/assume-unchanged (feat/assume-unchanged)" "config"
+expect_line "an edit hidden by --skip-worktree: keep, named" "$out" "keep          worktree .claude/worktrees/skip-worktree (feat/skip-worktree)" "config"
+pr feat/assume-unchanged 81 MERGED "$(git -C "$R/.claude/worktrees/assume-unchanged" rev-parse HEAD)"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ "$(cat "$R/.claude/worktrees/assume-unchanged/config" 2>/dev/null)" = two ] && [ "$(cat "$R/.claude/worktrees/skip-worktree/config" 2>/dev/null)" = two ] &&
+  ok "hidden edits survive --yes" || bad "an edit hidden by an index flag was removed with its worktree"
+# A flag on an unchanged file hides nothing: the worktree is removable.
+fresh
+h="$(worktree flagclean)"; w="$R/.claude/worktrees/flagclean"
+echo one >"$w/config"; git -C "$w" add config; git -C "$w" commit -q -m config
+pr feat/flagclean 82 MERGED "$(git -C "$w" rev-parse HEAD)"; git -C "$w" update-index --assume-unchanged config
+out="$(run)"
+expect_line "a flag on an unchanged file: still removable" "$out" "would remove  worktree .claude/worktrees/flagclean (feat/flagclean)"
+
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
