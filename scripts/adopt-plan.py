@@ -83,7 +83,7 @@ def open_ids(floor: dict, registry: dict, areas: dict) -> list[str]:
     ids: list[str] = []
     for r in floor["results"]:
         cid = r.get("id") if isinstance(r, dict) else None
-        if cid not in registry:
+        if not isinstance(cid, str) or cid not in registry:
             continue
         c = registry[cid]
         if areas.get(c["area"]) in ANSWERED_AREAS and c["handoff"] == "agent" and r.get("state") in OPEN_STATES and cid not in ids:
@@ -128,18 +128,18 @@ def body(a, preview, ids, registry, kept_map) -> str:
     n = {k: len(v) for k, v in preview.items()}
     out = [f"Adopts plinth's template (archetype `{a.archetype}`) into this repository: new files only.",
            "",
-           f"Your code and tests: 0 lines changed · new {n['new']} · left untouched {n['there']} · "
-           f"retirement candidates {n['leftover']}",
+           (f"Your code and tests: 0 lines changed · new {n['new']} · left untouched {n['there']} · "
+            f"retirement candidates {n['leftover']}"),
            "", "## Change map", ""]
     out += [f"- new: `{p}`" for p in [*preview["new"], ".plinth-adoption.yml"]]
     out += [f"- unchanged: `{p}`" + (f" (kept as `{kept_map[p]}`)" if p in kept_map else "") for p in preview["there"]]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
     out += ["", "## Why each change", ""]
-    out += [f"- `{cid}`: {registry[cid]["name"]}" for cid in ids] or ["- no open item of the files, the agent settings, the project or the ci job"]
+    out += [f"- `{cid}`: {registry[cid]['name']}" for cid in ids] or ["- no open item of the files, the agent settings, the project or the ci job"]
     out += ["", "## What stays", "",
-            "Every file this repository already has is left as it is; `.plinth-adoption.yml` lists the ones the template "
-            "also renders under `kept`. The wall (the default branch's rules) is later: it is set after the first green "
-            "`ci / *` run on the default branch.",
+            ("Every file this repository already has is left as it is; `.plinth-adoption.yml` lists the ones the template "
+             "also renders under `kept`. The wall (the default branch's rules) is later: it is set after the first green "
+             "`ci / *` run on the default branch."),
             "", "Merging starts the `ci / *` checks. Closing this pull request unmerged changes nothing."]
     return "\n".join(out) + "\n"
 
