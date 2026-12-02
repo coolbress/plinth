@@ -8,5 +8,5 @@
   own checks last. The floor-check reference drops plinth-only examples, a
   measurement, and the dogfooding threshold's figures (#1117 holds them). Two catalog descriptions drop their issue history. The
   arsenal's token figure says it is an estimate. The README's status line is
-  in the neutral voice and no longer says that only the author has used
-  plinth (#163 tracks that).
+  in the neutral voice, and the README no longer says anywhere that only the
+  author has used plinth (#163 tracks that).

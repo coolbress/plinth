@@ -31,8 +31,6 @@ command to type next.
 
 ## Install plinth
 
-No one but the author has used plinth yet.
-
 plinth installs as a Claude Code plugin:
 
 <!-- install-block:start -->
@@ -141,7 +139,7 @@ deployed app are outside every check
 ([what plinth does not do](docs/explanation/concepts.md#about-what-plinth-does-not-do));
 [four things to set by hand](docs/how-to/set-four-things-by-hand.md)
 cover them as guidance, not checks.
-No one but the author has used plinth yet. It covers GitHub.com and, with a
+It covers GitHub.com and, with a
 lower wall, GitLab.com ([about GitLab](docs/explanation/concepts.md#about-gitlab)),
 Python projects managed with uv, and Claude Code as the harness. An existing
 repository is only read, except that one made from plinth's template is
