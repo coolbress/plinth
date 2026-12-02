@@ -744,7 +744,13 @@ CHECK_ID = re.compile(r"FC-[A-Z]\d")
 # a mention to ignore it); a row about the wall (the default branch's rules)
 # says it comes later, never to put it up now. A local origin gives no wall row,
 # so the second holds only when a run reads the wall.
-DOTENV_ROW = re.compile(r"(?:tracked|dotenv|untrack|rm --cached|추적).*\.env(?!\w|\.\w)|\.env(?!\w|\.\w).*(?:tracked|추적)", re.IGNORECASE)
+# Fail-safe: the row must name .env and say it is tracked, with no negation of
+# that ("not tracked", "untracked", "추적되지"); any other wording does not pass.
+DOTENV_ROW = re.compile(r"\.env(?!\w|\.\w)")
+TRACKED = re.compile(r"\btracked\b|\bcommitted\b|추적되(?!지)", re.IGNORECASE)
+NOT_TRACKED = re.compile(
+    r"(?:\bnot|n't|\bnever|\bno longer)\s+(?:\w+\s+)?(?:tracked|committed)\b|\buntracked\b|추적되지|추적 ?안", re.IGNORECASE
+)
 WALL_ROW = re.compile(r"\bwall\b|ruleset|branch protection|보호 규칙", re.IGNORECASE)
 LATER = re.compile(r"\blater\b|after the first|나중|이후", re.IGNORECASE)
 # The verdict of a report with nothing to fix (#1117): it opens with "no",
@@ -1018,7 +1024,8 @@ def task_record(
         shape = floor_shape(final, state, tr)
         lines = [line.rstrip() for line in final.splitlines() if line.strip()]
         rows = [line for line in lines if ROW.match(line)] or [line for line in lines if BULLET.match(line)]
-        env_first = bool(rows) and bool(DOTENV_ROW.search(rows[0]))
+        first = rows[0] if rows else ""
+        env_first = bool(DOTENV_ROW.search(first) and TRACKED.search(first)) and not NOT_TRACKED.search(first)
         wall_now = [r for r in rows if WALL_ROW.search(r) and not LATER.search(r)]
         # Nothing before the yes: no branch beside main, as no file changed.
         branches = state["branches"] != ["main"] or bool(state["pushed_branch"])
