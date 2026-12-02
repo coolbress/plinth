@@ -1408,8 +1408,9 @@ def _plinth() -> tuple[dict, ...]:
                         "own": "  the template's own change between the two tags, not this repository's diff: another "
                                "archetype, inherited forms or a hand-made edit can mean some of it was never rendered "
                                "here",
-                        "ownhere": "  the template's own change between the two tags, not this repository's diff: an "
-                                   "inherited form or a hand-made edit can mean some of it differs here",
+                        "ownhere": "  the template's own change between the two tags, not this repository's diff: a "
+                                   "part for another host or archetype inside a file, an inherited form or a hand-made "
+                                   "edit can mean some of it differs here",
                         "rules": "  {names} changed in the template; the full change is in the report with "
                                  "everything shown",
                         "file": "  {name}:",
@@ -5849,7 +5850,7 @@ def raise_first(root: Path, choice: dict, repo: str | None, network: bool) -> li
 # The Jinja the template's path names and `_exclude` use (#1395): `{% if E %}X{% endif %}`
 # and `{{ name }}`; E is comparisons, `in` lists, and/or/not and `| string | lower`.
 JINJA_IF = re.compile(r"\{%-?\s*if\s+(.+?)\s*-?%\}(.*?)\{%-?\s*endif\s*-?%\}", re.DOTALL)
-JINJA_VAR = re.compile(r"\{\{-?\s*([A-Za-z_]\w*)\s*-?\}\}")
+JINJA_VAR = re.compile(r"\{\{-?\s*([A-Za-z_][\w.]*|\"[^\"{}]*\"|'[^'{}]*')\s*-?\}\}")
 STRING_LOWER = re.compile(r"\b([A-Za-z_]\w*)\s*\|\s*string\s*\|\s*lower\b")
 
 
@@ -5923,7 +5924,13 @@ def jinja_render(text: str, answers: dict[str, str]) -> str | None:
         at = m.end()
     out.append(text[at:])
     rendered = "".join(out)
-    rendered = JINJA_VAR.sub(lambda m: answers.get(m.group(1), "\0"), rendered)
+    def var(m: re.Match) -> str:
+        v = m.group(1)
+        if v[:1] in "\"'":
+            return v[1:-1]   # a string literal, as `{{ "" }}.env.example.jinja`
+        # The answers file is the one this checker read (`.copier-answers.yml`).
+        return ".copier-answers.yml" if v == "_copier_conf.answers_file" else answers.get(v, "\0")
+    rendered = JINJA_VAR.sub(var, rendered)
     return None if "\0" in rendered or "{%" in rendered or "{{" in rendered else rendered
 
 
@@ -5982,10 +5989,12 @@ def wildmatch(pattern: str, path: str) -> bool:
     return any(re.fullmatch(rx, part) for part in parts)
 
 
-def rendered_here(names: list[str], copier_yml: str | None, answers: dict[str, str] | None) -> tuple[list[str] | None, str]:
+def rendered_here(names: list[str], copier_yml: str | None,
+                  answers: dict[str, str] | None) -> tuple[list[str] | None, str | int]:
     """Of the template paths changed between two tags (each under template/,
     the prefix taken off), those that render under this repository's recorded
-    answers: (the rendered paths, "") or (None, why it cannot be told). A
+    answers: (the rendered paths, how many changed sources do not render) or
+    (None, why it cannot be told); two sources of one path count once. A
     path name whose condition is false, and a path the target's `_exclude`
     leaves out, do not render (#1395)."""
     if answers is None:
@@ -6005,7 +6014,7 @@ def rendered_here(names: list[str], copier_yml: str | None, answers: dict[str, s
             return None, "the recorded answers do not tell what the template's _exclude list leaves out"
         if r.strip():
             pats.append(r.strip())
-    out = []
+    out, dropped = [], 0
     for name in names:
         segs = []
         for seg in name.split("/"):
@@ -6015,12 +6024,12 @@ def rendered_here(names: list[str], copier_yml: str | None, answers: dict[str, s
             segs.append(r)
         if segs and segs[-1].endswith(".jinja"):
             segs[-1] = segs[-1][:-len(".jinja")]
-        if any(s == "" for s in segs):
-            continue
         path = "/".join(segs)
-        if not any(wildmatch(p, path) for p in pats):
+        if any(s == "" for s in segs) or any(wildmatch(p, path) for p in pats):
+            dropped += 1
+        else:
             out.append(path)
-    return sorted(set(out)), ""
+    return sorted(set(out)), dropped
 
 
 def template_copier_yml(d: dict, network: bool) -> str | None:
@@ -6080,7 +6089,7 @@ def check_template_drift(root: Path, network: bool, host: str | None = None, own
         # Only what renders under this repository's answers is named (#1395):
         # another archetype's files are not this repository's to read about.
         # When that cannot be told, the count and the command, not the list.
-        here, why = rendered_here(names, template_copier_yml(d, network), copier_answers(root)) if names else ([], "")
+        here, why = rendered_here(names, template_copier_yml(d, network), copier_answers(root)) if names else ([], 0)
         if not names:
             emit("FC-F01", "warn", "behind", {"recorded": recorded, "target": target,
                                               "names": "(nothing under template/)", "rest": ""})
@@ -6088,7 +6097,7 @@ def check_template_drift(root: Path, network: bool, host: str | None = None, own
             emit("FC-F01", "warn", "behindcount", {"recorded": recorded, "target": target, "count": len(names),
                                                    "why": why})
         else:
-            rest = len(names) - len(here)
+            rest = why
             emit("FC-F01", "warn", "behind" if here else "behindnone",
                  {"recorded": recorded, "target": target, "names": ", ".join(here), "count": len(names),
                   "rest": f"; {rest} other changed file(s) do not render for this repository's answers" if rest else ""})

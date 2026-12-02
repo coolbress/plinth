@@ -3821,6 +3821,8 @@ else ok "a behind repository is a WARN, and only a WARN"; fi
 rend_api="$work/api-template-render"; mkdir -p "$rend_api/repos/coolbress/plinth-template/compare" "$rend_api/repos/coolbress/plinth-template/contents"
 jq -n --arg patch "$patch_agents" '{files: [
     {filename: "template/AGENTS.md.jinja", status: "modified", patch: $patch},
+    {filename: "template/AGENTS.md", status: "removed"},
+    {filename: "template/{{ \"\" }}.env.example.jinja", status: "modified"},
     {filename: "template/docs/how-to/run-a-discord-bot.md.jinja", status: "added"},
     {filename: "template/render.yaml.jinja", status: "modified"},
     {filename: "template/src/{{ package_name }}/{% if archetype == '"'"'backend'"'"' and render_worker | string | lower == '"'"'true'"'"' %}bot.py{% endif %}", status: "added"},
@@ -3836,6 +3838,7 @@ _exclude:
   - "{% if not (archetype == 'backend' and render_worker | string | lower == 'true') %}docs/how-to/run-a-discord-bot.md{% endif %}"
   - "{% if ((archetype != 'web' and archetype != 'dashboard') or hosting != 'render') and not (archetype == 'backend' and render_worker | string | lower == 'true') %}/render.yaml{% endif %}"
   - "{% if host == 'gitlab' %}.github/**{% endif %}"
+  - "{% if archetype not in ['backend', 'data-ml', 'web'] %}/.env.example{% endif %}"
 YML
 base64 < "$work/rend-copier.yml" | tr -d '\n' | jq -R '{encoding: "base64", content: .}' \
   > "$rend_api/repos/coolbress/plinth-template/contents/copier.yml?ref=$target_sha.json"
@@ -3844,9 +3847,9 @@ rcopy="$work/tmpl-render"; rm -rf "$rcopy"; cp -R "$good" "$rcopy"
 printf 'archetype: cli\nhost: github\nproject_name: my-tool\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
 rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
 if is "$rout" FC-F01 warn \
-   && grep -qF "in files that render here: .github/workflows/release.yml, AGENTS.md; 3 other changed file(s) do not render for this repository's answers" <<<"$rout" \
-   && ! grep -qE 'discord|render\.yaml|bot\.py' <<<"$rout"
-then ok "a cli project behind: only the changed files that render for its answers are named, the rest counted"
+   && grep -qF "in files that render here: .github/workflows/release.yml, AGENTS.md; 4 other changed file(s) do not render for this repository's answers" <<<"$rout" \
+   && ! grep -E '^ *(WARN|INFO) +template:' <<<"$rout" | grep -qE 'discord|render\.yaml|bot\.py|env\.example'
+then ok "a cli project behind: only the changed files that render for its answers are named, the rest counted (two sources of AGENTS.md once, a {{ \"\" }} name read)"
 else bad "the rendered-files list"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
 if grep -qF "AGENTS.md changed in the template; the full change is in the report with everything shown" <<<"$rout"
 then ok "the rules line names AGENTS.md as changed, the diff below it left to everything shown"
@@ -3855,22 +3858,23 @@ else bad "the rules line"; printf '%s\n' "$rout" | grep -E 'AGENTS' | sed 's/^/ 
 # line stays, and --all still prints the change in full.
 rep="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" --format json 2>/dev/null \
   | python3 "$root/scripts/floor-report.py" --root "$rcopy" --no-note 2>&1)"
-full="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" --all 2>&1)"
+full="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" --format json 2>/dev/null \
+  | python3 "$root/scripts/floor-report.py" --root "$rcopy" --no-note --all 2>&1)"
 if ! grep -qF '@@' <<<"$rep" && grep -qF "AGENTS.md changed in the template" <<<"$rep" \
    && grep -qF '@@ -1,2 +1,3 @@' <<<"$full" && grep -qF '+one more line' <<<"$full"
-then ok "the short report carries no hunk header and says AGENTS.md changed; everything shown keeps the diff"
+then ok "the short report carries no hunk header and says AGENTS.md changed; the report with everything shown (--all) keeps the diff"
 else bad "the short report's diff lines"; printf '%s\n' "$rep" | grep -E 'template|AGENTS|@@' | sed 's/^/        /'; fi
 # The same change on a backend with the worker on: the bot files render.
 printf 'archetype: backend\nrender_worker: true\nhost: github\nproject_name: my-bot\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
 rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
-if grep -qF "in files that render here: AGENTS.md, docs/how-to/run-a-discord-bot.md, render.yaml, src/my_bot/bot.py; 1 other changed file(s)" <<<"$rout"
+if grep -qF "in files that render here: .env.example, AGENTS.md, docs/how-to/run-a-discord-bot.md, render.yaml, src/my_bot/bot.py; 1 other changed file(s)" <<<"$rout"
 then ok "a backend with the worker on: the bot how-to, render.yaml and the bot module render, under the package name"
 else bad "the rendered-files list, backend"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
 # An answer the test needs and the file does not record: not told, so the
 # count and the command, never a list that may be wrong.
 printf 'archetype: backend\nhost: github\nproject_name: my-bot\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
 rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
-if is "$rout" FC-F01 warn && grep -qF "5 file(s) changed in the template, and which of them render here was not told" <<<"$rout" \
+if is "$rout" FC-F01 warn && grep -qF "7 file(s) changed in the template, and which of them render here was not told" <<<"$rout" \
    && grep -qF "/plinth:template-update shows what an update changes" <<<"$rout" && ! grep -qF "discord" <<<"$rout"
 then ok "an answer the rules need and the file does not record: the count and the command, no list"
 else bad "unrecorded answer"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
@@ -3878,7 +3882,7 @@ else bad "unrecorded answer"; printf '%s\n' "$rout" | grep -E 'template' | sed '
 rm "$rend_api/repos/coolbress/plinth-template/contents/copier.yml?ref=$target_sha.json"
 printf 'archetype: cli\nhost: github\nproject_name: my-tool\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
 rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
-if grep -qF "5 file(s) changed in the template, and which of them render here was not told (the template's copier.yml at the target tag not read)" <<<"$rout"
+if grep -qF "7 file(s) changed in the template, and which of them render here was not told (the template's copier.yml at the target tag not read)" <<<"$rout"
 then ok "the target's copier.yml not read: the count and the command, with why"
 else bad "copier.yml unread"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
 

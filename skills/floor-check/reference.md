@@ -916,7 +916,8 @@ made from the current tag. Behind is a WARN, never a FAIL, naming both tags,
 the template's own files that changed between them (one GitHub compare call,
 and a diff of `AGENTS.md`, `CONTRIBUTING.md` and `.gitignore` if they are
 among them — the template's own change, not necessarily this repository's:
-an inherited form or a hand-made edit can mean some of it differs here), and a `copier update` line carrying the commit of
+a part for another host or archetype inside a file, an inherited form or a
+hand-made edit can mean some of it differs here), and a `copier update` line carrying the commit of
 plinth this repository's own workflows call today, read from their `uses:`
 lines so the update does not move that pin under it, and, on GitHub, the
 owner's two answers `/plinth:new-project` gave the first render: whether the
