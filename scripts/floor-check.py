@@ -1073,6 +1073,8 @@ def _wall() -> tuple[dict, ...]:
                                 "requires it (repository administration): scripts/with-admin-token.sh "
                                 "scripts/require-check.sh --repo {repo} '{check}'",
                         "good": "{branch}: all {count} expected checks are required",
+                        "own": "{branch}: the {count} required checks are plinth's own, not compared with its "
+                               "ruleset file: its ci job calls {uses}, a workflow in the repository",
                         "bad": "{branch}: required checks dropped: {missing}",
                         "hint": "  require them again (repository administration): scripts/with-admin-token.sh "
                                 "scripts/upgrade-ruleset.sh {repo} {pairs}"}),
@@ -8484,8 +8486,13 @@ def check_owner_copy(cid: str, root: Path, owner: str | None, network: bool, key
 def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: dict[str, str] | None, network: bool,
                sources: dict[str, int | None] | None = None, actions_token: bool = False,
                merge: dict | None = None, not_applying: list[str] | None = None, root: Path | None = None,
-               archetype: str | None = None, answers: str = ".copier-answers.yml") -> None:
-    """archetype: the one this checkout records (None when --archetype
+               archetype: str | None = None, answers: str = ".copier-answers.yml", own_ci: str | None = None) -> None:
+    """own_ci: coolbress/plinth's own caller, when its `ci` job calls it and no
+    --expect-checks names the checks: the required names are then the
+    repository's own, so the live ruleset's names are the ones expected (#1107),
+    each still from the app every check of the ruleset file shares.
+
+    archetype: the one this checkout records (None when --archetype
     overrode it), compared with the one the default branch records at
     <answers> for a check an archetype move gains (#1017).
 
@@ -8624,6 +8631,15 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         if r.get("type") == "required_status_checks":
             for c in r.get("parameters", {}).get("required_status_checks", []):
                 live.setdefault(c["context"], set()).add(c.get("integration_id"))
+    if own_ci is not None:
+        # The ruleset file's names are those of plinth's python-ci.yml jobs; plinth's own ci job
+        # reports its own. Each is compared with the app the ruleset file's checks share
+        # (GitHub Actions'), as any expected check is: one pinned elsewhere or nowhere fails.
+        shared = {v for v in (sources or {}).values() if v is not None}
+        expected = sorted(live)
+        if sources is not None:
+            sources = {c: min(shared) if len(shared) == 1 else None for c in expected}
+        emit("FC-E19", "info", "own", {"branch": branch, "count": len(expected), "uses": own_ci})
     have = set(live)
     missing = [c for c in expected if c not in live]
     # A check the archetype gains in this checkout and not on the default
@@ -8636,7 +8652,7 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     for c in held:
         emit("FC-E19", "unknown", "held", {"branch": branch, "check": c, "archetype": archetype, "old": old, "repo": repo},
              reason="an archetype move")
-    if not checks or (held and not missing):
+    if not checks or (held and not missing) or own_ci is not None:
         pass
     elif not verdict("FC-E19", not missing, {"branch": branch, "count": len(expected), "missing": missing}) \
             and sources is not None and all(sources.get(c) is not None for c in missing):
@@ -9868,8 +9884,20 @@ def main() -> int:
             sources = {c: pinned.get(c, common) for c in expected}
         emit("FC-E06", "info", "expect", {"expected": expected, "methods": sorted(merge_methods)})
         merge = json.loads(read(Path(a.merge_ruleset))) if a.merge_ruleset else None
+        # coolbress/plinth's ci job calls its own workflow by local path (#1107), the one caller
+        # check_caller accepts there; its names are the live ruleset's. Only when no
+        # --expect-checks names them: a list given (plinth's canary) is compared as given.
+        own_ci = None
+        ci_yml = root / ".github" / "workflows" / "ci.yml"
+        if a.repo.lower() == PLINTH_REPO and not a.expect_checks and ci_yml.is_file():
+            try:
+                kind, uses, _ = caller_job(ci_yml.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError):
+                kind, uses = "unread", ""
+            own_ci = uses if kind == "uses" and uses == PLINTH_OWN_CALLER else None
         check_wall(a.repo, expected, merge_methods, policy, network, sources, a.actions_token, merge, not_applying, root,
-                   None if a.archetype else archetype, (project / ".copier-answers.yml").relative_to(root).as_posix())
+                   None if a.archetype else archetype, (project / ".copier-answers.yml").relative_to(root).as_posix(),
+                   own_ci)
         check_actions_allowlist(root, a.repo, network, a.actions_token)
         check_actions_token(a.repo, network, a.actions_token)
         check_security_reads(root, a.repo, network, a.actions_token)
