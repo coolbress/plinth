@@ -1360,7 +1360,7 @@ has ¦ the walk-through says "`--records-language=<language>`" ¦ walk ¦ `--rec
 has ¦ the step says "When the visibility is public and the records language is not English" ¦ table ¦ When the visibility is public and the records language is not English
 has ¦ the step says "on a public page" ¦ table ¦ on a public page
 has ¦ the step says "Say nothing of it otherwise" ¦ table ¦ Say nothing of it otherwise
-has ¦ the step says "named in English: write it as `Korean`, not `ko`" ¦ table ¦ named in English: write it as `Korean`, not `ko`
+has ¦ the step says "named in English: write it as `Japanese`, not `ja`" ¦ table ¦ named in English: write it as `Japanese`, not `ja`
 -- ¦ only the picked groups are asked; what a change moves is asked too
 has ¦ the step says "Only the groups picked are asked" ¦ table ¦ Only the groups picked are asked
 has ¦ the step says "a code of conduct turned on asks its report contact before the table returns" ¦ table ¦ a code of conduct turned on asks its report contact before the table returns

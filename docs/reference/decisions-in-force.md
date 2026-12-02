@@ -202,7 +202,6 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - Force-push spellings are denied in settings. 2026-11-16, #942
 - A Render API key is never in the agent's session; deploys go only through Render's GitHub integration after the required checks. 2026-10-20, #604
 - The agent's identity line shows only when the account is an admin, the read failed, or before a merge decision. 2026-11-24, coolbress/plinth-template#337 (decided; not built yet: coolbress/plinth-template#337)
-- At most two parallel workers plus the coordinator on an 8 GB machine; a worker stops at the pull request. 2026-11-22, #1030
 - Each skill states its read-only or no-edit rule within its first 40 lines, and may repeat it at the end; no other copies in the body. 2026-11-25, #1124
 
 ## Unresolved: two records disagree
