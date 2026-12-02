@@ -153,8 +153,8 @@ check(all(re.fullmatch(r"\./(engineering|productivity)/[a-z-]+", s) for s in mat
       "mattpocock-skills and -extra: every skill is under engineering/ or productivity/")
 
 skills = sorted(d.name for d in (root / "skills").iterdir() if d.is_dir())
-check(skills == ["arsenal", "floor-check", "guide", "new-project", "template-update"],
-      f"plinth skills are arsenal, floor-check, guide, new-project, template-update: {skills}")
+check(skills == ["adopt", "arsenal", "floor-check", "guide", "new-project", "template-update"],
+      f"plinth skills are adopt, arsenal, floor-check, guide, new-project, template-update: {skills}")
 # The catalog description is what `/plugin` shows before install (#752): it
 # names exactly the skills under skills/, no more and no fewer.
 said = re.match(r"Skills: ([a-z0-9, -]+)\. ", plinth_says)
@@ -167,6 +167,8 @@ def frontmatter(name):
 
 fm = frontmatter("new-project")
 check("disable-model-invocation: true" in fm, "new-project: user-invoked only (it creates and deletes repositories)")
+fm = frontmatter("adopt")
+check("disable-model-invocation: true" in fm, "adopt: user-invoked only (it writes a branch and opens a pull request)")
 fm = frontmatter("template-update")
 check("disable-model-invocation: true" in fm, "template-update: user-invoked only (it pushes a branch and opens a pull request)")
 fm = frontmatter("guide")

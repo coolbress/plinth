@@ -32,6 +32,7 @@ reads nor writes it. Standard library only.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -287,7 +288,27 @@ def full(results: list[dict]) -> list[str]:
     return [f"  {r['shown']:5} {r['message']}" for r in results]
 
 
-def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
+def adoptable(doc: dict) -> bool:
+    """A GitHub checkout plinth did not make and has not adopted yet, the one the run read
+    (#1106): its file items come as one pull request through /plinth:adopt, not from this
+    session, which stays read-only. Any read that fails keeps the question as it was."""
+    root = Path(doc.get("root") or "/nonexistent")
+    if doc.get("host") != "github" or not (root / ".git").exists() or (root / ".plinth-adoption.yml").exists():
+        return False
+    try:
+        spec = importlib.util.spec_from_file_location("floor_check", Path(__file__).with_name("floor-check.py"))
+        if spec is None or spec.loader is None:
+            return False
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["floor_check"] = mod
+        spec.loader.exec_module(mod)
+        origin, _ = mod.repository_origin(root)
+    except Exception:
+        return False
+    return origin == "none" or origin.startswith("other-template:")
+
+
+def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) -> list[str]:
     res = doc["results"]
     machine = [r for r in res if r["area"] == "machine"]
     fs = findings(res)
@@ -364,7 +385,12 @@ def report(doc: dict, prev: dict | None, now: dict | None) -> list[str]:
     # Only what the rows above show is asked about: a row in "N more" has no commands here (#1225 review).
     shown = rs[:ROWS]
     pr, live = any(row["kind"] == "pr" for row in shown), any(row["kind"] == "live" for row in shown)
-    if pr and live:
+    if pr and adopt:
+        out.append(("Shall I run the commands of the row that waits for your word, and do you want "
+                    if live else "Do you want ")
+                   + "the file items as one pull request, through `/plinth:adopt`, which shows the plan first "
+                   "and writes nothing before your yes?")
+    elif pr and live:
         out.append("Shall I prepare the file items as one pull request for you to approve, and run the commands "
                    "of the row that waits for your word?")
     elif pr:
@@ -414,7 +440,7 @@ def main() -> int:
         except (OSError, ValueError):
             prev = None
         now = note_of(doc, a.root, prev)
-    print("\n".join(report(doc, prev, now)))
+    print("\n".join(report(doc, prev, now, adoptable(doc))))
     if path and now and may_write_note(doc, a.root) is None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")

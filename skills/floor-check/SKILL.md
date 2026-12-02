@@ -173,12 +173,11 @@ A yes to the pull-request question ends this check, which changed nothing.
 Only after that yes, never under the question, say that the pull request is a
 change of its own, made after the check in a new session the way the project
 makes every change (a branch, the plan approved, a pull request), and that
-`/plinth:guide` names the step.
+`/plinth:guide` names the step. When the question names
+`/plinth:adopt`, a yes is answered with that command alone.
 
 When the report says the check stopped early, say so first: what it read
 before stopping is all there is, and the rest was not checked.
-
-Do not fix anything in this session, and do not run anything that writes.
 
 ## What each item reads
 
