@@ -147,15 +147,25 @@ cache_dir() {
     acc="$acc$part/"
   done
 }
-# plan_others <path>: the other ignored names the plan showed for that worktree.
-plan_others() { awk -F '\t' -v p="$1" '$1 == "remove" && $2 == "worktree" && $3 == p { print $7 }' "$plan_file"; }
-# others_allowed <path> <names|...>: --ignored-ok on a list; on --yes, each
-# name was one the plan showed.
+# Ignored names are read NUL-separated from git and kept in the plan as hex,
+# one per name: a name is compared whole, as a string of hex digits, so no
+# character in it (a separator, a newline, a glob) can split it or match
+# another name.
+hexname() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'; }
+# printable <name>: the name for a line of the list, a tab or newline as "?".
+printable() { printf '%s' "$1" | tr '\t\n' '??'; }
+# plan_others <path>: the hex names the plan showed for that worktree, one a line.
+plan_others() { awk -F '\t' -v p="$1" '$1 == "remove" && $2 == "worktree" && $3 == p { print $7 }' "$plan_file" | tr ',' '\n'; }
+# others_allowed <path> <hex names, one a line>: --ignored-ok on a list; on
+# --yes, each name is one the plan showed.
 others_allowed() {
-  local seen n IFS='|'
+  local seen x
   if [ -z "$yes" ]; then [ -n "$ignored_ok" ]; return; fi
-  seen="|$(plan_others "$1")|"
-  for n in $2; do case "$seen" in *"|$n|"*) ;; *) return 1 ;; esac; done
+  seen=",$(plan_others "$1" | paste -sd ',' -),"
+  while IFS= read -r x; do
+    [ -n "$x" ] || continue
+    case "$seen" in *",$x,"*) ;; *) return 1 ;; esac
+  done <<<"$2"
   return 0
 }
 
@@ -168,7 +178,7 @@ rec() { local f a=(); for f in "$@"; do a+=("${f:--}"); done; records="$records$
 # Worktrees: blocks of the porcelain list; the first is the main checkout.
 checked_out=""
 assess_worktree() { # <path> <head> <branch> <locked> <prunable>
-  local p="$1" h="$2" b="$3" st ig caches others piped line real action what in f c
+  local p="$1" h="$2" b="$3" st caches others others_hex plan_hex line real action what f c
   if [ -n "$5" ]; then rec keep worktree "$p" "$b" "$h" - - "its folder is missing; git worktree prune clears its record"; return; fi
   if [ -n "$4" ]; then rec keep worktree "$p" "$b" "$h" - - "it is locked"; return; fi
   pr_read "$b"; pr_reason "$h"
@@ -182,45 +192,45 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
   if awk -v r="$real" '$0 == r || index($0, r "/") == 1 { f = 1 } END { exit !f }' <<<"$cwds"; then
     rec keep worktree "$p" "$b" "$h" - - "a process has its working directory inside it"; return
   fi
-  ig="$(git -C "$p" ls-files --others --ignored --exclude-standard --directory 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not list its ignored files: $(head -n1 <<<"$ig")"; return; }
-  caches=""; others=""; piped=""
-  while IFS= read -r line; do
+  # A listing that fails is seen here, before the loop below reads it again.
+  git -C "$p" ls-files -z --others --ignored --exclude-standard --directory >/dev/null 2>&1 ||
+    { rec keep worktree "$p" "$b" "$h" - - "could not list its ignored files"; return; }
+  caches=""; others=""; others_hex=""
+  while IFS= read -r -d '' line; do
     [ -n "$line" ] || continue
-    if is_cache "$line"; then caches="$caches${caches:+, }$line"; continue; fi
+    if is_cache "$line"; then caches="$caches${caches:+, }$(printable "$line")"; continue; fi
     case "$line" in
       */)
         # A folder git lists whole: what is inside, each file's cache folder
         # when it is under one, else the file itself.
-        in="$(git -C "$p" ls-files --others --ignored --exclude-standard -- "$line" 2>&1)" ||
-          { rec keep worktree "$p" "$b" "$h" - - "could not list the ignored files in $line: $(head -n1 <<<"$in")"; return; }
-        while IFS= read -r f; do
+        git -C "$p" ls-files -z --others --ignored --exclude-standard -- "$line" >/dev/null 2>&1 ||
+          { rec keep worktree "$p" "$b" "$h" - - "could not list the ignored files in $(printable "$line")"; return; }
+        while IFS= read -r -d '' f; do
           [ -n "$f" ] || continue
           c="$(cache_dir "$f")"
-          if [ -n "$c" ]; then case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
-          else others="$others${others:+|}$f"; case "$f" in *"|"*) piped="$piped${piped:+, }$f" ;; esac; fi
-        done <<<"$in" ;;
-      *) others="$others${others:+|}$line"; case "$line" in *"|"*) piped="$piped${piped:+, }$line" ;; esac ;;
+          if [ -n "$c" ]; then c="$(printable "$c")"; case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
+          else others="$others${others:+, }$(printable "$f")"; others_hex="$others_hex$(hexname "$f")
+"; fi
+        done < <(git -C "$p" ls-files -z --others --ignored --exclude-standard -- "$line" 2>/dev/null) ;;
+      *) others="$others${others:+, }$(printable "$line")"; others_hex="$others_hex$(hexname "$line")
+" ;;
     esac
-  done <<<"$ig"
-  # "|" separates the names in the plan: a name with one in it could not be
-  # told from two names, so its worktree is never removable here.
-  if [ -n "$piped" ]; then
-    rec keep worktree "$p" "$b" "$h" - - "an ignored file whose name has a | in it, which a plan cannot pin: $piped"; return
-  fi
+  done < <(git -C "$p" ls-files -z --others --ignored --exclude-standard --directory 2>/dev/null)
   what="beside tracked files: ${caches:-nothing}"
+  plan_hex="$(printf '%s' "$others_hex" | LC_ALL=C sort -u | paste -sd ',' -)"
   if [ -n "$others" ]; then
-    what="beside tracked files, with it: ${caches:+$caches, }${others//|/, }"
-    if ! others_allowed "$p" "$others"; then
-      if [ -n "$yes" ]; then why="ignored files that the plan did not show: ${others//|/, }"
-      else why="ignored files that are not caches: ${others//|/, }; give --ignored-ok, after reading these names, to remove them with it"; fi
-      rec keep worktree "$p" "$b" "$h" - "$others" "$why"; return
+    what="beside tracked files, with it: ${caches:+$caches, }$others"
+    if ! others_allowed "$p" "$others_hex"; then
+      if [ -n "$yes" ]; then why="ignored files that the plan did not show: $others"
+      else why="ignored files that are not caches: $others; give --ignored-ok, after reading these names, to remove them with it"; fi
+      rec keep worktree "$p" "$b" "$h" - "$plan_hex" "$why"; return
     fi
   fi
   if [ "$pr_state" = merged ] && [ "$(grep -oF -- "|$b|" <<<"$checked_out" | wc -l)" -gt 1 ]; then
     action=worktree; why="pull request #$pr_num merged; another worktree has this branch too, so the worktree goes and the branch stays; $what"
   elif [ "$pr_state" = merged ]; then action=both; why="pull request #$pr_num merged; the branch goes too; $what"
   else action=worktree; why="pull request #$pr_num closed without merging; the worktree goes, the branch stays; $what"; fi
-  rec remove worktree "$p" "$b" "$h" "$action" "$others" "$why"
+  rec remove worktree "$p" "$b" "$h" "$action" "$plan_hex" "$why"
 }
 
 p=""; h=""; b=""; locked=""; prunable=""; first=1

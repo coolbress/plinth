@@ -182,16 +182,26 @@ grep -qF "feat/bs" <<<"$out" && bad "a branch being bisected in a worktree was l
 (cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
 has_br feat/bs && ok "a branch mid-bisect is not deleted" || bad "the branch being bisected was deleted"
 
-# An ignored name with the plan's separator in it: never removable, so two new
-# files whose names join to it cannot pass as the one the plan showed.
+# Ignored names are compared as whole names, never split or expanded: a name
+# holding the plan's old separator, and one that is a glob, each stay one name.
 fresh
 h="$(worktree pipe)"; pr feat/pipe 61 MERGED "$h"
-printf 'a|b\na\nb\n' >>"$R/.git/info/exclude"; echo x >"$R/.claude/worktrees/pipe/a|b"
+printf 'a|b\na\nb\n*\nnotes\n' >>"$R/.git/info/exclude"; echo x >"$R/.claude/worktrees/pipe/a|b"
 out="$(run --ignored-ok)"; id="$(plan_of "$out")"
-expect_line "an ignored name with | in it: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/pipe (feat/pipe)" "a|b"
-git -C "$R/.claude/worktrees/pipe" mv -k "a|b" a 2>/dev/null; mv "$R/.claude/worktrees/pipe/a|b" "$R/.claude/worktrees/pipe/a"; echo y >"$R/.claude/worktrees/pipe/b"
-(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
-has_wt pipe && ok "files that replaced it are not taken as the plan's" || bad "the worktree went with files the plan never showed"
+expect_line "an ignored name with | in it is one name, shown whole" "$out" "would remove  worktree .claude/worktrees/pipe (feat/pipe)" "a|b"
+mv "$R/.claude/worktrees/pipe/a|b" "$R/.claude/worktrees/pipe/a"; echo y >"$R/.claude/worktrees/pipe/b"
+out="$(run --yes --plan "$id")"
+has_wt pipe && expect_line "two new files whose names join to the planned one: kept, named" "$out" "keep          worktree .claude/worktrees/pipe (feat/pipe)" "the plan did not show" ||
+  bad "the worktree went with files the plan never showed: $out"
+fresh
+h="$(worktree glob)"; pr feat/glob 62 MERGED "$h"
+printf '*\nnotes\n' >>"$R/.git/info/exclude"; echo n >"$R/.claude/worktrees/glob/notes"; echo n >"$R/notes"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "a planned ignored file, --ignored-ok" "$out" "would remove  worktree .claude/worktrees/glob (feat/glob)" "notes"
+mv "$R/.claude/worktrees/glob/notes" "$R/.claude/worktrees/glob/*"
+out="$(run --yes --plan "$id")"
+has_wt glob && expect_line "a new ignored file named * is not expanded into a planned name: kept" "$out" "keep          worktree .claude/worktrees/glob (feat/glob)" "the plan did not show" ||
+  bad "an ignored * was expanded against the folder and the worktree went: $out"
 
 # Two worktrees on one branch (git worktree add -f): removing one leaves the branch.
 fresh
