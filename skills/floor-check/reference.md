@@ -234,8 +234,16 @@ protected default branch (no one pushes, Maintainers merge, no force push),
 and fast-forward, the labels, and the include on the default branch. A login
 below Maintainer may read the protection too: on GitLab.com a Developer login
 read it on a public project in a free group and got the same PASS lines as the
-Owner (measured 2026-11-30, #1349). Where GitLab refuses the read, it is a
-SKIP. Without
+Owner (measured 2026-11-30, #1349). Such a login also gets one INFO line,
+the counterpart of GitHub's `the merge:` line: it cannot merge, and a
+Maintainer does, as the protection says. Its level is the higher of its
+project and group access in the project's answer, which does not show access
+through a group the project or its group is shared with, so the line says
+so; with no access returned, or where the protection lets it merge (its
+"Allowed to merge" or its "Allowed to push and merge", which grants the merge
+too, holds a level below Maintainer or names a user, group or key), there is
+no line. Where GitLab
+refuses the read, it is a SKIP. Without
 `glab` or its login (`glab auth login --hostname gitlab.com`), the wall is a
 SKIP and the checkout's include is read instead. `--credentials` reads
 gitlab.com there: `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN` or `OAUTH_TOKEN` set,
