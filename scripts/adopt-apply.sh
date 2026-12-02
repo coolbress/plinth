@@ -48,6 +48,20 @@ root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git c
 branch="plinth/adopt"
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
 from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
+# No program the checkout's own config names runs here (#1403 review round 3): rather than turn
+# keys off one by one, any key git runs as a program (floor-check.py's GIT_PROGRAM_KEYS), in the
+# local or worktree config or a file they include, stops it before writing. The two this script
+# already runs with none are let through: a filter driver (emptied) and core.fsmonitor (off).
+keys="$( { g config --local --includes --name-only --list && { g config --worktree --includes --name-only --list 2>/dev/null || :; }; } )" \
+  || { say "the checkout's config could not be read; nothing written"; exit 1; }
+judge='import importlib.util, sys
+spec = importlib.util.spec_from_file_location("floor_check", sys.argv[1])
+fc = importlib.util.module_from_spec(spec); sys.modules["floor_check"] = fc; spec.loader.exec_module(fc)
+for k in sorted({k.strip().lower() for k in sys.stdin if k.strip()}):
+    if fc.GIT_PROGRAM_KEYS.fullmatch(k) and not k.startswith("filter.") and k != "core.fsmonitor":
+        print(k)'
+named="$(python3 -c "$judge" "$here/floor-check.py" <<<"$keys")" || { say "the checkout's config could not be judged; nothing written"; exit 1; }
+[ -z "$named" ] || { say "the checkout's config names a program git would run ($(tr '\n' ' ' <<<"$named" | sed 's/ $//')): adopt-apply runs none; set it aside, or apply by hand; nothing written"; exit 1; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-apply.XXXXXX")" || { say "no temporary folder"; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
@@ -97,7 +111,7 @@ written+=(.plinth-adoption.yml)
 g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
 title="chore: adopt the plinth template (archetype $arch)"
-g commit -q -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
+g commit -q --no-gpg-sign -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
 
 # The commit holds exactly what the plan said: each new path added, each .env removed from the index.
 expect="$( { for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do printf 'A\t%s\n' "$p"; done

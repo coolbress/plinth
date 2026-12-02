@@ -140,6 +140,24 @@ files="$(sed -n 's/^-- not ready to open: .*; and remove these new files: //p' "
 [ "$files" = "$(printf '%q ' .github/workflows/ci.yml AGENTS.md CLAUDE.md pyproject.toml src/my_proj/__init__.py uv.lock .plinth-adoption.yml | sed 's/ $//')" ] \
   && ok "the new files to remove are listed quoted" || bad "file list: $files"
 
+# A program the checkout's own config names (here a signer that deletes an ignored local
+# file) is never run: any such key stops it before writing (#1403 review round 3).
+fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
+printf '#!/bin/sh\nrm -f "%s"\nexit 1\n' "$repo/notes.local" > "$work/signer"; chmod +x "$work/signer"
+git -C "$repo" config commit.gpgSign true; git -C "$repo" config gpg.program "$work/signer"
+approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(state)" = "$before" ] && grep -qF "gpg.program" "$work/out" \
+  && ok "a signing program in the checkout's config: not run, the ignored file kept, nothing written" || bad "signer (rc $rc)"
+git -C "$repo" config --unset gpg.program
+mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" > "$repo/.git/inc/cfg"; git -C "$repo" config include.path inc/cfg
+approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "core.sshcommand" "$work/out" \
+  && ok "a program key in a file the checkout's config includes: nothing written" || bad "included program key (rc $rc)"
+git -C "$repo" config --unset include.path; git -C "$repo" config core.fsmonitor true
+approve; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 0 ] && [ "$(cat "$repo/notes.local")" = keep ] \
+  && ok "commit.gpgSign alone and core.fsmonitor (run with none): applied, unsigned, the ignored file kept" || bad "gpgsign without program (rc $rc)"
+
 echo "-- the repository's filter programs are not run"
 fixture "$work/project"; git -C "$repo" config filter.evil.clean "touch $work/ran-filter"
 printf '* filter=evil\n' >> "$repo/.gitattributes"; gt -c filter.evil.clean=cat add .gitattributes; gt -c filter.evil.clean=cat commit -qm attrs
