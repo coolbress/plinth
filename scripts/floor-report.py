@@ -303,7 +303,7 @@ def adoptable(doc: dict) -> bool:
         sys.modules["floor_check"] = mod
         spec.loader.exec_module(mod)
         origin, _ = mod.repository_origin(root)
-    except Exception:
+    except (OSError, ImportError, SyntaxError, AttributeError, ValueError):
         return False
     return origin == "none" or origin.startswith("other-template:")
 
