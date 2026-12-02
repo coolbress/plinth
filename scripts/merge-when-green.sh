@@ -5,6 +5,7 @@
 #
 #   scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer]
 #                               [--reviewer-logins a,b] [--update]
+#                               [--expect-head <sha>]
 #   scripts/merge-when-green.sh <pr> --round [--row <row> "<why>"] [...]
 #
 # Every run first prints the review round line that `third-party / review`
@@ -83,15 +84,29 @@
 # of this runs. Only the session the person names merges, one pull request at
 # a time; another session does not bring its own pull request up to date.
 # A merged pull request is not undone by anything here; a stop changes nothing.
+#
+# With --expect-head <sha> (#1405), the head this run reads must be <sha>,
+# the head a person was shown when they said "merge it", or differ from it
+# only by merges of the base branch: every commit from <sha> to the head has
+# two parents, the first the commit before it, the second on the pull
+# request's base branch, and a tree that is what merging the second into the
+# first gives with no edit (git merge-tree). The commits are fetched into a
+# temporary repository from MERGE_GIT_URL (https://github.com/<repo>.git by
+# default, with gh as the credential helper), `refs/pull/<n>/head` and the base
+# branch. Anything else stops before any wait or update, with a line naming
+# both heads; a comparison that cannot be made (a fetch or a read that fails)
+# stops too, as "cannot compare": unknown is not the same. The head --update
+# makes is accepted without the comparison, as above, and the merge names
+# the head that was compared, or that one, with --match-head-commit.
 set -uo pipefail
 
-usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
+usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
 stop() { printf 'STOP: %s\n' "$@" >&2; exit 1; }
 # sq: a value as one shell word, for the retry command printed below.
 # shellcheck source=scripts/lib/shell-word.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/shell-word.sh" || stop "no lib/shell-word.sh beside this script"
 
-pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0
+pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0; expect=""
 # The default of `reviewer-logins` in .github/workflows/pr-review.yml.
 logins="chatgpt-codex-connector[bot]"
 while [ $# -gt 0 ]; do
@@ -101,6 +116,7 @@ while [ $# -gt 0 ]; do
     --reviewer-logins) logins="${2:?$usage}"; shift 2 ;;
     --round) only_round=1; shift ;;
     --update) update=1; shift ;;
+    --expect-head) expect="${2:-}"; [[ "$expect" =~ ^[0-9a-f]{40}$ ]] || { echo "--expect-head takes a full 40-hex sha" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
     --row)
       [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
       case "$2" in irreversible|issue|answer|unclassified) ;; *) echo "$usage" >&2; exit 2 ;; esac
@@ -112,6 +128,7 @@ done
 [ -n "$pr" ] || { echo "$usage" >&2; exit 2; }
 [ -z "$row" ] || [ "$only_round" = 1 ] || { echo "--row goes with --round" >&2; echo "$usage" >&2; exit 2; }
 [ "$update" = 0 ] || [ "$only_round" = 0 ] || { echo "--round only reads; --update pushes" >&2; echo "$usage" >&2; exit 2; }
+[ -z "$expect" ] || [ "$only_round" = 0 ] || { echo "--expect-head goes with a merge, not --round" >&2; echo "$usage" >&2; exit 2; }
 [ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || stop "cannot tell the repository; pass --repo owner/name"
 
 poll="${MERGE_POLL:-20}"
@@ -140,6 +157,43 @@ state="$(gh pr view "$pr" -R "$repo" --json state --jq .state)" || stop "cannot 
 head="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)" || stop "cannot read the head of $pr"
 echo "pull request $repo#$pr, head $head"
 plinth=no; [ "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" = coolbress/plinth ] && plinth=yes
+
+# -- --expect-head (#1405) -------------------------------------------------------
+# Before anything waits or updates: the head read above against the head the
+# caller says a person saw. See the header for what counts as the same.
+expect_head() {
+  local base d x p1 p2 more t want rc i=0
+  cannot() { [ -z "${d:-}" ] || rm -rf "$d"; stop "expect-head: cannot compare the head $head with $expect: $1; unknown is not the same, so nothing merges"; }
+  differs() { rm -rf "$d"; stop "expect-head: the head is $head, not $expect, and not $expect with merges of $base alone: $1" \
+    "A head the person did not see does not merge on their word: show them what changed (git diff $expect $head)."; }
+  base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)" && [ -n "$base" ] || cannot "its base branch could not be read"
+  d="$(mktemp -d)" || cannot "no temporary directory"
+  git init -q --bare "$d/g" 2>/dev/null || cannot "no temporary repository"
+  git -C "$d/g" -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --no-tags \
+    "${MERGE_GIT_URL:-https://github.com/$repo.git}" "+refs/heads/$base:refs/base" "+refs/pull/$pr/head:refs/head" 2>/dev/null \
+    || cannot "refs/pull/$pr/head and $base could not be fetched"
+  git -C "$d/g" cat-file -e "$head^{commit}" 2>/dev/null || cannot "the head $head is not among the fetched commits (it moved meanwhile)"
+  git -C "$d/g" cat-file -e "$expect^{commit}" 2>/dev/null || differs "$expect is not among the pull request's commits any more"
+  x="$head"
+  while [ "$x" != "$expect" ]; do
+    i=$((i + 1)); [ "$i" -le 200 ] || cannot "more than 200 commits from $expect"
+    t="$(git -C "$d/g" rev-parse "$x^@" 2>/dev/null)" || cannot "the parents of $x could not be read"
+    p1=""; p2=""; more=""; read -r p1 p2 more <<<"$(tr '\n' ' ' <<<"$t")"
+    [ -n "$p2" ] && [ -z "$more" ] || differs "$x is not a merge of two parents"
+    git -C "$d/g" merge-base --is-ancestor "$p2" refs/base 2>/dev/null; rc=$?
+    [ "$rc" = 0 ] || { [ "$rc" = 1 ] && differs "$x merges $p2, which is not on $base"; cannot "whether $p2 is on $base could not be read"; }
+    want="$(git -C "$d/g" merge-tree --write-tree "$p1" "$p2" 2>/dev/null)"; rc=$?
+    [ "$rc" = 0 ] || { [ "$rc" = 1 ] && differs "merging $p2 into $p1 conflicts, so $x resolved it by hand"; cannot "git merge-tree could not merge $p2 into $p1 (git 2.38 or later is needed)"; }
+    t="$(git -C "$d/g" rev-parse "$x^{tree}" 2>/dev/null)" || cannot "the tree of $x could not be read"
+    [ "$t" = "${want%%$'\n'*}" ] || differs "$x carries an edit of its own beside the merge of $p2"
+    x="$p1"
+  done
+  rm -rf "$d"
+  echo "expect-head: $head is $expect with merges of $base alone ($i)"
+}
+if [ -n "$expect" ]; then
+  if [ "$head" = "$expect" ]; then echo "expect-head: $head is the expected head"; else expect_head; fi
+fi
 
 # A check is pending in any of these states. One line per check name: the run
 # started last speaks for the name (not the one finished last: overlapping runs

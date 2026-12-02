@@ -800,6 +800,78 @@ PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --round >"$FX/ou
 [ "$rc" = 0 ] && ! grep -q 'before updating' "$FX/out" && ! grep -q 'json mergeable' "$FX/calls"
 pre "--round: no pre-check, exit 0 as before" $?
 
+echo "-- --expect-head (#1405): the head a person saw, or that head with merges of the base alone"
+# A real origin in a temporary folder (MERGE_GIT_URL): main, and refs/pull/7/head
+# at A, which adds a.py with print("A B"). Each case moves the head its own way.
+gitq() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
+eh_setup() { # <case>: sets FX (setup), EH (the origin), EW (a clone on the PR's branch), A
+  setup "$1"; EH="$work/$1-origin.git"; EW="$work/$1-dev"
+  git init -q --bare "$EH"; git -C "$EH" symbolic-ref HEAD refs/heads/main
+  { gitq init -q "$EW" && cd "$EW" && echo base >b.txt && gitq add . && gitq commit -qm base && git remote add origin "$EH" \
+      && git push -q origin HEAD:refs/heads/main && git switch -qc feat && printf 'print("A B")\n' >a.py && gitq add . \
+      && gitq commit -qm feat && git push -q origin HEAD:refs/pull/7/head && cd "$root"; } >/dev/null 2>&1
+  A="$(git -C "$EW" rev-parse HEAD)"; eh_head "$A"
+}
+eh_head() { # <sha>: the pull request's head, in the fixture and on the origin
+  git -C "$EW" push -q -f origin "$1:refs/pull/7/head" >/dev/null 2>&1
+  jq --arg h "$1" '.headRefOid = $h' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
+}
+eh_main_moves() { ( cd "$EW" && git switch -q -c m origin/main 2>/dev/null || git switch -q m; echo "m$RANDOM" >>b.txt && gitq commit -qam main && git push -q origin HEAD:refs/heads/main && git switch -q feat ) >/dev/null 2>&1; git -C "$EW" fetch -q origin; }
+eh_run() { # <merge|stop> <label> [args]: run with the origin as MERGE_GIT_URL
+  local want="$1" label="$2"; shift 2
+  MERGE_GIT_URL="$EH" run "$want" "$label" "$@"
+}
+waited() { grep -q '^pr checks 7 -R o/r --json name,state,link --jq' "$FX/calls" || grep -q 'update-branch' "$FX/calls"; }
+
+eh_setup eh-same
+eh_run merge "the head is the expected head" --expect-head "$A"
+grep -q -- "--match-head-commit $A" "$FX/merged" && grep -qx "expect-head: $A is the expected head" "$FX/out"; pre "  it merges that head and says so" $?
+
+eh_setup eh-merge; eh_main_moves
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; M="$(git -C "$EW" rev-parse HEAD)"; eh_head "$M"
+eh_run merge "the head moved by one merge of the base" --expect-head "$A"
+grep -q -- "--match-head-commit $M" "$FX/merged" && grep -q "^expect-head: $M is $A with merges of main alone" "$FX/out"; pre "  it merges the merged head, named with --match-head-commit" $?
+
+eh_setup eh-two; eh_main_moves
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_main_moves
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+eh_run merge "the head moved by two merges of the base" --expect-head "$A"
+
+eh_setup eh-commit
+( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"
+eh_run stop "the head moved by a commit" --expect-head "$A"
+grep -qF "STOP: expect-head: the head is $B, not $A" "$FX/out" && ! waited; pre "  it names both heads, before any wait or update" $?
+
+eh_setup eh-merge-edit; eh_main_moves
+( cd "$EW" && gitq merge -q --no-commit --no-ff origin/main; printf 'print("A  B")\n' >a.py && git add a.py && gitq commit -qm "merge main" ) >/dev/null 2>&1
+eh_head "$(git -C "$EW" rev-parse HEAD)"
+eh_run stop "the head moved by a merge of the base that also edits a file" --expect-head "$A"
+grep -qF 'carries an edit of its own' "$FX/out"; pre "  it says the merge carries an edit" $?
+
+eh_setup eh-space
+( cd "$EW" && printf 'print("AB")\n' >a.py && gitq commit -qam ws ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+eh_run stop "the head moved by a whitespace-only edit inside a string" --expect-head "$A"
+
+eh_setup eh-gone
+( cd "$EW" && printf 'print("A B")\nx = 1\n' >a.py && gitq commit -q --amend -am rewritten ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+git -C "$EH" reflog expire --expire=now --all >/dev/null 2>&1; git -C "$EH" gc -q --prune=now >/dev/null 2>&1
+eh_run stop "the expected head is no longer reachable (the branch was rewritten)" --expect-head "$A"
+grep -qF "STOP: expect-head: the head is" "$FX/out"; pre "  it stops as a head that differs" $?
+
+eh_setup eh-unread
+( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+MERGE_GIT_URL="$work/no-such-origin.git" run stop "the comparison's read fails (the fetch)" --expect-head "$A"
+grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+
+eh_setup eh-update; echo 3 >"$FX/behind"; printf '0\n' >>"$FX/behind"; echo 2222222222222222222222222222222222222222 >"$FX/new_head"
+eh_run merge "--update: the head the update makes is accepted without a comparison" --update --expect-head "$A"
+grep -q -- "--match-head-commit 2222222222222222222222222222222222222222" "$FX/merged"; pre "  the merge names the updated head" $?
+
+setup eh-badsha
+PATH="$work/bin:$PATH" bash "$script" 7 --repo o/r --expect-head abc1234 >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ]; pre "--expect-head with a short sha: usage, exit 2" $?
+bash "$script" --help | grep -q -- '--expect-head <sha>'; pre "--help names --expect-head" $?
+
 echo "-- the checks wait has a bound, and names a job GitHub left hanging (#1264)"
 hung='[{"name":"ci / install","state":"IN_PROGRESS","link":"https://github.com/o/r/actions/runs/55/job/66"},{"name":"third-party / review","state":"SUCCESS"}]'
 setup stall; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"completed"}' >"$FX/run-55.json"

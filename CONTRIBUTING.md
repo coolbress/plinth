@@ -382,6 +382,13 @@ first: ask the person about each "Not sure yet" item before writing code.
    sessions do not bring their own pull request up to date
    (coolbress/plinth-template#293 has why).
 
+   A caller that merges on a person's word passes the head it showed them:
+   `--expect-head <sha>` (#1405). The script then merges only that head, or
+   one that differs from it by merges of the base branch alone (each such
+   merge's second parent on the base, and its tree what the merge gives with
+   no edit), and stops before any wait otherwise, naming both heads. A
+   comparison it cannot make stops too. The head `--update` makes is accepted.
+
    After the merge it prints, for each issue the pull request closes or names
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue
    it closed, a body with no `## Outcome` (`## Decision` for a record). Tick
