@@ -314,6 +314,25 @@ if [ -z "$yes" ]; then
   exit 0
 fi
 
+# checked_out_now <branch>: 0 when a worktree has it checked out, or a rebase
+# or bisect in a detached one holds it; 1 when none does; 2 when that cannot
+# be read.
+checked_out_now() {
+  local por line wp="" held
+  por="$(git -C "$main" worktree list --porcelain 2>/dev/null)" || return 2
+  grep -qxF -- "branch refs/heads/$1" <<<"$por" && return 0
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) wp="${line#worktree }" ;;
+      detached)
+        [ -d "$wp" ] || continue
+        held="$(held_branches "$wp")" || return 2
+        grep -qxF -- "$1" <<<"$held" && return 0 ;;
+    esac
+  done <<<"$por"
+  return 1
+}
+
 # --yes: act on what is removable now and matches a planned entry.
 matched="|"
 while IFS="$TAB" read -r v k rp rb rh ra _ rw; do
@@ -329,6 +348,16 @@ while IFS="$TAB" read -r v k rp rb rh ra _ rw; do
   if [ "$k" = worktree ]; then
     out="$(git -C "$main" worktree remove "$rp" 2>&1)" || { say keep "$k" "$shown_p" "$rb" "$rh" "git worktree remove refused: $(head -n1 <<<"$out")"; continue; }
     if [ "$ra" = worktree ]; then say removed "$k" "$shown_p" "$rb" "$rh" "the branch stays"; continue; fi
+  fi
+  # Read again just before the deletion: a worktree may have checked the
+  # branch out at the same commit since the read above, which the commit
+  # condition alone does not see.
+  checked_out_now "$rb"; now=$?
+  if [ "$now" -ne 1 ]; then
+    [ "$k" = worktree ] && say removed "$k" "$shown_p" "$rb" "$rh" "its folder only"
+    if [ "$now" -eq 0 ]; then say keep branch "" "$rb" "$rh" "a worktree has it checked out now, so it was not deleted"
+    else say keep branch "" "$rb" "$rh" "could not read again whether a worktree has it checked out, so it was not deleted"; fi
+    continue
   fi
   if out="$(git -C "$main" update-ref -d "refs/heads/$rb" "$rh" 2>&1)"; then
     git -C "$main" config --remove-section "branch.$rb" >/dev/null 2>&1 || true

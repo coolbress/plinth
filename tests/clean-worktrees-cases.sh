@@ -218,6 +218,19 @@ git -C "$R" tag main
 out="$(run)"
 grep -qF "heads/main" <<<"$out" && bad "a checked-out branch with a tag of its name was listed: $out" || ok "a tag named like a checked-out branch changes nothing"
 
+# A planned loose branch that a worktree checks out, at the same commit, while
+# --yes reads the pull requests: read again just before the deletion, kept.
+fresh
+git -C "$R" branch feat/t main; git -C "$R" commit -q --allow-empty -m t; git -C "$R" branch -f feat/t HEAD
+pr feat/t 71 MERGED "$(git -C "$R" rev-parse feat/t)"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a loose merged branch is listed (for the checkout race)" "$out" "would remove  branch feat/t"
+printf 'git -C %q worktree add -q %q feat/t\n' "$R" "$R/.claude/worktrees/t" >"$FX/on_gh"
+out="$(run --yes --plan "$id")"
+has_br feat/t && git -C "$R/.claude/worktrees/t" rev-parse -q --verify HEAD >/dev/null &&
+  expect_line "a branch checked out by a worktree during --yes: kept, named" "$out" "keep          branch feat/t" "checked out" ||
+  bad "the branch a worktree checked out during --yes was deleted: $out"
+
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
