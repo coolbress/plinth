@@ -29,7 +29,7 @@ Every "done" needs something you can see and check yourself, whether or not
 you read the code: a command's output, a page, a number you can check by hand,
 or a test's name that says what it checks. Ask for it in the interview, find
 it in each ticket, and look for it in the pull request before you merge. For
-example: *"Done means: with my sample file, it prints 33,000 won for
+example: *"Done means: with my sample file, it prints a total of 1,250.00 for
 September, and the next payment dates in order."*
 
 ## The loop

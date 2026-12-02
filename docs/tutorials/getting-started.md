@@ -317,7 +317,7 @@ you can type instead:
   GitHub or GitLab.com, and under the title in `README.md`;
   `--no-description` leaves it empty.
 - `--records-language=<language>`: the language the project's issues, pull
-  requests and documents are written in, named in English (`Korean`);
+  requests and documents are written in, named in English (`<language>`, such as `Japanese`);
   English when not given.
 - `--no-custom-user-model`, for `web` only: start with Django's `auth.User`
   instead of the project's own `accounts.User`, which a new `web` project

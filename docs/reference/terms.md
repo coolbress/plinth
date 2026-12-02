@@ -3,7 +3,7 @@
 GitHub's and GitLab's screens are in English. An agent that explains in
 another language says what a term means in that language and keeps the
 English term in brackets after any translation, the same word every time, so
-the explanation matches the button or the page: "합치기(merge)", never a new rendering per session.
+the explanation matches the button or the page: "fusionner (merge)", never a new rendering per session.
 The first time a session uses one of these terms with a person, it adds the
 plain explanation once; after that the term alone is enough.
 
