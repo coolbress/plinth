@@ -4627,12 +4627,25 @@ glw "a wildcard rule alone protects main" "printf '[{\"name\":\"*\",\"push_acces
 glw "force push allowed fails" "setp \"\$pb\" '{\"allow_force_push\":true}'" "FC-E01 fail"
 glw "an unreadable protection is a SKIP" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" "FC-E01 unknown"
 # A Developer login reads the protection too (#1349: on GitLab.com, a public
-# project in a free group, measured 2026-11-30). The checker reads no role:
-# a Developer's answer, its role in it, gives the same PASS lines as the
+# project in a free group, measured 2026-11-30): the same PASS lines as the
 # Owner's. What GitLab shows each role is measured, not pinned here; the
 # reworded unread line below is what fails on the old text.
-glw "the login's role in the project's answer is not read: a Developer's answer gives the same PASS lines" \
-  "setp ../o%2Fr.json '{\"permissions\":{\"project_access\":{\"access_level\":30},\"group_access\":null}}'" "^-- 0 failed, 0 not verified$"
+dev="setp ../o%2Fr.json '{\"permissions\":{\"project_access\":{\"access_level\":30},\"group_access\":null}}'"
+glw "a Developer's answer gives the same PASS lines" "$dev" "^-- 0 failed, 0 not verified$"
+# And one INFO line says it cannot merge (#1349, decided 2026-12-02), never a WARN or a FAIL.
+glw "a Developer login: one INFO line says it cannot merge and a Maintainer does" "$dev" \
+  "INFO  the merge: this login is a Developer on o/r, below Maintainer, so it cannot merge into main; a Maintainer merges, as the protection says"
+reports "$out" "FC-E01 pass" && ok "a Developer login: the protection still passes" || bad "a Developer login: FC-E01 pass missing"
+nomerge() { # <description> <permissions JSON>
+  glw "$1" "setp ../o%2Fr.json '{\"permissions\":$2}'" "FC-E01 pass"
+  grep -q 'the merge: this login is' <<<"$out" && bad "$1: the cannot-merge line printed" || ok "$1: no cannot-merge line"
+}
+nomerge "a Maintainer login" '{"project_access":{"access_level":40},"group_access":null}'
+nomerge "a Developer in the project, Owner of the group: the higher access counts" '{"project_access":{"access_level":30},"group_access":{"access_level":50}}'
+nomerge "no access returned" '{"project_access":null,"group_access":null}'
+# Where Developers may merge, the line would not be true: none.
+glw "Developers allowed to merge, a Developer login: FAIL" "$dev; setp \"\$pb\" '{\"merge_access_levels\":[{\"access_level\":30}]}'" "FC-E01 fail"
+grep -q 'the merge: this login is' <<<"$out" && bad "a Developer who may merge was told it cannot" || ok "a Developer who may merge is not told it cannot"
 glw "an unreadable protection names no role it needs" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" \
   "SKIP  the protection of main not verified: GitLab did not show the protected branches to this login, or an API error"
 glw "pipelines need not succeed: FAIL" "setp ../o%2Fr.json '{\"only_allow_merge_if_pipeline_succeeds\":false}'" "FC-E02 fail"
