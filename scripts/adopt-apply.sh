@@ -81,6 +81,16 @@ if [ "$undo" = 1 ]; then
   # back in the index as $from has it, the file on disk untouched: an edited one then rides the
   # switch as an uncommitted change. plinth/adopt and its commits stay; the person removes it.
   if [ "$head" = "$branch" ]; then
+    # The index entry of each .env is set back only when it is as the run left it (none) or
+    # already $from's (an earlier --undo stopped after setting it): a version staged since the
+    # run lives only in the index, so then nothing is touched and it is named (round 8).
+    staged=()
+    for p in ${untracked[@]+"${untracked[@]}"}; do
+      e="$(g ls-files -s -- "$p")"; [ -n "$e" ] || continue
+      read -r im io _ <<<"$e"; read -r tm _ to _ <<<"$(g ls-tree "$from" -- "$p")"
+      [ "$im $io" = "${tm:-} ${to:-}" ] || staged+=("$p")
+    done
+    [ "${#staged[@]}" = 0 ] || { say "staged since the run: ${staged[*]}: setting its index entry back would drop that version; commit it or unstage it first (git restore --staged); nothing undone"; exit 1; }
     done_=()
     for p in ${untracked[@]+"${untracked[@]}"}; do
       if ! err="$(g reset -q "$from" -- "$p" 2>&1)"; then

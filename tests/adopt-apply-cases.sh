@@ -164,6 +164,16 @@ git -C "$repo" checkout -q -- AGENTS.md
 [ "$urc" = 0 ] && [ "$(on)" = main ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
   && ok "--undo again from that stop, the edit set aside: back on main, clean" || bad "undo after a stop (rc $urc)"
 
+# A .env staged since the run, then edited again: the staged version lives only in the index,
+# so --undo touches nothing, names it and stops (#1403 review round 8).
+fixture "$work/project"; approve; run; back="$(undo_of)"
+echo "TOKEN=staged" > "$repo/.env"; git -C "$repo" add -f .env; echo "TOKEN=later" > "$repo/.env"
+staged="$(git -C "$repo" ls-files -s -- .env)"; before="$(state)"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 1 ] && grep -qF "staged since the run: .env" "$work/out" && [ "$(git -C "$repo" ls-files -s -- .env)" = "$staged" ] \
+  && [ "$(state)" = "$before" ] && [ "$(cat "$repo/.env")" = "TOKEN=later" ] \
+  && ok "a .env staged since the run: --undo touches nothing, names it, the staged and the disk versions kept" || bad "staged .env (rc $urc)"
+
 # An edit hidden by assume-unchanged: git still refuses the switch (#1403 review round 7).
 fixture "$work/project"; approve; run; back="$(undo_of)"
 git -C "$repo" update-index --assume-unchanged AGENTS.md; echo "hidden edit" >> "$repo/AGENTS.md"
