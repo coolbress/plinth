@@ -1707,6 +1707,9 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",
             states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="add the reason to the issue's ending", messages=msg),
+        rec("FC-R18", "no open ready-for-agent issue holds a question with no default in Not sure yet",
+            states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
+            fix="write each answer or default in the issue, or move it to needs-info", messages=msg),
         rec("FC-R06", "no bare #N in CHANGELOG.md follows another repository's reference",
             states=("pass", "review", "info"), handoff="person", lifecycle="experimental", hosts=("github", "gitlab"),
             needs=("files",), fix="write the repository in front of the number (owner/name#N)", messages=msg),
@@ -1739,7 +1742,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -1996,7 +1999,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R03", "FC-R04", "FC-R13") and kind == "info":
+        if cid in ("FC-R03", "FC-R04", "FC-R13", "FC-R18") and kind == "info":
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"

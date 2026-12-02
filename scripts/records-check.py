@@ -998,6 +998,58 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         line("PASS", f"unticked: every completed issue{since_cut('unticked')}'s unticked criteria have a reason in its ending")
 
 
+READY_LABEL = "ready-for-agent"
+NOT_SURE = {"not sure yet"}
+LIST_ITEM = re.compile(r"^[ \t]*(?:[-*]|[0-9]+[.)])[ \t]+")
+NO_ANSWER = re.compile(r"^(?:[-*][ \t]+)?(?:_no response_|none)(?:[^a-z]|$)", re.IGNORECASE)
+HAS_DEFAULT = re.compile(r"\bdefault[ \t]*:", re.IGNORECASE)
+
+
+def open_questions(body: str) -> int:
+    """The questions with no default under a body's "Not sure yet" heading, as
+    scripts/guide-state.sh counts them (#1389): none when the section is
+    missing, empty, `_No response_` or `None`; else its list items (or its
+    lines, when it has none) that do not state a `Default:`."""
+    sec = [ln for ln in section(body, NOT_SURE).splitlines() if ln.strip()]
+    if not sec or NO_ANSWER.match(sec[0]):
+        return 0
+    items = [ln for ln in sec if LIST_ITEM.match(ln)] or sec
+    return sum(not HAS_DEFAULT.search(ln) for ln in items)
+
+
+def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread: int = 0) -> None:
+    """FC-R18 (`unsure`), a judgement check (#1389): an open `ready-for-agent`
+    issue whose "Not sure yet" holds a question with no default. The rule
+    (docs/agents/triage-labels.md) is that such an issue is `needs-info` until
+    the answer is in its body; only the person can answer, so a question,
+    never a failure. A pass only from a whole read: a record not read, or an
+    open issue whose labels were cut before the label is known, is not
+    verified."""
+    asks: list[tuple[str, str]] = []
+    cut = 0
+    for i in issues:
+        if i.get("state") != "OPEN" or (judged is not None and i.get("url") not in judged):
+            continue
+        got = i.get("labels") or {}
+        labels = [lb.get("name", "") for lb in got.get("nodes") or []]
+        if READY_LABEL not in labels:
+            if (got.get("totalCount") or 0) > len(labels):
+                cut += 1
+            continue
+        n = open_questions(i.get("body") or "")
+        if n:
+            asks.append(("unsure", f"unsure: {i.get('url')} is {READY_LABEL} and its Not sure yet holds {n} "
+                                   "question(s) with no default: write the answers or defaults in it, or move it "
+                                   "to needs-info?"))
+    ASKS.extend(asks)
+    if records_unread:
+        line("SKIP", f"unsure: {records_unread} records not read, so their Not sure yet not verified")
+    elif cut:
+        line("SKIP", f"unsure: {cut} open issues whose labels were cut before {READY_LABEL} is known not verified")
+    elif not asks:
+        line("PASS", f"unsure: no open {READY_LABEL} issue holds a question with no default in Not sure yet")
+
+
 def ask() -> None:
     """The run's questions, taken in turn from each check, so every check with a
     question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
@@ -1311,6 +1363,7 @@ def check(root: Path, repo: str) -> None:
             i["body"] = clean(i["raw"])[0]
     continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None,
                len(issues_unread) + len(pulls_unread))
+    not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1427,7 +1480,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")
