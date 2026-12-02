@@ -1,0 +1,16 @@
+### Added
+
+- `scripts/clean-worktrees.sh` lists the worktrees and local branches whose
+  pull request is merged or closed, and removes only what a person saw
+  listed (#1406). Without `--yes` it changes nothing: one `would remove` or
+  `keep` line each, with the reason, and a plan id. A worktree goes only when
+  its pull request is merged (closed: the worktree goes, the branch stays),
+  its HEAD is that pull request's last head or an ancestor of it, it has no
+  modified or untracked file, no process works inside it, and its ignored
+  files are caches a command rebuilds (others with `--ignored-ok`). `--yes
+  --plan <id>` removes only what that plan listed and is unchanged, with
+  `git worktree remove` and a branch deletion pinned to the planned commit;
+  a read that fails keeps the entry. It reads `gh` on GitHub and `glab` on a
+  GitLab host. `/plinth:guide`'s "between pieces of work" row and
+  [run a project](https://github.com/coolbress/plinth/blob/main/docs/how-to/run-a-project.md)
+  name it.

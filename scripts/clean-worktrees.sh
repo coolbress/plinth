@@ -1,0 +1,310 @@
+#!/usr/bin/env bash
+# List the worktrees and local branches whose pull request is merged or
+# closed, and remove only what a person saw listed (#1406). Run in any folder
+# of the repository:
+#
+#   clean-worktrees.sh [--ignored-ok]      list; changes nothing; ends with a plan id
+#   clean-worktrees.sh --yes --plan <id>   remove what that plan listed, nothing else
+#
+# The list prints one line per worktree and per branch, `would remove` or
+# `keep`, each with its reason, and keeps that list under the repository's git
+# folder as the plan. A worktree is removable only when all hold:
+#   - its branch's pull request is merged, or closed: then the worktree goes
+#     and the branch stays;
+#   - its HEAD is that pull request's last head, or an ancestor of it;
+#   - it has no modified or untracked file;
+#   - no process has its working directory inside it (lsof, or /proc on
+#     Linux; a process of another user that /proc hides is not seen);
+#   - it holds no ignored file other than a cache or an environment a command
+#     rebuilds (CACHES below, matched exactly by name), unless --ignored-ok is
+#     given after the person read the names the line shows.
+# A branch no worktree has checked out is removable when its pull request is
+# merged and its tip is that pull request's last head or an ancestor of it.
+# Every read that fails is `keep`, with the reason: a pull request read, a
+# commit that is not here, a status, the processes. The main checkout, a
+# detached worktree and a branch any worktree has checked out are never listed.
+#
+# --yes --plan <id> reads everything again and removes only an entry of that
+# plan whose path, branch and commit still match and which is still removable;
+# anything else (a branch that moved, a worktree at another path, a pull
+# request that merged after the plan) is kept and named. Removal is
+# `git worktree remove` without force, then a branch ref deleted on condition
+# that it still names the plan's commit. Remote branches are never touched.
+#
+# The pull request is read with `gh` when origin is on github.com, with `glab`
+# (merge requests) when origin's host has "gitlab" in its name; any other host
+# keeps everything. Exit 0 after a list or a --yes run (keeps included), 1 for
+# an unknown plan or a repository that cannot be read, 2 for a usage error.
+set -uo pipefail
+
+# Caches and environments a command rebuilds: an ignored path whose name is one
+# of these does not hold a worktree back (.DS_Store: Finder writes it again).
+CACHES=".venv venv node_modules __pycache__ .pytest_cache .mypy_cache .ruff_cache .hypothesis .tox .nox .coverage htmlcov .next .DS_Store"
+
+usage() { sed -n '5,6p' "$0" | sed 's/^# *//' >&2; exit 2; }
+yes=""; plan=""; ignored_ok=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --yes) yes=1 ;;
+    --plan) [ "$#" -ge 2 ] || usage; plan="$2"; shift ;;
+    --ignored-ok) ignored_ok=1 ;;
+    -h|--help) usage ;;
+    *) echo "clean-worktrees: unknown argument: $1" >&2; usage ;;
+  esac
+  shift
+done
+if [ -n "$yes" ] && [ -z "$plan" ]; then
+  echo "clean-worktrees: --yes needs --plan <id>, the id the list printed: run without --yes first, and read the list" >&2; exit 2
+fi
+[ -z "$plan" ] || [ -n "$yes" ] || { echo "clean-worktrees: --plan goes with --yes" >&2; exit 2; }
+
+common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "clean-worktrees: not in a git repository" >&2; exit 1; }
+porcelain="$(git worktree list --porcelain 2>&1)" || { echo "clean-worktrees: could not list the worktrees: $porcelain" >&2; exit 1; }
+main="$(sed -n '1s/^worktree //p' <<<"$porcelain")"
+plans="$common/plinth-clean-worktrees"
+plan_file=""
+if [ -n "$plan" ]; then
+  case "$plan" in *[!0-9a-f]*|"") echo "clean-worktrees: not a plan id: $plan" >&2; exit 1 ;; esac
+  plan_file="$plans/$plan.tsv"
+  [ -f "$plan_file" ] || { echo "clean-worktrees: no plan $plan in this repository: run the list again" >&2; exit 1; }
+fi
+
+TAB="$(printf '\t')"
+short() { printf '%s' "${1:0:7}"; }
+shown() { case "$1" in "$main"/*) printf '%s' "${1#"$main"/}" ;; *) printf '%s' "$1" ;; esac; }
+
+# Where the pull requests are read.
+url="$(git -C "$main" remote get-url origin 2>/dev/null || true)"
+host="$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$url")"
+reader=""; no_reader=""
+case "$host" in
+  "") no_reader="no origin remote, so no pull request can be read" ;;
+  github.com) if command -v gh >/dev/null; then reader=gh; else no_reader="gh is not installed"; fi ;;
+  *gitlab*) if command -v glab >/dev/null; then reader=glab; else no_reader="glab is not installed"; fi ;;
+  *) no_reader="origin is on $host, which this script does not read" ;;
+esac
+
+# pr_read <branch>: pr_state (open, merged, closed, none or fail), pr_num,
+# pr_head, pr_err. An open one wins; otherwise the highest number.
+pr_read() {
+  local out rows line num state head
+  pr_state=fail; pr_num=""; pr_head=""; pr_err=""
+  if [ -z "$reader" ]; then pr_err="$no_reader"; return; fi
+  if [ "$reader" = gh ]; then
+    out="$(cd "$main" && gh pr list --head "$1" --state all --limit 100 --json number,state,headRefOid \
+      --jq '.[] | [.number, .state, .headRefOid] | @tsv' 2>&1)" || { pr_err="$(head -n1 <<<"$out")"; return; }
+  else
+    out="$(cd "$main" && glab mr list --all --source-branch="$1" -F json \
+      --jq '.[] | [.iid, (.state | if . == "opened" or . == "locked" then "OPEN" else ascii_upcase end), .sha] | @tsv' 2>&1)" ||
+      { pr_err="$(head -n1 <<<"$out")"; return; }
+  fi
+  rows="$(grep -E "^[0-9]+${TAB}(OPEN|MERGED|CLOSED)${TAB}[0-9a-f]{40}$" <<<"$out" || true)"
+  if grep -qvE "^[0-9]+${TAB}(OPEN|MERGED|CLOSED)${TAB}[0-9a-f]{40}$|^$" <<<"$out"; then
+    pr_err="an answer this script does not read: $(head -n1 <<<"$out")"; return
+  fi
+  pr_state=none
+  line="$(grep -E "${TAB}OPEN${TAB}" <<<"$rows" | sort -n | tail -n1)"
+  [ -n "$line" ] || line="$(sort -n <<<"$rows" | tail -n1)"
+  [ -n "$line" ] || return
+  IFS="$TAB" read -r num state head <<<"$line"
+  pr_num="$num"; pr_head="$head"
+  case "$state" in OPEN) pr_state=open ;; MERGED) pr_state=merged ;; CLOSED) pr_state=closed ;; esac
+}
+
+# pr_reason <commit>: sets why (empty when the pull request lets it go):
+# merged or closed, and the commit its last head or an ancestor of it.
+pr_reason() {
+  why=""
+  case "$pr_state" in
+    fail) why="could not read the pull requests: $pr_err"; return ;;
+    none) why="no pull request has this branch as its head"; return ;;
+    open) why="pull request #$pr_num open"; return ;;
+  esac
+  git -C "$main" merge-base --is-ancestor "$1" "$pr_head" 2>/dev/null; case $? in
+    0) ;;
+    1) why="$(short "$1") is not the pull request's last head ($(short "$pr_head")) or an ancestor of it: commits made after pull request #$pr_num" ;;
+    *) why="pull request #$pr_num's last head $(short "$pr_head") is not in this repository (git fetch may bring it), so it cannot be compared" ;;
+  esac
+}
+
+# The processes' working directories, read once.
+cwds=""; cwd_fail=""
+if command -v lsof >/dev/null; then cwds="$(lsof -a -d cwd -F n 2>/dev/null | sed -n 's/^n//p')"
+elif [ -d /proc/self ]; then cwds="$(for p in /proc/[0-9]*; do readlink "$p/cwd" 2>/dev/null; done)"; fi
+[ -n "$cwds" ] || cwd_fail="could not read the processes' working directories (no lsof, no /proc)"
+
+is_cache() { local base="${1%/}"; base="${base##*/}"; case " $CACHES " in *" $base "*) return 0 ;; esac; return 1; }
+# cache_dir <file>: the file's path up to its first folder named in CACHES
+# (with the slash), or the file when its own name is one; empty otherwise.
+cache_dir() {
+  local rest="$1" acc="" part
+  while [ -n "$rest" ]; do
+    part="${rest%%/*}"
+    if [ "$part" = "$rest" ]; then rest=""; is_cache "$part" && { printf '%s' "$acc$part"; return; }
+    else rest="${rest#*/}"; is_cache "$part" && { printf '%s' "$acc$part/"; return; }; fi
+    acc="$acc$part/"
+  done
+}
+# plan_others <path>: the other ignored names the plan showed for that worktree.
+plan_others() { awk -F '\t' -v p="$1" '$1 == "remove" && $2 == "worktree" && $3 == p { print $7 }' "$plan_file"; }
+# others_allowed <path> <names|...>: --ignored-ok on a list; on --yes, each
+# name was one the plan showed.
+others_allowed() {
+  local seen n IFS='|'
+  if [ -z "$yes" ]; then [ -n "$ignored_ok" ]; return; fi
+  seen="|$(plan_others "$1")|"
+  for n in $2; do case "$seen" in *"|$n|"*) ;; *) return 1 ;; esac; done
+  return 0
+}
+
+# rec <verdict> <kind> <path> <branch> <commit> <action> <others> <reason>:
+# one line of the list, "-" for an empty field.
+records=""
+rec() { local f a=(); for f in "$@"; do a+=("${f:--}"); done; records="$records$(IFS="$TAB"; printf '%s' "${a[*]}")
+"; }
+
+# Worktrees: blocks of the porcelain list; the first is the main checkout.
+checked_out=""
+assess_worktree() { # <path> <head> <branch> <locked> <prunable>
+  local p="$1" h="$2" b="$3" st ig caches others line real action what in f c
+  if [ -n "$5" ]; then rec keep worktree "$p" "$b" "$h" - - "its folder is missing; git worktree prune clears its record"; return; fi
+  if [ -n "$4" ]; then rec keep worktree "$p" "$b" "$h" - - "it is locked"; return; fi
+  pr_read "$b"; pr_reason "$h"
+  [ -z "$why" ] || { rec keep worktree "$p" "$b" "$h" - - "$why"; return; }
+  st="$(git -C "$p" status --porcelain --untracked-files=all 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not read its status: $(head -n1 <<<"$st")"; return; }
+  if [ -n "$st" ]; then
+    rec keep worktree "$p" "$b" "$h" - - "modified or untracked files: $(cut -c4- <<<"$st" | head -n5 | paste -sd ',' - | sed 's/,/, /g')$([ "$(wc -l <<<"$st")" -le 5 ] || echo ', …')"; return
+  fi
+  [ -z "$cwd_fail" ] || { rec keep worktree "$p" "$b" "$h" - - "$cwd_fail"; return; }
+  real="$(cd "$p" 2>/dev/null && pwd -P)" || { rec keep worktree "$p" "$b" "$h" - - "could not open its folder"; return; }
+  if awk -v r="$real" '$0 == r || index($0, r "/") == 1 { f = 1 } END { exit !f }' <<<"$cwds"; then
+    rec keep worktree "$p" "$b" "$h" - - "a process has its working directory inside it"; return
+  fi
+  ig="$(git -C "$p" ls-files --others --ignored --exclude-standard --directory 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not list its ignored files: $(head -n1 <<<"$ig")"; return; }
+  caches=""; others=""
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if is_cache "$line"; then caches="$caches${caches:+, }$line"; continue; fi
+    case "$line" in
+      */)
+        # A folder git lists whole: what is inside, each file's cache folder
+        # when it is under one, else the file itself.
+        in="$(git -C "$p" ls-files --others --ignored --exclude-standard -- "$line" 2>&1)" ||
+          { rec keep worktree "$p" "$b" "$h" - - "could not list the ignored files in $line: $(head -n1 <<<"$in")"; return; }
+        while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          c="$(cache_dir "$f")"
+          if [ -n "$c" ]; then case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
+          else others="$others${others:+|}$f"; fi
+        done <<<"$in" ;;
+      *) others="$others${others:+|}$line" ;;
+    esac
+  done <<<"$ig"
+  what="beside tracked files: ${caches:-nothing}"
+  if [ -n "$others" ]; then
+    what="beside tracked files, with it: ${caches:+$caches, }${others//|/, }"
+    if ! others_allowed "$p" "$others"; then
+      if [ -n "$yes" ]; then why="ignored files that the plan did not show: ${others//|/, }"
+      else why="ignored files that are not caches: ${others//|/, }; give --ignored-ok, after reading these names, to remove them with it"; fi
+      rec keep worktree "$p" "$b" "$h" - "$others" "$why"; return
+    fi
+  fi
+  if [ "$pr_state" = merged ]; then action=both; why="pull request #$pr_num merged; the branch goes too; $what"
+  else action=worktree; why="pull request #$pr_num closed without merging; the worktree goes, the branch stays; $what"; fi
+  rec remove worktree "$p" "$b" "$h" "$action" "$others" "$why"
+}
+
+p=""; h=""; b=""; locked=""; prunable=""; first=1
+flush() {
+  if [ -n "$p" ]; then
+    [ -z "$b" ] || checked_out="$checked_out|$b|"
+    if [ -z "$first" ] && [ -n "$b" ]; then wts+=("$p$TAB$h$TAB$b$TAB${locked:--}$TAB${prunable:--}"); fi
+    first=""
+  fi
+  p=""; h=""; b=""; locked=""; prunable=""
+}
+wts=()
+while IFS= read -r line; do
+  case "$line" in
+    "worktree "*) flush; p="${line#worktree }" ;;
+    "HEAD "*) h="${line#HEAD }" ;;
+    "branch refs/heads/"*) b="${line#branch refs/heads/}" ;;
+    locked|"locked "*) locked=1 ;;
+    prunable|"prunable "*) prunable=1 ;;
+  esac
+done <<<"$porcelain"
+flush
+for w in ${wts[@]+"${wts[@]}"}; do
+  IFS="$TAB" read -r wp wh wb wl wpr <<<"$w"
+  [ "$wl" = - ] && wl=""; [ "$wpr" = - ] && wpr=""
+  assess_worktree "$wp" "$wh" "$wb" "$wl" "$wpr"
+done
+
+# Branches no worktree has checked out.
+refs="$(git -C "$main" for-each-ref --format="%(refname:short)$TAB%(objectname)" refs/heads 2>&1)" ||
+  { echo "clean-worktrees: could not read the branches: $refs" >&2; exit 1; }
+while IFS="$TAB" read -r rb rh; do
+  [ -n "$rb" ] || continue
+  case "$checked_out" in *"|$rb|"*) continue ;; esac
+  pr_read "$rb"; pr_reason "$rh"
+  if [ -n "$why" ]; then rec keep branch - "$rb" "$rh" - - "$why"
+  elif [ "$pr_state" = closed ]; then rec keep branch - "$rb" "$rh" - - "pull request #$pr_num closed without merging; a branch with no worktree stays"
+  else rec remove branch - "$rb" "$rh" branch - "pull request #$pr_num merged"; fi
+done <<<"$refs"
+
+# say <verdict text> <kind> <path> <branch> <commit> <reason>
+say() {
+  if [ "$2" = worktree ]; then printf '%-14s%s %s (%s) at %s: %s\n' "$1" worktree "$(shown "$3")" "$4" "$(short "$5")" "$6"
+  else printf '%-14s%s %s at %s: %s\n' "$1" branch "$4" "$(short "$5")" "$6"; fi
+}
+
+if [ -z "$yes" ]; then
+  n_remove=0
+  while IFS="$TAB" read -r v k rp rb rh _ _ rw; do
+    [ -n "$v" ] || continue
+    [ "$rp" = - ] && rp=""
+    if [ "$v" = remove ]; then n_remove=$((n_remove + 1)); say "would remove" "$k" "$rp" "$rb" "$rh" "$rw"
+    else say keep "$k" "$rp" "$rb" "$rh" "$rw"; fi
+  done <<<"$records"
+  mkdir -p "$plans" || { echo "clean-worktrees: could not keep the plan under $plans" >&2; exit 1; }
+  id="$( { printf '%s' "$records"; date +%s; echo "$$ ${RANDOM:-0}"; } | git hash-object --stdin | cut -c1-12)"
+  printf '%s' "$records" >"$plans/$id.tsv" || { echo "clean-worktrees: could not keep the plan under $plans" >&2; exit 1; }
+  if [ "$n_remove" -eq 0 ]; then echo "plan $id: nothing to remove"
+  else echo "plan $id: $n_remove to remove. After reading the list: $(basename "$0") --yes --plan $id"; fi
+  exit 0
+fi
+
+# --yes: act on what is removable now and matches a planned entry.
+matched="|"
+while IFS="$TAB" read -r v k rp rb rh ra _ rw; do
+  [ "$v" = remove ] || continue
+  pl="$(awk -F '\t' -v k="$k" -v b="$rb" '$1 == "remove" && $2 == k && $4 == b' "$plan_file" | head -n1)"
+  [ "$rp" = - ] && shown_p="" || shown_p="$rp"
+  if [ -z "$pl" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "not in plan $plan, which did not list it as removable; list again to see it"; continue; fi
+  matched="$matched$k:$rb|"
+  IFS="$TAB" read -r _ _ pp _ ph pa _ <<<"$pl"
+  if [ "$pp" != "$rp" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "the worktree moved from $(shown "$pp") since plan $plan"; continue; fi
+  if [ "$ph" != "$rh" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "the branch moved from $(short "$ph") to $(short "$rh") since plan $plan"; continue; fi
+  if [ "$pa" != "$ra" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "the pull request changed since plan $plan: $rw"; continue; fi
+  if [ "$k" = worktree ]; then
+    out="$(git -C "$main" worktree remove "$rp" 2>&1)" || { say keep "$k" "$shown_p" "$rb" "$rh" "git worktree remove refused: $(head -n1 <<<"$out")"; continue; }
+    if [ "$ra" = worktree ]; then say removed "$k" "$shown_p" "$rb" "$rh" "the branch stays"; continue; fi
+  fi
+  if out="$(git -C "$main" update-ref -d "refs/heads/$rb" "$rh" 2>&1)"; then
+    git -C "$main" config --remove-section "branch.$rb" >/dev/null 2>&1 || true
+    if [ "$k" = worktree ]; then say removed "$k" "$shown_p" "$rb" "$rh" "and its branch"
+    else say removed branch "" "$rb" "$rh" "deleted at the commit the plan named"; fi
+  else
+    [ "$k" = worktree ] && say removed "$k" "$shown_p" "$rb" "$rh" "its folder only"
+    say keep branch "" "$rb" "$rh" "it moved while this ran, so it was not deleted: $(head -n1 <<<"$out")"
+  fi
+done <<<"$records"
+# Planned entries that are not removable now, or no longer here.
+while IFS="$TAB" read -r pv pk pp pb ph _; do
+  [ "$pv" = remove ] || continue
+  case "$matched" in *"|$pk:$pb|"*) continue ;; esac
+  now="$(awk -F '\t' -v k="$pk" -v b="$pb" '$2 == k && $4 == b { print $8 }' <<<"$records" | head -n1)"
+  [ "$pp" = - ] && pp=""
+  say keep "$pk" "$pp" "$pb" "$ph" "${now:-no longer here}"
+done <"$plan_file"
+exit 0
