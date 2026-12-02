@@ -172,6 +172,27 @@ grep -qF "feat/rb" <<<"$out" && bad "a branch being rebased in a worktree was li
 (cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
 has_br feat/rb && ok "a branch mid-rebase is not deleted" || bad "the branch being rebased was deleted"
 
+# A branch being bisected in a worktree: BISECT_START holds its short name.
+fresh
+h="$(worktree bs)"; git -C "$R/.claude/worktrees/bs" commit -q --allow-empty -m bs2
+pr feat/bs 42 MERGED "$(git -C "$R/.claude/worktrees/bs" rev-parse HEAD)"
+git -C "$R/.claude/worktrees/bs" bisect start HEAD main >/dev/null 2>&1
+out="$(run)"; id="$(plan_of "$out")"
+grep -qF "feat/bs" <<<"$out" && bad "a branch being bisected in a worktree was listed: $out" || ok "a branch mid-bisect in a worktree is never listed"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/bs && ok "a branch mid-bisect is not deleted" || bad "the branch being bisected was deleted"
+
+# An ignored name with the plan's separator in it: never removable, so two new
+# files whose names join to it cannot pass as the one the plan showed.
+fresh
+h="$(worktree pipe)"; pr feat/pipe 61 MERGED "$h"
+printf 'a|b\na\nb\n' >>"$R/.git/info/exclude"; echo x >"$R/.claude/worktrees/pipe/a|b"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "an ignored name with | in it: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/pipe (feat/pipe)" "a|b"
+git -C "$R/.claude/worktrees/pipe" mv -k "a|b" a 2>/dev/null; mv "$R/.claude/worktrees/pipe/a|b" "$R/.claude/worktrees/pipe/a"; echo y >"$R/.claude/worktrees/pipe/b"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_wt pipe && ok "files that replaced it are not taken as the plan's" || bad "the worktree went with files the plan never showed"
+
 # Two worktrees on one branch (git worktree add -f): removing one leaves the branch.
 fresh
 h="$(worktree w1)"; git -C "$R" worktree add -q -f "$R/.claude/worktrees/w2" feat/w1 2>/dev/null

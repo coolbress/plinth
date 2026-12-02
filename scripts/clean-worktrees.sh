@@ -168,7 +168,7 @@ rec() { local f a=(); for f in "$@"; do a+=("${f:--}"); done; records="$records$
 # Worktrees: blocks of the porcelain list; the first is the main checkout.
 checked_out=""
 assess_worktree() { # <path> <head> <branch> <locked> <prunable>
-  local p="$1" h="$2" b="$3" st ig caches others line real action what in f c
+  local p="$1" h="$2" b="$3" st ig caches others piped line real action what in f c
   if [ -n "$5" ]; then rec keep worktree "$p" "$b" "$h" - - "its folder is missing; git worktree prune clears its record"; return; fi
   if [ -n "$4" ]; then rec keep worktree "$p" "$b" "$h" - - "it is locked"; return; fi
   pr_read "$b"; pr_reason "$h"
@@ -183,7 +183,7 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
     rec keep worktree "$p" "$b" "$h" - - "a process has its working directory inside it"; return
   fi
   ig="$(git -C "$p" ls-files --others --ignored --exclude-standard --directory 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not list its ignored files: $(head -n1 <<<"$ig")"; return; }
-  caches=""; others=""
+  caches=""; others=""; piped=""
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     if is_cache "$line"; then caches="$caches${caches:+, }$line"; continue; fi
@@ -197,11 +197,16 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
           [ -n "$f" ] || continue
           c="$(cache_dir "$f")"
           if [ -n "$c" ]; then case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
-          else others="$others${others:+|}$f"; fi
+          else others="$others${others:+|}$f"; case "$f" in *"|"*) piped="$piped${piped:+, }$f" ;; esac; fi
         done <<<"$in" ;;
-      *) others="$others${others:+|}$line" ;;
+      *) others="$others${others:+|}$line"; case "$line" in *"|"*) piped="$piped${piped:+, }$line" ;; esac ;;
     esac
   done <<<"$ig"
+  # "|" separates the names in the plan: a name with one in it could not be
+  # told from two names, so its worktree is never removable here.
+  if [ -n "$piped" ]; then
+    rec keep worktree "$p" "$b" "$h" - - "an ignored file whose name has a | in it, which a plan cannot pin: $piped"; return
+  fi
   what="beside tracked files: ${caches:-nothing}"
   if [ -n "$others" ]; then
     what="beside tracked files, with it: ${caches:+$caches, }${others//|/, }"
@@ -227,7 +232,8 @@ held_branches() { # <worktree path>: the branches a rebase or bisect there holds
   local gd f
   gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
   for f in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
-    [ ! -f "$gd/$f" ] || sed -n '1s#^refs/heads/##p' "$gd/$f" || return 1
+    # rebase writes refs/heads/<b>; bisect writes the short name <b> (or a commit).
+    [ ! -f "$gd/$f" ] || sed -n '1{s#^refs/heads/##;p;}' "$gd/$f" || return 1
   done
 }
 flush() {
