@@ -483,6 +483,9 @@ jobs:
       - name: The adopt preview stops on a dirty tree, writes nothing, and lists new, kept and leftover paths
         run: ./tests/adopt-preview-cases.sh
 
+      - name: The adopt plan shows the body and the record it sends, built from ids, paths and fixed sentences only
+        run: ./tests/adopt-plan-cases.sh
+
       - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
         run: ./tests/create-ruleset-guard.sh
 
