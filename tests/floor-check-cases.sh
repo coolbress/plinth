@@ -10,6 +10,37 @@ checker="$root/scripts/floor-check.py"
 # a fixture): captured once so the fixtures stay a PASS across a pin raise.
 target_ref="$(sed -nE 's/^template_ref="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
 target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
+# The cases run in parallel groups (#1135): with no PLINTH_CASES_GROUP this
+# process starts one per `region` line below, the last first, as many at once
+# as the machine has cores (PLINTH_CASES_JOBS sets another number), and prints their output
+# in group order with one total. Outside CI it first takes one of the
+# machine's heavy slots (scripts/heavy.sh), unless its caller holds one
+# (PLINTH_HEAVY_HELD=1, as tests/floor-check-golden.sh does). A group that
+# ends with no total fails the run, named. PLINTH_CASES_SERIAL=1 runs every
+# case in this one process, as before.
+if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ]; then
+  self="$root/tests/floor-check-cases.sh"
+  if [ -z "${PLINTH_HEAVY_HELD:-}" ] && [ -z "${CI:-}" ]; then
+    PLINTH_HEAVY_HELD=1 exec "$root/scripts/heavy.sh" "$self"
+  fi
+  groups="$(grep -c '^region [0-9][0-9]*$' "$self")"
+  jobs="${PLINTH_CASES_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
+  logs="$(mktemp -d)" || { echo "floor-check-cases: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$logs"' EXIT
+  # The last groups start first: they run the most lines before their own.
+  seq "$groups" -1 1 | xargs -P "$jobs" -I{} sh -c 'PLINTH_CASES_GROUP=$1 "$0" > "$2/$1.log" 2>&1; echo $? > "$2/$1.rc"' "$self" {} "$logs"
+  pass=0; fail=0
+  for g in $(seq 1 "$groups"); do
+    last="$(tail -1 "$logs/$g.log" 2>/dev/null)"
+    if [[ "$last" =~ ^--\ ([0-9]+)\ passed,\ ([0-9]+)\ failed$ ]]; then
+      sed '$d' "$logs/$g.log"; pass=$((pass + BASH_REMATCH[1])); fail=$((fail + BASH_REMATCH[2]))
+    else
+      cat "$logs/$g.log" 2>/dev/null
+      fail=$((fail + 1)); echo "  FAIL  group $g of $groups ended with no total (exit $(cat "$logs/$g.rc" 2>/dev/null || echo unknown))"
+    fi
+  done
+  echo "-- $pass passed, $fail failed"
+  [ "$fail" = 0 ]; exit
+fi
 # The short list's template sources are read at the pin (#969).
 # shellcheck source=tests/lib/template-checkout.sh
 . "$root/tests/lib/template-checkout.sh"
@@ -28,8 +59,22 @@ tag_names() { # <fixture dir> <commit>: what the target tag names on GitHub (#51
   [ -e "$1/repos/coolbress/plinth-template/contents/copier.yml?ref=$target_sha.json" ] || tested_is "$1" "$(printf '%040d' 0)"
 }
 pass=0; fail=0
-ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
-bad() { fail=$((fail+1)); echo "  FAIL  $1"; }
+# One group (PLINTH_CASES_GROUP=n): the lines before its region run too, so its
+# fixtures are as the lines before left them, but there the checker is not
+# run (the python3 and env below answer for it, with nothing) and nothing is
+# printed or counted; at the next region it prints its total and stops.
+cases_group="${PLINTH_CASES_GROUP:-}"; cases_region=0
+mine() { [ -z "$cases_group" ] || [ "$cases_region" = "$cases_group" ]; }
+exec 3>&1 4>&2
+region() { # <n>: the cases from here to the next region are group n's
+  cases_region="$1"; [ -n "$cases_group" ] || return 0
+  if [ "$1" -gt "$cases_group" ]; then exec 1>&3 2>&4; echo "-- $pass passed, $fail failed"; [ "$fail" = 0 ]; exit; fi
+  if mine; then exec 1>&3 2>&4; else exec 1>/dev/null 2>&1; fi
+}
+python3() { if [ "${1:-}" = "$checker" ] && ! mine; then return 0; fi; command python3 "$@"; }
+env() { local a; if ! mine; then for a in "$@"; do [ "$a" = "$checker" ] && return 0; done; fi; command env "$@"; }
+ok()  { mine || return 0; pass=$((pass+1)); echo "  PASS  $1"; }
+bad() { mine || return 0; fail=$((fail+1)); echo "  FAIL  $1"; }
 # A case names the check it expects and the state that check reports (#1103):
 # `FC-… <state>`, not a sentence, so a wording change breaks only the golden
 # files (tests/floor-check-golden.sh), which hold every line byte for byte.
@@ -48,6 +93,7 @@ sees() { # <output> <expectation> <grep options and pattern>: by id and state wh
   case "$e" in FC-[A-Z][0-9][0-9]\ [a-z]*) reports "$o" "$e" ;; *) grep -q "$@" <<<"$o" ;; esac
 }
 
+region 1
 good="$work/good"; mkdir -p "$good/.github/ISSUE_TEMPLATE" "$good/.claude" "$good/src/app"
 cat > "$good/CONTRIBUTING.md" <<'MD'
 # Contributing
@@ -118,6 +164,7 @@ skips "no archetype: the skipped conditional items are counted (and template dri
 
 # Planted defects, each must be named.
 plant() { # <description> <shell to break the copy> <`<id> fail` expected>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
@@ -128,12 +175,14 @@ plant() { # <description> <shell to break the copy> <`<id> fail` expected>
   if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; printf '%s\n' "$out" | grep FAIL | sed 's/^/        /'; fi
 }
 infos() { # <description> <shell to break the copy> <`<id> <state>` expected>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
   if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; printf '%s\n' "$out" | grep -E 'INFO|SKIP|FAIL' | sed 's/^/        /'; fi
 }
 warns() { # <description> <shell to break the copy> <`<id> warn` expected>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
@@ -281,12 +330,14 @@ plant "multi-stage and --platform FROM are understood" "printf 'FROM --platform=
 # is a WARN and never a FAIL; each names the path and carries its repair; and
 # what the checker cannot read is a SKIP, never a PASS.
 says() { # <description> <shell to change the copy> <`<id> <state>` expected>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
   if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; printf '%s\n' "$out" | grep -E 'WARN|FAIL|SKIP' | sed 's/^/        /'; fi
 }
 quiet() { # <description> <shell to change the copy> <ERE no WARN, FAIL or SKIP line may match>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"; local rc=$?
@@ -337,6 +388,7 @@ says  "an explicit-key uses is not verified either" "wf '- ? uses' '  : actions/
 # FC-D09: an AI agent action fed text others write, holding a write permission
 # or a secret, with no author check. FC-D10: a registry token in any workflow.
 exp() { # <description> <shell to change the copy> <`<id> <state>` expected> [absent]
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   ( cd "$copy" && eval "$2" )
   local out; out="$(python3 "$checker" --root "$copy" --no-network --experimental 2>&1)"
@@ -563,6 +615,7 @@ exp "FC-B19: a tracked name holding a newline does not shift a blob onto another
 :empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a
 :empty\"" "FC-B19 warn"
 
+region 2
 # FC-B20: a `git config --local` key git runs as a program, read without running it.
 exp "FC-B20: the good fixture's checkout config runs nothing" ":" "FC-B20 pass"
 for kv in 'core.fsmonitor x' 'core.sshCommand x' 'core.pager x' 'core.editor x' 'diff.d.textconv x' \
@@ -659,6 +712,7 @@ exp "FC-A30: a notebook whose blob git cannot give is not verified, not passed" 
 
 # FC-C29: the licence GitHub reports, against the OSI list kept beside the checker.
 lic() { # <description> <repos/o/r.json body> <`<id> <state>`>
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local api="$work/lic-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$2" > "$api/repos/o/r.json"
   local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --experimental 2>&1)"
   if reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; grep -E 'licen' <<<"$out" | sed 's/^/        /'; fi
@@ -702,6 +756,7 @@ form_b64() { printf 'name: %s\ndescription: "x"\nlabels: ["%s"]\nbody: []\n' "$1
 printf '[{"name":"bug.yml"},{"name":"feature.yml"}]' > "$inh/repos/o/.github/contents/.github/ISSUE_TEMPLATE.json"
 for f in bug feature; do printf '{"content":"%s"}' "$(form_b64 $f)" > "$inh/repos/o/.github/contents/.github/ISSUE_TEMPLATE/$f.yml.json"; done
 inherit() { # <description> <`<id> <state>` expected> <local ISSUE_TEMPLATE shell, or ""> [api dir]
+  mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/inh"; rm -rf "$copy"; cp -R "$good" "$copy"
   rm -rf "$copy/.github/ISSUE_TEMPLATE"; [ -n "$3" ] && ( cd "$copy" && eval "$3" )
   local out; out="$(FLOOR_CHECK_API_DIR="${4:-$inh}" python3 "$checker" --root "$copy" --repo o/r 2>&1)"
@@ -1211,6 +1266,7 @@ wall "default setup without python is caught, with the fix" "FC-E23 warn" "print
 wall "the fix for a missing language is the one PATCH" "FC-E23 info" "printf '{\"state\":\"configured\",\"languages\":[\"actions\"]}' > \"$api/repos/o/r/code-scanning/default-setup.json\""
 wall "unreadable default setup is SKIP, not a pass" "FC-E23 unknown" "rm \"$api/repos/o/r/code-scanning/default-setup.json\""
 wall "unreadable default setup is counted as not verified" "-- 0 failed, 2 not verified" "rm \"$api/repos/o/r/code-scanning/default-setup.json\""
+region 3
 # Push protection (#303): GitHub refuses a push carrying a secret in a format
 # it knows, where `ci / secrets` reports one only after it is on GitHub. The
 # door turns it on; a repository the door did not make, or one where it was
@@ -2374,6 +2430,7 @@ for sub in 'user:tok-value-12@[bad' 'https://u:tok-value-13@github.com:abc' 'htt
     || { bad "--credentials: unparseable '$sub'"; printf '%s\n' "$out" | grep -v PASS | tail -n 8 | sed 's/^/        /'; }
 done
 is "$out" FC-G07 unknown && ok "--credentials: an unparseable subsection, with or without a scheme or a user, is a SKIP that prints no user or password"
+region 4
 # The same reading, checked against git itself: `git credential fill` for a
 # push to https://github.com/o/r, with a harmless `!echo` helper, shows which
 # entries git applies. Wherever git runs a helper, the checker must count one:
@@ -2433,7 +2490,7 @@ dbr="$work/dbroot"; dbu="$work/dbuser"
 dbreset() { rm -rf "$dbr" "$dbu"; cp -R "$good" "$dbr"; mkdir -p "$dbu"; }
 dbrun() {   # extra env assignments as arguments; prints the checker's output
   env -i PATH="$cred/bin:$PATH" HOME="$cred/home" GIT_CONFIG_NOSYSTEM=1 CLAUDE_CONFIG_DIR="$dbu" FAKE_GH_SAW="$cred/saw" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" "$@" \
-    python3 "$checker" --root "$dbr" --no-network --credentials 2>&1
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network --credentials 2>&1
 }
 db_lines() { grep -i "database" <<<"$out"; }
 leaks() { grep -qE "FAKE648|acme648" <<<"$out"; }
@@ -2539,7 +2596,7 @@ if [ "$(id -u)" != 0 ]; then
     && ok "--credentials, database: an unreadable .env is a SKIP" || { bad "--credentials, database: unreadable .env"; db_lines | sed 's/^/        /'; }
 fi
 # ci / floor-check never passes --credentials: its own service URLs are not this item's question.
-dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" python3 "$checker" --root "$dbr" --no-network 2>&1)"
+dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network 2>&1)"
 ! grep -qi "database" <<<"$out" && ! leaks && ok "--credentials, database: without --credentials the item does not run" || bad "--credentials, database: ran without --credentials"
 
 # The source of each required check is part of the wall: a required
@@ -3335,6 +3392,7 @@ drift "a recorded tag behind the target is named, with both tags" "v1.0.0" \
   "FC-F01 warn"
 drift "offline, the changed files could not be read, and it says so rather than staying silent" "v1.0.0" \
   "FC-F01 warn"
+region 5
 # The update line needs the owner's answers (#726), read with --repo; an
 # owner with no .github repository (every fixture directory below answers
 # 404 unless a case writes one) gives both as false.
@@ -4421,6 +4479,7 @@ from_api "another local workflow is a FAIL even for coolbress/plinth" \
 from_api "the same file under any other --repo is a FAIL" "$own" "$own" \
   "FC-D02 fail"
 
+region 6
 echo "-- a GitLab checkout is read as one (#543)"
 # The good backend fixture as plinth-template v1.13.0 renders it for
 # host: gitlab: no .github/, glab's denies, .gitlab/ templates, the include.
@@ -4583,6 +4642,7 @@ printed="$(FLOOR_CHECK_API_DIR="$work/api-glpin" python3 "$checker" --root "$glo
 [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "its checksum was not read" "$work/glpin-err" && grep -q "integrity (the checksum the tag was tested with, not read)" "$work/glpin-err" \
   && ok "no tested checksum: still no line, and the change says the checksum was not read" || { bad "tested without checksum: rc=$rc '$printed'"; sed 's/^/        /' "$work/glpin-err"; }
 
+region 7
 echo "-- a GitLab project's wall, read through glab (#544)"
 # Fixtures laid out like gitlab.com/api/v4 paths, as the probe project
 # answered them (measured 2026-10-15): o/r is protected and merges as the door set it.
@@ -4626,6 +4686,7 @@ glw "a wildcard rule alone protects main" "printf '[{\"name\":\"*\",\"push_acces
   "FC-E01 pass"
 glw "force push allowed fails" "setp \"\$pb\" '{\"allow_force_push\":true}'" "FC-E01 fail"
 glw "an unreadable protection is a SKIP" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" "FC-E01 unknown"
+region 8
 # A Developer login reads the protection too (#1349: on GitLab.com, a public
 # project in a free group, measured 2026-11-30): the same PASS lines as the
 # Owner's. What GitLab shows each role is measured, not pinned here; the
@@ -4679,6 +4740,7 @@ glw "unreadable labels are a SKIP" "rm 'labels?per_page=100.json'; : > 'labels?p
 out="$(FLOOR_CHECK_API_DIR="$work/noapi" FLOOR_CHECK_GITLAB_API_DIR="$work/glapi" python3 "$checker" --root "$glgood" --repo o/r --no-network 2>&1)"
 is "$out" FC-E01 unknown && ok "--no-network with --repo: the wall is a SKIP" || bad "--no-network with --repo: the wall is a SKIP"
 
+region 9
 echo "-- a JavaScript or TypeScript repository (#681)"
 # What must not change comes first: a repository with pyproject.toml, with or
 # without package.json beside it, or with neither, reads exactly as before.
@@ -4910,11 +4972,12 @@ for p in . ./ "$bare"; do
 done
 # python-ci.yml's Floor check step, as it runs: --root . --project "$WORKDIR" from the
 # checkout, WORKDIR the working-directory input (default "."). Its FAILs stay FAILs.
-out="$(cd "$bare" && WORKDIR=. bash -c 'python3 "$0" --root . --project "$WORKDIR" --no-network --verdicts "$1"' "$checker" "$work/ci-step.verdicts" 2>&1)"
+mine && out="$(cd "$bare" && WORKDIR=. bash -c 'python3 "$0" --root . --project "$WORKDIR" --no-network --verdicts "$1"' "$checker" "$work/ci-step.verdicts" 2>&1)"
 is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
   && grep -q '^fail: pyproject.toml' "$work/ci-step.verdicts" \
   && ok "the ci step's own call (--root . --project .): its FAILs are FAILs, as before" || bad "ci step call on no packaging"
 
+region 10
 echo "-- what the door sets beside the wall, and the project's own answers (#772)"
 # The tag ruleset, for a releasing archetype (the fixture is a backend). The
 # must-not-pass cases first: a tag ruleset that lets a v* tag move, a
@@ -5533,6 +5596,7 @@ out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"
 
+region 11
 echo "-- what merged work leaves on this machine (#1230), with --credentials"
 # --credentials reads this machine's logins: every run here gets an empty home and
 # none of the variables that move the gh or git configuration, so neither the
