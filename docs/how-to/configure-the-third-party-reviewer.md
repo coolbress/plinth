@@ -308,7 +308,8 @@ and neither starts a workflow, so the check stays red until someone re-runs it:
 plinth's own repository does that re-run by itself once the reviewer's
 signal lands (`.github/workflows/review-rerun.yml`, #363; that file's header
 says when it asks and when it does not). It is not offered to calling
-repositories: there, the re-run above is the way.
+repositories yet (that is decided once it has run here): there, the re-run
+above is the way.
 
 ## What to do with the findings
 
