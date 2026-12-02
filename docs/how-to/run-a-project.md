@@ -358,8 +358,8 @@ repositories in the accounts it reached
   the default skills for a beginner: it uses engineer vocabulary, runs a
   design interview and writes an HTML report.
 - **Tidy the worktrees:** each agent works in a worktree of its own, and
-  nothing removes one when its pull request merges. Type `/plinth:guide`
-  between pieces of work: its row gives the command for plinth's
+  nothing removes one when its pull request merges. Type
+  `/plinth:guide map 9`: step 9's row gives the command for plinth's
   `scripts/clean-worktrees.sh` with the plugin's folder filled in, for the
   agent to run. (The agent's shell has no `CLAUDE_PLUGIN_ROOT`, so a command
   that names it finds no script.) The list it prints changes nothing. It
