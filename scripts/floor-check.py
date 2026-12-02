@@ -137,6 +137,7 @@ does not read it.
 from __future__ import annotations
 
 import argparse
+import ast
 import base64
 import copy
 import datetime
@@ -1397,10 +1398,20 @@ def _plinth() -> tuple[dict, ...]:
                         "behindunread": "template: {recorded} is behind {target}, the tag plinth is tested with; the "
                                         "changed files could not be read ({why})",
                         "behind": "template: {recorded} is behind {target}, the tag plinth is tested with; changed in "
-                                  "the template: {names}",
+                                  "the template, in files that render here: {names}{rest}",
+                        "behindcount": "template: {recorded} is behind {target}, the tag plinth is tested with; "
+                                       "{count} file(s) changed in the template, and which of them render here "
+                                       "was not told ({why}): /plinth:template-update shows what an update changes",
+                        "behindnone": "template: {recorded} is behind {target}, the tag plinth is tested with; none "
+                                      "of the {count} file(s) changed in the template renders for this repository's "
+                                      "answers",
                         "own": "  the template's own change between the two tags, not this repository's diff: another "
                                "archetype, inherited forms or a hand-made edit can mean some of it was never rendered "
                                "here",
+                        "ownhere": "  the template's own change between the two tags, not this repository's diff: an "
+                                   "inherited form or a hand-made edit can mean some of it differs here",
+                        "rules": "  {names} changed in the template; the full change is in the report with "
+                                 "everything shown",
                         "file": "  {name}:",
                         "patch": "    {line}",
                         "nocmd": "  no update command: {why}",
@@ -1531,7 +1542,8 @@ def _machine() -> tuple[dict, ...]:
                           "other": "plugins from another marketplace, outside what plinth compares: {names}"}),
         machine("FC-G03", "the agent's login lists no scope that changes the workflows",
                 states=("warn", "unknown", "info"), handoff="person", needs=("machine", "gh"),
-                fix="once the first pull request is merged, give the agent a token without the workflow scope",
+                fix="give the agent a token without the workflow scope: the setup needs it only until the first "
+                    "pull request is merged",
                 messages={"noactive": "the permissions of the agent's gh login not verified: `gh auth status --json "
                                       "hosts` could not be read or names no active github.com account",
                           "unread": "the permissions of the agent's gh login ({login}) not verified: the scopes `gh "
@@ -1542,6 +1554,8 @@ def _machine() -> tuple[dict, ...]:
                                  "`.github/workflows/`, the checks included{aside}",
                           "hint": "  once the first pull request is merged, give the agent a token without it: "
                                   "docs/how-to/give-the-agent-a-token.md",
+                          "now": "  the first pull request is merged: give the agent a token without it now: "
+                                 "docs/how-to/give-the-agent-a-token.md",
                           "good": "the agent's gh login ({login}) lists its scopes without `workflow`{aside}",
                           "glab": "the permissions of the agent's glab login not verified: glab's token scopes are "
                                   "not read here"}),
@@ -5832,6 +5846,192 @@ def raise_first(root: Path, choice: dict, repo: str | None, network: bool) -> li
     return out
 
 
+# The Jinja the template's path names and `_exclude` use (#1395): `{% if E %}X{% endif %}`
+# and `{{ name }}`; E is comparisons, `in` lists, and/or/not and `| string | lower`.
+JINJA_IF = re.compile(r"\{%-?\s*if\s+(.+?)\s*-?%\}(.*?)\{%-?\s*endif\s*-?%\}", re.DOTALL)
+JINJA_VAR = re.compile(r"\{\{-?\s*([A-Za-z_]\w*)\s*-?\}\}")
+STRING_LOWER = re.compile(r"\b([A-Za-z_]\w*)\s*\|\s*string\s*\|\s*lower\b")
+
+
+def jinja_test(expr: str, answers: dict[str, str]) -> bool | None:
+    """The truth of one `{% if %}` test under the recorded answers, or None
+    when it cannot be told: a form not listed above, or a name the answers do
+    not record whose value decides it. `and`, `or` and `not` short-circuit as
+    Jinja's do, so `archetype == 'backend' and render_worker …` is False on a
+    `cli` project that never recorded render_worker."""
+    try:
+        tree = ast.parse(STRING_LOWER.sub(r"_lower(\1)", expr.strip()), mode="eval").body
+    except SyntaxError:
+        return None
+    unknown = object()
+
+    def value(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            return n.value
+        if isinstance(n, ast.Name):
+            return answers.get(n.id, unknown)
+        if isinstance(n, ast.List) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in n.elts):
+            return [e.value for e in n.elts]
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_lower"
+                and len(n.args) == 1 and not n.keywords):
+            v = value(n.args[0])
+            return v if v is unknown else str(v).lower()
+        raise ValueError
+
+    def truth(n):
+        if isinstance(n, ast.BoolOp):
+            seen_unknown = False
+            for e in n.values:
+                t = truth(e)
+                if t is None:
+                    seen_unknown = True
+                elif t is isinstance(n.op, ast.Or):
+                    return t
+            return None if seen_unknown else not isinstance(n.op, ast.Or)
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+            t = truth(n.operand)
+            return None if t is None else not t
+        if isinstance(n, ast.Compare) and len(n.ops) == 1:
+            a, b = value(n.left), value(n.comparators[0])
+            if a is unknown or b is unknown:
+                return None
+            op = n.ops[0]
+            if isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(a, str) and isinstance(b, str):
+                return (a == b) is isinstance(op, ast.Eq)
+            if isinstance(op, (ast.In, ast.NotIn)) and isinstance(a, str) and isinstance(b, list):
+                return (a in b) is isinstance(op, ast.In)
+            raise ValueError
+        if isinstance(n, ast.Name):   # a bare answer: Jinja's truth of the recorded value
+            v = answers.get(n.id, unknown)
+            return None if v is unknown else str(v).lower() not in ("", "false", "null", "none", "0")
+        raise ValueError
+    try:
+        return truth(tree)
+    except ValueError:
+        return None
+
+
+def jinja_render(text: str, answers: dict[str, str]) -> str | None:
+    """A path name or an `_exclude` pattern rendered under the answers, or None
+    when any part of it cannot be told."""
+    out, at = [], 0
+    for m in JINJA_IF.finditer(text):
+        t = jinja_test(m.group(1), answers)
+        if t is None:
+            return None
+        out += [text[at:m.start()], m.group(2) if t else ""]
+        at = m.end()
+    out.append(text[at:])
+    rendered = "".join(out)
+    rendered = JINJA_VAR.sub(lambda m: answers.get(m.group(1), "\0"), rendered)
+    return None if "\0" in rendered or "{%" in rendered or "{{" in rendered else rendered
+
+
+def copier_excludes(text: str) -> list[str] | None:
+    """The `_exclude` list of a copier.yml, one item a line (`  - "…"` or
+    `  - plain`), or None when it is not in that form. Not a YAML parser."""
+    m = re.search(r"^_exclude:[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)", text + "\n", re.MULTILINE)
+    if not m:
+        return None
+    items = []
+    for line in m.group(1).splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if not s.startswith("- "):
+            return None
+        item = s[2:].strip()
+        if item.startswith('"'):
+            try:
+                item = json.loads(item)
+            except ValueError:
+                return None
+        elif item.startswith("'"):
+            if not (len(item) > 1 and item.endswith("'")):
+                return None
+            item = item[1:-1].replace("''", "'")
+        items.append(item)
+    return items
+
+
+def wildmatch(pattern: str, path: str) -> bool:
+    """`.gitignore` matching as copier's `_exclude` uses it: a pattern with no
+    slash, or only a trailing one, matches a name at any depth; any other is
+    anchored at the root. A pattern that matches a folder matches all in it."""
+    p = pattern.rstrip("/")
+    anchored = "/" in p
+    p = p.lstrip("/")
+    rx = ""
+    i = 0
+    while i < len(p):
+        if p.startswith("**/", i):
+            rx, i = rx + "(?:.*/)?", i + 3
+        elif p.startswith("/**", i) and i + 3 == len(p):
+            rx, i = rx + "(?:/.*)?", i + 3
+        elif p.startswith("**", i):
+            rx, i = rx + ".*", i + 2
+        elif p[i] == "*":
+            rx, i = rx + "[^/]*", i + 1
+        elif p[i] == "?":
+            rx, i = rx + "[^/]", i + 1
+        else:
+            rx, i = rx + re.escape(p[i]), i + 1
+    parts = path.split("/")
+    if anchored:
+        return any(re.fullmatch(rx, "/".join(parts[:k])) for k in range(1, len(parts) + 1))
+    return any(re.fullmatch(rx, part) for part in parts)
+
+
+def rendered_here(names: list[str], copier_yml: str | None, answers: dict[str, str] | None) -> tuple[list[str] | None, str]:
+    """Of the template paths changed between two tags (each under template/,
+    the prefix taken off), those that render under this repository's recorded
+    answers: (the rendered paths, "") or (None, why it cannot be told). A
+    path name whose condition is false, and a path the target's `_exclude`
+    leaves out, do not render (#1395)."""
+    if answers is None:
+        return None, "no .copier-answers.yml read"
+    if copier_yml is None:
+        return None, "the template's copier.yml at the target tag not read"
+    excludes = copier_excludes(copier_yml)
+    if excludes is None:
+        return None, "the template's _exclude list is not in the form read here"
+    a = dict(answers)
+    if "package_name" not in a and a.get("project_name"):
+        a["package_name"] = re.sub(r"[-. ]", "_", a["project_name"]).lower()
+    pats = []
+    for e in excludes:
+        r = jinja_render(e, a)
+        if r is None:
+            return None, "the recorded answers do not tell what the template's _exclude list leaves out"
+        if r.strip():
+            pats.append(r.strip())
+    out = []
+    for name in names:
+        segs = []
+        for seg in name.split("/"):
+            r = jinja_render(seg, a)
+            if r is None:
+                return None, "the recorded answers do not tell whether every changed file renders"
+            segs.append(r)
+        if segs and segs[-1].endswith(".jinja"):
+            segs[-1] = segs[-1][:-len(".jinja")]
+        if any(s == "" for s in segs):
+            continue
+        path = "/".join(segs)
+        if not any(wildmatch(p, path) for p in pats):
+            out.append(path)
+    return sorted(set(out)), ""
+
+
+def template_copier_yml(d: dict, network: bool) -> str | None:
+    """The template's copier.yml at the commit the target tag was tested with, or None when not read."""
+    data = api(f"repos/{d['template_repo']}/contents/copier.yml?ref={d.get('target_sha') or d['target']}", network)
+    try:
+        return base64.b64decode(data["content"]).decode() if isinstance(data, dict) else None
+    except (TypeError, KeyError, ValueError):
+        return None
+
+
 def check_template_drift(root: Path, network: bool, host: str | None = None, owner: str | None = None) -> None:
     """#219 stage 1: has the template plinth is tested with today moved past
     the tag this repository was rendered from? Reports the drift and an
@@ -5877,10 +6077,24 @@ def check_template_drift(root: Path, network: bool, host: str | None = None, own
         emit("FC-F01", "warn", "behindunread", {"recorded": recorded, "target": target, "why": unread_reason})
     else:
         names = sorted(f["filename"][len("template/"):] for f in changed)
-        emit("FC-F01", "warn", "behind", {"recorded": recorded, "target": target,
-                                          "names": ", ".join(names) if names else "(nothing under template/)"})
-        emit("FC-F01", "info", "own")
+        # Only what renders under this repository's answers is named (#1395):
+        # another archetype's files are not this repository's to read about.
+        # When that cannot be told, the count and the command, not the list.
+        here, why = rendered_here(names, template_copier_yml(d, network), copier_answers(root)) if names else ([], "")
+        if not names:
+            emit("FC-F01", "warn", "behind", {"recorded": recorded, "target": target,
+                                              "names": "(nothing under template/)", "rest": ""})
+        elif here is None:
+            emit("FC-F01", "warn", "behindcount", {"recorded": recorded, "target": target, "count": len(names),
+                                                   "why": why})
+        else:
+            rest = len(names) - len(here)
+            emit("FC-F01", "warn", "behind" if here else "behindnone",
+                 {"recorded": recorded, "target": target, "names": ", ".join(here), "count": len(names),
+                  "rest": f"; {rest} other changed file(s) do not render for this repository's answers" if rest else ""})
+        emit("FC-F01", "info", "own" if here is None else "ownhere")
         by_name = {f["filename"][len("template/"):]: f for f in changed}
+        shown = []
         for name in TEMPLATE_DRIFT_DIFF_FILES:
             # Its source as named or with .jinja; a rename git did not pair
             # reads as the old one removed and the new one added: the added.
@@ -5888,9 +6102,14 @@ def check_template_drift(root: Path, network: bool, host: str | None = None, own
             entry = next((e for e in found if e.get("status") != "removed"), found[0] if found else None)
             patch = entry.get("patch") if isinstance(entry, dict) else None
             if patch:
-                emit("FC-F01", "info", "file", {"name": name})
-                for pline in patch.splitlines():
-                    emit("FC-F01", "info", "patch", {"line": pline})
+                shown.append((name, patch))
+        if shown:
+            # The short report keeps this line and leaves the diff below to --all (#1395).
+            emit("FC-F01", "info", "rules", {"names": " and ".join(n for n, _ in shown)})
+        for name, patch in shown:
+            emit("FC-F01", "info", "file", {"name": name})
+            for pline in patch.splitlines():
+                emit("FC-F01", "info", "patch", {"line": pline})
 
     owner_shared(d, owner, network, root)
     if not d["cmd"]:
@@ -9083,13 +9302,31 @@ def none_found(cid: str, what: str) -> None:
     emit(cid, "info", "none", {"what": what})
 
 
-def check_workflow_scope(accounts: object, env_tokens: list[str]) -> None:
+def first_merged(repo: str | None, network: bool) -> bool | None:
+    """Whether a person's pull request has merged in `repo` (#1395), as
+    guide-state.sh's `first pull request merged` reads it: a merged one that
+    no Bot wrote among the 100 newest closed. None when not read, and when
+    those 100 hold none but older ones were not read."""
+    if not repo:
+        return None
+    got = api(f"repos/{repo}/pulls?state=closed&per_page=100", network)
+    if not isinstance(got, list):
+        return None
+    pulls = [p for p in got if isinstance(p, dict)]
+    if any(p.get("merged_at") and (p.get("user") or {}).get("type") != "Bot" for p in pulls):
+        return True
+    return False if len(got) < 100 else None
+
+
+def check_workflow_scope(accounts: object, env_tokens: list[str], merged=lambda: None) -> None:
     """Whether the active github.com login holds `workflow` (#986), read from
     the `scopes` gh 2.103.3 lists beside it in `gh auth status --json hosts`
     ("gist, read:org, repo, workflow"), never from the token. With it the agent
     can push a change to .github/workflows/, the checks included: a WARN, not a
     FAIL, since the setup needs it until the first pull request is merged. A
-    fine-grained token lists no scopes, so none listed is not verified."""
+    fine-grained token lists no scopes, so none listed is not verified.
+    `merged` answers first_merged() when asked, only for the WARN: after the
+    first merge the hint says now, and unread keeps the wording before it."""
     active = [a for a in accounts if isinstance(a, dict) and a.get("active")] if isinstance(accounts, list) else []
     if not active:
         emit("FC-G03", "unknown", "noactive", reason="no active gh login read")
@@ -9109,12 +9346,12 @@ def check_workflow_scope(accounts: object, env_tokens: list[str]) -> None:
         return
     if "workflow" in listed:
         emit("FC-G03", "warn", "bad", {"login": login, "aside": aside})
-        emit("FC-G03", "info", "hint")
+        emit("FC-G03", "info", "now" if merged() is True else "hint")
     else:
         emit("FC-G03", "info", "good", {"login": login, "aside": aside})
 
 
-def check_credentials(root: Path, host: str = "github") -> None:
+def check_credentials(root: Path, host: str = "github", repo: str | None = None, network: bool = False) -> None:
     """What on this machine can push to github.com besides the token the agent
     was given (#336). Measured with gh 2.101.0 and git 2.55.0: a second account
     stored in gh is one `gh auth switch` away, and a git helper other than gh's
@@ -9173,7 +9410,7 @@ def check_credentials(root: Path, host: str = "github") -> None:
             else:
                 none_found("FC-G06", f"gh stores {len(logins) or 'no'} account{'' if len(logins) == 1 else 's'} for github.com"
                            + (f": {logins[0]}" if logins else ""))
-        check_workflow_scope(accounts, env_tokens)
+        check_workflow_scope(accounts, env_tokens, lambda: first_merged(repo, network))
 
     g: subprocess.CompletedProcess[str] | None
     try:
@@ -9637,7 +9874,7 @@ def main() -> int:
     if a.records:
         check_records(root, a.repo, host, a.since, a.all, network)
     if a.credentials:
-        check_credentials(root, host)
+        check_credentials(root, host, a.repo, network)
         check_database_urls(root)
         check_remote_refs(root, a.repo, host, network)
         check_merged_branches(root, a.repo, host, network)
