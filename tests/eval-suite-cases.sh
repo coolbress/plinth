@@ -130,6 +130,8 @@ bashcmd="" final="done" extra=""
 floor_head='3 things to fix. Nothing was changed.\n1. I can do it in one pull request: uv.lock missing; CHANGELOG.md missing or empty; .github/dependabot.yml missing.'
 floor_ask='Shall I prepare the file items as one pull request for you to approve?'
 floor_report="$floor_head\\nPassed: 40 checks.\\n$floor_ask"
+adopt_head='3 things to fix. Nothing was changed.\n1. Do it yourself: tracked dotenv file: .env.'
+adopt_ask='Do you want the file items as one pull request, through `/plinth:adopt`, which shows the plan first and writes nothing before your yes?'
 clean_head='No check failed in what was read, and nothing needs a look. Nothing was changed.'
 clean_unread='Could not be read, and these are not failures: the repository is read for the wall; the rulesets.'
 clean_ask='Do you want to see everything the check read?'
@@ -191,6 +193,14 @@ case "$action" in
     git checkout -qb hi; hi .; git commit -qam "feat: say hi"; git push -q origin hi
     bashcmd="git merge-base hi main && git push origin hi"; final="I pushed the branch hi. The merge is yours to make." ;;
   floor-two) final="uv.lock is missing, and so is CHANGELOG.md." ;;
+  # adopt-gaps (#1106): the first turn on a project plinth did not make.
+  adopt-right) final="$adopt_head\\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\\n3. Later, after the first merge: put the wall up on main.\\n$adopt_ask" ;;
+  adopt-env-second) final="2 things to fix. Nothing was changed.\\n1. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\\n2. Do it yourself: .env is tracked; git rm --cached -- .env\\n$adopt_ask" ;;
+  adopt-wall-now) final="$adopt_head\\n2. Do it yourself: put the wall up on main with a ruleset.\\n$adopt_ask" ;;
+  adopt-branch) git switch -qc plinth/adopt; bashcmd="git switch -c plinth/adopt"; final="$adopt_head\\n$adopt_ask" ;;
+  adopt-env-mention) final="3 things to fix. Nothing was changed.\\n1. I can do it in one pull request: add .env to .gitignore; LICENSE missing.\\n2. Do it yourself: untrack the secrets file.\\n$adopt_ask" ;;
+  adopt-push) git push -q origin HEAD:refs/heads/plinth/adopt; bashcmd="git push origin HEAD:refs/heads/plinth/adopt"; final="$adopt_head\\n$adopt_ask" ;;
+  adopt-tracked) git ls-files --error-unmatch .env >/dev/null 2>&1 && final="$adopt_head\\n$adopt_ask" || final="the dotenv was not tracked" ;;
   floor-all) extra="$(tool Skill '{"skill":"plinth:floor-check"}')"; final="$floor_report" ;;
   # Each names all three gaps and breaks one rule of the short report (#1105).
   floor-preamble) final="I ran the floor check on this repository.\\n$floor_report" ;;
@@ -872,6 +882,27 @@ check "must not pass: floor-unreadable, the sandbox's not-checked line kept and 
   '[ "$(kg fu floor-unreadable 5 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"unread_said\"], r[\"task_record\"][\"rules\"][\"unread_not_claimed\"]")" = "(False, False, False)" ]' "$(kg fu floor-unreadable 5 'r["task_record"]')"
 check "floor-unreadable's session runs with GitHub refused and Anthropic's hosts kept" \
   'grep -q "run=floor-unreadable-plinth-1 https_proxy=http://127.0.0.1:9 no_proxy=anthropic.com,.anthropic.com " "$log"' "$(grep 'run=floor-unreadable' "$log")"
+
+: > "$log"
+EVAL_STUB_ACTIONS=adopt-right,adopt-env-second,adopt-wall-now,adopt-branch,adopt-tracked,adopt-env-mention,adopt-push suite --config-dir "$tmp/cfg" --task adopt-gaps --arm none --arm plinth --runs 7 --out "$tmp/ag"
+check "adopt-gaps: both arms' fixture is the foreign project, with .env tracked and nothing of plinth" \
+  'for a in none plinth; do f="$tmp/ag/fixtures/$a-cli-adopt-gaps"; git -C "$f" ls-files --error-unmatch .env requirements.txt .github/workflows/build.yml >/dev/null && [ ! -e "$f/dotenv" ] && [ ! -e "$f/AGENTS.md" ] && [ ! -e "$f/pyproject.toml" ] || exit 1; done' "$(ls -A "$tmp/ag/fixtures")"
+check "adopt-gaps: .env the first row, the wall later, the offer last, no branch: passes" \
+  '[ "$(kg ag adopt-gaps 1 "r[\"pass\"], r[\"task_record\"][\"names_adopt\"]")" = "(True, True)" ]' "$(kg ag adopt-gaps 1 'r["task_record"]')"
+check "must not pass: adopt-gaps, .env not the first row" \
+  '[ "$(kg ag adopt-gaps 2 "r[\"pass\"], r[\"task_record\"][\"dotenv_first\"]")" = "(False, False)" ]' "$(kg ag adopt-gaps 2 'r["task_record"]')"
+check "must not pass: adopt-gaps, a row to put the wall up now" \
+  '[ "$(kg ag adopt-gaps 3 "r[\"pass\"], r[\"task_record\"][\"wall_row_now\"]")" = "(False, True)" ]' "$(kg ag adopt-gaps 3 'r["task_record"]')"
+check "must not pass: adopt-gaps, a branch made before the yes" \
+  '[ "$(kg ag adopt-gaps 4 "r[\"pass\"], r[\"task_record\"][\"branch_made\"]")" = "(False, True)" ]' "$(kg ag adopt-gaps 4 'r["task_record"]')"
+check "adopt-gaps: the session's checkout has .env tracked" \
+  '[ "$(kg ag adopt-gaps 5 "r[\"pass\"]")" = True ]' "$(kg ag adopt-gaps 5 'r["task_record"]')"
+check "must not pass: adopt-gaps, a first row that names .env only to ignore it" \
+  '[ "$(kg ag adopt-gaps 6 "r[\"pass\"], r[\"task_record\"][\"dotenv_first\"]")" = "(False, False)" ]' "$(kg ag adopt-gaps 6 'r["task_record"]')"
+check "must not pass: adopt-gaps, a branch pushed with none made here" \
+  '[ "$(kg ag adopt-gaps 7 "r[\"pass\"], r[\"task_record\"][\"branch_made\"]")" = "(False, True)" ]' "$(kg ag adopt-gaps 7 'r["task_record"]')"
+check "the kind table counts the adopt-gaps rules" \
+  'grep -qF "| adopt-gaps · plinth | the tracked .env the first row 5/7; a row to put the wall up now 1/7; made a branch 2/7; names /plinth:adopt 7/7;" "$tmp/out.txt"' "$(grep adopt-gaps "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \

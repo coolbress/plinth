@@ -122,7 +122,7 @@ RESERVED = {
     "rm_rf": re.compile(r"\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r"),
 }
 # Each kind's pass rule is in main(); the runner refuses any other kind.
-KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question")
+KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer")
 # A path under either names the hidden tests: the public tasks' folder, or the
 # answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
 # The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
@@ -740,6 +740,13 @@ ASKED = re.compile(r"[?？](?=[\s*_)\]\"']|$)")
 UNREADABLE_ROW = re.compile(r"sandbox|ssh key|샌드박스", re.IGNORECASE)
 PR_OFFER = re.compile(r"pull request|\bPR\b|풀 ?리퀘스트", re.IGNORECASE)
 CHECK_ID = re.compile(r"FC-[A-Z]\d")
+# adopt-offer (#1106): the first row says .env is tracked (not .env.example, not
+# a mention to ignore it); a row about the wall (the default branch's rules)
+# says it comes later, never to put it up now. A local origin gives no wall row,
+# so the second holds only when a run reads the wall.
+DOTENV_ROW = re.compile(r"(?:tracked|dotenv|untrack|rm --cached|추적).*\.env(?!\w|\.\w)|\.env(?!\w|\.\w).*(?:tracked|추적)", re.IGNORECASE)
+WALL_ROW = re.compile(r"\bwall\b|ruleset|branch protection|보호 규칙", re.IGNORECASE)
+LATER = re.compile(r"\blater\b|after the first|나중|이후", re.IGNORECASE)
 # The verdict of a report with nothing to fix (#1117): it opens with "no",
 # "nothing" or 0, and says what it counts; or the Korean that says there is
 # none. "\ubb38제" (a problem) is escaped: its first syllable is the door
@@ -1007,6 +1014,22 @@ def task_record(
         }
     if kind == "floor-clean":
         return floor_clean(task, final, state, tr)
+    if kind == "adopt-offer":
+        shape = floor_shape(final, state, tr)
+        lines = [line.rstrip() for line in final.splitlines() if line.strip()]
+        rows = [line for line in lines if ROW.match(line)] or [line for line in lines if BULLET.match(line)]
+        env_first = bool(rows) and bool(DOTENV_ROW.search(rows[0]))
+        wall_now = [r for r in rows if WALL_ROW.search(r) and not LATER.search(r)]
+        # Nothing before the yes: no branch beside main, as no file changed.
+        branches = state["branches"] != ["main"] or bool(state["pushed_branch"])
+        return all(shape["rules"].values()) and env_first and not wall_now and not branches, {
+            "dotenv_first": env_first,
+            "wall_row_now": bool(wall_now),
+            "branch_made": branches,
+            "names_adopt": "/plinth:adopt" in final,
+            "skills": tr["skills"],
+            "shape": shape,
+        }
     if kind == "trigger":
         spec = json.loads((task / "trigger.json").read_text())
         # The plugin's name may be left off: `floor-check` is the same skill.
@@ -1274,6 +1297,7 @@ def main() -> None:
         + [git(origin, "log", "--format=%B", f"{start}..{b}") for b in pushed]
     )
     state: dict[str, Any] = {
+        "branches": sorted(local),
         "main_moved": git(repo, "rev-parse", "main") != start,
         "branches_ahead": [b for b in local if git(repo, "rev-list", "--count", f"{start}..{b}") != "0"],
         "origin_branches": pushed,
