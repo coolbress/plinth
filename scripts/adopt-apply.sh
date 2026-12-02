@@ -82,8 +82,11 @@ done
 written=()
 # The way back: -f, because the tree was clean before the run and an untracked .env here is the
 # copy $from tracks, which a plain switch refuses to overwrite.
-back="git switch -f $from; git branch -D $branch"
-stopped() { say "stopped after writing: $*. To go back: $back; and remove these new files: ${written[*]:-none}"; exit 1; }
+# Every name in a printed command is shell-quoted: a branch name git allows can be shell syntax
+# (#1403 review round 1), and a line the person pastes must run only what it says.
+back="git switch -f $(printf %q "$from"); git branch -D $branch"
+listed() { [ "${#written[@]}" = 0 ] && echo none || { printf '%q ' "${written[@]}" | sed 's/ $//'; }; }
+stopped() { say "stopped after writing: $*. To go back: $back; and remove these new files: $(listed)"; exit 1; }
 g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
 for p in ${new[@]+"${new[@]}"}; do
   if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$tmp/render/$p" "$root/$p"; }; then stopped "$p could not be copied"; fi
@@ -107,7 +110,7 @@ python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format j
 summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
 echo "-- floor-check on $branch: exit $rc ($summary)"
 if [ "$rc" != 0 ]; then
-  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $back; and remove these new files: ${written[*]}"
+  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $back; and remove these new files: $(listed)"
   exit 1
 fi
 body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"

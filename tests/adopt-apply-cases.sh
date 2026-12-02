@@ -130,6 +130,16 @@ back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove thes
   && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null && [ "$(cat "$repo/.env")" = "TOKEN=x" ] \
   && ok "the printed way back runs: on main again, the branch gone, the .env as it was" || bad "way back: $back"
 
+# A branch name git allows that is shell syntax: the printed way back quotes it (#1403 review round 1).
+fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run
+back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
+(cd "$repo" && eval "$back") > /dev/null 2>&1
+[ "$rc" = 1 ] && [ ! -e "$repo/PWNED" ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = 'main;touch${IFS}PWNED' ] \
+  && ok "a branch name of shell syntax: the way back quotes it, runs nothing else, and returns to it" || bad "unquoted branch: $back"
+files="$(sed -n 's/^-- not ready to open: .*; and remove these new files: //p' "$work/out")"
+[ "$files" = "$(printf '%q ' .github/workflows/ci.yml AGENTS.md CLAUDE.md pyproject.toml src/my_proj/__init__.py uv.lock .plinth-adoption.yml | sed 's/ $//')" ] \
+  && ok "the new files to remove are listed quoted" || bad "file list: $files"
+
 echo "-- the repository's filter programs are not run"
 fixture "$work/project"; git -C "$repo" config filter.evil.clean "touch $work/ran-filter"
 printf '* filter=evil\n' >> "$repo/.gitattributes"; gt -c filter.evil.clean=cat add .gitattributes; gt -c filter.evil.clean=cat commit -qm attrs
