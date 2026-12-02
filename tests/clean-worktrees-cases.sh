@@ -1,0 +1,313 @@
+#!/usr/bin/env bash
+# scripts/clean-worktrees.sh (#1406) in temp repositories, with a fake `gh`
+# that answers from JSON fixtures (its --jq filter run through jq, so the
+# script's own filter is tested) and a fake `lsof` for the processes' working
+# directories. Each case says what the list prints and, for --yes, what is
+# still there afterwards: "nothing removed" is read from git, not assumed.
+set -uo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+script="$root/scripts/clean-worktrees.sh"
+command -v jq >/dev/null || { echo "  FAIL  jq is needed to run the fake gh's filters"; exit 1; }
+
+work="$(mktemp -d)" || { echo "clean-worktrees-cases: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$work"' EXIT
+work="$(cd "$work" && pwd -P)"
+mkdir -p "$work/bin"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+# Fake gh: `pr list --head <b>` answers $FX/pr-<b>.json (slashes as _), or
+# fails when $FX/gh_fail exists. $FX/on_gh, when present, runs once at the
+# first call (a branch that moves, a pull request that merges meanwhile), and
+# $FX/on_gh_<n> once at the n-th call.
+fx="$FX"; jqf=""; head=""; args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+  [ "${args[$i]}" = --jq ] && jqf="${args[$((i+1))]}"
+  [ "${args[$i]}" = --head ] && head="${args[$((i+1))]}"
+done
+if [ -f "$fx/on_gh" ]; then mv "$fx/on_gh" "$fx/on_gh.ran"; bash "$fx/on_gh.ran"; fi
+k=$(( $(cat "$fx/gh_calls" 2>/dev/null || echo 0) + 1 )); echo "$k" >"$fx/gh_calls"
+if [ -f "$fx/on_gh_$k" ]; then mv "$fx/on_gh_$k" "$fx/on_gh_$k.ran"; bash "$fx/on_gh_$k.ran"; fi
+[ ! -f "$fx/gh_fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+case "$1 $2" in
+  "pr list")
+    f="$fx/pr-$(printf '%s' "$head" | tr / _).json"; [ -f "$f" ] || f="$fx/none.json"
+    if [ -n "$jqf" ]; then jq -r "$jqf" "$f"; else cat "$f"; fi ;;
+  *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
+esac
+EOF
+cat >"$work/bin/lsof" <<'EOF'
+#!/usr/bin/env bash
+# Fake lsof: the shell running it, then each path in $FX/cwds, as `-F n` prints them.
+printf 'p%s\nfcwd\nn%s\n' "$$" "/"
+i=1; while IFS= read -r d; do i=$((i+1)); printf 'p%s\nfcwd\nn%s\n' "$((90000+i))" "$d"; done < <(cat "$FX/cwds" 2>/dev/null)
+EOF
+chmod +x "$work/bin/gh" "$work/bin/lsof"
+export PATH="$work/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+
+fails=0
+ok()  { echo "  ok    $1"; }
+bad() { echo "  FAIL  $1"; fails=$((fails + 1)); }
+
+# A fresh repository with an origin on github.com, one commit on main.
+n=0
+fresh() {
+  n=$((n + 1)); R="$work/r$n"; FX="$work/fx$n"; export FX; mkdir -p "$R" "$FX"
+  echo '[]' >"$FX/none.json"
+  git -C "$R" init -q -b main && git -C "$R" commit -q --allow-empty -m init &&
+    git -C "$R" remote add origin https://github.com/o/r.git && printf '.venv/\n__pycache__/\nnotes.txt\n' >"$R/.gitignore" &&
+    git -C "$R" add .gitignore && git -C "$R" commit -q -m ignore
+}
+# worktree <slug>: a worktree on feat/<slug> with one commit of its own; prints its head.
+worktree() {
+  git -C "$R" worktree add -q -b "feat/$1" "$R/.claude/worktrees/$1" main 2>/dev/null &&
+    git -C "$R/.claude/worktrees/$1" commit -q --allow-empty -m "$1" && git -C "$R/.claude/worktrees/$1" rev-parse HEAD
+}
+# pr <branch> <number> <state> <head>: the fixture gh answers for that branch.
+pr() { printf '[{"number":%s,"state":"%s","headRefOid":"%s"}]\n' "$2" "$3" "$4" >"$FX/pr-$(printf '%s' "$1" | tr / _).json"; }
+run() { (cd "$R" && "$script" "$@") 2>&1; }
+plan_of() { sed -n 's/.*--yes --plan \([0-9a-f]*\).*/\1/p' <<<"$1" | tail -1; }
+has_wt() { git -C "$R" worktree list --porcelain | grep -qxF "worktree $R/.claude/worktrees/$1"; }
+has_br() { git -C "$R" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
+expect_line() { # <case> <output> <fixed text>...
+  local c="$1" out="$2"; shift 2; local t
+  for t in "$@"; do grep -qF -- "$t" <<<"$out" || { bad "$c: no line with '$t' in: $out"; return 1; }; done
+  ok "$c"
+}
+
+# --- the list changes nothing, and names each verdict with its reason -------
+fresh
+h="$(worktree merged)"; pr feat/merged 12 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "merged pull request: would remove, the branch with it" "$out" "would remove  worktree .claude/worktrees/merged (feat/merged)" "pull request #12 merged" "the branch goes too"
+[ -n "$id" ] && ok "the list ends with a plan id" || bad "no plan id at the end: $out"
+has_wt merged && has_br feat/merged && ok "without --yes nothing is removed" || bad "the list removed something"
+out="$(run --yes 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && has_wt merged && ok "--yes without a plan id: refused, nothing removed" || bad "--yes without --plan: exit $rc: $out"
+out="$(run --yes --plan "$id")"
+! has_wt merged && ! has_br feat/merged && ok "--yes --plan removes the worktree and its branch" || bad "--yes --plan: $out"
+grep -qF "removed       worktree .claude/worktrees/merged" <<<"$out" && ok "--yes names what it removed" || bad "--yes output: $out"
+
+# --- keep reasons ------------------------------------------------------------
+fresh
+h="$(worktree open)"; pr feat/open 3 OPEN "$h"
+h="$(worktree nopr)"
+h="$(worktree ahead)"; pr feat/ahead 4 MERGED "$(git -C "$R" rev-parse "$h^")"
+h="$(worktree dirty)"; pr feat/dirty 5 MERGED "$h"; echo x >"$R/.claude/worktrees/dirty/new.txt"
+h="$(worktree busy)"; pr feat/busy 6 MERGED "$h"; echo "$R/.claude/worktrees/busy/sub" >"$FX/cwds"
+h="$(worktree notes)"; pr feat/notes 7 MERGED "$h"; echo n >"$R/.claude/worktrees/notes/notes.txt"
+h="$(worktree cache)"; pr feat/cache 8 MERGED "$h"; mkdir -p "$R/.claude/worktrees/cache/.venv" "$R/.claude/worktrees/cache/pkg/__pycache__"
+touch "$R/.claude/worktrees/cache/.venv/x" "$R/.claude/worktrees/cache/pkg/__pycache__/m.pyc"
+h="$(worktree closed)"; pr feat/closed 9 CLOSED "$h"
+h="$(worktree gone)"; pr feat/gone 10 MERGED 0123456789abcdef0123456789abcdef01234567
+h="$(worktree older)"; git -C "$R/.claude/worktrees/older" commit -q --allow-empty -m more; pr feat/older 11 MERGED "$(git -C "$R/.claude/worktrees/older" rev-parse HEAD)"
+git -C "$R/.claude/worktrees/older" reset -q --hard HEAD^
+git -C "$R" worktree add -q --detach "$R/.claude/worktrees/det" main
+git -C "$R" branch feat/loose main; git -C "$R" commit -q --allow-empty -m on-main
+git -C "$R" branch -f feat/loose HEAD; pr feat/loose 13 MERGED "$(git -C "$R" rev-parse HEAD)"
+git -C "$R" checkout -q -b side; git -C "$R" checkout -q main
+pr main 1 MERGED "$(git -C "$R" rev-parse HEAD)"
+out="$(run)"
+expect_line "open pull request: keep" "$out" "keep          worktree .claude/worktrees/open (feat/open)" "pull request #3 open"
+expect_line "no pull request: keep" "$out" "keep          worktree .claude/worktrees/nopr (feat/nopr)" "no pull request"
+expect_line "a commit after the pull request's last head: keep" "$out" "keep          worktree .claude/worktrees/ahead (feat/ahead)" "not the pull request's last head"
+expect_line "a modified or untracked file: keep, named" "$out" "keep          worktree .claude/worktrees/dirty (feat/dirty)" "new.txt"
+expect_line "a process inside: keep" "$out" "keep          worktree .claude/worktrees/busy (feat/busy)" "a process has its working directory inside"
+expect_line "an ignored file that is not a cache: keep, named" "$out" "keep          worktree .claude/worktrees/notes (feat/notes)" "notes.txt" "--ignored-ok"
+expect_line "only caches ignored: would remove, the caches named" "$out" "would remove  worktree .claude/worktrees/cache (feat/cache)" ".venv/" "pkg/__pycache__/"
+expect_line "closed pull request: the worktree goes, the branch stays" "$out" "would remove  worktree .claude/worktrees/closed (feat/closed)" "pull request #9 closed" "the branch stays"
+expect_line "the pull request's last head not here: keep" "$out" "keep          worktree .claude/worktrees/gone (feat/gone)" "0123456"
+expect_line "HEAD an ancestor of the last head: would remove" "$out" "would remove  worktree .claude/worktrees/older (feat/older)"
+expect_line "a branch with no worktree, merged: would remove" "$out" "would remove  branch feat/loose"
+grep -qF "det" <<<"$out" && bad "a detached worktree was listed: $out" || ok "a detached worktree is never listed"
+grep -qE "worktree $R |  main|branch main" <<<"$out" && bad "the main checkout or its branch was listed: $out" || ok "the main checkout and its branch are never listed"
+expect_line "a loose branch with no pull request: keep" "$out" "keep          branch side" "no pull request"
+out="$(run --ignored-ok)"
+expect_line "--ignored-ok: the other ignored file no longer holds it back, still named" "$out" "would remove  worktree .claude/worktrees/notes (feat/notes)" "notes.txt"
+touch "$FX/gh_fail"; out="$(run)"; rm "$FX/gh_fail"
+expect_line "a pull request read that fails: keep, with the reason" "$out" "keep          worktree .claude/worktrees/closed (feat/closed)" "could not read" "502"
+mv "$work/bin/lsof" "$work/lsof.off"; out="$(PATH="$work/bin:$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" run)"; mv "$work/lsof.off" "$work/bin/lsof"
+case "$(uname)" in
+  Linux) ok "processes read from /proc on Linux (not checked here)" ;;
+  *) expect_line "no way to read the processes: keep" "$out" "keep          worktree .claude/worktrees/cache (feat/cache)" "working directories" ;;
+esac
+
+# --- between the plan and --yes ---------------------------------------------
+fresh
+h="$(worktree a)"; pr feat/a 21 MERGED "$h"
+h="$(worktree b)"; pr feat/b 22 OPEN "$h"
+h="$(worktree c)"; pr feat/c 23 MERGED "$h"
+h="$(worktree d)"; pr feat/d 24 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+pr feat/b 22 MERGED "$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"
+git -C "$R/.claude/worktrees/c" commit -q --allow-empty -m later; pr feat/c 23 MERGED "$(git -C "$R/.claude/worktrees/c" rev-parse HEAD)"
+git -C "$R" worktree move "$R/.claude/worktrees/d" "$R/.claude/worktrees/d2"
+out="$(run --yes --plan "$id")"
+! has_wt a && ! has_br feat/a && ok "the planned worktree goes" || bad "planned worktree a: $out"
+has_wt b && has_br feat/b && expect_line "a pull request that merged after the plan: kept, named" "$out" "keep          worktree .claude/worktrees/b (feat/b)" "not in plan $id" ||
+  bad "b removed though not in the plan: $out"
+has_wt c && has_br feat/c && expect_line "a branch that moved since the plan: kept, named" "$out" "keep          worktree .claude/worktrees/c (feat/c)" "moved" ||
+  bad "c removed though its branch moved: $out"
+has_wt d2 && has_br feat/d && expect_line "a worktree moved to another path: kept, named" "$out" "keep" "feat/d" ".claude/worktrees/d2" ||
+  bad "d removed though it moved: $out"
+
+# The branch that moves between the read and the deletion: the fake gh moves it
+# while --yes reads the pull requests, after the worktree list was read.
+fresh
+git -C "$R" branch feat/e main; git -C "$R" commit -q --allow-empty -m e; git -C "$R" branch -f feat/e HEAD
+e="$(git -C "$R" rev-parse feat/e)"; pr feat/e 31 MERGED "$e"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a loose merged branch is listed" "$out" "would remove  branch feat/e"
+printf 'git -C %q commit -q --allow-empty -m moved\ngit -C %q branch -f feat/e HEAD\n' "$R" "$R" >"$FX/on_gh"
+out="$(run --yes --plan "$id")"
+has_br feat/e && [ "$(git -C "$R" rev-parse feat/e)" != "$e" ] && expect_line "a branch that moved between the read and the deletion: kept, named" "$out" "keep          branch feat/e" ||
+  bad "the moved branch was deleted: $out"
+
+# A branch mid-rebase in a worktree: porcelain shows the worktree detached, and
+# the branch is still that worktree's; never listed, never deleted.
+fresh
+h="$(worktree rb)"; echo a >"$R/.claude/worktrees/rb/f"; git -C "$R/.claude/worktrees/rb" add f; git -C "$R/.claude/worktrees/rb" commit -q -m rb-f
+pr feat/rb 41 MERGED "$(git -C "$R/.claude/worktrees/rb" rev-parse HEAD)"
+echo b >"$R/f"; git -C "$R" add f; git -C "$R" commit -q -m main-f
+git -C "$R/.claude/worktrees/rb" rebase -q main >/dev/null 2>&1
+git -C "$R" worktree list --porcelain | grep -q '^detached' || bad "setup: the rebase did not stop on its conflict"
+out="$(run)"; id="$(plan_of "$out")"
+grep -qF "feat/rb" <<<"$out" && bad "a branch being rebased in a worktree was listed: $out" || ok "a branch mid-rebase in a worktree is never listed"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/rb && ok "a branch mid-rebase is not deleted" || bad "the branch being rebased was deleted"
+
+# A branch being bisected in a worktree: BISECT_START holds its short name.
+fresh
+h="$(worktree bs)"; git -C "$R/.claude/worktrees/bs" commit -q --allow-empty -m bs2
+pr feat/bs 42 MERGED "$(git -C "$R/.claude/worktrees/bs" rev-parse HEAD)"
+git -C "$R/.claude/worktrees/bs" bisect start HEAD main >/dev/null 2>&1
+out="$(run)"; id="$(plan_of "$out")"
+grep -qF "feat/bs" <<<"$out" && bad "a branch being bisected in a worktree was listed: $out" || ok "a branch mid-bisect in a worktree is never listed"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/bs && ok "a branch mid-bisect is not deleted" || bad "the branch being bisected was deleted"
+
+# Ignored names are compared as whole names, never split or expanded: a name
+# holding the plan's old separator, and one that is a glob, each stay one name.
+fresh
+h="$(worktree pipe)"; pr feat/pipe 61 MERGED "$h"
+printf 'a|b\na\nb\n*\nnotes\n' >>"$R/.git/info/exclude"; echo x >"$R/.claude/worktrees/pipe/a|b"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "an ignored name with | in it is one name, shown whole" "$out" "would remove  worktree .claude/worktrees/pipe (feat/pipe)" "a|b"
+mv "$R/.claude/worktrees/pipe/a|b" "$R/.claude/worktrees/pipe/a"; echo y >"$R/.claude/worktrees/pipe/b"
+out="$(run --yes --plan "$id")"
+has_wt pipe && expect_line "two new files whose names join to the planned one: kept, named" "$out" "keep          worktree .claude/worktrees/pipe (feat/pipe)" "the plan did not show" ||
+  bad "the worktree went with files the plan never showed: $out"
+fresh
+h="$(worktree glob)"; pr feat/glob 62 MERGED "$h"
+printf '*\nnotes\n' >>"$R/.git/info/exclude"; echo n >"$R/.claude/worktrees/glob/notes"; echo n >"$R/notes"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "a planned ignored file, --ignored-ok" "$out" "would remove  worktree .claude/worktrees/glob (feat/glob)" "notes"
+mv "$R/.claude/worktrees/glob/notes" "$R/.claude/worktrees/glob/*"
+out="$(run --yes --plan "$id")"
+has_wt glob && expect_line "a new ignored file named * is not expanded into a planned name: kept" "$out" "keep          worktree .claude/worktrees/glob (feat/glob)" "the plan did not show" ||
+  bad "an ignored * was expanded against the folder and the worktree went: $out"
+
+# Two worktrees on one branch (git worktree add -f): removing one leaves the branch.
+fresh
+h="$(worktree w1)"; git -C "$R" worktree add -q -f "$R/.claude/worktrees/w2" feat/w1 2>/dev/null
+echo x >"$R/.claude/worktrees/w2/f2"; pr feat/w1 51 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a branch another worktree also has: the worktree goes, the branch stays" "$out" "would remove  worktree .claude/worktrees/w1 (feat/w1)" "the branch stays"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/w1 && has_wt w2 && ok "the shared branch is kept" || bad "the branch another worktree has was deleted"
+
+# A tag with a branch's name: the branch checked out in the main checkout stays unlisted.
+fresh
+git -C "$R" tag main
+out="$(run)"
+grep -qF "heads/main" <<<"$out" && bad "a checked-out branch with a tag of its name was listed: $out" || ok "a tag named like a checked-out branch changes nothing"
+
+# A planned loose branch that a worktree checks out, at the same commit, while
+# --yes reads the pull requests: read again just before the deletion, kept.
+fresh
+git -C "$R" branch feat/t main; git -C "$R" commit -q --allow-empty -m t; git -C "$R" branch -f feat/t HEAD
+pr feat/t 71 MERGED "$(git -C "$R" rev-parse feat/t)"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a loose merged branch is listed (for the checkout race)" "$out" "would remove  branch feat/t"
+printf 'git -C %q worktree add -q %q feat/t\n' "$R" "$R/.claude/worktrees/t" >"$FX/on_gh"
+out="$(run --yes --plan "$id")"
+has_br feat/t && git -C "$R/.claude/worktrees/t" rev-parse -q --verify HEAD >/dev/null &&
+  expect_line "a branch checked out by a worktree during --yes: kept, named" "$out" "keep          branch feat/t" "checked out" ||
+  bad "the branch a worktree checked out during --yes was deleted: $out"
+
+# Local edits hidden by index flags: the worktree is compared with HEAD through
+# an index of its own, with no flags, so an edit the worktree's index hides is
+# still a change.
+fresh
+for flag in assume-unchanged skip-worktree; do
+  h="$(worktree "$flag")"; w="$R/.claude/worktrees/$flag"
+  echo one >"$w/config"; git -C "$w" add config; git -C "$w" commit -q -m config
+  pr "feat/$flag" 81 MERGED "$(git -C "$w" rev-parse HEAD)"
+  git -C "$w" update-index "--$flag" config; echo two >"$w/config"
+done
+git -C "$R/.claude/worktrees/assume-unchanged" status --porcelain | grep -q . && bad "setup: assume-unchanged did not hide the edit from status"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "an edit hidden by --assume-unchanged: keep, named" "$out" "keep          worktree .claude/worktrees/assume-unchanged (feat/assume-unchanged)" "config"
+expect_line "an edit hidden by --skip-worktree: keep, named" "$out" "keep          worktree .claude/worktrees/skip-worktree (feat/skip-worktree)" "config"
+pr feat/assume-unchanged 81 MERGED "$(git -C "$R/.claude/worktrees/assume-unchanged" rev-parse HEAD)"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ "$(cat "$R/.claude/worktrees/assume-unchanged/config" 2>/dev/null)" = two ] && [ "$(cat "$R/.claude/worktrees/skip-worktree/config" 2>/dev/null)" = two ] &&
+  ok "hidden edits survive --yes" || bad "an edit hidden by an index flag was removed with its worktree"
+# A flag on an unchanged file hides nothing: the worktree is removable.
+fresh
+h="$(worktree flagclean)"; w="$R/.claude/worktrees/flagclean"
+echo one >"$w/config"; git -C "$w" add config; git -C "$w" commit -q -m config
+pr feat/flagclean 82 MERGED "$(git -C "$w" rev-parse HEAD)"; git -C "$w" update-index --assume-unchanged config
+out="$(run)"
+expect_line "a flag on an unchanged file: still removable" "$out" "would remove  worktree .claude/worktrees/flagclean (feat/flagclean)"
+
+# The local checks run again just before each removal, not only in the read of
+# every worktree before the first removal: what changes during --yes is seen.
+fresh
+for w in r1 r2; do h="$(worktree "$w")"; pr "feat/$w" 91 MERGED "$h"; done
+printf 'notes.txt\n' >>"$R/.git/info/exclude"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "two merged worktrees are listed" "$out" "would remove  worktree .claude/worktrees/r1" "would remove  worktree .claude/worktrees/r2"
+rm -f "$FX/gh_calls"; printf 'echo n >%q\n' "$R/.claude/worktrees/r1/notes.txt" >"$FX/on_gh_2"
+out="$(run --yes --plan "$id")"
+[ -f "$R/.claude/worktrees/r1/notes.txt" ] && expect_line "an ignored file made in one worktree while another is read: kept, named" "$out" "keep          worktree .claude/worktrees/r1 (feat/r1)" "notes.txt" ||
+  bad "an ignored file made during --yes went with its worktree: $out"
+fresh
+h="$(worktree det2)"; pr feat/det2 92 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+rm -f "$FX/gh_calls"; w="$R/.claude/worktrees/det2"
+printf 'git -C %q checkout -q --detach\necho u >%q\ngit -C %q add u\ngit -C %q commit -q -m unpublished\n' "$w" "$w/u" "$w" "$w" >"$FX/on_gh_1"
+out="$(run --yes --plan "$id")"
+has_wt det2 && expect_line "a worktree that detached and committed during --yes: kept, named" "$out" "keep          worktree .claude/worktrees/det2" ||
+  bad "a worktree whose HEAD changed during --yes was removed: $out"
+
+# A cache name is matched whole, against each entry: a name made of two cache
+# names with a space between is not a cache.
+fresh
+h="$(worktree twocache)"; pr feat/twocache 93 MERGED "$h"
+printf 'venv node_modules\n' >>"$R/.git/info/exclude"; echo notes >"$R/.claude/worktrees/twocache/venv node_modules"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a name made of two cache names: not a cache, keep" "$out" "keep          worktree .claude/worktrees/twocache (feat/twocache)" "venv node_modules"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ -f "$R/.claude/worktrees/twocache/venv node_modules" ] && ok "that file survives --yes" || bad "a file named like two caches was removed"
+
+# An ignored folder git does not list file by file (a repository inside it):
+# what is in it cannot be shown, so its worktree stays, --ignored-ok or not.
+fresh
+h="$(worktree nested)"; pr feat/nested 94 MERGED "$h"
+printf 'private/\n' >>"$R/.git/info/exclude"; git init -q "$R/.claude/worktrees/nested/private"; echo a >"$R/.claude/worktrees/nested/private/first"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "an ignored repository inside: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/nested (feat/nested)" "private/"
+echo b >"$R/.claude/worktrees/nested/private/second"
+(cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
+[ -f "$R/.claude/worktrees/nested/private/second" ] && ok "files in it survive --yes" || bad "a file in an ignored inner repository was removed"
+
+# A plan id that is not one: refused.
+out="$(run --yes --plan deadbeef0000)"; rc=$?
+[ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
+
+# The script never runs rm and never forces a removal.
+grep -nE '(^|[^-])\brm\b|--force|\bworktree remove -f' "$script" | grep -v '^[0-9]*: *#' >/dev/null &&
+  bad "the script names rm or --force: $(grep -nE '(^|[^-])\brm\b|--force' "$script" | grep -v '^[0-9]*: *#')" || ok "no rm and no --force in the script"
+
+[ "$fails" -eq 0 ] || { echo "clean-worktrees-cases: $fails failed"; exit 1; }
+echo "clean-worktrees-cases: all passed"

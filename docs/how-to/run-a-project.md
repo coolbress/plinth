@@ -357,6 +357,28 @@ repositories in the accounts it reached
   `/improve-codebase-architecture` is the hardest of
   the default skills for a beginner: it uses engineer vocabulary, runs a
   design interview and writes an HTML report.
+- **Tidy the worktrees:** each agent works in a worktree of its own, and
+  nothing removes one when its pull request merges. Have the agent run the
+  list, which changes nothing:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/clean-worktrees.sh"
+  ```
+
+  It prints `would remove` or `keep` for each worktree and local branch,
+  with the reason, and ends with a plan id. A worktree goes only when its
+  pull request is merged (closed: the worktree goes, the branch stays), it
+  holds no commit after the pull request, no changed or untracked file, no
+  running process and no ignored file other than a cache such as `.venv/`
+  (`--ignored-ok`, after you read the names, lets those go too). Read the
+  list, then say to remove what it showed:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/clean-worktrees.sh" --yes --plan <id>
+  ```
+
+  It removes only what that plan listed and is still the same; anything
+  that changed since is kept and named. Remote branches stay.
 - **Look at:** `/plinth:floor-check`'s report.
 - **Yours:** each merge, and on a template conflict, which side: it
   recommends one per file and applies it only on your word.
