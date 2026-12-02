@@ -184,10 +184,12 @@ after `claude plugin update` and `claude plugin prune`, #704 before and
 after the five user-only skills joined, which left it unchanged, and #714
 before and after the raise to mattpocock/skills v1.3.2, on a fresh install
 and on an update, where `writing-for-agents` added ~50). With
-plinth's own two listed skills (~0.27k) the set comes to ~0.91k; it was
+plinth's own two listed skills (~0.27k) the set came to ~0.91k with
+`taste-skill`, measured; that measured figure was
 ~0.87k before #908 named `/plinth:guide` in this catalog's description
 (~80 to ~120 for it), ~0.82k before #714, ~0.97k before #598 listed `ponytail-skills` and ~1.28k before #593 listed
-twelve `mattpocock-skills` skills. Claude Code caps the listing, built-in skills
+twelve `mattpocock-skills` skills. With `frontend-design` in
+`taste-skill`'s place (#1082) it is ~0.86k by estimate, not measured. Claude Code caps the listing, built-in skills
 included, at 1% of the context window. At 1M that leaves room for all of it.
 At 200k the cap is ~2k, and on Haiku 4.5, the 200k model measured for #469
 and #477, 9 of the 14 descriptions the default set had then were cut to under 20 tokens, about

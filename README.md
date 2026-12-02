@@ -31,8 +31,6 @@ command to type next.
 
 ## Install plinth
 
-No one but the author has used plinth yet.
-
 plinth installs as a Claude Code plugin:
 
 <!-- install-block:start -->
@@ -141,7 +139,7 @@ deployed app are outside every check
 ([what plinth does not do](docs/explanation/concepts.md#about-what-plinth-does-not-do));
 [four things to set by hand](docs/how-to/set-four-things-by-hand.md)
 cover them as guidance, not checks.
-No one but the author has used plinth yet. It covers GitHub.com and, with a
+It covers GitHub.com and, with a
 lower wall, GitLab.com ([about GitLab](docs/explanation/concepts.md#about-gitlab)),
 Python projects managed with uv, and Claude Code as the harness. An existing
 repository is only read, except that one made from plinth's template is
@@ -311,11 +309,10 @@ whose CI reports every check the wall requires. Since the release gate (#62),
 each release is tagged only after `e2e`, run on its files, has
 created a repository on real GitHub, merged its first pull request and deleted
 it. When CodeQL has not analysed the first push after a while, the door
-pushes one empty commit to start it (#117). The owner ran three tasks on a generated
-repository with 0.5.28: a first feature, a recovery from a failure, and a
-resume in a new session. The install, the login and a merge were run again
-with 0.5.29. Both runs are in #65. No one but the author has used plinth yet
-(#163). What each required check asserts, what a red means and its fix,
+pushes one empty commit to start it (#117). Three tasks were run on a generated
+repository with 0.5.28 (a first feature, a recovery from a failure, a resume
+in a new session), and the install, the login and a merge with 0.5.29 (#65).
+What each required check asserts, what a red means and its fix,
 CodeQL on a head Dependabot pushed included (#179), is in
 [Required checks](docs/reference/required-checks.md). `floor-check` runs the checker `ci / floor-check` runs, read-only;
 exit 0 means no FAIL in what it could read, and its summary counts what it
