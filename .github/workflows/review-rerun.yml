@@ -19,8 +19,14 @@
 # so that re-run would only fail again. The re-run decides, with the check's
 # own binding rules (scripts/pr-review/attest.py); this only asks again. The
 # decision is scripts/review-rerun.py: once per new signal, never past the
-# third attempt. A reviewer that never starts ends as before: a failed check
-# and a person's decision. The step is scripts/review-rerun.sh.
+# third attempt, manual re-runs included. Any failure of that run is asked
+# again, a failed instruction check included, which then fails again: the three
+# attempts bound both. A reviewer that never starts ends as
+# before: a failed check and a person's decision. The step is
+# scripts/review-rerun.sh; each run's log has one line per open pull request it
+# read, saying what it re-ran or why not. When the comment and the schedule
+# both re-run the same failed run, the second is refused and its log says the
+# run is already running again.
 #
 # The pull request's code is never checked out or run: on `issue_comment` and
 # `schedule` GitHub runs this file from the default branch and the checkout is
