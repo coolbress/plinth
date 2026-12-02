@@ -168,14 +168,20 @@ for kv in "filter.evil.smudge=touch $work/ran-filter" "core.fsmonitor=$work/sign
   [ "$rc" = 1 ] && [ ! -e "$work/ran-filter" ] && [ "$(state)" = "$before" ] && grep -qF "${kv%%=*}" "$work/out" \
     && ok "${kv%%=*} in the checkout's config: nothing run, nothing written" || bad "${kv%%=*} (rc $rc)"
 done
-# A hook file is not config: the printed way back runs with none.
+# A hook the checkout carries is a program too: an executable one stops it (#1403 review round 5).
 fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
-printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/post-checkout"; chmod +x "$repo/.git/hooks/post-checkout"
-approve; run
+hook() { printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/$1"; chmod +x "$repo/.git/hooks/$1"; }
+hook reference-transaction; approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(state)" = "$before" ] && grep -qF "reference-transaction" "$work/out" \
+  && ok "an executable hook in the checkout: nothing run, nothing written" || bad "hook present (rc $rc)"
+# A hook planted after the run: every command of the printed way back runs with none.
+rm -f "$repo/.git/hooks/reference-transaction"; approve; run
+hook reference-transaction; hook post-checkout
 back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
 (cd "$repo" && eval "$back") > /dev/null 2>&1
 [ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] \
-  && ok "the printed way back runs no hook: on main again, the ignored file kept" || bad "way back ran a hook: $back"
+  && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
+  && ok "the printed way back runs no hook in any of its commands: on main again, the branch gone, the ignored file kept" || bad "way back ran a hook: $back"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

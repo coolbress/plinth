@@ -61,6 +61,14 @@ for k in sorted({k.strip().lower() for k in sys.stdin if k.strip()}):
     if fc.GIT_PROGRAM_KEYS.fullmatch(k):
         print(k)'
 named="$(python3 -c "$judge" "$here/floor-check.py" <<<"$keys")" || { say "the checkout's config could not be judged; nothing written"; exit 1; }
+# A hook is a program the checkout carries as a file (#1403 review round 5): an executable one,
+# in the folder git would read hooks from, stops it as well.
+# (g turns hooks off, so the folder is read with plain git: rev-parse runs no program.)
+hooks="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" rev-parse --path-format=absolute --git-path hooks)" || { say "the hooks folder could not be read; nothing written"; exit 1; }
+if [ -d "$hooks" ]; then
+  carried="$(find "$hooks" -maxdepth 1 \( -type f -o -type l \) -perm -u+x ! -name '*.sample' -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+  [ -z "$carried" ] || { say "the checkout carries hooks git would run ($carried): adopt-apply runs none; set them aside, or apply by hand; nothing written"; exit 1; }
+fi
 [ -z "$named" ] || { say "the checkout's config names a program git would run ($(tr '\n' ' ' <<<"$named" | sed 's/ $//')): adopt-apply runs none; set it aside, or apply by hand; nothing written"; exit 1; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-apply.XXXXXX")" || { say "no temporary folder"; exit 1; }
@@ -99,7 +107,7 @@ written=()
 # Every name in a printed command is shell-quoted: a branch name git allows can be shell syntax
 # (#1403 review round 1), and a line the person pastes must run only what it says.
 # A hook is a file, not config: the way back runs with none.
-back="git -c core.hooksPath=/dev/null switch -f $(printf %q "$from"); git branch -D $branch"
+back="git -c core.hooksPath=/dev/null switch -f $(printf %q "$from"); git -c core.hooksPath=/dev/null branch -D $branch"
 listed() { [ "${#written[@]}" = 0 ] && echo none || { printf '%q ' "${written[@]}" | sed 's/ $//'; }; }
 stopped() { say "stopped after writing: $*. To go back: $back; and remove these new files: $(listed)"; exit 1; }
 g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
