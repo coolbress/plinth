@@ -26,7 +26,7 @@ AGENTS_MAX_BYTES = 7500
 # its body says to read before acting (tests/lib/skill_reads.py says how they
 # are found), set at the day's size and a little over (#1181). A file the
 # body names to read only when asked is not counted.
-READS_ADOPT_MAX_BYTES = 4500
+READS_ADOPT_MAX_BYTES = 5000
 READS_ARSENAL_MAX_BYTES = 12000
 READS_FLOOR_CHECK_MAX_BYTES = 10500
 READS_GUIDE_MAX_BYTES = 19500

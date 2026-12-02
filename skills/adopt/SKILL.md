@@ -6,8 +6,9 @@ disable-model-invocation: true
 
 # Adopt
 
-**Nothing is written before the person's yes to the plan.** Until then every
-command here only reads. After the yes, it writes one branch, one commit and
+**Nothing is written in the repository before the person's yes to the plan.**
+Until then the commands here only read it, and keep their output in a folder
+of their own outside it. After the yes, it writes one branch, one commit and
 the pull request's body in `.git`, pushes that branch and opens the pull
 request. It never merges, never pushes to the default branch, and never runs
 a command to undo what it wrote.
@@ -36,7 +37,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --repo <repo> --
 ```
 
 `origin: plinth` means plinth made it: say there is nothing to adopt, and
-that `/plinth:floor-check` lists what is missing; stop. A `.plinth-adoption.yml`
+that `/plinth:floor-check` lists what is missing; stop. `origin: unknown`
+means the checker could not tell: say a check is needed, and stop. Any other
+origin (`none`, or `other-template:…`) is `<origin>` below, as printed. A `.plinth-adoption.yml`
 already in the repository means it was adopted: say so and stop.
 
 The answers: the archetype is the guess the first command printed. With no
@@ -48,7 +51,7 @@ parts, the licence `MIT`. Then:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-preview.sh" --archetype <archetype> --root . \
   --name <name> --owner <owner> --license <licence> > <work>/preview
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-plan.py" --floor <work>/floor.json --preview <work>/preview \
-  --archetype <archetype> --root . --today <today> --plan > <work>/plan && cat <work>/plan
+  --archetype <archetype> --origin <origin> --root . --today <today> --plan > <work>/plan && cat <work>/plan
 ```
 
 An exit of 1 from `adopt-plan.py` printed nothing: say the plan could not be
@@ -67,12 +70,12 @@ that another archetype, name, owner or licence is an answer too.
 
 ## 3. After the yes
 
-With the same answers, `<work>` and `<today>`:
+With the same answers, `<origin>`, `<work>` and `<today>`:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-apply.sh" --approved <work>/plan --floor <work>/floor.json \
   --archetype <archetype> --name <name> --owner <owner> --license <licence> \
-  --today <today> --repo <repo> --root .
+  --origin <origin> --today <today> --repo <repo> --root .
 ```
 
 It builds the plan again and writes nothing when that is not the approved

@@ -174,7 +174,7 @@ Only after that yes, never under the question, say that the pull request is a
 change of its own, made after the check in a new session the way the project
 makes every change (a branch, the plan approved, a pull request), and that
 `/plinth:guide` names the step. When the question names
-`/plinth:adopt`, a yes is answered with that command alone.
+`/plinth:adopt`, its part of a yes gets only that command.
 
 When the report says the check stopped early, say so first: what it read
 before stopping is all there is, and the rest was not checked.
