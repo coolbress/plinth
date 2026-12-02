@@ -144,7 +144,14 @@ echo "my edit" >> "$repo/AGENTS.md"; before="$(state)"
 (cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
 [ "$urc" = 1 ] && grep -qF "AGENTS.md changed since the run" "$work/out" && [ "$(state)" = "$before" ] && grep -qF "my edit" "$repo/AGENTS.md" \
   && ok "an edit since the run: --undo undoes nothing, the edit kept" || bad "undo over an edit (rc $urc)"
-git -C "$repo" checkout -q -- AGENTS.md; run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
+git -C "$repo" checkout -q -- AGENTS.md
+# An edit of the untracked .env since the run: --undo would put the committed copy back, so it
+# stops and names it (#1403 review round 6).
+echo "TOKEN=edited" > "$repo/.env"; before="$(state)"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 1 ] && grep -qF "changed since the run: .env:" "$work/out" && [ "$(cat "$repo/.env")" = "TOKEN=edited" ] && [ "$(state)" = "$before" ] \
+  && ok "an edit of the .env since the run: --undo undoes nothing, names it, the edit kept" || bad "undo over an edited .env (rc $urc)"
+echo "TOKEN=x" > "$repo/.env"; run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
   && ok "a second apply before the first is undone: nothing written" || bad "apply over a record (rc $rc)"
 
 # A branch name git allows that is shell syntax: the run's record keeps it as data, and the one

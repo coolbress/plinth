@@ -57,6 +57,8 @@ g() {
     -c commit.gpgSign=false -c tag.gpgSign=false ${args[@]+"${args[@]}"} "$@"
 }
 root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
+# A path's content as git would store it: a blob id, the link's target hashed as git hashes it.
+content() { if [ -L "$root/$1" ]; then readlink "$root/$1" | tr -d '\n' | g hash-object --stdin; else g hash-object --no-filters -- "$1"; fi; }
 branch="plinth/adopt"
 state="$(g rev-parse --absolute-git-dir)/plinth-adopt.state"
 body="${state%.state}-body.md"
@@ -64,9 +66,12 @@ undo_line="$(printf '%q --undo --root %q' "$here/adopt-apply.sh" "$root")"
 
 if [ "$undo" = 1 ]; then
   [ -f "$state" ] || { say "no adopt run to undo here; nothing undone"; exit 1; }
-  from=""; wrote=()
-  while IFS=$'\t' read -r kind v; do
-    case "$kind" in from) from="$v" ;; new|untrack) wrote+=("$v") ;; *) say "the run's record is not read; nothing undone"; exit 1 ;; esac
+  from=""; wrote=(); untracked=(); sums=()
+  while IFS=$'\t' read -r kind v rest; do
+    case "$kind" in
+      from) from="$v" ;; new) wrote+=("$v") ;; untrack) wrote+=("$v"); untracked+=("$v") ;; sum) sums+=("$v"$'\t'"$rest") ;;
+      *) say "the run's record is not read; nothing undone"; exit 1 ;;
+    esac
   done < "$state"
   [ -n "$from" ] && g rev-parse -q --verify "refs/heads/$from" >/dev/null \
     || { say "the branch the run started from is gone; nothing undone"; exit 1; }
@@ -82,6 +87,18 @@ if [ "$undo" = 1 ]; then
       say "$p changed since the run ($xy): commit it or set it aside first; nothing undone"; exit 1
     fi
   done < <(g status --porcelain=v1 -z --untracked-files=all --ignore-submodules=all)
+  # A file whose content is not what the run left would be overwritten or removed: an edit of the
+  # person's since the run is never lost, it stops it and is named (#1403 review round 6).
+  edited=()
+  for p in ${untracked[@]+"${untracked[@]}"}; do
+    { [ -e "$root/$p" ] || [ -L "$root/$p" ]; } || continue
+    [ "$(content "$p")" = "$(g rev-parse -q --verify "$from:$p" 2>/dev/null)" ] || edited+=("$p")
+  done
+  for s in ${sums[@]+"${sums[@]}"}; do
+    p="${s#*$'\t'}"; { [ -e "$root/$p" ] || [ -L "$root/$p" ]; } || continue
+    [ "$(content "$p")" = "${s%%$'\t'*}" ] || edited+=("$p")
+  done
+  [ "${#edited[@]}" = 0 ] || { say "changed since the run: ${edited[*]}: undoing would overwrite or remove it; commit it or set it aside first; nothing undone"; exit 1; }
   if [ "$head" = "$branch" ]; then g switch -q -f "$from" || { say "the switch back failed; nothing undone"; exit 1; }; fi
   if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then g branch -q -D "$branch" || { say "$branch could not be removed"; exit 1; }; fi
   for w in ${wrote[@]+"${wrote[@]}"}; do
@@ -149,6 +166,7 @@ for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
   printf 'new\t%s\n' "$p" >> "$state" || stopped "the run's record could not be kept"
   src="$tmp/render/$p"; [ "$p" != .plinth-adoption.yml ] || src="$tmp/record"
   if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$src" "$root/$p"; }; then stopped "$p could not be written"; fi
+  printf 'sum\t%s\t%s\n' "$(content "$p")" "$p" >> "$state" || stopped "the run's record could not be kept"
 done
 g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
