@@ -5047,7 +5047,7 @@ own="$work/own-ci"; rm -rf "$own" "$work/own-consumer"; mkdir -p "$own/.github/w
 printf 'jobs:\n  ci:\n    uses: ./.github/workflows/plinth-ci.yml\n' > "$own/.github/workflows/ci.yml"
 cp -R "$own/.github" "$work/own-consumer/"; cp "$good/.github/workflows/ci.yml" "$work/own-consumer/.github/workflows/ci.yml"
 mkdir -p "$api/repos/coolbress"; ln -sfn "$api/repos/o/r" "$api/repos/coolbress/plinth"; ln -sfn "$api/repos/o/r.json" "$api/repos/coolbress/plinth.json"
-own_rules() { # <app of ci / docs, or null>: plinth-like live names, not the ruleset file's
+own_rules() { # <app of ci / docs, or null; another app id is FC-E20's usual comparison>: plinth-like live names, not the ruleset file's
   jq -c --argjson app "$1" 'map(if .type == "required_status_checks" then .parameters.required_status_checks =
     [{context: "ci / docs", integration_id: $app}, {context: "ci / tools", integration_id: 15368}] else . end)' <<<"$good_rules"
 }
@@ -5061,8 +5061,6 @@ is "$out" FC-E19 info && ! grep -qF "required checks dropped" <<<"$out" \
   && grep -qF "the 2 required checks are plinth's own, not compared with its ruleset file: its ci job calls ./.github/workflows/plinth-ci.yml" <<<"$out" \
   && ok "plinth's local-path ci job: the live names are expected, said as an INFO, no required checks dropped" || bad "own-ci FC-E19"
 is "$out" FC-E20 pass && ok "plinth's local-path ci job: its checks from GitHub Actions pass the app comparison" || bad "own-ci FC-E20 pass"
-own_run "$own" coolbress/plinth "$(own_rules 12345)"
-is "$out" FC-E20 fail && grep -qF "ci / docs" <<<"$out" && ok "plinth's local-path ci job: a check pinned to another app still FAILs" || bad "own-ci other app"
 own_run "$own" coolbress/plinth "$(own_rules null)"
 is "$out" FC-E20 fail && ok "plinth's local-path ci job: a check pinned to no app still FAILs" || bad "own-ci any app"
 own_run "$own" coolbress/plinth "$(own_rules 15368)" --expect-checks "ci / docs, ci / install"
