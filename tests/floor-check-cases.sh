@@ -4646,6 +4646,11 @@ nomerge "no access returned" '{"project_access":null,"group_access":null}'
 # Where Developers may merge, the line would not be true: none.
 glw "Developers allowed to merge, a Developer login: FAIL" "$dev; setp \"\$pb\" '{\"merge_access_levels\":[{\"access_level\":30}]}'" "FC-E01 fail"
 grep -q 'the merge: this login is' <<<"$out" && bad "a Developer who may merge was told it cannot" || ok "a Developer who may merge is not told it cannot"
+# "Allowed to push and merge" grants the merge too (GitLab's docs; #1421 review): none either.
+glw "Developers allowed to push and merge, merge to Maintainers, a Developer login: FAIL" "$dev; setp \"\$pb\" '{\"push_access_levels\":[{\"access_level\":30}]}'" "FC-E01 fail"
+grep -q 'the merge: this login is' <<<"$out" && bad "a Developer who may push and merge was told it cannot merge" || ok "a Developer who may push and merge is not told it cannot merge"
+glw "a user named in push, a Developer login" "$dev; setp \"\$pb\" '{\"push_access_levels\":[{\"access_level\":0},{\"access_level\":40,\"user_id\":7}]}'" "FC-E01 fail"
+grep -q 'the merge: this login is' <<<"$out" && bad "a named push grant, possibly this login's, was told it cannot merge" || ok "a named push grant, possibly this login's: no cannot-merge line"
 glw "an unreadable protection names no role it needs" "rm \"\$pb\"; : > 'protected_branches?per_page=100.error'" \
   "SKIP  the protection of main not verified: GitLab did not show the protected branches to this login, or an API error"
 glw "pipelines need not succeed: FAIL" "setp ../o%2Fr.json '{\"only_allow_merge_if_pipeline_succeeds\":false}'" "FC-E02 fail"

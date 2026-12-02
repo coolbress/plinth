@@ -239,7 +239,9 @@ the counterpart of GitHub's `the merge:` line: it cannot merge, and a
 Maintainer does, as the protection says. Its level is the higher of its
 project and group access in the project's answer, which does not show access
 through a group the project or its group is shared with, so the line says
-so; with no access returned, or where the protection lets it merge, there is
+so; with no access returned, or where the protection lets it merge (its
+"Allowed to merge" or its "Allowed to push and merge", which grants the merge
+too, holds a level below Maintainer or names a user, group or key), there is
 no line. Where GitLab
 refuses the read, it is a SKIP. Without
 `glab` or its login (`glab auth login --hostname gitlab.com`), the wall is a

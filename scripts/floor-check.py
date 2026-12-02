@@ -7441,8 +7441,15 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
             access = [perms.get(k) for k in ("project_access", "group_access")] if isinstance(perms, dict) else []
             got: list[int] = [x for x in (a.get("access_level") for a in access if isinstance(a, dict))
                               if isinstance(x, int) and not isinstance(x, bool)]
-            only_maintainers = bool(merge) and not named(merge) and all(
-                isinstance(lv, int) and lv >= 40 for lv in (a.get("access_level") for a in merge))
+            # "Allowed to push and merge" lets a role merge merge requests
+            # without "Allowed to merge" (GitLab's protected-branch docs, push
+            # and merge permissions; #1421 review): both lists must hold only
+            # No one (0) or Maintainers and above, and name no one, whose
+            # grant could be this login's.
+            def maintainers_only(xs: list, zero: bool) -> bool:
+                return not named(xs) and all(isinstance(lv, int) and (lv >= 40 or (zero and lv == 0))
+                                             for lv in (a.get("access_level") for a in xs))
+            only_maintainers = bool(merge) and maintainers_only(merge, False) and maintainers_only(push, True)
             if got and max(got) < 40 and only_maintainers:
                 top = max(got)
                 role = {10: "a Guest", 15: "a Planner", 20: "a Reporter", 30: "a Developer"}.get(
