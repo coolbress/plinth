@@ -133,10 +133,13 @@ pr_reason() {
 }
 
 # The processes' working directories, read once.
-cwds=""; cwd_fail=""
-if command -v lsof >/dev/null; then cwds="$(lsof -a -d cwd -F n 2>/dev/null | sed -n 's/^n//p')"
-elif [ -d /proc/self ]; then cwds="$(for p in /proc/[0-9]*; do readlink "$p/cwd" 2>/dev/null; done)"; fi
-[ -n "$cwds" ] || cwd_fail="could not read the processes' working directories (no lsof, no /proc)"
+read_cwds() {
+  cwds=""; cwd_fail=""
+  if command -v lsof >/dev/null; then cwds="$(lsof -a -d cwd -F n 2>/dev/null | sed -n 's/^n//p')"
+  elif [ -d /proc/self ]; then cwds="$(for p in /proc/[0-9]*; do readlink "$p/cwd" 2>/dev/null; done)"; fi
+  [ -n "$cwds" ] || cwd_fail="could not read the processes' working directories (no lsof, no /proc)"
+}
+read_cwds
 
 is_cache() { local base="${1%/}"; base="${base##*/}"; case " $CACHES " in *" $base "*) return 0 ;; esac; return 1; }
 # cache_dir <file>: the file's path up to its first folder named in CACHES
@@ -185,37 +188,43 @@ mkdir -p "$plans" 2>/dev/null && : >"$plans/compare.index" 2>/dev/null && fresh_
 
 # Worktrees: blocks of the porcelain list; the first is the main checkout.
 checked_out=""
-assess_worktree() { # <path> <head> <branch> <locked> <prunable>
-  local p="$1" h="$2" b="$3" st caches others others_hex plan_hex line real action what f c
-  if [ -n "$5" ]; then rec keep worktree "$p" "$b" "$h" - - "its folder is missing; git worktree prune clears its record"; return; fi
-  if [ -n "$4" ]; then rec keep worktree "$p" "$b" "$h" - - "it is locked"; return; fi
-  pr_read "$b"; pr_reason "$h"
-  [ -z "$why" ] || { rec keep worktree "$p" "$b" "$h" - - "$why"; return; }
-  st="$(git -C "$p" status --porcelain --untracked-files=all 2>&1)" || { rec keep worktree "$p" "$b" "$h" - - "could not read its status: $(head -n1 <<<"$st")"; return; }
+# local_checks <path> <branch> <commit>: what can be read on this machine,
+# read now: the worktree is still on that branch at that commit, has no change
+# (its own index or a fresh one), no process inside, and no ignored file but
+# caches or ones allowed. Sets what and plan_hex; on a reason to keep, sets why
+# and returns 1. --yes runs it again just before each removal.
+local_checks() {
+  local p="$1" b="$2" h="$3" st caches others others_hex line real f c now_b now_h
+  why=""; what=""; plan_hex=""
+  now_b="$(git -C "$p" symbolic-ref -q HEAD 2>/dev/null)"; now_h="$(git -C "$p" rev-parse -q --verify HEAD 2>/dev/null)"
+  if [ "$now_b" != "refs/heads/$b" ] || [ "$now_h" != "$h" ]; then
+    why="it is no longer $b at $(short "$h") (now ${now_b#refs/heads/}${now_b:-detached} at $(short "${now_h:-none}"))"; return 1
+  fi
+  st="$(git -C "$p" status --porcelain --untracked-files=all 2>&1)" || { why="could not read its status: $(head -n1 <<<"$st")"; return 1; }
   # The worktree's own index can hide an edit (--assume-unchanged,
   # --skip-worktree), and git worktree remove trusts it. So the files are also
   # compared with HEAD through an index read fresh from HEAD, which has no
   # flags: what is known to match HEAD is clean, and nothing else is.
   if [ -z "$st" ]; then
     if [ -z "$fresh_index" ]; then
-      rec keep worktree "$p" "$b" "$h" - - "could not make an index to compare its files with HEAD under $plans"; return
+      why="could not make an index to compare its files with HEAD under $plans"; return 1
     fi
     st="$(GIT_INDEX_FILE="$fresh_index" git -C "$p" read-tree HEAD 2>&1 &&
       GIT_INDEX_FILE="$fresh_index" git -C "$p" status --porcelain --untracked-files=all 2>&1)" ||
-      { rec keep worktree "$p" "$b" "$h" - - "could not compare its files with HEAD: $(head -n1 <<<"$st")"; return; }
+      { why="could not compare its files with HEAD: $(head -n1 <<<"$st")"; return 1; }
     [ -z "$st" ] || st="$st (an edit its index hides)"
   fi
   if [ -n "$st" ]; then
-    rec keep worktree "$p" "$b" "$h" - - "modified or untracked files: $(cut -c4- <<<"$st" | head -n5 | paste -sd ',' - | sed 's/,/, /g')$([ "$(wc -l <<<"$st")" -le 5 ] || echo ', …')"; return
+    why="modified or untracked files: $(cut -c4- <<<"$st" | head -n5 | paste -sd ',' - | sed 's/,/, /g')$([ "$(wc -l <<<"$st")" -le 5 ] || echo ', …')"; return 1
   fi
-  [ -z "$cwd_fail" ] || { rec keep worktree "$p" "$b" "$h" - - "$cwd_fail"; return; }
-  real="$(cd "$p" 2>/dev/null && pwd -P)" || { rec keep worktree "$p" "$b" "$h" - - "could not open its folder"; return; }
+  [ -z "$cwd_fail" ] || { why="$cwd_fail"; return 1; }
+  real="$(cd "$p" 2>/dev/null && pwd -P)" || { why="could not open its folder"; return 1; }
   if awk -v r="$real" '$0 == r || index($0, r "/") == 1 { f = 1 } END { exit !f }' <<<"$cwds"; then
-    rec keep worktree "$p" "$b" "$h" - - "a process has its working directory inside it"; return
+    why="a process has its working directory inside it"; return 1
   fi
   # A listing that fails is seen here, before the loop below reads it again.
   git -C "$p" ls-files -z --others --ignored --exclude-standard --directory >/dev/null 2>&1 ||
-    { rec keep worktree "$p" "$b" "$h" - - "could not list its ignored files"; return; }
+    { why="could not list its ignored files"; return 1; }
   caches=""; others=""; others_hex=""
   while IFS= read -r -d '' line; do
     [ -n "$line" ] || continue
@@ -225,7 +234,7 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
         # A folder git lists whole: what is inside, each file's cache folder
         # when it is under one, else the file itself.
         git -C "$p" ls-files -z --others --ignored --exclude-standard -- "$line" >/dev/null 2>&1 ||
-          { rec keep worktree "$p" "$b" "$h" - - "could not list the ignored files in $(printable "$line")"; return; }
+          { why="could not list the ignored files in $(printable "$line")"; return 1; }
         while IFS= read -r -d '' f; do
           [ -n "$f" ] || continue
           c="$(cache_dir "$f")"
@@ -244,9 +253,19 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
     if ! others_allowed "$p" "$others_hex"; then
       if [ -n "$yes" ]; then why="ignored files that the plan did not show: $others"
       else why="ignored files that are not caches: $others; give --ignored-ok, after reading these names, to remove them with it"; fi
-      rec keep worktree "$p" "$b" "$h" - "$plan_hex" "$why"; return
+      return 1
     fi
   fi
+  return 0
+}
+
+assess_worktree() { # <path> <head> <branch> <locked> <prunable>
+  local p="$1" h="$2" b="$3" action
+  if [ -n "$5" ]; then rec keep worktree "$p" "$b" "$h" - - "its folder is missing; git worktree prune clears its record"; return; fi
+  if [ -n "$4" ]; then rec keep worktree "$p" "$b" "$h" - - "it is locked"; return; fi
+  pr_read "$b"; pr_reason "$h"
+  [ -z "$why" ] || { rec keep worktree "$p" "$b" "$h" - - "$why"; return; }
+  local_checks "$p" "$b" "$h" || { rec keep worktree "$p" "$b" "$h" - "${plan_hex:--}" "$why"; return; }
   if [ "$pr_state" = merged ] && [ "$(grep -oF -- "|$b|" <<<"$checked_out" | wc -l)" -gt 1 ]; then
     action=worktree; why="pull request #$pr_num merged; another worktree has this branch too, so the worktree goes and the branch stays; $what"
   elif [ "$pr_state" = merged ]; then action=both; why="pull request #$pr_num merged; the branch goes too; $what"
@@ -367,6 +386,10 @@ while IFS="$TAB" read -r v k rp rb rh ra _ rw; do
   if [ "$ph" != "$rh" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "the branch moved from $(short "$ph") to $(short "$rh") since plan $plan"; continue; fi
   if [ "$pa" != "$ra" ]; then say keep "$k" "$shown_p" "$rb" "$rh" "the pull request changed since plan $plan: $rw"; continue; fi
   if [ "$k" = worktree ]; then
+    # Read again now, after every pull request was read: what changed during
+    # this run (a file made, a HEAD moved) keeps the worktree.
+    read_cwds
+    if ! local_checks "$rp" "$rb" "$rh"; then say keep "$k" "$shown_p" "$rb" "$rh" "it changed while this ran: $why"; continue; fi
     out="$(git -C "$main" worktree remove "$rp" 2>&1)" || { say keep "$k" "$shown_p" "$rb" "$rh" "git worktree remove refused: $(head -n1 <<<"$out")"; continue; }
     if [ "$ra" = worktree ]; then say removed "$k" "$shown_p" "$rb" "$rh" "the branch stays"; continue; fi
   fi

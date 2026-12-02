@@ -16,13 +16,16 @@ cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 # Fake gh: `pr list --head <b>` answers $FX/pr-<b>.json (slashes as _), or
 # fails when $FX/gh_fail exists. $FX/on_gh, when present, runs once at the
-# first call (a branch that moves, a pull request that merges meanwhile).
+# first call (a branch that moves, a pull request that merges meanwhile), and
+# $FX/on_gh_<n> once at the n-th call.
 fx="$FX"; jqf=""; head=""; args=("$@")
 for ((i=0; i<${#args[@]}; i++)); do
   [ "${args[$i]}" = --jq ] && jqf="${args[$((i+1))]}"
   [ "${args[$i]}" = --head ] && head="${args[$((i+1))]}"
 done
 if [ -f "$fx/on_gh" ]; then mv "$fx/on_gh" "$fx/on_gh.ran"; bash "$fx/on_gh.ran"; fi
+k=$(( $(cat "$fx/gh_calls" 2>/dev/null || echo 0) + 1 )); echo "$k" >"$fx/gh_calls"
+if [ -f "$fx/on_gh_$k" ]; then mv "$fx/on_gh_$k" "$fx/on_gh_$k.ran"; bash "$fx/on_gh_$k.ran"; fi
 [ ! -f "$fx/gh_fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
 case "$1 $2" in
   "pr list")
@@ -256,6 +259,26 @@ echo one >"$w/config"; git -C "$w" add config; git -C "$w" commit -q -m config
 pr feat/flagclean 82 MERGED "$(git -C "$w" rev-parse HEAD)"; git -C "$w" update-index --assume-unchanged config
 out="$(run)"
 expect_line "a flag on an unchanged file: still removable" "$out" "would remove  worktree .claude/worktrees/flagclean (feat/flagclean)"
+
+# The local checks run again just before each removal, not only in the read of
+# every worktree before the first removal: what changes during --yes is seen.
+fresh
+for w in r1 r2; do h="$(worktree "$w")"; pr "feat/$w" 91 MERGED "$h"; done
+printf 'notes.txt\n' >>"$R/.git/info/exclude"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "two merged worktrees are listed" "$out" "would remove  worktree .claude/worktrees/r1" "would remove  worktree .claude/worktrees/r2"
+rm -f "$FX/gh_calls"; printf 'echo n >%q\n' "$R/.claude/worktrees/r1/notes.txt" >"$FX/on_gh_2"
+out="$(run --yes --plan "$id")"
+[ -f "$R/.claude/worktrees/r1/notes.txt" ] && expect_line "an ignored file made in one worktree while another is read: kept, named" "$out" "keep          worktree .claude/worktrees/r1 (feat/r1)" "notes.txt" ||
+  bad "an ignored file made during --yes went with its worktree: $out"
+fresh
+h="$(worktree det2)"; pr feat/det2 92 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+rm -f "$FX/gh_calls"; w="$R/.claude/worktrees/det2"
+printf 'git -C %q checkout -q --detach\necho u >%q\ngit -C %q add u\ngit -C %q commit -q -m unpublished\n' "$w" "$w/u" "$w" "$w" >"$FX/on_gh_1"
+out="$(run --yes --plan "$id")"
+has_wt det2 && expect_line "a worktree that detached and committed during --yes: kept, named" "$out" "keep          worktree .claude/worktrees/det2" ||
+  bad "a worktree whose HEAD changed during --yes was removed: $out"
 
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?

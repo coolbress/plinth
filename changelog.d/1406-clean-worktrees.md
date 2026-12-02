@@ -18,7 +18,10 @@
   is read again; if one does, or that cannot be read, it stays.
   A worktree's files are also compared with HEAD through an index read
   fresh from HEAD, so an edit hidden by `--assume-unchanged` or
-  `--skip-worktree` keeps it. It reads `gh` on GitHub and `glab` on a
+  `--skip-worktree` keeps it.
+  On `--yes`, each worktree's local checks (its branch and HEAD read from
+  the worktree itself, its files, the processes, its ignored files) run
+  again just before it is removed. It reads `gh` on GitHub and `glab` on a
   GitLab host. `/plinth:guide`'s "between pieces of work" row and
   [run a project](https://github.com/coolbress/plinth/blob/main/docs/how-to/run-a-project.md)
   name it.
