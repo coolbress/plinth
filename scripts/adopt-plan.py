@@ -60,11 +60,14 @@ def plain_path(p: str) -> str:
     return p
 
 
-def read_preview(text: str) -> dict[str, list[str]]:
-    """adopt-preview.sh's lines: new, there (left untouched) and leftover paths."""
+def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
+    """adopt-preview.sh's lines: new, there (left untouched) and leftover paths,
+    of a preview rendered for the archetype the plan names."""
     out: dict[str, list[str]] = {"new": [], "there": [], "leftover": []}
     if not text.startswith("-- preview: ") or not re.search(r"^-- new \d+ · ", text, re.MULTILINE):
         raise Unsure("the preview is not adopt-preview.sh's complete output")
+    if not re.match(rf"-- preview: \S+ \S+, archetype {re.escape(archetype)}, ", text):
+        raise Unsure(f"the preview was not rendered for the archetype {archetype}")
     for line in text.splitlines():
         if line.startswith("-- "):
             continue
@@ -91,12 +94,13 @@ def open_ids(floor: dict, registry: dict, areas: dict) -> list[str]:
     return ids
 
 
-def kept_ids(registry: dict, areas: dict) -> dict[str, str]:
-    """A file's path to the id that reads its presence (`<path> present`), keepable ones only."""
+def presence_ids(registry: dict, areas: dict, keepable: bool = False) -> dict[str, str]:
+    """A file's path to the id that reads its presence (`<path> present`); with
+    keepable, only those .plinth-adoption.yml may keep."""
     out = {}
     for cid, c in registry.items():
         m = re.fullmatch(r"(\S+) present", c["name"])
-        if m and c["keepable"] and areas.get(c["area"]) in ANSWERED_AREAS:
+        if m and areas.get(c["area"]) in ANSWERED_AREAS and (c["keepable"] or not keepable):
             out[m.group(1)] = cid
     return out
 
@@ -124,22 +128,31 @@ def record(a, preview, kept_map) -> str:
     return "\n".join(lines) + "\n"
 
 
-def body(a, preview, ids, registry, kept_map) -> str:
+def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
     n = {k: len(v) for k, v in preview.items()}
-    out = [f"Adopts plinth's template (archetype `{a.archetype}`) into this repository: new files only.",
+    # An id is answered here only when this pull request adds the file it reads
+    # (or untracks the .env it names); every other open id stays open, named as such.
+    answered = [cid for cid in ids if any(present.get(p) == cid for p in preview["new"]) or (cid == "FC-A28" and dotenv)]
+    still = [cid for cid in ids if cid not in answered]
+    out = [f"Adopts plinth's template (archetype `{a.archetype}`) into this repository: new files only"
+           + (", and the tracked `.env` files untracked (kept on disk)." if dotenv else "."),
            "",
            (f"Your code and tests: 0 lines changed · new {n['new']} · left untouched {n['there']} · "
             f"retirement candidates {n['leftover']}"),
            "", "## Change map", ""]
     out += [f"- new: `{p}`" for p in [*preview["new"], ".plinth-adoption.yml"]]
     out += [f"- unchanged: `{p}`" + (f" (kept as `{kept_map[p]}`)" if p in kept_map else "") for p in preview["there"]]
+    out += [f"- untracked only: `{p}` (removed from git, kept on disk, never deleted)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
     out += ["", "## Why each change", ""]
-    out += [f"- `{cid}`: {registry[cid]['name']}" for cid in ids] or ["- no open item of the files, the agent settings, the project or the ci job"]
+    out += [f"- `{cid}`: {registry[cid]['name']}" for cid in answered] or ["- none of floor-check's open items is answered by a new file"]
+    if still:
+        out += ["", "## Still open after this pull request", ""]
+        out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still]
     out += ["", "## What stays", "",
-            ("Every file this repository already has is left as it is; `.plinth-adoption.yml` lists the ones the template "
-             "also renders under `kept`. The wall (the default branch's rules) is later: it is set after the first green "
-             "`ci / *` run on the default branch."),
+            ("Every other file this repository already has is left as it is. The ones marked `kept as` above are listed "
+             "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
+             "the first green `ci / *` run on the default branch."),
             "", "Merging starts the `ci / *` checks. Closing this pull request unmerged changes nothing."]
     return "\n".join(out) + "\n"
 
@@ -149,7 +162,7 @@ def plan(a, preview, rec, bod, dotenv) -> str:
            "New files:"] + [f"  {p}" for p in preview["new"]] + ["  .plinth-adoption.yml"]
     out += ["Left untouched (the repository's own):"] + ([f"  {p}" for p in preview["there"]] or ["  none"])
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
-    out += ["Tracked .env files, untracked with `git rm --cached` and ignored, never deleted:"] + ([f"  {p}" for p in dotenv] or ["  none"])
+    out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
     return "\n".join(out) + "\n"
@@ -173,11 +186,13 @@ def main(argv: list[str] | None = None) -> int:
         fc = checker()
         registry = fc.REGISTRY
         floor = json.loads(Path(a.floor).read_text(encoding="utf-8"))
-        preview = read_preview(Path(a.preview).read_text(encoding="utf-8"))
-        kept_map = kept_ids(registry, fc.AREAS)
+        preview = read_preview(Path(a.preview).read_text(encoding="utf-8"), a.archetype)
+        kept_map = presence_ids(registry, fc.AREAS, keepable=True)
+        dotenv = tracked_dotenv(fc, Path(a.root))
         rec = record(a, preview, kept_map)
-        bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map)
-        text = rec if a.record else bod if a.body else plan(a, preview, rec, bod, tracked_dotenv(fc, Path(a.root)))
+        bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
+                   presence_ids(registry, fc.AREAS), dotenv)
+        text = rec if a.record else bod if a.body else plan(a, preview, rec, bod, dotenv)
     except (Unsure, OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
         print(f"adopt-plan: {exc}; nothing printed", file=sys.stderr)
         return 1

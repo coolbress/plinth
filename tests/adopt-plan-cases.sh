@@ -46,7 +46,7 @@ import sys
 plan, body, rec = (open(p, encoding="utf-8").read() for p in sys.argv[1:])
 sys.exit(0 if body in plan and rec in plan and body.strip() and rec.strip() else 1)
 PY
-grep -qxF "  .env" "$work/out" && grep -qF 'untracked with `git rm --cached` and ignored, never deleted' "$work/out" \
+grep -qxF "  .env" "$work/out" && grep -qF 'untracked with `git rm --cached` (kept on disk, never deleted)' "$work/out" \
   && ok "the plan names the tracked .env: untracked, never deleted" || bad "tracked .env in the plan"
 grep -qF "Nothing is written before your yes" "$work/out" && grep -qF "archetype \`cli\` (confirm it" "$work/out" \
   && ok "the plan asks for the archetype and says nothing is written before the yes" || bad "plan's question"
@@ -54,11 +54,16 @@ grep -qF "Nothing is written before your yes" "$work/out" && grep -qF "archetype
   && ok "the repository is as it was: nothing written" || bad "the repository changed"
 grep -qxF -- "- new: \`.plinth-adoption.yml\`" "$work/body" && grep -qxF -- "- unchanged: \`README.md\` (kept as \`FC-A02\`)" "$work/body" \
   && grep -qxF -- "- retirement candidate: \`.github/workflows/build.yml\` (not changed here)" "$work/body" \
+  && grep -qxF -- "- untracked only: \`.env\` (removed from git, kept on disk, never deleted)" "$work/body" \
   && grep -qF "Your code and tests: 0 lines changed · new 3 · left untouched 1 · retirement candidates 1" "$work/body" \
-  && ok "the body's change map: new, unchanged (kept), retirement candidate, and the summary line" || bad "change map"
-grep -qxF -- "- \`FC-A01\`: LICENSE present" "$work/body" && grep -qxF -- "- \`FC-A28\`: no dotenv file is tracked" "$work/body" \
+  && ok "the body's change map: new, unchanged (kept), untracked only, retirement candidate, and the summary line" || bad "change map"
+# Only an id whose file this pull request adds (or the .env it untracks) is a reason;
+# every other open one is named as still open (#1106 review: LICENSE is not added here).
+why="$(sed -n '/^## Why each change/,/^## /p' "$work/body")"; still="$(sed -n '/^## Still open/,/^## /p' "$work/body")"
+grep -qxF -- "- \`FC-A04\`: AGENTS.md present" <<<"$why" && grep -qxF -- "- \`FC-A28\`: no dotenv file is tracked" <<<"$why" \
+  && ! grep -qF "FC-A01" <<<"$why" && grep -qxF -- "- \`FC-A01\`: LICENSE present" <<<"$still" \
   && ! grep -qE '`FC-E|`FC-G|`FC-F' "$work/body" \
-  && ok "each change's reason is its id and the registry's name; the wall, the machine and plinth are not answered here" || bad "why each change"
+  && ok "a reason only for what the pull request adds or untracks; the rest still open; no wall, machine or plinth item" || bad "why each change"
 grep -qF "Merging starts the \`ci / *\` checks. Closing this pull request unmerged changes nothing." "$work/body" \
   && ok "the body says merging starts the checks and closing changes nothing" || bad "closing line"
 
@@ -110,8 +115,12 @@ cp "$work/pv.good" "$pv"
 echo '{"results": []}' > "$work/notfloor.json"; floor="$work/notfloor.json"; refused "JSON that is not floor-check/1" --body
 floor="$work/floor.json"
 refused "an --origin not in the record's form" --record --origin "local path"
-mkdir -p "$work/notgit"; run --plan --root "$work/notgit" >/dev/null
-[ "$rc" = 1 ] && [ ! -s "$work/out" ] && ok "a plan where git cannot list the tracked files" || bad "plan outside a checkout (rc $rc)"
+run --record --archetype library; [ "$rc" = 1 ] && [ ! -s "$work/out" ] && ok "a preview rendered for another archetype than --archetype" || bad "archetype mismatch (rc $rc)"
+mkdir -p "$work/notgit"
+for m in --plan --body --record; do
+  run "$m" --root "$work/notgit"
+  [ "$rc" = 1 ] && [ ! -s "$work/out" ] && ok "$m where git cannot list the tracked files" || bad "$m outside a checkout (rc $rc)"
+done
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
