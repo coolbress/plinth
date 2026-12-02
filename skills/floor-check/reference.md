@@ -818,10 +818,11 @@ do. Each line it prints comes out as one result:
   repository keeps its own state.
   An ending's reason for an unticked criterion is a word such as "moved
   to", "not met", "follow-up" or "unticked" in its ending section.
-  FC-R18 counts the "Not sure yet" questions as `/plinth:guide` does: an
-  empty section, `_No response_` or `None` holds none; otherwise each list
-  item (or each line, when it has no list) that does not state `Default:`
-  is one. Only open issues labelled `ready-for-agent` are read, and one whose
+  FC-R18 counts the "Not sure yet" questions as `/plinth:guide` does, on
+  the body as written: every level-2 or -3 "Not sure yet" heading, each to
+  the next heading of any level; none when that holds nothing, or starts
+  with `_No response_` or `None`; otherwise each list item (or each line,
+  when it has no list) that does not state `Default:` is one. Only open issues labelled `ready-for-agent` are read, and one whose
   labels were cut before that label is known leaves it not verified.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,

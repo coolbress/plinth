@@ -999,22 +999,32 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
 
 
 READY_LABEL = "ready-for-agent"
-NOT_SURE = {"not sure yet"}
-LIST_ITEM = re.compile(r"^[ \t]*(?:[-*]|[0-9]+[.)])[ \t]+")
-NO_ANSWER = re.compile(r"^(?:[-*][ \t]+)?(?:_no response_|none)(?:[^a-z]|$)", re.IGNORECASE)
-HAS_DEFAULT = re.compile(r"\bdefault[ \t]*:", re.IGNORECASE)
+# guide-state.sh's `unsure` (#1389), line for line, so the two count alike: any
+# heading ends a section, and a level-2 or -3 "Not sure yet" starts one.
+NS_HEADING = re.compile(r"^#{1,6}[ \t]")
+NS_START = re.compile(r"^#{2,3}[ \t]+Not sure yet[ \t]*$", re.IGNORECASE)
+NS_ITEM = re.compile(r"^[ \t]*(?:[-*]|[0-9]+[.)])[ \t]+")
+NS_NONE = re.compile(r"^(?:[-*][ \t]+)?(?:_no response_|none)(?:[^a-z]|$)", re.IGNORECASE)
+NS_DEFAULT = re.compile(r"\bdefault[ \t]*:", re.IGNORECASE)
 
 
 def open_questions(body: str) -> int:
     """The questions with no default under a body's "Not sure yet" heading, as
-    scripts/guide-state.sh counts them (#1389): none when the section is
-    missing, empty, `_No response_` or `None`; else its list items (or its
-    lines, when it has none) that do not state a `Default:`."""
-    sec = [ln for ln in section(body, NOT_SURE).splitlines() if ln.strip()]
-    if not sec or NO_ANSWER.match(sec[0]):
+    scripts/guide-state.sh's `unsure` counts them on the raw body (#1389):
+    every such section's non-blank lines; none when there are none or the
+    first is `_No response_` or `None`; else its list items (or its lines,
+    when it has none) that do not state a `Default:`."""
+    sec, on = [], False
+    for ln in body.split("\n"):
+        ln = ln.removesuffix("\r")
+        if NS_HEADING.match(ln):
+            on = bool(NS_START.match(ln))
+        elif on and ln.strip():
+            sec.append(ln)
+    if not sec or NS_NONE.match(sec[0]):
         return 0
-    items = [ln for ln in sec if LIST_ITEM.match(ln)] or sec
-    return sum(not HAS_DEFAULT.search(ln) for ln in items)
+    items = [ln for ln in sec if NS_ITEM.match(ln)] or sec
+    return sum(not NS_DEFAULT.search(ln) for ln in items)
 
 
 def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread: int = 0) -> None:
@@ -1036,7 +1046,7 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
             if (got.get("totalCount") or 0) > len(labels):
                 cut += 1
             continue
-        n = open_questions(i.get("body") or "")
+        n = open_questions(i.get("raw") or i.get("body") or "")   # the body as the guide reads it
         if n:
             asks.append(("unsure", f"unsure: {i.get('url')} is {READY_LABEL} and its Not sure yet holds {n} "
                                    "question(s) with no default: write the answers or defaults in it, or move it "

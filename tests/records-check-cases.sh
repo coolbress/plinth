@@ -541,6 +541,8 @@ issues = [
     issue(105, "- Whether a or b.", labels=("task", "needs-info")),                       # not ready-for-agent
     issue(106, "- Whether a or b.", state="CLOSED"),                                      # closed
     issue(107, "Whether the screen comes first or last."),                                # prose, no list
+    # Counted as guide-state.sh counts: a level-4 heading starts no section; two sections both count.
+    {**issue(109, None), "body": "#### Not sure yet\n\n- Whether a.\n\n## Not sure yet\n\n- Whether b.\n\n### Not sure yet\n\n- Whether c.\n"},
 ]
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
@@ -550,6 +552,17 @@ PY
 out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "a ready-for-agent issue with two questions and no default is a question" "INFO  unsure: $U/issues/100 is ready-for-agent and its Not sure yet holds 2 question(s) with no default"
 has "a prose line with no default counts as one" "INFO  unsure: $U/issues/107 is ready-for-agent and its Not sure yet holds 1 question(s)"
+has "a level-4 heading starts no section, and two sections both count, as the guide counts" "INFO  unsure: $U/issues/109 is ready-for-agent and its Not sure yet holds 2 question(s)"
+# A `+` item's indented paragraph is prose, not code (review of #1389's FC-R18): the
+# references and comments rules read it through outside_fences, which FC-R18's own
+# patterns must not replace.
+if python3 - "$checker" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+got = m.outside_fences("+ item one\n\n    continued, see #5\n")
+sys.exit(0 if (3, "    continued, see #5") in got else 1)
+PY
+then ok "a + item's indented paragraph is read as prose, not code"; else bad "a + item's indented paragraph was dropped as code"; fi
 for n in 101 102 103 104 105 106; do
   if grep -q "unsure: $U/issues/$n " <<<"$out"; then bad "unsure: #$n is not a question here"; else ok "unsure: #$n (a default, empty, None, no section, another label or closed) is not asked about"; fi
 done
@@ -559,7 +572,7 @@ hasnt "and no pass while one is asked" "PASS  unsure"
 python3 - "$uapi" <<'PY'
 import json, sys
 p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
-nodes = [x for x in d["data"]["repository"]["issues"]["nodes"] if x["number"] not in (100, 107)]
+nodes = [x for x in d["data"]["repository"]["issues"]["nodes"] if x["number"] not in (100, 107, 109)]
 d["data"]["repository"]["issues"]["nodes"] = nodes; json.dump(d, open(p, "w"))
 PY
 out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
