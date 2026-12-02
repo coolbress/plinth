@@ -49,7 +49,7 @@ build-cases, release-allowlist, template-render, doc-consistency, uv-pin and
 release-download-token need network:
 
 ```bash
-bash -c 'failed=; notrun=; for t in tests/*.sh; do scripts/heavy.sh "./$t"; s=$?
+bash -c 'failed=; notrun=; for t in tests/*.sh; do PLINTH_HEAVY_HELD=1 scripts/heavy.sh "./$t"; s=$?
 case $s in 0) ;; 75) notrun="$notrun $t" ;; *) failed="$failed $t" ;; esac; done
 [ -z "$notrun" ] || echo "DID NOT RUN (no free slot):$notrun"
 [ -z "$failed" ] || echo "FAILED:$failed"
@@ -72,8 +72,13 @@ as soon as the commands it saw end say it would, the test does not run and
 `scripts/heavy.sh` exits 75 with a "did not run" line, which the block lists
 under "DID NOT RUN", not as failed or passed: report those tests as not
 verified. A test that itself exits 75 lands there too; run it on its own to
-tell. A single test run while working needs no queue. CI does not queue:
-each runner is a machine of its own.
+tell. A single test run while working needs no queue, except
+`tests/floor-check-cases.sh` and `tests/floor-check-golden.sh`: outside CI
+they take a slot themselves and run their cases in parallel groups inside it
+(#1135), so they too can wait and exit 75. A caller that already holds a slot,
+sets `PLINTH_HEAVY_HELD=1`, as the block above does, so they run in it; with
+`PLINTH_CASES_SERIAL=1` they run one case at a time, as CI does. CI does not
+queue: each runner is a machine of its own.
 
 `tests/install-smoke.sh` installs plinth into a temporary Claude Code config
 directory exactly as the README says, so it needs network and a few minutes.
