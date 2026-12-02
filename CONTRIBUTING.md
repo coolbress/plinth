@@ -258,8 +258,10 @@ first: ask the person about each "Not sure yet" item before writing code.
    From round 3, or when the round cannot be read, it exits 1 until you add
    `--row <irreversible|issue|answer|unclassified> "<why>"`: the finding's row
    of that table, judged by what the diff does, and the reason. It prints a
-   line for the description's review section. It runs only when you run it;
-   `git push` does not.
+   line for the description's review section. From round 4, `--row
+   irreversible` adds a line pointing to
+   [A first-row finding that repeats its kind](docs/how-to/configure-the-third-party-reviewer.md#a-first-row-finding-that-repeats-its-kind).
+   It runs only when you run it; `git push` does not.
 4. Before merging, read the title and the description against the final
    diff: what changed and why, what was verified and what was not, as of the
    last commit. A review fix that changed the scope or the approach changes

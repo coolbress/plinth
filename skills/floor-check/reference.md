@@ -327,8 +327,7 @@ found, or that none was. It looks for a configuration file of pytest, ruff,
 mypy or pyright in the project (`pytest.ini`, `ruff.toml`, `.ruff.toml`,
 `mypy.ini`, `.mypy.ini`, `pyrightconfig.json`, `tox.ini`'s `[pytest]`), and
 for a workflow under `.github/workflows` that runs one of them, directly or
-through a script of the repository's it names (plinth's own
-`tests/python-lint.sh`, run by `plinth-ci.yml`). That script is read as
+through a script of the repository's it names. That script is read as
 text, one level deep, and never run. A path leaving the repository and a
 symlink are not followed. Either way the test and lint items keep their
 verdicts: the `ci` job's call to `python-ci.yml`, the ruleset's required
@@ -343,8 +342,7 @@ directory down, and a run with `--project` (even `--project .`, as `python-ci.ym
 `pyproject.toml missing` is still a FAIL there. So is a folder git cannot list:
 unsure, the items are judged as before. The report built from the JSON says
 the packaging items do not apply because no Python packaging metadata was
-found, never because of the repository's language. plinth's own root is the last case (`canary/` holds one), so it keeps
-the `--project` line.
+found, never because of the repository's language.
 
 ## What the static checks read, and what they do not
 
@@ -408,7 +406,7 @@ them.
 fails there, before the merge, and one that repairs a broken default branch
 can merge. A pull request that removes the call removes `ci / floor-check`
 with it, so that one is seen only after the merge, from outside the pull
-request: here, run by a person, or by the e2e runner.
+request: here, run by a person.
 
 ## Push protection
 
@@ -578,7 +576,7 @@ needs `repo`):
 Read only with `--experimental`, which this skill passes and `ci / floor-check`
 does not (#1114), so CI's output does not change. The skill passes it on
 GitHub only, so on a GitLab project none of these run. Each is a WARN at most, and stays experimental until the dogfooding ledger (#1117) shows
-it is not noise: under 10% effective false alarms over at least 10 showings.
+it is not noise.
 
 - **An AI agent fed text others write (FC-D09).** An AI agent action
   (`anthropics/claude-code-action`, `google-github-actions/run-gemini-cli`,
@@ -719,8 +717,7 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   - **What a WARN names:** the file, the line and the code point, never the
     text. A reader does not see the character, and a model reads it.
 
-  plinth's own instruction files give none (19 read, 2026-11-29). No
-  keyword in them is judged.
+  No keyword in them is judged.
 - **The checkout's git config runs a program (FC-B20).** A key of
   `git config --local`, and of `--worktree` in a linked worktree, read with
   `--includes`, whose value git runs:
