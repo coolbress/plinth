@@ -75,7 +75,11 @@ answer not read is a SKIP. With `GH_TOKEN` or `GITHUB_TOKEN`
 set, the line says the stored login's scopes may not be the ones in use. On
 GitLab glab's token scopes are a SKIP. The `workflow` WARN is expected
 before the first pull request is merged; its fix is a token without
-`workflow` once that pull request is merged.
+`workflow` once that pull request is merged. With `--repo`, one read of the
+100 newest closed pull requests says whether a person's has merged (a bot's
+does not count, as for the guide's `first pull request merged`): after it,
+the hint says to change the token now; unread, or none merged, it keeps the
+wording before the first merge (#1395).
 Relay the WARN lines with the fix from
 `${CLAUDE_PLUGIN_ROOT}/docs/how-to/give-the-agent-a-token.md`; never run a logout or
 delete a credential yourself.
@@ -912,8 +916,8 @@ made from the current tag. Behind is a WARN, never a FAIL, naming both tags,
 the template's own files that changed between them (one GitHub compare call,
 and a diff of `AGENTS.md`, `CONTRIBUTING.md` and `.gitignore` if they are
 among them — the template's own change, not necessarily this repository's:
-another archetype, inherited forms or a hand-made edit can mean some of it
-was never rendered here), and a `copier update` line carrying the commit of
+a part for another host or archetype inside a file, an inherited form or a
+hand-made edit can mean some of it differs here), and a `copier update` line carrying the commit of
 plinth this repository's own workflows call today, read from their `uses:`
 lines so the update does not move that pin under it, and, on GitHub, the
 owner's two answers `/plinth:new-project` gave the first render: whether the
@@ -957,6 +961,17 @@ running an updated plugin's `/plinth:floor-check` by hand, or its own
 `ci / floor-check` once its workflow pin is raised (Dependabot proposes
 that) — CI downloads the checker from the plinth commit its own workflow is
 pinned to, so an older pin keeps running the older checker until then.
+
+Only the changed files that render for this repository are named (#1395):
+the target tag's `copier.yml` (one more read) gives `_exclude`, and each
+path's `{% if %}` and each `_exclude` entry is evaluated under the answers
+`.copier-answers.yml` records, the other changed files counted. The forms
+read are comparisons, `in` lists, `and`, `or`, `not` and `| string | lower`;
+when a form outside them, or an answer the file does not record, decides a
+path, or when either file is not read, the item names the count and
+`/plinth:template-update` instead of a list. The short report says that
+`AGENTS.md` (or the others) changed, and leaves the diff to the report with
+everything shown: a hunk header is not plain words.
 
 ## The adoption record
 

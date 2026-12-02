@@ -100,7 +100,9 @@ def findings(results: list[dict]) -> list[dict]:
             f["parts"].append(first_line(r))
             last = f
         elif indented and last is not None and r["id"] == last["id"]:
-            last["lines"].append(r["message"].strip())
+            # A diff is not plain words: its file and patch lines are --all's (#1395).
+            if not (r["id"] == "FC-F01" and r.get("key") in ("file", "patch")):
+                last["lines"].append(r["message"].strip())
         else:
             last = None
     return list(out.values())

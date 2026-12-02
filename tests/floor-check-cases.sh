@@ -2224,6 +2224,33 @@ done
 out="$(credrun FAKE_GH='{"hosts":{"github.com":[{"login":"me","active":true,"scopes":["repo","workflow"]}]}}')"
 is "$out" FC-G03 warn && ok "--credentials: scopes listed as a JSON list are read too" \
   || { bad "--credentials: scopes as a list"; printf '%s\n' "$out" | grep -iE 'workflow|scope' | sed 's/^/        /'; }
+# After the first merge the hint says now (#1395): read from whether a
+# person's pull request merged (guide-state.sh's read); a bot's merge is not
+# one, and an unread list keeps the wording before it.
+tokrun() { # <api dir>: --credentials with --repo o/r against that fixture
+  env -u GH_TOKEN -u GITHUB_TOKEN -u GIT_CONFIG -u GH_CONFIG_DIR -u XDG_CONFIG_HOME -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_SYSTEM \
+    -u GIT_CONFIG_COUNT -u GIT_CONFIG_PARAMETERS PATH="$cred/bin:$PATH" HOME="$cred/home" GIT_CONFIG_NOSYSTEM=1 \
+    FAKE_GH_SAW="$cred/saw" FAKE_GH="$wf" FLOOR_CHECK_API_DIR="$1" python3 "$checker" --root "$good" --repo o/r --credentials 2>&1
+}
+tok="$work/api-token"; mkdir -p "$tok/repos/o/r"
+pulls="$tok/repos/o/r/pulls?state=closed&per_page=100.json"
+now_line="the first pull request is merged: give the agent a token without it now"
+before_line="once the first pull request is merged, give the agent a token without it"
+echo '[{"merged_at":"2026-12-01T00:00:00Z","user":{"login":"me","type":"User"}}]' > "$pulls"
+out="$(tokrun "$tok")"
+if is "$out" FC-G03 warn && grep -qF "$now_line" <<<"$out" && ! grep -qF "$before_line" <<<"$out"
+then ok "--credentials: \`workflow\` after a person's pull request merged: the hint says now"
+else bad "--credentials: the hint after the first merge"; printf '%s\n' "$out" | grep -iE 'workflow|token' | sed 's/^/        /'; fi
+echo '[{"merged_at":"2026-12-01T00:00:00Z","user":{"login":"dependabot[bot]","type":"Bot"}},{"merged_at":null,"user":{"login":"me","type":"User"}}]' > "$pulls"
+out="$(tokrun "$tok")"
+if grep -qF "$before_line" <<<"$out" && ! grep -qF "$now_line" <<<"$out"
+then ok "--credentials: only a bot's merge and an unmerged one: the hint before the first merge"
+else bad "--credentials: the hint with a bot's merge only"; printf '%s\n' "$out" | grep -iE 'workflow|token' | sed 's/^/        /'; fi
+rm "$pulls"
+out="$(tokrun "$tok")"
+if grep -qF "$before_line" <<<"$out" && ! grep -qF "$now_line" <<<"$out"
+then ok "--credentials: the pull requests not read: today's wording"
+else bad "--credentials: the hint with the pull requests unread"; printf '%s\n' "$out" | grep -iE 'workflow|token' | sed 's/^/        /'; fi
 out="$(credrun GH_TOKEN=secret-value-4 FAKE_GH="$noscope")"
 is "$out" FC-G03 unknown \
   && ok "--credentials: with GH_TOKEN set, the SKIP also says the stored login's scopes may not be in use" \
@@ -3786,6 +3813,78 @@ then ok "a plain source removed beside its .jinja added: the added one's diff, o
 else bad "unpaired rename"; printf '%s\n' "$jout" | grep -E 'gitignore|venv|cache' | sed 's/^/        /'; fi
 if grep -q "PASS  template:" <<<"$out" || grep -q "SKIP.*template drift" <<<"$out"; then bad "a behind repository must not read as passed or not verified"
 else ok "a behind repository is a WARN, and only a WARN"; fi
+
+# Only what renders here is named (#1395): a `cli` project behind a template
+# change that also touched another archetype's files (a bot how-to, render.yaml,
+# a bot module) names AGENTS.md alone, counts the rest, and says the rules
+# changed without printing the diff's hunk header in the row's first lines.
+rend_api="$work/api-template-render"; mkdir -p "$rend_api/repos/coolbress/plinth-template/compare" "$rend_api/repos/coolbress/plinth-template/contents"
+jq -n --arg patch "$patch_agents" '{files: [
+    {filename: "template/AGENTS.md.jinja", status: "modified", patch: $patch},
+    {filename: "template/AGENTS.md", status: "removed"},
+    {filename: "template/{{ \"\" }}.env.example.jinja", status: "modified"},
+    {filename: "template/docs/how-to/run-a-discord-bot.md.jinja", status: "added"},
+    {filename: "template/render.yaml.jinja", status: "modified"},
+    {filename: "template/src/{{ package_name }}/{% if archetype == '"'"'backend'"'"' and render_worker | string | lower == '"'"'true'"'"' %}bot.py{% endif %}", status: "added"},
+    {filename: "template/.github/workflows/{% if archetype in ['"'"'cli'"'"', '"'"'library'"'"'] %}release.yml{% endif %}.jinja", status: "modified"}
+  ]}' > "$rend_api/repos/coolbress/plinth-template/compare/v1.0.0...${target_ref}.json"
+cat > "$work/rend-copier.yml" <<'YML'
+plinth_sha:
+  type: str
+  default: "0000000000000000000000000000000000000000"
+_exclude:
+  # a comment
+  - .venv
+  - "{% if not (archetype == 'backend' and render_worker | string | lower == 'true') %}docs/how-to/run-a-discord-bot.md{% endif %}"
+  - "{% if ((archetype != 'web' and archetype != 'dashboard') or hosting != 'render') and not (archetype == 'backend' and render_worker | string | lower == 'true') %}/render.yaml{% endif %}"
+  - "{% if host == 'gitlab' %}.github/**{% endif %}"
+  - "{% if archetype not in ['backend', 'data-ml', 'web'] %}/.env.example{% endif %}"
+YML
+base64 < "$work/rend-copier.yml" | tr -d '\n' | jq -R '{encoding: "base64", content: .}' \
+  > "$rend_api/repos/coolbress/plinth-template/contents/copier.yml?ref=$target_sha.json"
+tag_names "$rend_api" "$target_sha"
+rcopy="$work/tmpl-render"; rm -rf "$rcopy"; cp -R "$good" "$rcopy"
+printf 'archetype: cli\nhost: github\nproject_name: my-tool\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
+rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
+if is "$rout" FC-F01 warn \
+   && grep -qF "in files that render here: .github/workflows/release.yml, AGENTS.md; 4 other changed file(s) do not render for this repository's answers" <<<"$rout" \
+   && ! grep -E '^ *(WARN|INFO) +template:' <<<"$rout" | grep -qE 'discord|render\.yaml|bot\.py|env\.example'
+then ok "a cli project behind: only the changed files that render for its answers are named, the rest counted (two sources of AGENTS.md once, a {{ \"\" }} name read)"
+else bad "the rendered-files list"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
+if grep -qF "AGENTS.md changed in the template; the full change is in the report with everything shown" <<<"$rout"
+then ok "the rules line names AGENTS.md as changed, the diff below it left to everything shown"
+else bad "the rules line"; printf '%s\n' "$rout" | grep -E 'AGENTS' | sed 's/^/        /'; fi
+# The short report (#1395): no line carries a diff hunk header; the rules
+# line stays, and --all still prints the change in full.
+rep="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" --format json 2>/dev/null \
+  | python3 "$root/scripts/floor-report.py" --root "$rcopy" --no-note 2>&1)"
+full="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" --format json 2>/dev/null \
+  | python3 "$root/scripts/floor-report.py" --root "$rcopy" --no-note --all 2>&1)"
+if ! grep -qF '@@' <<<"$rep" && grep -qF "AGENTS.md changed in the template" <<<"$rep" \
+   && grep -qF '@@ -1,2 +1,3 @@' <<<"$full" && grep -qF '+one more line' <<<"$full"
+then ok "the short report carries no hunk header and says AGENTS.md changed; the report with everything shown (--all) keeps the diff"
+else bad "the short report's diff lines"; printf '%s\n' "$rep" | grep -E 'template|AGENTS|@@' | sed 's/^/        /'; fi
+# The same change on a backend with the worker on: the bot files render.
+printf 'archetype: backend\nrender_worker: true\nhost: github\nproject_name: my-bot\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
+rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
+if grep -qF "in files that render here: .env.example, AGENTS.md, docs/how-to/run-a-discord-bot.md, render.yaml, src/my_bot/bot.py; 1 other changed file(s)" <<<"$rout"
+then ok "a backend with the worker on: the bot how-to, render.yaml and the bot module render, under the package name"
+else bad "the rendered-files list, backend"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
+# An answer the test needs and the file does not record: not told, so the
+# count and the command, never a list that may be wrong.
+printf 'archetype: backend\nhost: github\nproject_name: my-bot\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
+rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
+if is "$rout" FC-F01 warn && grep -qF "7 file(s) changed in the template, and which of them render here was not told" <<<"$rout" \
+   && grep -qF "/plinth:template-update shows what an update changes" <<<"$rout" && ! grep -qF "discord" <<<"$rout"
+then ok "an answer the rules need and the file does not record: the count and the command, no list"
+else bad "unrecorded answer"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
+# copier.yml at the target not read: the same.
+rm "$rend_api/repos/coolbress/plinth-template/contents/copier.yml?ref=$target_sha.json"
+printf 'archetype: cli\nhost: github\nproject_name: my-tool\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$rcopy/.copier-answers.yml"
+rout="$(FLOOR_CHECK_API_DIR="$rend_api" python3 "$checker" --root "$rcopy" 2>&1)"
+if grep -qF "7 file(s) changed in the template, and which of them render here was not told (the template's copier.yml at the target tag not read)" <<<"$rout"
+then ok "the target's copier.yml not read: the count and the command, with why"
+else bad "copier.yml unread"; printf '%s\n' "$rout" | grep -E 'template' | sed 's/^/        /'; fi
 
 # A compare call that fails (offline is covered above; here the fixture
 # directory exists but has no entry for this path -- a 404) behaves the same:
