@@ -889,7 +889,10 @@ def _wall() -> tuple[dict, ...]:
                         "edit": "  {edit}#js-protected-branches-settings   (each rule that matches {branch}: Allowed "
                                 "to push and merge: No one; Allowed to merge: Maintainers; Allowed to force push: off)",
                         "good": "{branch} is protected on {repo}: no one pushes, Maintainers merge, no force push "
-                                "(rules that apply: {names})"}),
+                                "(rules that apply: {names})",
+                        "nomerge": "the merge: this login is {role} on {repo} as the project's answer shows (access "
+                                   "through a shared group is not read), below Maintainer, so it cannot merge into "
+                                   "{branch}; a Maintainer merges, as the protection says"}),
         check("FC-E02", "a GitLab merge request merges only on a green pipeline",
               states=("pass", "fail", "unknown", "info"), handoff="admin", docs=GITLAB_DOCS, hosts=gl, needs=net,
               baseline=("OSPS-QA-03.01",), not_keepable=WALL_IS_THE_RULES,
@@ -7432,6 +7435,28 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
                 emit("FC-E01", "info", "edit", values)
             else:
                 emit("FC-E01", "pass", "good", values)
+            # The counterpart of GitHub's `the merge:` line (#1349, decided
+            # 2026-12-02): a login below Maintainer cannot merge where only
+            # Maintainers may. Its level is the higher of its project and group
+            # access in the project's answer; one not returned says nothing.
+            perms = project.get("permissions")
+            access = [perms.get(k) for k in ("project_access", "group_access")] if isinstance(perms, dict) else []
+            got: list[int] = [x for x in (a.get("access_level") for a in access if isinstance(a, dict))
+                              if isinstance(x, int) and not isinstance(x, bool)]
+            # "Allowed to push and merge" lets a role merge merge requests
+            # without "Allowed to merge" (GitLab's protected-branch docs, push
+            # and merge permissions; #1421 review): both lists must hold only
+            # No one (0) or Maintainers and above, and name no one, whose
+            # grant could be this login's.
+            def maintainers_only(xs: list, zero: bool) -> bool:
+                return not named(xs) and all(isinstance(lv, int) and (lv >= 40 or (zero and lv == 0))
+                                             for lv in (a.get("access_level") for a in xs))
+            only_maintainers = bool(merge) and maintainers_only(merge, False) and maintainers_only(push, True)
+            if got and max(got) < 40 and only_maintainers:
+                top = max(got)
+                role = {10: "a Guest", 15: "a Planner", 20: "a Reporter", 30: "a Developer"}.get(
+                    top, f"access level {top}")
+                emit("FC-E01", "info", "nomerge", {**values, "role": role})
 
     # Each group is judged on the fields GitLab returned (#548 review, round 2):
     # a readable mismatch is a FAIL even when another field is missing, and
