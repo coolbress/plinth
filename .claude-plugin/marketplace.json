@@ -48,7 +48,7 @@
     },
     {
       "name": "mattpocock-skills-extra",
-      "description": "The six Matt Pocock skills plinth lists but does not install: ask-matt, grill-with-docs, prototype, research, wizard and wait-what. Not installed by default (#520): moved here on #475's four criteria and their measured cost; no run compared a set with them and one without. The planning, clean-up and handoff five moved to mattpocock-skills (#704). No hooks; pinned to the same commit as mattpocock-skills.",
+      "description": "The six Matt Pocock skills plinth lists but does not install: ask-matt, grill-with-docs, prototype, research, wizard and wait-what. Not installed by default. No hooks; pinned to the same commit as mattpocock-skills.",
       "category": "development",
       "source": {
         "source": "git-subdir",
@@ -93,7 +93,7 @@
     },
     {
       "name": "ponytail-skills",
-      "description": "One ponytail skill, /ponytail-audit, held on purpose at its pre-v5 version (pin 2ed6c52): a ranked, repository-wide list of over-engineering to delete, simplify or replace with the standard library or the platform; bugs, security and performance are out of its scope. ponytail v5 rewrote it into a full quality audit, which repeats the review step, so the pin is not raised (#715). Applies nothing; no hooks. Not installed by default (#598). The full ponytail plugin is below.",
+      "description": "One ponytail skill, /ponytail-audit, held on purpose at its pre-v5 version (pin 2ed6c52), since v5 turned it into a full quality audit that repeats the review step: a ranked, repository-wide list of over-engineering to delete, simplify or replace with the standard library or the platform; bugs, security and performance are out of its scope. Applies nothing; no hooks. Not installed by default. The full ponytail plugin is below.",
       "category": "workflow",
       "source": {
         "source": "git-subdir",

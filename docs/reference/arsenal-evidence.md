@@ -184,7 +184,9 @@ after `claude plugin update` and `claude plugin prune`, #704 before and
 after the five user-only skills joined, which left it unchanged, and #714
 before and after the raise to mattpocock/skills v1.3.2, on a fresh install
 and on an update, where `writing-for-agents` added ~50). With
-plinth's own two listed skills (~0.27k) the set comes to ~0.91k; it was
+plinth's own two listed skills (~0.27k) the set came to ~0.91k with
+`taste-skill`, measured; with `frontend-design` in its place (#1082), ~0.86k
+by estimate, not measured. It was
 ~0.87k before #908 named `/plinth:guide` in this catalog's description
 (~80 to ~120 for it), ~0.82k before #714, ~0.97k before #598 listed `ponytail-skills` and ~1.28k before #593 listed
 twelve `mattpocock-skills` skills. Claude Code caps the listing, built-in skills
