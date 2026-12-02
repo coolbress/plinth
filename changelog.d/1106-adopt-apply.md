@@ -13,12 +13,11 @@
   signer of the repository's; a program key in the checkout's config it
   cannot turn off stops it before writing. It opens nothing: when the check
   passes it prints the push (with no hook) and `gh pr create` lines, with the
-  body the plan showed. The way back is one line, `adopt-apply.sh --undo`,
-  through the same function. It deletes and overwrites nothing: it switches
-  back to the branch the run started from without force, so git refuses
-  rather than lose a change (it then says what it did and stops); an edited
-  `.env` stays as an uncommitted change, and `plinth/adopt` is kept for the
-  person to remove.
+  body the plan showed. It has no way back: when it ends,
+  or stops after writing, it says where things stand (on `plinth/adopt`, the
+  branch it started from, and what it wrote: one commit and the pull
+  request's body in `.git`, or the files written so far), and going back is
+  the person's, with no command printed for it.
 - `adopt-preview.sh` takes `--name`, `--owner` and `--license` (the package's
   folder is named after the project), prints them in its first line, and
   takes `--keep`. `adopt-plan.py` takes `--paths`, shows the preview's first

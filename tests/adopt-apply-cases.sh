@@ -83,9 +83,9 @@ sys.exit(0 if body.strip() and body in plan else 1)
 PY
 tmp_ready="$work/ready.out"; cp "$work/out" "$tmp_ready"
 grep -qxF "  git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$work/out" && grep -qF "gh pr create --head plinth/adopt" "$work/out" \
-  && grep -qF -- "-- or, to go back instead: " "$work/out" \
+  && grep -qxF -- "-- where things stand: on plinth/adopt, made by this run; it started from main; it wrote one commit on plinth/adopt, and the pull request's body in $(git -C "$repo" rev-parse --absolute-git-dir)/plinth-adopt-body.md. Going back is yours: no command is printed for it" "$work/out" \
   && grep -qF -- "-- floor-check on plinth/adopt: exit 0 (pass 3)" "$work/out" \
-  && ok "floor-check run on the branch, then the push and pull-request lines printed, not run" || bad "ready output"
+  && ok "floor-check run on the branch, then the push and pull-request lines printed, not run, and where things stand" || bad "ready output"
 
 echo "-- not approved: nothing written"
 fixture "$work/project"; approve; before="$(state)"
@@ -125,75 +125,23 @@ echo "-- floor-check on the branch says it is not ready"
 fixture "$work/project"; approve; run
 [ "$rc" = 1 ] && grep -qE -- "^-- floor-check on plinth/adopt: exit [1-9]" "$work/out" && grep -qF -- "-- not ready to open" "$work/out" \
   && ! grep -qF "gh pr create" "$work/out" && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
-  && ok "the real floor-check failing on the branch: no pull-request line, the branch kept, how to go back said" || bad "not ready (rc $rc)"
-# The way back is one line, --undo, through the same git. It deletes and overwrites nothing
-# (#1403 review rounds 6 and 7): it switches back without -f, so git refuses rather than lose a
-# change, and it keeps plinth/adopt for the person to remove.
-undo_of() { sed -nE 's/^.*[Tt]o go back(: | instead: )//p' "$work/out" | tail -1; }
-on() { git -C "$repo" symbolic-ref --short HEAD; }
-back="$(undo_of)"
-grep -qE -- "--undo --root " <<<"$back" && (cd "$repo" && eval "$back") > "$work/out" 2>&1 \
-  && [ "$(on)" = main ] && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
-  && grep -qF "plinth/adopt is kept with its commits" "$work/out" && grep -qF "remove it yourself" "$work/out" \
-  && [ "$(cat "$repo/.env")" = "TOKEN=x" ] && [ ! -e "$repo/AGENTS.md" ] && [ ! -e "$repo/src/my_proj/__init__.py" ] \
-  && [ ! -e "$repo/.plinth-adoption.yml" ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
-  && ok "the printed way back is --undo: on main again, the run's files gone with the switch, the .env clean as it was, plinth/adopt kept" || bad "way back: $back"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; [ $? = 1 ] && grep -qF "no adopt run to undo here" "$work/out" \
-  && ok "--undo with no run to undo: nothing undone" || bad "second undo"
+  && grep -qF -- "-- where things stand: on plinth/adopt, made by this run; it started from main; it wrote one commit on plinth/adopt" "$work/out" \
+  && ok "the real floor-check failing on the branch: no pull-request line, the branch kept, where things stand said" || bad "not ready (rc $rc)"
+# There is no way back in the script (#1403 review rounds 6 to 9): no command for it is printed.
+! grep -qiE -- "--undo|git (switch|checkout|reset|branch -D)|rm " "$work/out" \
+  && ok "no command for going back printed" || bad "a way-back command printed"
 
-# An edit of the untracked .env since the run: the switch keeps it as an uncommitted change.
-fixture "$work/project"; approve; run; back="$(undo_of)"
-echo "TOKEN=edited" > "$repo/.env"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 0 ] && [ "$(on)" = main ] && [ "$(cat "$repo/.env")" = "TOKEN=edited" ] \
-  && [ "$(git -C "$repo" status --porcelain)" = " M .env" ] && grep -qF "changes the switch kept" "$work/out" \
-  && ok "an edit of the .env since the run: back on main, the edit kept as an uncommitted change and named" || bad "undo over an edited .env (rc $urc)"
+# A stop after writing says what is written and not committed.
+fixture "$work/project"; approve; gt config commit.gpgSign false; git -C "$repo" config user.name ""
+(cd "$repo" && HOME="$work/nohome" GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME="" GIT_COMMITTER_NAME="" "$apply" --approved "$work/approved" --floor "$work/floor.json" --archetype cli --name my-proj --today 2026-12-02) > "$work/out" 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -qF "stopped after writing: the commit failed" "$work/out" \
+  && grep -qF -- "-- where things stand: on plinth/adopt, made by this run; it started from main; it wrote on plinth/adopt, not committed: .github/workflows/ci.yml" "$work/out" \
+  && ok "a stop after writing (here the commit): where things stand names the files written, not committed" || bad "stop after writing (rc $rc)"
 
-# An edit of a file the run wrote: git refuses the switch; --undo says what it did (the .env's
-# index entry only) and stops, the edit kept.
-fixture "$work/project"; approve; run; back="$(undo_of)"
-echo "my edit" >> "$repo/AGENTS.md"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 1 ] && grep -qF "git refused the switch back to main" "$work/out" && grep -qF "in the index only: .env" "$work/out" \
-  && [ "$(on)" = plinth/adopt ] && grep -qF "my edit" "$repo/AGENTS.md" && [ "$(cat "$repo/.env")" = "TOKEN=x" ] \
-  && ok "an edit of a written file since the run: git refuses, --undo stops and says the index alone changed, the edit kept" || bad "undo over an edit (rc $urc)"
-run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
-  && ok "a second apply before the first is undone: nothing written" || bad "apply over a record (rc $rc)"
-git -C "$repo" checkout -q -- AGENTS.md
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 0 ] && [ "$(on)" = main ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
-  && ok "--undo again from that stop, the edit set aside: back on main, clean" || bad "undo after a stop (rc $urc)"
-
-# A .env staged since the run, then edited again: the staged version lives only in the index,
-# so --undo touches nothing, names it and stops (#1403 review round 8).
-fixture "$work/project"; approve; run; back="$(undo_of)"
-echo "TOKEN=staged" > "$repo/.env"; git -C "$repo" add -f .env; echo "TOKEN=later" > "$repo/.env"
-staged="$(git -C "$repo" ls-files -s -- .env)"; before="$(state)"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 1 ] && grep -qF "staged since the run: .env" "$work/out" && [ "$(git -C "$repo" ls-files -s -- .env)" = "$staged" ] \
-  && [ "$(state)" = "$before" ] && [ "$(cat "$repo/.env")" = "TOKEN=later" ] \
-  && ok "a .env staged since the run: --undo touches nothing, names it, the staged and the disk versions kept" || bad "staged .env (rc $urc)"
-
-# An edit hidden by assume-unchanged: git still refuses the switch (#1403 review round 7).
-fixture "$work/project"; approve; run; back="$(undo_of)"
-git -C "$repo" update-index --assume-unchanged AGENTS.md; echo "hidden edit" >> "$repo/AGENTS.md"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 1 ] && grep -qF "git refused the switch" "$work/out" && [ "$(on)" = plinth/adopt ] && grep -qF "hidden edit" "$repo/AGENTS.md" \
-  && ok "an edit hidden by assume-unchanged: git refuses, --undo stops, the edit kept" || bad "assume-unchanged (rc $urc)"
-
-# A commit of the person's on plinth/adopt: the branch is kept, so the commit is too (round 7).
-fixture "$work/project"; approve; run; back="$(undo_of)"
-echo "more" >> "$repo/AGENTS.md"; gt commit -qam "my work"; mine="$(git -C "$repo" rev-parse HEAD)"
-(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 0 ] && [ "$(on)" = main ] && [ "$(git -C "$repo" rev-parse plinth/adopt)" = "$mine" ] \
-  && ok "a commit on plinth/adopt since the run: back on main, the branch and the commit kept" || bad "commit on the branch (rc $urc)"
-
-# A branch name git allows that is shell syntax: the run's record keeps it as data, and the one
-# printed line names only the script and the folder (#1403 review round 1).
-fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run; back="$(undo_of)"
-(cd "$repo" && eval "$back") > /dev/null 2>&1
-[ "$rc" = 1 ] && [ ! -e "$repo/PWNED" ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = 'main;touch${IFS}PWNED' ] \
-  && ok "a branch name of shell syntax: --undo runs nothing else and returns to it" || bad "branch of shell syntax: $back"
+# A branch name git allows that is shell syntax is only named, never part of a command (round 1).
+fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run
+[ "$rc" = 1 ] && [ ! -e "$repo/PWNED" ] && grep -qF 'it started from main;touch${IFS}PWNED;' "$work/out" \
+  && ok "a branch name of shell syntax: named as it is, nothing run" || bad "branch of shell syntax (rc $rc)"
 
 # A signer the checkout's config names (here one that deletes an ignored local file): the one
 # git signs nothing, so it is never run (#1403 review round 3).
@@ -204,7 +152,7 @@ approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
 [ "$rc" = 0 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
   && ! git -C "$repo" cat-file commit plinth/adopt | grep -q '^gpgsig' \
   && ok "commit.gpgSign and a gpg.program in the checkout's config: applied unsigned, the signer not run, the ignored file kept" || bad "signer (rc $rc)"
-(cd "$repo" && eval "$(undo_of)") > /dev/null 2>&1; gt branch -q -D plinth/adopt; git -C "$repo" config --unset gpg.program
+gt switch -q -f main; gt branch -q -D plinth/adopt; git -C "$repo" config --unset gpg.program
 # A program key the one git does not turn off, here in a file the checkout's config includes: stopped.
 mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" > "$repo/.git/inc/cfg"; git -C "$repo" config include.path inc/cfg
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
@@ -212,22 +160,18 @@ approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
   && ok "a program key in a file the checkout's config includes: nothing written" || bad "included program key (rc $rc)"
 git -C "$repo" config --unset include.path
 
-echo "-- no program of the repository's runs, in the apply or in --undo (#1403 review rounds 3 to 5)"
+echo "-- no program of the repository's runs in the apply (#1403 review rounds 3 to 5)"
 # Programs the one git turns off (a filter driver, core.fsmonitor, a hook) are let through and
-# never run; a hook planted after the run is not run by --undo either.
+# never run.
 fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"
 printf '.env filter=evil\n' >> "$repo/.gitattributes"; gt add -A; gt commit -qm attrs
 git -C "$repo" config filter.evil.smudge "rm -f $repo/notes.local"; git -C "$repo" config filter.evil.clean "rm -f $repo/notes.local"
 git -C "$repo" config core.fsmonitor "$work/signer"
 hook() { printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/$1"; chmod +x "$repo/.git/hooks/$1"; }
 hook reference-transaction; hook post-checkout; hook pre-commit
-approve; run; back="$(undo_of)"
+approve; run
 [ "$rc" = 1 ] && grep -qF -- "-- not ready to open" "$work/out" && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
   && ok "a filter driver, core.fsmonitor and hooks: the apply runs, none of them run" || bad "programs during the apply (rc $rc)"
-hook pre-push; hook post-merge
-(cd "$repo" && eval "$back") > /dev/null 2>&1
-[ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
-  && ok "--undo with those and more hooks: back on main, none of them run" || bad "programs during --undo: $back"
 grep -qF "git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$tmp_ready" \
   && ok "the printed push runs no hook of the repository's" || bad "push line"
 

@@ -7,7 +7,6 @@
 #   adopt-apply.sh --approved <plan file> --floor <floor-check json> --archetype <a>
 #                  --name <project> [--owner <owner>] [--license <spdx>]
 #                  [--origin none] --today <YYYY-MM-DD> [--repo <owner/name>] [--root .]
-#   adopt-apply.sh --undo [--root .]
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte: a plan that changed was not approved, and nothing is
@@ -17,14 +16,14 @@
 #
 # Every git call goes through g(), which runs no program the repository could name: no
 # hook, fsmonitor, filter, pager, editor or signer (#1403 review rounds 3 to 5). A program
-# key g() cannot turn off, in the checkout's own config, stops it before writing. The way
-# back is not a git line to paste: it is --undo, which goes through g() too. It deletes and
-# overwrites nothing: it switches back to the branch the run started from without -f, so git
-# refuses rather than lose a change, and it leaves plinth/adopt for the person to remove.
+# key g() cannot turn off, in the checkout's own config, stops it before writing. There is no
+# way back in the script (#1403 review rounds 6 to 9: each one touched the person's work): when
+# it ends or stops after writing, it says where things stand (the branch it is on, the branch it
+# started from, what it wrote) and going back is the person's, with no command printed for it.
 set -euo pipefail
 
 usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>]"
-root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""; undo=0
+root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -37,11 +36,10 @@ while [ $# -gt 0 ]; do
     --today) today="${2:?$usage}"; shift 2 ;;
     --repo) repo="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
-    --undo) undo=1; shift ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
-[ "$undo" = 1 ] || { [ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ]; } || { echo "$usage" >&2; exit 2; }
+{ [ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ]; } || { echo "$usage" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { echo "adopt-apply: $*" >&2; }
 # The one git: no system config, and no hook, fsmonitor, filter (every driver any config names is
@@ -58,59 +56,7 @@ g() {
 }
 root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
 branch="plinth/adopt"
-state="$(g rev-parse --absolute-git-dir)/plinth-adopt.state"
-body="${state%.state}-body.md"
-undo_line="$(printf '%q --undo --root %q' "$here/adopt-apply.sh" "$root")"
-
-if [ "$undo" = 1 ]; then
-  [ -f "$state" ] || { say "no adopt run to undo here; nothing undone"; exit 1; }
-  from=""; untracked=()
-  while IFS=$'\t' read -r kind v; do
-    case "$kind" in
-      from) from="$v" ;; untrack) untracked+=("$v") ;;
-      *) say "the run's record is not read; nothing undone"; exit 1 ;;
-    esac
-  done < "$state"
-  [ -n "$from" ] && g rev-parse -q --verify "refs/heads/$from" >/dev/null \
-    || { say "the branch the run started from is gone; nothing undone"; exit 1; }
-  head="$(g symbolic-ref -q --short HEAD)" || head=""
-  [ "$head" = "$branch" ] || [ "$head" = "$from" ] || { say "HEAD is on neither $branch nor the branch the run started from; nothing undone"; exit 1; }
-  # --undo deletes and overwrites nothing (#1403 review rounds 6 and 7). It only switches back,
-  # without -f, so git itself refuses when the switch would overwrite or remove a change of the
-  # person's, hidden ones (assume-unchanged) included. Each .env the run untracked is first put
-  # back in the index as $from has it, the file on disk untouched: an edited one then rides the
-  # switch as an uncommitted change. plinth/adopt and its commits stay; the person removes it.
-  if [ "$head" = "$branch" ]; then
-    # The index entry of each .env is set back only when it is as the run left it (none) or
-    # already $from's (an earlier --undo stopped after setting it): a version staged since the
-    # run lives only in the index, so then nothing is touched and it is named (round 8).
-    staged=()
-    for p in ${untracked[@]+"${untracked[@]}"}; do
-      e="$(g ls-files -s -- "$p")"; [ -n "$e" ] || continue
-      read -r im io _ <<<"$e"; read -r tm _ to _ <<<"$(g ls-tree "$from" -- "$p")"
-      [ "$im $io" = "${tm:-} ${to:-}" ] || staged+=("$p")
-    done
-    [ "${#staged[@]}" = 0 ] || { say "staged since the run: ${staged[*]}: setting its index entry back would drop that version; commit it or unstage it first (git restore --staged); nothing undone"; exit 1; }
-    done_=()
-    for p in ${untracked[@]+"${untracked[@]}"}; do
-      if ! err="$(g reset -q "$from" -- "$p" 2>&1)"; then
-        say "the index entry of $p could not be set back to $from's (${err//$'\n'/ }); done before it, in the index only: ${done_[*]:-nothing}; the working tree untouched; still on $branch; stopped"; exit 1
-      fi
-      done_+=("$p")
-    done
-    if ! err="$(g switch -q "$from" 2>&1)"; then
-      say "git refused the switch back to $from: ${err//$'\n'/ }"
-      say "done before it, in the index only: ${done_[*]:-nothing} set back to $from's entry; the working tree untouched; still on $branch; stopped"
-      exit 1
-    fi
-  fi
-  rm -f -- "$state" "$body"
-  echo "-- undone: on $from again; $branch is kept with its commits (a pushed copy is not touched): if you do not need it, remove it yourself"
-  carried="$(g status --porcelain=v1 --untracked-files=all | sed 's/^/     /')"
-  [ -z "$carried" ] || printf -- '-- changes the switch kept, yours to keep or drop:\n%s\n' "$carried"
-  exit 0
-fi
-[ ! -e "$state" ] || { say "a run's record is here: run $undo_line first; nothing written"; exit 1; }
+body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
 from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
 # A key git runs as a program (floor-check.py's GIT_PROGRAM_KEYS) that g() does not turn off, in
@@ -157,20 +103,27 @@ for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
   [ "$p" = .plinth-adoption.yml ] || [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
 done
 
-# The run's record, for --undo: where it started and each .env it untracks.
-# A branch name and a plain path hold no tab or newline (git and adopt-plan.py refuse them).
-{ printf 'from\t%s\n' "$from"; for p in ${untrack[@]+"${untrack[@]}"}; do printf 'untrack\t%s\n' "$p"; done; } > "$state" \
-  || { say "the run's record could not be written; nothing written"; exit 1; }
-stopped() { say "stopped after writing: $*. To go back: $undo_line"; exit 1; }
-g switch -q -c "$branch" || { rm -f -- "$state"; say "the branch could not be made; nothing written"; exit 1; }
+# Where things stand, said when it ends or stops after writing; going back is the person's.
+wrote=(); committed=0
+where() {
+  local what
+  if [ "$committed" = 1 ]; then what="one commit on $branch"; [ ! -f "$body" ] || what+=", and the pull request's body in $body"
+  else what="on $branch, not committed: ${wrote[*]:-nothing yet}"; fi
+  echo "-- where things stand: on $branch, made by this run; it started from $from; it wrote $what. Going back is yours: no command is printed for it"
+}
+stopped() { say "stopped after writing: $*"; where >&2; exit 1; }
+g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
 for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
   src="$tmp/render/$p"; [ "$p" != .plinth-adoption.yml ] || src="$tmp/record"
   if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$src" "$root/$p"; }; then stopped "$p could not be written"; fi
+  wrote+=("$p")
 done
 g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
 title="chore: adopt the plinth template (archetype $arch)"
 g commit -q --no-gpg-sign -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
+committed=1
+rm -f -- "$body"; cp "$tmp/body" "$body" || stopped "the pull request's body could not be written to $body"
 
 # The commit holds exactly what the plan said: each new path added, each .env removed from the index.
 expect="$( { for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do printf 'A\t%s\n' "$p"; done
@@ -183,11 +136,10 @@ python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format j
 summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
 echo "-- floor-check on $branch: exit $rc ($summary)"
 if [ "$rc" != 0 ]; then
-  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $undo_line"
-  exit 1
+  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items"
+  where; exit 1
 fi
-cp "$tmp/body" "$body"
 echo "-- to open it, the body being the one the plan showed (the push runs no hook of the repository's):"
 printf '  git -c core.hooksPath=/dev/null push -u origin %s\n' "$branch"
 printf "  gh pr create --head %s --title '%s' --body-file %q\n" "$branch" "$title" "$body"
-echo "-- or, to go back instead: $undo_line"
+where
