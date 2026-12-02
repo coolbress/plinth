@@ -571,6 +571,23 @@ def _project() -> tuple[dict, ...]:
               docs=PROJECT_DOCS, hosts=("github",), fix="commit an npm, yarn or pnpm lockfile beside it",
               messages={"info": "{name} is the only lockfile here: GitHub's dependency review does not read it, "
                                 "so a vulnerable dependency is not reported before a merge"}),
+        check("FC-C30", "the packaging items do not apply without Python packaging metadata",
+              states=("info", "not_applicable"), handoff="person", docs=PROJECT_DOCS, fix="",
+              messages={"none": "no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or "
+                                "requirements*.txt here){py}: the packaging items do not apply; the documents, the "
+                                "agent settings, the ci job, the wall and the machine are read as for any repository",
+                        "lint": "  Python test or lint configuration found ({found}): the test and lint items "
+                                "still apply, and the ci job's call to {workflow}, which runs them, is judged as "
+                                "before",
+                        "nolint": "  no Python test or lint configuration found (a pytest, ruff, mypy or pyright "
+                                  "configuration, or a CI step that runs one); the ci job is judged as before",
+                        "pyproject": "pyproject.toml does not apply: no Python packaging metadata is here, so there "
+                                     "is no package for it to describe",
+                        "uvlock": "uv.lock does not apply: it locks a package's dependencies, and no Python "
+                                  "packaging metadata is here",
+                        "archetype": "the archetype's items (container image, .env.example, JSON logs, release "
+                                     "workflow) do not apply: they belong to plinth's Python archetypes, each of "
+                                     "which builds a package"}),
         check("FC-C07", "MODEL_CARD.md present", states=("pass", "warn", "info"), handoff="agent", docs=PROJECT_DOCS,
               archetypes=("data-ml",), fix="copier update, which adds MODEL_CARD.md with the training run",
               messages={"good": "MODEL_CARD.md present",
@@ -6421,6 +6438,102 @@ def check_javascript_project(project: Path) -> None:
         check_render_blueprint(project / "render.yaml")
 
 
+# Packaging and testing are judged apart (#1106): with none of these, the
+# packaging items do not apply, and the test and lint items keep their verdicts.
+# Anything that may say the repository is a Python package, at any depth, tracked or on disk at
+# the root: unsure, the items are judged as before (#1106 review).
+MAYBE_PACKAGED = re.compile(r"(?:^|/)(?:pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.(?:txt|in)"
+                            r"|requirements/.+|Pipfile(?:\.lock)?|poetry\.lock|pdm\.lock|uv\.lock"
+                            r"|environment\.ya?ml|conda-lock\.ya?ml)$")
+LINT_CONFIG_FILES = ("pytest.ini", "ruff.toml", ".ruff.toml", "mypy.ini", ".mypy.ini", "pyrightconfig.json")
+LINT_TOOLS = re.compile(r"(?<![\w.-])(?:pytest|ruff|mypy|pyright)(?![\w-])")
+SCRIPT_PATH = re.compile(r"(?<![\w./-])(?:\./)?([\w.-]+(?:/[\w.-]+)*\.(?:sh|py|bash))(?![\w./-])")
+
+
+def _text_or_none(path: Path) -> str | None:
+    """A regular file's text, or None: a symlink or what cannot be read is not followed."""
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        return read(path)
+    except OSError:
+        return None
+
+
+def unpackaged_project(project: Path, root: Path, archetype: str | None) -> bool:
+    """No Python packaging metadata, and nothing that may say it is a Python
+    package: run at the root with no --project (the caller checks that none
+    was given: a --project naming the root, as python-ci.yml's Floor check
+    passes, is still meant as a project, #1399 review round 2), no archetype from the answers or --archetype (a
+    repository the door made keeps its FAILs), no file at any depth that may
+    hold Python packaging or dependency metadata (MAYBE_PACKAGED; tracked, or
+    on disk at the root, a broken link included), no pyproject.toml in any
+    directory one level down (a hidden, linked or oddly named one included),
+    in a checkout git can list. Unsure, the items are judged as before (#221)."""
+    if project != root or archetype is not None or not root.is_dir() or root.is_symlink():
+        return False
+    try:
+        for d in root.iterdir():
+            if MAYBE_PACKAGED.search(d.name) or (d.name == "requirements" and (d.is_dir() or d.is_symlink())):
+                return False
+            sub = d / "pyproject.toml"
+            if sub.exists() or sub.is_symlink():
+                return False
+    except OSError:
+        return False
+    # A folder git cannot list is not judged a repository with no package: nothing says what it holds.
+    tracked = tracked_files(root)
+    return tracked is not None and not any(MAYBE_PACKAGED.search(f) for f in tracked)
+
+
+def lint_configuration(project: Path, root: Path) -> list[str]:
+    """Where a Python test or lint configuration is: a configuration file of
+    pytest, ruff, mypy or pyright in the project, tox.ini's [pytest], or a
+    workflow under .github/workflows that runs one of them, directly or through
+    a script of the repository's it names (read as text, one level, nothing run)."""
+    found = [n for n in LINT_CONFIG_FILES if (project / n).is_file()]
+    tox = _text_or_none(project / "tox.ini")
+    if tox and re.search(r"^\[(?:tool:)?pytest\]", tox, re.MULTILINE):
+        found.append("tox.ini [pytest]")
+    wf_dir = root / ".github" / "workflows"
+    workflows = sorted(wf_dir.glob("*.y*ml")) if wf_dir.is_dir() and not wf_dir.is_symlink() else []
+    for wf in workflows:
+        text = _text_or_none(wf)
+        if not text:
+            continue
+        rel = wf.relative_to(root).as_posix()
+        if LINT_TOOLS.search(text):
+            found.append(rel)
+            continue
+        for m in SCRIPT_PATH.finditer(text):
+            if ".." in m.group(1).split("/"):
+                continue
+            body = _text_or_none(root / m.group(1))
+            if body and LINT_TOOLS.search(body):
+                found.append(f"{m.group(1)}, run by {rel}")
+                break
+    return found
+
+
+def check_unpackaged_project(project: Path, root: Path) -> None:
+    """In place of check_project where no Python packaging metadata is (#1106)."""
+    tracked = tracked_files(root)
+    prefix = "" if project == root else project.relative_to(root).as_posix() + "/"
+    py = sum(1 for f in tracked or () if f.startswith(prefix) and f.endswith(".py"))
+    emit("FC-C30", "info", "none",
+         {"py": f"; {py} tracked .py files alone do not make a packaged project" if py else ""})
+    found = lint_configuration(project, root)
+    if found:
+        emit("FC-C30", "info", "lint", {"found": ", ".join(found), "workflow": CALLER_WORKFLOW})
+    else:
+        emit("FC-C30", "info", "nolint")
+    for key in ("pyproject", "uvlock", "archetype"):
+        emit("FC-C30", "not_applicable", key)
+    # What Render deploys does not depend on packaging (#811 review).
+    if (project / "render.yaml").is_file():
+        check_render_blueprint(project / "render.yaml")
+
+
 def check_project(project: Path, root: Path, archetype: str | None, host: str = "github") -> None:
     # Run at the root of a repository whose project is one directory down (a
     # monorepo, a backend/ folder, plinth's own canary/), this reported two
@@ -9283,7 +9396,7 @@ def check_database_urls(root: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".", help="repository checkout")
-    ap.add_argument("--project", default=".", help="project root, relative to --root and inside it (the repository itself, or a directory under it)")
+    ap.add_argument("--project", default=None, help="project root, relative to --root and inside it (the repository itself, or a directory under it); default the repository itself")
     ap.add_argument("--repo", help="owner/name on GitHub, or group/name on GitLab.com; enables inheritance and wall checks")
     ap.add_argument("--host", choices=("github", "gitlab"),
                     help="where the repository lives; default: `host:` in .copier-answers.yml, else github")
@@ -9374,7 +9487,7 @@ def main() -> int:
     global out_format
     out_format = a.format
     # Known before anything is read, so a run that raises still says what it read.
-    run_info.update(root=str(Path(a.root).resolve()), project=a.project, host=a.host or "github", repo=a.repo)
+    run_info.update(root=str(Path(a.root).resolve()), project=a.project or ".", host=a.host or "github", repo=a.repo)
     if a.verdicts:
         global next_action
         next_action = NEXT_ACTION
@@ -9418,7 +9531,7 @@ def main() -> int:
                                   a.repo.split("/")[0] if a.repo else None)
     if a.print_update_command:
         return print_update_command(root, not a.no_network, a.host, a.repo)
-    project = (root / a.project).resolve()
+    project = (root / (a.project or ".")).resolve()
     if project != root and root not in project.parents:
         # Every item reads one repository: .github/, AGENTS.md, the ruleset at
         # --root and the project under it. A project elsewhere on disk used to
@@ -9449,6 +9562,8 @@ def main() -> int:
     if javascript:
         check_javascript_project(project)
         archetype = None
+    elif a.project is None and unpackaged_project(project, root, archetype):
+        check_unpackaged_project(project, root)
     else:
         check_project(project, root, archetype, host)
     if archetype in CONDITIONAL_ARCHETYPES:

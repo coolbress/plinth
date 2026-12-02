@@ -4672,8 +4672,9 @@ js_run "$mono" --no-network --project web
 is "$out" FC-C05 not_applicable && grep -q -- ', 4 do not apply$' <<<"$out" \
   && ok "package.json one directory down, --project names it: read as JavaScript" || bad "--project web: read as JavaScript"
 js_run "$mono" --no-network
-is "$out" FC-C01 fail && ! grep -qE "$js_new" <<<"$out" \
-  && ok "package.json one directory down, no --project: the root reads as before" || bad "no --project: the root reads as before"
+# The root holds no Python packaging metadata either: that verdict, not #681's (#1106).
+is "$out" FC-C30 not_applicable && ! grep -qE 'JavaScript|TypeScript|bun\.lock|dependency review' <<<"$out" \
+  && ok "package.json one directory down, no --project: the root is not read as JavaScript; it has no Python packaging metadata" || bad "no --project: the root reads as before"
 # The wall: the ruleset's Python-only required checks do not apply; every
 # other rule, push protection and CodeQL are judged as before.
 js_wall "$js"
@@ -4712,6 +4713,90 @@ printf '%s' "$good_rules" > "$api/repos/o/r/rules/branches/main.json"
 js_wall "$js" --expect-checks "ci / lint, CodeQL"
 is "$out" FC-E19 not_applicable && is "$out" FC-E19 pass \
   && ok "JavaScript only, wall: a non-Python expected check is still judged" || { bad "JavaScript only, wall: --expect-checks"; grep -E 'N/A|expected checks' <<<"$out" | sed 's/^/        /'; }
+
+echo "-- no Python packaging metadata: packaging and testing judged apart (#1106)"
+# plinth's own shape: Python scripts, a lint and type-check step a workflow runs
+# through a script, no package. Built from the JavaScript fixture without its package.json.
+bare="$work/bare"; rm -rf "$bare"; cp -R "$js" "$bare"; rm -f "$bare/package.json" "$bare/package-lock.json"
+mkdir -p "$bare/scripts" "$bare/tests"; printf 'print(1)\n' > "$bare/scripts/tool.py"; printf 'print(2)\n' > "$bare/tests/helper.py"
+printf '#!/usr/bin/env bash\nuvx ruff check scripts\nuvx mypy scripts\n' > "$bare/tests/python-lint.sh"
+printf 'jobs:\n  tools:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash tests/python-lint.sh\n' > "$bare/.github/workflows/plinth-ci.yml"
+git -C "$bare" add -A
+js_run "$bare" --no-network
+grep -qxF "  INFO  no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or requirements*.txt here); 2 tracked .py files alone do not make a packaged project: the packaging items do not apply; the documents, the agent settings, the ci job, the wall and the machine are read as for any repository" <<<"$out" \
+  && ok "no packaging metadata: one INFO verdict, the tracked .py files counted and not taken for a package" || { bad "no packaging metadata: the verdict line"; grep -E 'packaging' <<<"$out" | sed 's/^/        /'; }
+grep -qF "  INFO    Python test or lint configuration found (tests/python-lint.sh, run by .github/workflows/plinth-ci.yml): the test and lint items still apply" <<<"$out" \
+  && ok "plinth's shape: the lint and type-check step a workflow runs through a script is found" || { bad "plinth's shape: the lint configuration"; grep -E 'lint' <<<"$out" | sed 's/^/        /'; }
+for want in '^  N/A   pyproject.toml does not apply: no Python packaging metadata' '^  N/A   uv.lock does not apply: it locks' "^  N/A   the archetype's items "; do
+  [ "$(grep -cE -- "$want" <<<"$out")" = 1 ] && ok "no packaging metadata: one line matches $want" || bad "no packaging metadata: one line matches $want"
+done
+lacks "no packaging metadata: no FAIL or SKIP names pyproject.toml, uv.lock or the archetype" '^  (FAIL|SKIP) .*(pyproject|uv\.lock|archetype)'
+states "$out" | grep -qE '^FC-D02 (pass|fail|unknown)$' && ! is "$out" FC-D02 not_applicable \
+  && ok "no packaging metadata: the ci job is still judged" || bad "no packaging metadata: the ci job"
+for want in 'FC-A02 pass' 'FC-B05 pass' 'FC-A24 pass' 'FC-A28 pass'; do
+  reports "$out" "$want" && ok "no packaging metadata: $want" || bad "no packaging metadata: expected '$want'"
+done
+grep -qE -- '^-- [0-9]+ failed, [0-9]+ not verified, 3 do not apply$' <<<"$out" && ok "no packaging metadata: the summary counts three that do not apply" \
+  || { bad "no packaging metadata: summary"; grep -E '^--' <<<"$out" | sed 's/^/        /'; }
+# A configuration file of its own counts; with none, the line says what was looked for.
+cfg="$work/bare-cfg"; rm -rf "$cfg"; cp -R "$bare" "$cfg"; rm "$cfg/tests/python-lint.sh"; printf 'line-length = 100\n' > "$cfg/ruff.toml"; git -C "$cfg" add -A
+js_run "$cfg" --no-network
+grep -qF "  INFO    Python test or lint configuration found (ruff.toml): " <<<"$out" && ok "no packaging metadata: ruff.toml is a lint configuration" || bad "no packaging metadata: ruff.toml"
+rm "$cfg/ruff.toml"; printf '[tox]\nenvlist = py\n[pytest]\naddopts = -q\n' > "$cfg/tox.ini"; git -C "$cfg" add -A
+js_run "$cfg" --no-network
+grep -qF "  INFO    Python test or lint configuration found (tox.ini [pytest]): " <<<"$out" && ok "no packaging metadata: tox.ini's [pytest] is a test configuration" || bad "no packaging metadata: tox.ini"
+rm "$cfg/tox.ini"; git -C "$cfg" add -A
+js_run "$cfg" --no-network
+grep -qxF "  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before" <<<"$out" \
+  && states "$out" | grep -qE '^FC-D02 (pass|fail|unknown)$' && ok "no test or lint configuration: said, and the ci job still judged" || bad "no test or lint configuration"
+# A script named outside the repository is not read.
+printf 'uvx ruff check .\n' > "$work/outside-lint.sh"
+printf 'jobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash ../outside-lint.sh\n' > "$cfg/.github/workflows/plinth-ci.yml"; git -C "$cfg" add -A
+js_run "$cfg" --no-network
+grep -qF "no Python test or lint configuration found" <<<"$out" && ok "a script path leaving the repository is not followed" || bad "../ script followed"
+# Any one piece of packaging metadata, an archetype, or a project one directory down: read as before.
+for meta in setup.py setup.cfg requirements.txt requirements-dev.txt; do
+  m="$work/bare-meta"; rm -rf "$m"; cp -R "$bare" "$m"; : > "$m/$meta"; git -C "$m" add -A
+  js_run "$m" --no-network
+  is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "$meta alone: packaging metadata, read as before (pyproject.toml missing)" || bad "$meta alone"
+done
+# Anything else that may say it is a Python package, at any depth, keeps the FAILs: unsure (#1106 review).
+# A requirements/ directory holds dependency metadata at any depth below it (#1399 review round 1).
+for meta in Pipfile requirements/base.txt requirements/prod/base backend/requirements/production/base.txt packages/a/pyproject.toml environment.yml requirements-dev.in poetry.lock; do
+  m="$work/bare-meta"; rm -rf "$m"; cp -R "$bare" "$m"; mkdir -p "$m/$(dirname "$meta")"; : > "$m/$meta"; git -C "$m" add -A
+  js_run "$m" --no-network
+  is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "$meta: it may be a Python package, so read as before" || bad "$meta: unsure, read as before"
+done
+m="$work/bare-meta"; rm -rf "$m"; cp -R "$bare" "$m"; ln -s nowhere "$m/pyproject.toml"
+js_run "$m" --no-network
+is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "a pyproject.toml that is a broken link: read as before" || bad "broken pyproject.toml link"
+js_run "$bare" --no-network --archetype cli
+is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" && ok "--archetype names a Python archetype: read as before" || bad "--archetype on no packaging"
+m="$work/bare-below"; rm -rf "$m"; cp -R "$bare" "$m"; mkdir "$m/backend"; printf '[project]\nname = "b"\n' > "$m/backend/pyproject.toml"; git -C "$m" add -A
+js_run "$m" --no-network
+is "$out" FC-C01 fail && grep -qF -- "--project=backend" <<<"$out" && ! grep -qF "no Python packaging metadata" <<<"$out" \
+  && ok "a Python project one directory down: the --project hint stands (#221)" || bad "project below"
+mv "$m/backend" "$m/.backend"; git -C "$m" add -A
+js_run "$m" --no-network
+is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
+  && ok "a pyproject.toml in a hidden directory the hint skips: unsure, read as before" || bad "hidden project below"
+mkdir -p "$bare/tools"; git -C "$bare" add -A
+js_run "$bare" --no-network --project tools
+is "$out" FC-C01 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
+  && ok "a --project the caller named: read as a project, as before" || bad "--project on no packaging"
+# A --project naming the root is still a --project the caller gave: what was asked, not
+# where it points, decides (#1399 review round 2).
+for p in . ./ "$bare"; do
+  js_run "$bare" --no-network --project "$p"
+  is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! is "$out" FC-C30 not_applicable && ! grep -qF "no Python packaging metadata" <<<"$out" \
+    && ok "--project '${p/#$bare/<root>}' names the root: read as a project, as before" || bad "--project '$p' naming the root"
+done
+# python-ci.yml's Floor check step, as it runs: --root . --project "$WORKDIR" from the
+# checkout, WORKDIR the working-directory input (default "."). Its FAILs stay FAILs.
+out="$(cd "$bare" && WORKDIR=. bash -c 'python3 "$0" --root . --project "$WORKDIR" --no-network --verdicts "$1"' "$checker" "$work/ci-step.verdicts" 2>&1)"
+is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! grep -qF "no Python packaging metadata" <<<"$out" \
+  && grep -q '^fail: pyproject.toml' "$work/ci-step.verdicts" \
+  && ok "the ci step's own call (--root . --project .): its FAILs are FAILs, as before" || bad "ci step call on no packaging"
 
 echo "-- what the door sets beside the wall, and the project's own answers (#772)"
 # The tag ruleset, for a releasing archetype (the fixture is a backend). The

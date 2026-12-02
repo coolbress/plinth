@@ -48,6 +48,16 @@ if grep -qE '^1\. I can do it in one pull request: ' <<<"$out" && [ "$(grep -c '
    && [ "$(grep -c 'as one pull request for you to approve?$' <<<"$out")" = 1 ]
 then ok "an empty folder: every file item is one row, and the pull request is offered once"
 else bad "an empty folder: the file items are not one row, or the pull request is offered more than once" "$out"; fi
+# A checkout with no Python packaging metadata (#1106): the packaging items are
+# said not to apply for that reason, never for the repository's language.
+mkdir -p "$work/bare/scripts"; echo 'print(1)' > "$work/bare/scripts/t.py"
+git -C "$work/bare" init -q && git -C "$work/bare" add -A
+python3 "$checker" --root "$work/bare" --no-network --format json > "$work/bare.json" 2>/dev/null
+out="$(python3 "$report" --no-note "$work/bare.json")"
+if grep -qF "the packaging items, which do not apply: no Python packaging metadata was found" <<<"$out" \
+   && ! grep -qF "this repository's language" <<<"$out" && ! grep -qF "uv.lock" <<<"$out"
+then ok "no packaging metadata: the report says why the packaging items do not apply, not the language"
+else bad "no packaging metadata: the report's not-applicable line" "$out"; fi
 # What this machine prints differs (a runner has no plugins installed): the
 # real run is held only to leaving these out; a document built below holds
 # every one of them, in --all and not in the report.
