@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Apply an adopt plan the person approved (#1106): one branch, the template's new
+# files only, the tracked .env files untracked (kept on disk), .plinth-adoption.yml,
+# one commit, and floor-check run again on the branch. It opens nothing: it prints
+# the push and the pull-request lines, with the body the plan showed.
+#
+#   adopt-apply.sh --approved <plan file> --floor <floor-check json> --archetype <a>
+#                  --name <project> [--owner <owner>] [--license <spdx>]
+#                  [--origin none] --today <YYYY-MM-DD> [--repo <owner/name>] [--root .]
+#
+# The plan is built again from a new render, with the same answers, and must be the
+# approved one byte for byte: a plan that changed was not approved, and nothing is
+# written. Before writing, every new path is checked: none may exist on disk (tracked,
+# ignored or untracked), and none may lie under a symlinked folder. The approved plan
+# is the only approval it reads; it is the caller's to run only after the person's yes.
+set -euo pipefail
+
+usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>]"
+root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --approved) approved="${2:?$usage}"; shift 2 ;;
+    --floor) floor="${2:?$usage}"; shift 2 ;;
+    --archetype) arch="${2:?$usage}"; shift 2 ;;
+    --name) name="${2:?$usage}"; shift 2 ;;
+    --owner) owner="${2:?$usage}"; shift 2 ;;
+    --license) license="${2:?$usage}"; shift 2 ;;
+    --origin) origin="${2:?$usage}"; shift 2 ;;
+    --today) today="${2:?$usage}"; shift 2 ;;
+    --repo) repo="${2:?$usage}"; shift 2 ;;
+    --root) root="${2:?$usage}"; shift 2 ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+done
+[ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ] || { echo "$usage" >&2; exit 2; }
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+say() { echo "adopt-apply: $*" >&2; }
+# git with no hook, fsmonitor or system config of the repository's (as adopt-preview.sh's gitq).
+g() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
+root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
+branch="plinth/adopt"
+if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
+from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
+
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-apply.XXXXXX")" || { say "no temporary folder"; exit 1; }
+trap 'rm -rf "$tmp"' EXIT
+# The render again, with the answers the plan was approved with. adopt-preview.sh stops on a
+# dirty tree, so nothing has changed since the plan was shown that it would not see.
+"$here/adopt-preview.sh" --archetype "$arch" --root "$root" --name "$name" ${owner:+--owner "$owner"} --license "$license" \
+  --keep "$tmp/render" > "$tmp/preview" || { say "the preview did not run; nothing written"; exit 1; }
+plan() { python3 "$here/adopt-plan.py" --floor "$floor" --preview "$tmp/preview" --archetype "$arch" --root "$root" \
+           --origin "$origin" --today "$today" "$@"; }
+plan --plan > "$tmp/plan" || { say "the plan could not be built again; nothing written"; exit 1; }
+cmp -s "$tmp/plan" "$approved" || { say "the plan built now is not the approved one (the repository, the template or an answer changed): show the new plan and ask again; nothing written"; exit 1; }
+if ! { plan --paths > "$tmp/paths" && plan --record > "$tmp/record" && plan --body > "$tmp/body"; }; then
+  say "the plan's parts could not be built; nothing written"; exit 1
+fi
+
+# Every check before the first write: a new path that exists, or under a symlinked folder, stops it.
+new=(); untrack=()
+while IFS=$'\t' read -r kind p; do
+  case "$kind" in new) new+=("$p") ;; untrack) untrack+=("$p") ;; *) say "a path line not read; nothing written"; exit 1 ;; esac
+done < "$tmp/paths"
+for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
+  if [ -e "$root/$p" ] || [ -L "$root/$p" ]; then say "$p already exists here (tracked, ignored or untracked): it would be overwritten; nothing written"; exit 1; fi
+  d="$(dirname "$p")"
+  while [ "$d" != . ]; do
+    [ ! -L "$root/$d" ] || { say "$d is a symlink: $p would be written through it; nothing written"; exit 1; }
+    d="$(dirname "$d")"
+  done
+  [ "$p" = .plinth-adoption.yml ] || [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
+done
+
+written=()
+stopped() { say "stopped after writing: $*. To go back: git switch $from; git branch -D $branch; and remove these new files: ${written[*]:-none}"; exit 1; }
+g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
+for p in ${new[@]+"${new[@]}"}; do
+  if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$tmp/render/$p" "$root/$p"; }; then stopped "$p could not be copied"; fi
+  written+=("$p")
+done
+cp "$tmp/record" "$root/.plinth-adoption.yml" || stopped ".plinth-adoption.yml could not be written"
+written+=(.plinth-adoption.yml)
+g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
+[ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
+g commit -q -m "chore: adopt plinth's template (archetype $arch)" || stopped "the commit failed (is git's user.name and user.email set?)"
+
+# The commit holds exactly what the plan said: each new path added, each .env removed from the index.
+expect="$( { for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do printf 'A\t%s\n' "$p"; done
+             for p in ${untrack[@]+"${untrack[@]}"}; do printf 'D\t%s\n' "$p"; done; } | LC_ALL=C sort)"
+got="$(g diff --no-renames --name-status HEAD~1 HEAD | LC_ALL=C sort)"
+[ "$got" = "$expect" ] || stopped "the commit holds other changes than the plan's"
+
+echo "-- adopted on $branch: new ${#new[@]} files and .plinth-adoption.yml, untracked ${#untrack[@]} .env files, your code and tests: 0 lines changed"
+python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format json > "$tmp/floor-after.json" 2>/dev/null && rc=0 || rc=$?
+summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
+echo "-- floor-check on $branch: exit $rc ($summary)"
+if [ "$rc" != 0 ]; then
+  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: git switch $from; git branch -D $branch"
+  exit 1
+fi
+body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"
+cp "$tmp/body" "$body"
+echo "-- to open it, the body being the one the plan showed:"
+printf '  git push -u origin %s\n' "$branch"
+printf '  gh pr create --head %s --title %q --body-file %q\n' "$branch" "chore: adopt plinth's template (archetype $arch)" "$body"

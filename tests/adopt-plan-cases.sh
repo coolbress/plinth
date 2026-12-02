@@ -67,6 +67,10 @@ grep -qxF -- "- \`FC-A04\`: AGENTS.md present" <<<"$why" && grep -qxF -- "- \`FC
 grep -qF "Merging starts the \`ci / *\` checks. Closing this pull request unmerged changes nothing." "$work/body" \
   && ok "the body says merging starts the checks and closing changes nothing" || bad "closing line"
 
+run --paths
+[ "$rc" = 0 ] && [ "$(cat "$work/out")" = "$(printf 'new\tAGENTS.md\nnew\t.github/workflows/ci.yml\nnew\tpyproject.toml\nuntrack\t.env')" ] \
+  && ok "--paths: what adopt-apply.sh writes, one new or untrack line each" || bad "--paths"
+
 echo "-- the record is the one floor-check reads"
 adopt="$work/adopted"; cp -R "$repo" "$adopt"; cp "$work/record" "$adopt/.plinth-adoption.yml"
 grep -qxF "  - id: FC-A02" "$work/record" && grep -qxF "    reason: deliberately-different" "$work/record" \

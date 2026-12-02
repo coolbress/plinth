@@ -6,7 +6,13 @@
 # candidate (a workflow of the repository's own the template does not render).
 # Writes nothing to the repository; the temporary folder is removed after.
 #
-#   adopt-preview.sh --archetype <archetype> [--root <dir>]
+#   adopt-preview.sh --archetype <archetype> [--root <dir>] [--name <project name>]
+#                    [--owner <owner>] [--license <spdx>] [--keep <new dir>]
+#
+# --name, --owner and --license are the answers the render takes (default a
+# placeholder name, no owner, MIT): the package's folder is named after the
+# project, so the adopt plan passes the repository's own. --keep leaves the
+# render in a new folder for scripts/adopt-apply.sh instead of removing it.
 #
 # It stops without rendering when the working tree has changes: a preview of
 # files that are about to change says nothing reliable, and the adopt plan
@@ -16,17 +22,25 @@
 # confirms. Rendering needs the network (copier fetches the template).
 set -euo pipefail
 
-usage="usage: adopt-preview.sh --archetype <archetype> [--root <dir>]"
-root="."; arch=""
+usage="usage: adopt-preview.sh --archetype <archetype> [--root <dir>] [--name <name>] [--owner <owner>] [--license <spdx>] [--keep <new dir>]"
+root="."; arch=""; name="preview-project"; owner=""; license="MIT"; keep=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --archetype) arch="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
+    --name) name="${2:?$usage}"; shift 2 ;;
+    --owner) owner="${2:?$usage}"; shift 2 ;;
+    --license) license="${2:?$usage}"; shift 2 ;;
+    --keep) keep="${2:?$usage}"; shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
 [ -n "$arch" ] || { echo "$usage" >&2; exit 2; }
 case "$arch" in cli|library|backend|data-ml|web|dashboard) ;; *) echo "adopt-preview: no archetype $arch" >&2; exit 2 ;; esac
+# The answers as new-project.sh checks them: a name and an owner of GitHub's characters, an SPDX-like licence.
+[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$owner" =~ ^([A-Za-z0-9][A-Za-z0-9-]*)?$ && "$license" =~ ^[A-Za-z0-9][A-Za-z0-9.+-]*$ ]] \
+  || { echo "adopt-preview: --name, --owner or --license is not in the form the template takes" >&2; exit 2; }
+if [ -n "$keep" ] && { [ -e "$keep" ] || [ -L "$keep" ]; }; then echo "adopt-preview: --keep $keep already exists; nothing rendered" >&2; exit 2; fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/copier-pin.sh
@@ -71,7 +85,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-preview.XXXXXX")" || { echo "adop
 trap 'rm -rf "$tmp"' EXIT
 started=$SECONDS
 if ! copier_pinned "$here/.." env -u GH_TOKEN -u GITHUB_TOKEN uvx --quiet --from "copier==$copier_version" \
-    copier copy --defaults --quiet --data "project_name=preview-project" --data "license=MIT" --data "archetype=$arch" \
+    copier copy --defaults --quiet --data "project_name=$name" ${owner:+--data "owner=$owner"} --data "license=$license" --data "archetype=$arch" \
     --vcs-ref "$template_sha" "gh:$template_repo" "$tmp/render" < /dev/null >/dev/null 2>"$tmp/err"; then
   echo "adopt-preview: copier could not render the template ($(tail -1 "$tmp/err")); nothing compared" >&2
   exit 1
@@ -95,3 +109,4 @@ while IFS= read -r w; do
     || { echo "  leftover $w  (a workflow the template does not render; $role)"; left=$((left + 1)); }
 done < <(grep -E '^\.github/workflows/[^/]+\.ya?ml$' <<<"$tracked" | LC_ALL=C sort)
 echo "-- new $new · already there $there · leftover candidates $left; your code and tests: 0 lines changed ($((SECONDS - started)) s)"
+if [ -n "$keep" ]; then mv "$tmp/render" "$keep" || { echo "adopt-preview: the render could not be kept at $keep" >&2; exit 1; }; fi

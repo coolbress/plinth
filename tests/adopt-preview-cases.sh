@@ -97,6 +97,17 @@ run --archetype cli --root "$repo"
 [ ! -e "$work/ran-filter" ] && ok "the repository's filter driver is not run" || bad "the filter ran"
 git -C "$repo" config --unset filter.evil.clean
 
+# The answers the render takes, and a render kept for adopt-apply.sh.
+run --archetype cli --root "$repo" --name my-proj --owner someone --license Apache-2.0 --keep "$work/kept"; rc=$?
+[ "$rc" = 0 ] && grep -qF -- "--data project_name=my-proj --data owner=someone --data license=Apache-2.0" "$MOCK_LOG" \
+  && [ -e "$work/kept/AGENTS.md" ] && [ -L "$work/kept/CLAUDE.md" ] && [ ! -e "$work/kept/.git" ] \
+  && ok "--name, --owner and --license reach the render; --keep leaves it, without its .git" || bad "answers and --keep (exit $rc)"
+run --archetype cli --root "$repo" --keep "$work/kept"; rc=$?
+[ "$rc" = 2 ] && grep -qF "already exists; nothing rendered" "$work/out" && ! grep -q '^uvx' "$MOCK_LOG" \
+  && ok "--keep naming a folder that exists: nothing rendered" || bad "--keep existing (exit $rc)"
+run --archetype cli --root "$repo" --name '../x'; rc=$?
+[ "$rc" = 2 ] && ! grep -q '^uvx' "$MOCK_LOG" && ok "a --name not in the template's form: nothing rendered" || bad "bad --name (exit $rc)"
+
 MOCK_COPIER_FAIL=1 run --archetype cli --root "$repo"; rc=$?
 [ "$rc" = 1 ] && grep -qF "copier could not render the template (copier: could not fetch the template); nothing compared" "$work/out" \
   && ok "copier failing: said, and nothing compared" || bad "copier fail (exit $rc)"

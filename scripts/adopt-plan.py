@@ -3,12 +3,13 @@
 
     adopt-plan.py --floor <floor-check --format json output> --preview <adopt-preview.sh output>
                   --archetype <archetype> [--root .] [--origin none] [--today YYYY-MM-DD]
-                  (--plan | --body | --record)
+                  (--plan | --body | --record | --paths)
 
 Reads what floor-check.py and adopt-preview.sh printed and writes nothing: it
 prints one of three texts. The plan is what the person approves once; it shows
 the body and the record byte for byte as --body and --record print them, so
-what is sent is what was approved.
+what is sent is what was approved. --paths prints what scripts/adopt-apply.sh
+writes, one `new<TAB>path` or `untrack<TAB>path` line each.
 
 The body and the record are built from the checker's ids, its registry's own
 names for them, the preview's paths and fixed sentences only. No message,
@@ -177,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--origin", default="none")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     mode = ap.add_mutually_exclusive_group(required=True)
-    for m in ("plan", "body", "record"):
+    for m in ("plan", "body", "record", "paths"):
         mode.add_argument(f"--{m}", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -192,7 +193,8 @@ def main(argv: list[str] | None = None) -> int:
         rec = record(a, preview, kept_map)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
                    presence_ids(registry, fc.AREAS), dotenv)
-        text = rec if a.record else bod if a.body else plan(a, preview, rec, bod, dotenv)
+        paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv])
+        text = rec if a.record else bod if a.body else paths if a.paths else plan(a, preview, rec, bod, dotenv)
     except (Unsure, OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
         print(f"adopt-plan: {exc}; nothing printed", file=sys.stderr)
         return 1
