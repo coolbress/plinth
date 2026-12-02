@@ -7,16 +7,24 @@
 #   adopt-apply.sh --approved <plan file> --floor <floor-check json> --archetype <a>
 #                  --name <project> [--owner <owner>] [--license <spdx>]
 #                  [--origin none] --today <YYYY-MM-DD> [--repo <owner/name>] [--root .]
+#   adopt-apply.sh --undo [--root .]
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte: a plan that changed was not approved, and nothing is
 # written. Before writing, every new path is checked: none may exist on disk (tracked,
 # ignored or untracked), and none may lie under a symlinked folder. The approved plan
 # is the only approval it reads; it is the caller's to run only after the person's yes.
+#
+# Every git call goes through g(), which runs no program the repository could name: no
+# hook, fsmonitor, filter, pager, editor or signer (#1403 review rounds 3 to 5). A program
+# key g() cannot turn off, in the checkout's own config, stops it before writing. The way
+# back is not a git line to paste: it is --undo, which goes through g() too. It returns to
+# the branch the run started from, removes plinth/adopt and the files the run wrote, and
+# undoes nothing when the tree holds a change the run did not make.
 set -euo pipefail
 
 usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>]"
-root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""
+root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""; undo=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -29,46 +37,76 @@ while [ $# -gt 0 ]; do
     --today) today="${2:?$usage}"; shift 2 ;;
     --repo) repo="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
+    --undo) undo=1; shift ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
-[ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ] || { echo "$usage" >&2; exit 2; }
+[ "$undo" = 1 ] || { [ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ]; } || { echo "$usage" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { echo "adopt-apply: $*" >&2; }
-# git with no hook, fsmonitor, system config or filter program of the repository's, as
-# adopt-preview.sh's gitq (#1278): a filter driver it configures is emptied.
+# The one git: no system config, and no hook, fsmonitor, filter (every driver any config names is
+# emptied, as adopt-preview.sh's gitq does, #1278), pager, editor or signer. Reading the config
+# to empty the filters runs no program.
 g() {
   local args=() f
   while IFS= read -r f; do
     [ -n "$f" ] && args+=(-c "filter.$f.clean=" -c "filter.$f.smudge=" -c "filter.$f.process=" -c "filter.$f.required=false")
   done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$root" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -E 's/^filter\.(.*)\.[^.]+$/\1/' | sort -u)
-  GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null ${args[@]+"${args[@]}"} "$@"
+  GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_PAGER=cat GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_TERMINAL_PROMPT=0 \
+    git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c core.editor=: \
+    -c commit.gpgSign=false -c tag.gpgSign=false ${args[@]+"${args[@]}"} "$@"
 }
 root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
 branch="plinth/adopt"
+state="$(g rev-parse --absolute-git-dir)/plinth-adopt.state"
+body="${state%.state}-body.md"
+undo_line="$(printf '%q --undo --root %q' "$here/adopt-apply.sh" "$root")"
+
+if [ "$undo" = 1 ]; then
+  [ -f "$state" ] || { say "no adopt run to undo here; nothing undone"; exit 1; }
+  from=""; wrote=()
+  while IFS=$'\t' read -r kind v; do
+    case "$kind" in from) from="$v" ;; new|untrack) wrote+=("$v") ;; *) say "the run's record is not read; nothing undone"; exit 1 ;; esac
+  done < "$state"
+  [ -n "$from" ] && g rev-parse -q --verify "refs/heads/$from" >/dev/null \
+    || { say "the branch the run started from is gone; nothing undone"; exit 1; }
+  head="$(g symbolic-ref -q --short HEAD)" || head=""
+  [ "$head" = "$branch" ] || [ "$head" = "$from" ] || { say "HEAD is on neither $branch nor the branch the run started from; nothing undone"; exit 1; }
+  # Only what the run made may differ: a change of the person's since stops it.
+  # The states the run leaves: a path it wrote, untracked or added; a .env it untracked, removed
+  # from the index and on disk. Any other (an edit of the person's since) stops it.
+  while IFS= read -r -d '' e; do
+    xy="${e:0:2}"; p="${e:3}"; mine=0
+    for w in ${wrote[@]+"${wrote[@]}"}; do [ "$w" = "$p" ] && mine=1; done
+    if [ "$mine" = 0 ] || { [ "$xy" != "??" ] && [ "$xy" != "A " ] && [ "$xy" != "D " ]; }; then
+      say "$p changed since the run ($xy): commit it or set it aside first; nothing undone"; exit 1
+    fi
+  done < <(g status --porcelain=v1 -z --untracked-files=all --ignore-submodules=all)
+  if [ "$head" = "$branch" ]; then g switch -q -f "$from" || { say "the switch back failed; nothing undone"; exit 1; }; fi
+  if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then g branch -q -D "$branch" || { say "$branch could not be removed"; exit 1; }; fi
+  for w in ${wrote[@]+"${wrote[@]}"}; do
+    # A file the run wrote is new by the check before writing: one $from does not track is removed.
+    if { [ -e "$root/$w" ] || [ -L "$root/$w" ]; } && ! g ls-files --error-unmatch -- "$w" >/dev/null 2>&1; then rm -f -- "$root/$w"; fi
+  done
+  rm -f -- "$state" "$body"
+  echo "-- undone: on $from again, $branch removed (a pushed copy is not touched), the files the run wrote removed"
+  exit 0
+fi
+[ ! -e "$state" ] || { say "a run's record is here: run $undo_line first; nothing written"; exit 1; }
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
 from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
-# No program the checkout's own config names runs here, nor in the git the person runs after it,
-# the printed way back included (#1403 review rounds 3 and 4): rather than turn keys off one by
-# one, any key git runs as a program (floor-check.py's GIT_PROGRAM_KEYS), in the local or worktree
-# config or a file they include, stops it before writing, a filter driver and core.fsmonitor too.
+# A key git runs as a program (floor-check.py's GIT_PROGRAM_KEYS) that g() does not turn off, in
+# the checkout's local or worktree config or a file they include, stops it before writing.
 keys="$( { g config --local --includes --name-only --list && { g config --worktree --includes --name-only --list 2>/dev/null || :; }; } )" \
   || { say "the checkout's config could not be read; nothing written"; exit 1; }
 judge='import importlib.util, sys
 spec = importlib.util.spec_from_file_location("floor_check", sys.argv[1])
 fc = importlib.util.module_from_spec(spec); sys.modules["floor_check"] = fc; spec.loader.exec_module(fc)
 for k in sorted({k.strip().lower() for k in sys.stdin if k.strip()}):
-    if fc.GIT_PROGRAM_KEYS.fullmatch(k):
+    off = k.startswith(("filter.", "pager.", "gpg.")) or k in ("core.fsmonitor", "core.pager", "core.editor", "sequence.editor")
+    if fc.GIT_PROGRAM_KEYS.fullmatch(k) and not off:
         print(k)'
 named="$(python3 -c "$judge" "$here/floor-check.py" <<<"$keys")" || { say "the checkout's config could not be judged; nothing written"; exit 1; }
-# A hook is a program the checkout carries as a file (#1403 review round 5): an executable one,
-# in the folder git would read hooks from, stops it as well.
-# (g turns hooks off, so the folder is read with plain git: rev-parse runs no program.)
-hooks="$(GIT_CONFIG_NOSYSTEM=1 git -C "$root" rev-parse --path-format=absolute --git-path hooks)" || { say "the hooks folder could not be read; nothing written"; exit 1; }
-if [ -d "$hooks" ]; then
-  carried="$(find "$hooks" -maxdepth 1 \( -type f -o -type l \) -perm -u+x ! -name '*.sample' -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
-  [ -z "$carried" ] || { say "the checkout carries hooks git would run ($carried): adopt-apply runs none; set them aside, or apply by hand; nothing written"; exit 1; }
-fi
 [ -z "$named" ] || { say "the checkout's config names a program git would run ($(tr '\n' ' ' <<<"$named" | sed 's/ $//')): adopt-apply runs none; set it aside, or apply by hand; nothing written"; exit 1; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-apply.XXXXXX")" || { say "no temporary folder"; exit 1; }
@@ -101,22 +139,17 @@ for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
   [ "$p" = .plinth-adoption.yml ] || [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
 done
 
-written=()
-# The way back: -f, because the tree was clean before the run and an untracked .env here is the
-# copy $from tracks, which a plain switch refuses to overwrite.
-# Every name in a printed command is shell-quoted: a branch name git allows can be shell syntax
-# (#1403 review round 1), and a line the person pastes must run only what it says.
-# A hook is a file, not config: the way back runs with none.
-back="git -c core.hooksPath=/dev/null switch -f $(printf %q "$from"); git -c core.hooksPath=/dev/null branch -D $branch"
-listed() { [ "${#written[@]}" = 0 ] && echo none || { printf '%q ' "${written[@]}" | sed 's/ $//'; }; }
-stopped() { say "stopped after writing: $*. To go back: $back; and remove these new files: $(listed)"; exit 1; }
-g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
-for p in ${new[@]+"${new[@]}"}; do
-  if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$tmp/render/$p" "$root/$p"; }; then stopped "$p could not be copied"; fi
-  written+=("$p")
+# The run's record, for --undo: where it started and each path it writes, kept as it goes.
+# A branch name and a plain path hold no tab or newline (git and adopt-plan.py refuse them).
+{ printf 'from\t%s\n' "$from"; for p in ${untrack[@]+"${untrack[@]}"}; do printf 'untrack\t%s\n' "$p"; done; } > "$state" \
+  || { say "the run's record could not be written; nothing written"; exit 1; }
+stopped() { say "stopped after writing: $*. To go back: $undo_line"; exit 1; }
+g switch -q -c "$branch" || { rm -f -- "$state"; say "the branch could not be made; nothing written"; exit 1; }
+for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
+  printf 'new\t%s\n' "$p" >> "$state" || stopped "the run's record could not be kept"
+  src="$tmp/render/$p"; [ "$p" != .plinth-adoption.yml ] || src="$tmp/record"
+  if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$src" "$root/$p"; }; then stopped "$p could not be written"; fi
 done
-cp "$tmp/record" "$root/.plinth-adoption.yml" || stopped ".plinth-adoption.yml could not be written"
-written+=(.plinth-adoption.yml)
 g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
 title="chore: adopt the plinth template (archetype $arch)"
@@ -133,11 +166,11 @@ python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format j
 summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
 echo "-- floor-check on $branch: exit $rc ($summary)"
 if [ "$rc" != 0 ]; then
-  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $back; and remove these new files: $(listed)"
+  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $undo_line"
   exit 1
 fi
-body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"
 cp "$tmp/body" "$body"
-echo "-- to open it, the body being the one the plan showed:"
-printf '  git push -u origin %s\n' "$branch"
+echo "-- to open it, the body being the one the plan showed (the push runs no hook of the repository's):"
+printf '  git -c core.hooksPath=/dev/null push -u origin %s\n' "$branch"
 printf "  gh pr create --head %s --title '%s' --body-file %q\n" "$branch" "$title" "$body"
+echo "-- or, to go back instead: $undo_line"

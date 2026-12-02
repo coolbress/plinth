@@ -81,7 +81,9 @@ import sys
 plan, body = (open(f, encoding="utf-8").read() for f in sys.argv[1:])
 sys.exit(0 if body.strip() and body in plan else 1)
 PY
-grep -qxF "  git push -u origin plinth/adopt" "$work/out" && grep -qF "gh pr create --head plinth/adopt" "$work/out" \
+tmp_ready="$work/ready.out"; cp "$work/out" "$tmp_ready"
+grep -qxF "  git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$work/out" && grep -qF "gh pr create --head plinth/adopt" "$work/out" \
+  && grep -qF -- "-- or, to go back instead: " "$work/out" \
   && grep -qF -- "-- floor-check on plinth/adopt: exit 0 (pass 3)" "$work/out" \
   && ok "floor-check run on the branch, then the push and pull-request lines printed, not run" || bad "ready output"
 
@@ -124,64 +126,69 @@ fixture "$work/project"; approve; run
 [ "$rc" = 1 ] && grep -qE -- "^-- floor-check on plinth/adopt: exit [1-9]" "$work/out" && grep -qF -- "-- not ready to open" "$work/out" \
   && ! grep -qF "gh pr create" "$work/out" && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
   && ok "the real floor-check failing on the branch: no pull-request line, the branch kept, how to go back said" || bad "not ready (rc $rc)"
-# The way back it prints works, with the untracked .env on disk, and leaves the .env as it was.
-back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
-(cd "$repo" && eval "$back") > /dev/null 2>&1 && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] \
-  && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null && [ "$(cat "$repo/.env")" = "TOKEN=x" ] \
-  && ok "the printed way back runs: on main again, the branch gone, the .env as it was" || bad "way back: $back"
+# The way back is one line, --undo, through the same git: it returns to the branch the run
+# started from, removes the branch and the files the run wrote, and keeps the .env.
+undo_of() { sed -nE 's/^.*[Tt]o go back(: | instead: )//p' "$work/out" | tail -1; }
+back="$(undo_of)"
+grep -qE -- "--undo --root " <<<"$back" && (cd "$repo" && eval "$back") > /dev/null 2>&1 \
+  && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
+  && [ "$(cat "$repo/.env")" = "TOKEN=x" ] && [ ! -e "$repo/AGENTS.md" ] && [ ! -e "$repo/src/my_proj/__init__.py" ] \
+  && [ ! -e "$repo/.plinth-adoption.yml" ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
+  && ok "the printed way back is --undo: on main again, the branch and the written files gone, the .env as it was" || bad "way back: $back"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; [ $? = 1 ] && grep -qF "no adopt run to undo here" "$work/out" \
+  && ok "--undo with no run to undo: nothing undone" || bad "second undo"
 
-# A branch name git allows that is shell syntax: the printed way back quotes it (#1403 review round 1).
-fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run
-back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
+# A change of the person's since the run: --undo undoes nothing.
+fixture "$work/project"; approve; run; back="$(undo_of)"
+echo "my edit" >> "$repo/AGENTS.md"; before="$(state)"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 1 ] && grep -qF "AGENTS.md changed since the run" "$work/out" && [ "$(state)" = "$before" ] && grep -qF "my edit" "$repo/AGENTS.md" \
+  && ok "an edit since the run: --undo undoes nothing, the edit kept" || bad "undo over an edit (rc $urc)"
+git -C "$repo" checkout -q -- AGENTS.md; run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
+  && ok "a second apply before the first is undone: nothing written" || bad "apply over a record (rc $rc)"
+
+# A branch name git allows that is shell syntax: the run's record keeps it as data, and the one
+# printed line names only the script and the folder (#1403 review round 1).
+fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run; back="$(undo_of)"
 (cd "$repo" && eval "$back") > /dev/null 2>&1
 [ "$rc" = 1 ] && [ ! -e "$repo/PWNED" ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = 'main;touch${IFS}PWNED' ] \
-  && ok "a branch name of shell syntax: the way back quotes it, runs nothing else, and returns to it" || bad "unquoted branch: $back"
-files="$(sed -n 's/^-- not ready to open: .*; and remove these new files: //p' "$work/out")"
-[ "$files" = "$(printf '%q ' .github/workflows/ci.yml AGENTS.md CLAUDE.md pyproject.toml src/my_proj/__init__.py uv.lock .plinth-adoption.yml | sed 's/ $//')" ] \
-  && ok "the new files to remove are listed quoted" || bad "file list: $files"
+  && ok "a branch name of shell syntax: --undo runs nothing else and returns to it" || bad "branch of shell syntax: $back"
 
-# A program the checkout's own config names (here a signer that deletes an ignored local
-# file) is never run: any such key stops it before writing (#1403 review round 3).
+# A signer the checkout's config names (here one that deletes an ignored local file): the one
+# git signs nothing, so it is never run (#1403 review round 3).
 fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
 printf '#!/bin/sh\nrm -f "%s"\nexit 1\n' "$repo/notes.local" > "$work/signer"; chmod +x "$work/signer"
 git -C "$repo" config commit.gpgSign true; git -C "$repo" config gpg.program "$work/signer"
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(state)" = "$before" ] && grep -qF "gpg.program" "$work/out" \
-  && ok "a signing program in the checkout's config: not run, the ignored file kept, nothing written" || bad "signer (rc $rc)"
-git -C "$repo" config --unset gpg.program
+[ "$rc" = 0 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
+  && ! git -C "$repo" cat-file commit plinth/adopt | grep -q '^gpgsig' \
+  && ok "commit.gpgSign and a gpg.program in the checkout's config: applied unsigned, the signer not run, the ignored file kept" || bad "signer (rc $rc)"
+(cd "$repo" && eval "$(undo_of)") > /dev/null 2>&1; git -C "$repo" config --unset gpg.program
+# A program key the one git does not turn off, here in a file the checkout's config includes: stopped.
 mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" > "$repo/.git/inc/cfg"; git -C "$repo" config include.path inc/cfg
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
 [ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "core.sshcommand" "$work/out" \
   && ok "a program key in a file the checkout's config includes: nothing written" || bad "included program key (rc $rc)"
 git -C "$repo" config --unset include.path
-approve; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 0 ] && [ "$(cat "$repo/notes.local")" = keep ] \
-  && ok "commit.gpgSign alone (no program named): applied, unsigned, the ignored file kept" || bad "gpgsign without program (rc $rc)"
 
-echo "-- no program of the checkout's runs, in the apply or in the way back it prints"
-# A filter driver or core.fsmonitor in the checkout's config stops it too: the person's plain
-# git after it, the printed way back included, would run them (#1403 review round 4).
-for kv in "filter.evil.smudge=touch $work/ran-filter" "core.fsmonitor=$work/signer"; do
-  fixture "$work/project"; printf '.env filter=evil\n' >> "$repo/.gitattributes"; gt add .gitattributes; gt commit -qm attrs
-  git -C "$repo" config "${kv%%=*}" "${kv#*=}"
-  approve; before="$(state)"; rm -f "$work/ran-filter"; MOCK_FLOOR_EXIT=0 run
-  [ "$rc" = 1 ] && [ ! -e "$work/ran-filter" ] && [ "$(state)" = "$before" ] && grep -qF "${kv%%=*}" "$work/out" \
-    && ok "${kv%%=*} in the checkout's config: nothing run, nothing written" || bad "${kv%%=*} (rc $rc)"
-done
-# A hook the checkout carries is a program too: an executable one stops it (#1403 review round 5).
-fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
+echo "-- no program of the repository's runs, in the apply or in --undo (#1403 review rounds 3 to 5)"
+# Programs the one git turns off (a filter driver, core.fsmonitor, a hook) are let through and
+# never run; a hook planted after the run is not run by --undo either.
+fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"
+printf '.env filter=evil\n' >> "$repo/.gitattributes"; gt add -A; gt commit -qm attrs
+git -C "$repo" config filter.evil.smudge "rm -f $repo/notes.local"; git -C "$repo" config filter.evil.clean "rm -f $repo/notes.local"
+git -C "$repo" config core.fsmonitor "$work/signer"
 hook() { printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/$1"; chmod +x "$repo/.git/hooks/$1"; }
-hook reference-transaction; approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(state)" = "$before" ] && grep -qF "reference-transaction" "$work/out" \
-  && ok "an executable hook in the checkout: nothing run, nothing written" || bad "hook present (rc $rc)"
-# A hook planted after the run: every command of the printed way back runs with none.
-rm -f "$repo/.git/hooks/reference-transaction"; approve; run
-hook reference-transaction; hook post-checkout
-back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
+hook reference-transaction; hook post-checkout; hook pre-commit
+approve; run; back="$(undo_of)"
+[ "$rc" = 1 ] && grep -qF -- "-- not ready to open" "$work/out" && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
+  && ok "a filter driver, core.fsmonitor and hooks: the apply runs, none of them run" || bad "programs during the apply (rc $rc)"
+hook pre-push; hook post-merge
 (cd "$repo" && eval "$back") > /dev/null 2>&1
-[ "$rc" = 1 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] \
-  && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
-  && ok "the printed way back runs no hook in any of its commands: on main again, the branch gone, the ignored file kept" || bad "way back ran a hook: $back"
+[ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
+  && ok "--undo with those and more hooks: back on main, none of them run" || bad "programs during --undo: $back"
+grep -qF "git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$tmp_ready" \
+  && ok "the printed push runs no hook of the repository's" || bad "push line"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

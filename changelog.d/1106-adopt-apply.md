@@ -8,11 +8,15 @@
   under a symlinked folder or a file. On one branch, `plinth/adopt`, it adds
   the template's new files and `.plinth-adoption.yml`, untracks the tracked
   `.env` files (kept on disk here), commits once, checks the commit holds
-  only that, and runs `floor-check.py` on the branch; it runs no filter
-  program of the repository's. It opens nothing: when the check passes it
-  prints the push and `gh pr create` lines, with the body the plan showed;
-  when it fails, or a step stops after writing, it leaves the branch and
-  prints the way back (`git switch -f`, the branch's removal, the new files).
+  only that, and runs `floor-check.py` on the branch. Every git call goes
+  through one function that runs no hook, fsmonitor, filter, pager, editor or
+  signer of the repository's; a program key in the checkout's config it
+  cannot turn off stops it before writing. It opens nothing: when the check
+  passes it prints the push (with no hook) and `gh pr create` lines, with the
+  body the plan showed. The way back is one line, `adopt-apply.sh --undo`,
+  through the same function: back on the branch the run started from, the
+  branch and the files the run wrote removed, the `.env` kept; it undoes
+  nothing when the tree holds a change the run did not make.
 - `adopt-preview.sh` takes `--name`, `--owner` and `--license` (the package's
   folder is named after the project), prints them in its first line, and
   takes `--keep`. `adopt-plan.py` takes `--paths`, shows the preview's first
