@@ -48462,7 +48462,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -84868,7 +84868,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -86618,7 +86618,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -109363,7 +109363,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -111987,7 +111987,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -115146,7 +115146,7 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
     },
     {
       "id": "FC-R18",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "area": "records"
     },
     {
@@ -117952,7 +117952,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "reader": null,
       "key": "line",
       "area": "records",
-      "name": "no open ready-for-agent issue holds a question with no default in Not sure yet",
+      "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
       "handoff": "person",
       "fix": "write each answer or default in the issue, or move it to needs-info",
       "keepable": true,

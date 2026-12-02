@@ -1048,9 +1048,9 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
             continue
         n = open_questions(i.get("raw") or i.get("body") or "")   # the body as the guide reads it
         if n:
-            asks.append(("unsure", f"unsure: {i.get('url')} is {READY_LABEL} and its Not sure yet holds {n} "
-                                   "question(s) with no default: write the answers or defaults in it, or move it "
-                                   "to needs-info?"))
+            asks.append(("unsure", (f"unsure: {i.get('url')} is {READY_LABEL} and its Not sure yet holds {n} "
+                                    "question(s) with no default: write the answers or defaults in it, or move it "
+                                    "to needs-info?")))
     ASKS.extend(asks)
     if records_unread:
         line("SKIP", f"unsure: {records_unread} records not read, so their Not sure yet not verified")

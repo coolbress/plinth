@@ -1707,7 +1707,7 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",
             states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="add the reason to the issue's ending", messages=msg),
-        rec("FC-R18", "no open ready-for-agent issue holds a question with no default in Not sure yet",
+        rec("FC-R18", "no open issue ready for an agent holds a question with no default in Not sure yet",
             states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="write each answer or default in the issue, or move it to needs-info", messages=msg),
         rec("FC-R06", "no bare #N in CHANGELOG.md follows another repository's reference",
