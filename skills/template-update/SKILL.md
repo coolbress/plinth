@@ -124,8 +124,8 @@ its name, since copier would record null; it is still asked below.
 Before the yes, ask each listed question, one at a time, in the list's
 order: its name, its help, and its default as the recommended answer,
 unless what you know of the person or the project says another answer fits
-(a person who works in Korean, asked `records_language`, is recommended
-`Korean`). The person's answer is theirs to give; never answer for them.
+(a person who works in Japanese, asked `records_language`, is recommended
+`Japanese`). The person's answer is theirs to give; never answer for them.
 Keep each answer, or that they kept the default.
 
 Then ask the user whether to apply exactly that plan, with those answers. Invoking this skill is not
@@ -140,7 +140,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/template-update.sh --apply <sha from the plan> --a
 
 For example `--assisted-by Claude:claude-fable-5-1`. Add `--answer <name>
 <value>` for each question the person answered with other than its
-default, the value as they gave it (`--answer records_language Korean`);
+default, the value as they gave it (`--answer records_language Japanese`);
 one left out keeps its default, and the description says "default kept".
 A name the plan did not list is refused (exit 2), having created nothing.
 The line ends the pull

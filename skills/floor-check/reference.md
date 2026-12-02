@@ -319,8 +319,7 @@ found, or that none was. It looks for a configuration file of pytest, ruff,
 mypy or pyright in the project (`pytest.ini`, `ruff.toml`, `.ruff.toml`,
 `mypy.ini`, `.mypy.ini`, `pyrightconfig.json`, `tox.ini`'s `[pytest]`), and
 for a workflow under `.github/workflows` that runs one of them, directly or
-through a script of the repository's it names (plinth's own
-`tests/python-lint.sh`, run by `plinth-ci.yml`). That script is read as
+through a script of the repository's it names. That script is read as
 text, one level deep, and never run. A path leaving the repository and a
 symlink are not followed. Either way the test and lint items keep their
 verdicts: the `ci` job's call to `python-ci.yml`, the ruleset's required
@@ -335,8 +334,7 @@ directory down, and a run with `--project` (even `--project .`, as `python-ci.ym
 `pyproject.toml missing` is still a FAIL there. So is a folder git cannot list:
 unsure, the items are judged as before. The report built from the JSON says
 the packaging items do not apply because no Python packaging metadata was
-found, never because of the repository's language. plinth's own root is the last case (`canary/` holds one), so it keeps
-the `--project` line.
+found, never because of the repository's language.
 
 ## What the static checks read, and what they do not
 
@@ -400,7 +398,7 @@ them.
 fails there, before the merge, and one that repairs a broken default branch
 can merge. A pull request that removes the call removes `ci / floor-check`
 with it, so that one is seen only after the merge, from outside the pull
-request: here, run by a person, or by the e2e runner.
+request: here, run by a person.
 
 ## Push protection
 
@@ -570,7 +568,7 @@ needs `repo`):
 Read only with `--experimental`, which this skill passes and `ci / floor-check`
 does not (#1114), so CI's output does not change. The skill passes it on
 GitHub only, so on a GitLab project none of these run. Each is a WARN at most, and stays experimental until the dogfooding ledger (#1117) shows
-it is not noise: under 10% effective false alarms over at least 10 showings.
+it is not noise.
 
 - **An AI agent fed text others write (FC-D09).** An AI agent action
   (`anthropics/claude-code-action`, `google-github-actions/run-gemini-cli`,
@@ -711,8 +709,7 @@ it is not noise: under 10% effective false alarms over at least 10 showings.
   - **What a WARN names:** the file, the line and the code point, never the
     text. A reader does not see the character, and a model reads it.
 
-  plinth's own instruction files give none (19 read, 2026-11-29). No
-  keyword in them is judged.
+  No keyword in them is judged.
 - **The checkout's git config runs a program (FC-B20).** A key of
   `git config --local`, and of `--worktree` in a linked worktree, read with
   `--includes`, whose value git runs:
@@ -754,6 +751,7 @@ do. Each line it prints comes out as one result:
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 | FC-R17 | a record naming a private repository of this owner while this one is public, or one that does not exist or is not visible to this login; experimental |
+| FC-R18 | an open `ready-for-agent` issue whose "Not sure yet" holds a question with no default (#1389): a question for the person, answer it in the issue or move it to `needs-info`; experimental |
 
 - **The window (#1109):** `--since <date|commit>` judges only the records
   updated since then (a commit means its committer date), and leaves the
@@ -797,7 +795,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R03, FC-R04, FC-R13, #1109):** judgement checks are `review`
+- **Questions (FC-R03, FC-R04, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -817,6 +815,12 @@ do. Each line it prints comes out as one result:
   repository keeps its own state.
   An ending's reason for an unticked criterion is a word such as "moved
   to", "not met", "follow-up" or "unticked" in its ending section.
+  FC-R18 counts the "Not sure yet" questions as `/plinth:guide` does, on
+  the body as written: every level-2 or -3 "Not sure yet" heading, each to
+  the next heading of any level; none when that holds nothing, or starts
+  with `_No response_` or `None`; otherwise each list item (or each line,
+  when it has no list) that does not state `Default:` is one. Only open issues labelled `ready-for-agent` are read, and one whose
+  labels were cut before that label is known leaves it not verified.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it

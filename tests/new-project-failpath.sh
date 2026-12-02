@@ -974,7 +974,7 @@ else bad answers "copier did not get them as given"; grep '^uvx' "$work/home-ans
 run lang-english ok yes no "(public, MIT, cli, as owner)" -- probe --records-language=English
 grep -qF -- '--data records_language=English' "$work/home-lang-english/calls.log" \
   && ok lang-english "English said out loud is passed, and the summary says nothing more" || bad lang-english "--records-language=English did not reach copier"
-run lang-code err no no "--records-language= takes a language named in English, such as Korean" -- probe --records-language=ko
+run lang-code err no no "--records-language= takes a language named in English, such as Japanese" -- probe --records-language=ko
 run lang-own-script err no no "not a code or a name in its own script (got: 한국어)" -- probe --records-language=한국어
 run lang-two-words ok yes no "records in Brazilian Portuguese" -- probe "--records-language=Brazilian Portuguese"
 E="MOCK_NO_ANSWER_Q=1" run lang-old-template err no no "does not ask records_language, so --records-language would be dropped" -- probe --records-language=Korean

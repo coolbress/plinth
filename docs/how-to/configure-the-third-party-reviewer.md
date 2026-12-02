@@ -267,9 +267,10 @@ not asking` or `nothing from an accepted reviewer since the first ask point
 Without a token nothing is posted, the job needs only `pull-requests: read`,
 and the check waits for the reviewer's own trigger, which with the provider's
 automatic reviews on arrives about four minutes after a push (measured
-on #186). An empty secret reads as no token. This repository's own caller passes
-`secrets.SUMMONS_TOKEN`, which the owner created on 2026-09-19; on #214 the
-check logged `summons-token reads as coolbress`.
+on #186). An empty secret reads as no token. A caller passes the token as
+`secrets.SUMMONS_TOKEN`; with it set, the check logs
+`summons-token reads as <login>`, the account the token belongs to (first
+seen on #214).
 
 Two things this does not do. It does not stop the provider's own app from
 reviewing anyway: Codex starts on its own when a pull request is opened or
@@ -305,36 +306,11 @@ pull request (#362: both landed a minute after a 900-second wait had ended),
 and neither starts a workflow, so the check stays red until someone re-runs it:
 `gh run rerun <run-id> --failed`, by a person whose token can re-run jobs.
 
-plinth's own repository does that re-run itself
-(`.github/workflows/review-rerun.yml`, #363), on two triggers. The reviewer's
-comment starts it at once: any comment in the repository does, and it stops
-without a single API call unless an accepted reviewer wrote it on a pull
-request; then it reads that pull request alone. A schedule, every 15 minutes,
-reads every open pull request as a safety net. It is not the main path because
-scheduled runs start hours late here: the nightly e2e, due at 03:17 UTC,
-started between 5 h 19 min and 6 h 33 min late on 2026-09-26 to 2026-09-30.
-Neither trigger checks out or runs the pull request's code; both run from the
-default branch and read the pull request through the API. For the pull
-request it reads, it takes the newest run of `third-party.yml` on the head; when
-that run failed and an accepted reviewer has left a review, a review comment
-or an issue comment (created or edited) since it ended, it re-runs the failed job
-with the workflow's own token (`actions: write` on that job only). The re-run
-decides, by the rules above; the workflow only asks again. It asks once per
-new signal, since a re-run that fails again needs a signal newer than its own
-end, and never past the third attempt, manual re-runs included. A reviewer
-that never starts leaves nothing to find, so that pull request ends as
-before: a failed check and a person's decision. A reaction alone asks for
-nothing: the check does not count it, since it names no commit, so a re-run
-would only fail again and spend an attempt; the log says `only a reaction
-since`. On #359 and #362 a completion comment arrived with the `+1`, and that
-comment is what asks. Any failure of the newest run is
-re-run, a failed instruction check included, which then fails again; three
-attempts bound both. The decision is
-`scripts/review-rerun.py` and the step `scripts/review-rerun.sh`; each run's log has one line per open pull
-request it read saying what it re-ran or why not. When the comment and the
-schedule both re-run the same failed run, the second is refused and its log
-says the run is already running again. It is not offered to calling
-repositories yet: that is decided once it has run here.
+plinth's own repository does that re-run by itself once the reviewer's
+signal lands (`.github/workflows/review-rerun.yml`, #363; that file's header
+says when it asks and when it does not). It is not offered to calling
+repositories yet (that is decided once it has run here): there, the re-run
+above is the way.
 
 ## What to do with the findings
 
@@ -476,13 +452,7 @@ the pull request merges. Say on the thread what was not changed and why, so
 the next reader does not reopen it. `third-party / review` counts the rounds
 for you: its log and job summary say which review round the head is, and from
 the third that the budget is spent. It does not stop a round: the summons, the
-wait and the verdict are the same in every round. A green check's log is seldom
-opened, so in this repository `scripts/merge-when-green.sh <n> --round` prints
-the same line without merging; run it before pushing a fix for a finding. From
-round 3 it exits 1 until `--row <row> "<why>"` names the finding's row in the
-table above (`irreversible`, `issue`, `answer`, or `unclassified` for one that
-cannot be judged yet) and why, and prints that for the description. It is a
-local command: a `git push` does not run it, and the check does not change.
+wait and the verdict are the same in every round.
 
 The same rule bounds the code: a script guards outcomes that cannot be undone
 and documents the states that can. A reviewer asking for a guard on a
@@ -523,8 +493,7 @@ Three places hold this, and the review itself does not change. At the start:
 a feature that recommends an irreversible command starts from this design; it
 does not arrive at it in review. The reviewer: on a diff that follows the
 design, one more case the tool already refuses is not a finding; a path
-where the design itself loses work is. The author: the rule above, and `scripts/merge-when-green.sh <n> --round --row
-irreversible "<why>"` prints a line pointing here from round 4 on.
+where the design itself loses work is. The author: the rule above.
 
 ## 3. Make it part of the wall (optional)
 
