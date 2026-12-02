@@ -96,7 +96,7 @@ rm -rf "$tmp/render/.git"
 # the repository's, and a symlink is a path like any other.
 tracked="$(gitq ls-files 2>/dev/null)" || { echo "adopt-preview: the tracked files could not be read; nothing compared" >&2; exit 1; }
 new=0; there=0; left=0
-echo "-- preview: plinth-template ${template_sha:0:7}, archetype $arch, against $(basename "$root") (nothing written)"
+echo "-- preview: plinth-template ${template_sha:0:7}, archetype $arch, against $(basename "$root"), answers name=$name owner=${owner:--} license=$license (nothing written)"
 while IFS= read -r p; do
   if grep -qxF -- "$p" <<<"$tracked"; then echo "  there    $p  (the repository has it: left untouched)"; there=$((there + 1))
   else echo "  new      $p"; new=$((new + 1)); fi

@@ -35,8 +35,15 @@ done
 [ -n "$approved" ] && [ -n "$floor" ] && [ -n "$arch" ] && [ -n "$name" ] && [ -n "$today" ] || { echo "$usage" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { echo "adopt-apply: $*" >&2; }
-# git with no hook, fsmonitor or system config of the repository's (as adopt-preview.sh's gitq).
-g() { GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
+# git with no hook, fsmonitor, system config or filter program of the repository's, as
+# adopt-preview.sh's gitq (#1278): a filter driver it configures is emptied.
+g() {
+  local args=() f
+  while IFS= read -r f; do
+    [ -n "$f" ] && args+=(-c "filter.$f.clean=" -c "filter.$f.smudge=" -c "filter.$f.process=" -c "filter.$f.required=false")
+  done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$root" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -E 's/^filter\.(.*)\.[^.]+$/\1/' | sort -u)
+  GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null ${args[@]+"${args[@]}"} "$@"
+}
 root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
 branch="plinth/adopt"
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
@@ -66,13 +73,17 @@ for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
   d="$(dirname "$p")"
   while [ "$d" != . ]; do
     [ ! -L "$root/$d" ] || { say "$d is a symlink: $p would be written through it; nothing written"; exit 1; }
+    [ ! -e "$root/$d" ] || [ -d "$root/$d" ] || { say "$d is a file here: $p cannot be written under it; nothing written"; exit 1; }
     d="$(dirname "$d")"
   done
   [ "$p" = .plinth-adoption.yml ] || [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
 done
 
 written=()
-stopped() { say "stopped after writing: $*. To go back: git switch $from; git branch -D $branch; and remove these new files: ${written[*]:-none}"; exit 1; }
+# The way back: -f, because the tree was clean before the run and an untracked .env here is the
+# copy $from tracks, which a plain switch refuses to overwrite.
+back="git switch -f $from; git branch -D $branch"
+stopped() { say "stopped after writing: $*. To go back: $back; and remove these new files: ${written[*]:-none}"; exit 1; }
 g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
 for p in ${new[@]+"${new[@]}"}; do
   if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$tmp/render/$p" "$root/$p"; }; then stopped "$p could not be copied"; fi
@@ -82,7 +93,8 @@ cp "$tmp/record" "$root/.plinth-adoption.yml" || stopped ".plinth-adoption.yml c
 written+=(.plinth-adoption.yml)
 g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
-g commit -q -m "chore: adopt plinth's template (archetype $arch)" || stopped "the commit failed (is git's user.name and user.email set?)"
+title="chore: adopt the plinth template (archetype $arch)"
+g commit -q -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
 
 # The commit holds exactly what the plan said: each new path added, each .env removed from the index.
 expect="$( { for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do printf 'A\t%s\n' "$p"; done
@@ -95,11 +107,11 @@ python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format j
 summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
 echo "-- floor-check on $branch: exit $rc ($summary)"
 if [ "$rc" != 0 ]; then
-  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: git switch $from; git branch -D $branch"
+  echo "-- not ready to open: run /plinth:floor-check on $branch for the open items; to go back: $back; and remove these new files: ${written[*]}"
   exit 1
 fi
 body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"
 cp "$tmp/body" "$body"
 echo "-- to open it, the body being the one the plan showed:"
 printf '  git push -u origin %s\n' "$branch"
-printf '  gh pr create --head %s --title %q --body-file %q\n' "$branch" "chore: adopt plinth's template (archetype $arch)" "$body"
+printf "  gh pr create --head %s --title '%s' --body-file %q\n" "$branch" "$title" "$body"

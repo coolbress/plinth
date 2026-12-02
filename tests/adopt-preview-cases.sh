@@ -101,6 +101,7 @@ git -C "$repo" config --unset filter.evil.clean
 run --archetype cli --root "$repo" --name my-proj --owner someone --license Apache-2.0 --keep "$work/kept"; rc=$?
 [ "$rc" = 0 ] && grep -qF -- "--data project_name=my-proj --data owner=someone --data license=Apache-2.0" "$MOCK_LOG" \
   && [ -e "$work/kept/AGENTS.md" ] && [ -L "$work/kept/CLAUDE.md" ] && [ ! -e "$work/kept/.git" ] \
+  && grep -qE "^-- preview: plinth-template [0-9a-f]{7}, archetype cli, against project, answers name=my-proj owner=someone license=Apache-2.0 \(nothing written\)$" "$work/out" \
   && ok "--name, --owner and --license reach the render; --keep leaves it, without its .git" || bad "answers and --keep (exit $rc)"
 run --archetype cli --root "$repo" --keep "$work/kept"; rc=$?
 [ "$rc" = 2 ] && grep -qF "already exists; nothing rendered" "$work/out" && ! grep -q '^uvx' "$MOCK_LOG" \

@@ -90,9 +90,13 @@ fixture "$work/project"; approve; before="$(state)"
 sed -i.bak 's/^Adopt plan: /Adopt plan:  /' "$work/approved"; run
 [ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
   && ok "a plan that differs from the approved one by a byte: nothing written" || bad "changed plan (rc $rc)"
-approve; run --name other-proj
-[ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
-  && ok "another answer than the plan's (--name): nothing written" || bad "changed answer (rc $rc)"
+approve
+for ans in "--name other-proj" "--owner someone-else" "--license GPL-3.0"; do
+  # shellcheck disable=SC2086 # one flag and its value
+  run $ans
+  [ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
+    && ok "another answer than the plan's ($ans): nothing written" || bad "changed answer $ans (rc $rc)"
+done
 echo local > "$repo/uv.lock"; approve; before="$(state)"; run
 [ "$rc" = 1 ] && grep -qF "uv.lock already exists here" "$work/out" && [ "$(state)" = "$before" ] && [ "$(cat "$repo/uv.lock")" = local ] \
   && ok "an ignored local file where a new one would go: not overwritten, nothing written" || bad "ignored file (rc $rc)"
@@ -103,6 +107,12 @@ gt branch plinth/adopt; approve; before="$(state)"; run
 gt branch -D -q plinth/adopt; gt switch -q --detach; approve; before="$(state)"; run
 [ "$rc" = 1 ] && grep -qF "HEAD is not on a branch" "$work/out" && ok "a detached HEAD: nothing written" || bad "detached (rc $rc)"
 gt switch -q main
+# A file where a new file's folder would go: stopped before the branch.
+gt rm -q -r --cached src; rm -rf "$repo/src"; echo x > "$repo/src"; gt add -A; gt commit -qm src-file
+approve; before="$(state)"; run
+[ "$rc" = 1 ] && grep -qF "src is a file here" "$work/out" && [ "$(state)" = "$before" ] \
+  && ok "a file where a new file's folder goes: nothing written" || bad "file as folder (rc $rc)"
+gt rm -q --cached src; rm -f "$repo/src"; gt commit -qm no-src
 # A folder the new files go under is a symlink out of the repository.
 mkdir -p "$work/outside"; rm -rf "$repo/src"; ln -s "$work/outside" "$repo/src"; gt add -A; gt commit -qm link
 approve; before="$(state)"; run
@@ -114,6 +124,17 @@ fixture "$work/project"; approve; run
 [ "$rc" = 1 ] && grep -qE -- "^-- floor-check on plinth/adopt: exit [1-9]" "$work/out" && grep -qF -- "-- not ready to open" "$work/out" \
   && ! grep -qF "gh pr create" "$work/out" && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
   && ok "the real floor-check failing on the branch: no pull-request line, the branch kept, how to go back said" || bad "not ready (rc $rc)"
+# The way back it prints works, with the untracked .env on disk, and leaves the .env as it was.
+back="$(sed -n 's/^-- not ready to open: .*; to go back: \(.*\); and remove these new files: .*$/\1/p' "$work/out")"
+(cd "$repo" && eval "$back") > /dev/null 2>&1 && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] \
+  && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null && [ "$(cat "$repo/.env")" = "TOKEN=x" ] \
+  && ok "the printed way back runs: on main again, the branch gone, the .env as it was" || bad "way back: $back"
+
+echo "-- the repository's filter programs are not run"
+fixture "$work/project"; git -C "$repo" config filter.evil.clean "touch $work/ran-filter"
+printf '* filter=evil\n' >> "$repo/.gitattributes"; gt -c filter.evil.clean=cat add .gitattributes; gt -c filter.evil.clean=cat commit -qm attrs
+approve; rm -f "$work/ran-filter"; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 0 ] && [ ! -e "$work/ran-filter" ] && ok "a filter driver the repository configures is not run by the apply" || bad "filter ran (rc $rc)"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
