@@ -9,9 +9,11 @@
   the template's new files and `.plinth-adoption.yml`, untracks the tracked
   `.env` files (kept on disk here), commits once, checks the commit holds
   only that, and runs `floor-check.py` on the branch. Every git call goes
-  through one function that runs no hook, fsmonitor, filter, pager, editor or
-  signer of the repository's; a program key in the checkout's config it
-  cannot turn off stops it before writing. It opens nothing: when the check
+  through one function that runs no hook, fsmonitor, filter, pager, editor,
+  signer, replace object or automatic gc of the repository's. Before writing,
+  the checkout's own config must hold only keys on a short list (the
+  `core.*` keys `git init` writes, `remote.*`, `branch.*`, `user.*`), and no
+  replace ref: any other stops it, named. It opens nothing: when the check
   passes it prints the push (with no hook) and `gh pr create` lines, with the
   body the plan showed. It has no way back: when it ends,
   or stops after writing, it says where things stand (on `plinth/adopt`, the

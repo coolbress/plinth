@@ -132,7 +132,7 @@ fixture "$work/project"; approve; run
   && ok "no command for going back printed" || bad "a way-back command printed"
 
 # A stop after writing says what is written and not committed.
-fixture "$work/project"; approve; gt config commit.gpgSign false; git -C "$repo" config user.name ""
+fixture "$work/project"; approve; git -C "$repo" config user.name ""
 (cd "$repo" && HOME="$work/nohome" GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME="" GIT_COMMITTER_NAME="" "$apply" --approved "$work/approved" --floor "$work/floor.json" --archetype cli --name my-proj --today 2026-12-02) > "$work/out" 2>&1; rc=$?
 [ "$rc" = 1 ] && grep -qF "stopped after writing: the commit failed" "$work/out" \
   && grep -qF -- "-- where things stand: on plinth/adopt, made by this run; it started from main; it wrote on plinth/adopt, not committed: .github/workflows/ci.yml" "$work/out" \
@@ -143,35 +143,44 @@ fixture "$work/project"; gt switch -q -c 'main;touch${IFS}PWNED'; approve; run
 [ "$rc" = 1 ] && [ ! -e "$repo/PWNED" ] && grep -qF 'it started from main;touch${IFS}PWNED;' "$work/out" \
   && ok "a branch name of shell syntax: named as it is, nothing run" || bad "branch of shell syntax (rc $rc)"
 
-# A signer the checkout's config names (here one that deletes an ignored local file): the one
-# git signs nothing, so it is never run (#1403 review round 3).
-fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
-printf '#!/bin/sh\nrm -f "%s"\nexit 1\n' "$repo/notes.local" > "$work/signer"; chmod +x "$work/signer"
-git -C "$repo" config commit.gpgSign true; git -C "$repo" config gpg.program "$work/signer"
+echo "-- the repository's own config: an allowlist, read before any write (#1403 review rounds 1, 3 to 5 and 10)"
+# Each key below would change the git the run uses (here every program deletes an ignored local
+# file): outside the allowlist, it stops the run before writing, named, and runs nothing.
+printf '#!/bin/sh\nrm -f "%s"\nexit 1\n' "$work/project/notes.local" > "$work/signer"; chmod +x "$work/signer"
+keyed() { # <case> <key named in the output> <git config args...>
+  local c="$1" k="$2"; shift 2
+  fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
+  git -C "$repo" config "$@"; approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
+  [ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "keys outside the few adopt-apply knows are harmless" "$work/out" \
+    && grep -qiF "$k" "$work/out" && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
+    && ok "$c: nothing written, the key named, nothing run" || bad "$c (rc $rc)"
+}
+keyed "gc.recentObjectsHook, which the commit's automatic gc would run" gc.recentobjectshook gc.recentObjectsHook "$work/signer"
+keyed "a signer (commit.gpgSign)" commit.gpgsign commit.gpgSign true
+keyed "a filter driver" filter.evil.smudge filter.evil.smudge "rm -f $work/project/notes.local"
+keyed "core.fsmonitor (here off, so the test's own reads run nothing)" core.fsmonitor core.fsmonitor false
+keyed "an include, whatever the included file holds" include.path include.path inc/cfg
+keyed "a key that names no program (color.ui): outside the list, so stopped too" color.ui color.ui auto
+# A replace ref makes git read another object for a commit or a tree: stopped, named.
+fixture "$work/project"; gt replace "$(git -C "$repo" rev-parse HEAD:README.md)" "$(git -C "$repo" rev-parse HEAD:src/app.py)"
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 0 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
-  && ! git -C "$repo" cat-file commit plinth/adopt | grep -q '^gpgsig' \
-  && ok "commit.gpgSign and a gpg.program in the checkout's config: applied unsigned, the signer not run, the ignored file kept" || bad "signer (rc $rc)"
-gt switch -q -f main; gt branch -q -D plinth/adopt; git -C "$repo" config --unset gpg.program
-# A program key the one git does not turn off, here in a file the checkout's config includes: stopped.
-mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" > "$repo/.git/inc/cfg"; git -C "$repo" config include.path inc/cfg
-approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
-[ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "core.sshcommand" "$work/out" \
-  && ok "a program key in a file the checkout's config includes: nothing written" || bad "included program key (rc $rc)"
-git -C "$repo" config --unset include.path
+[ "$rc" = 1 ] && [ "$(state)" = "$before" ] && grep -qF "the checkout has replace refs (refs/replace/" "$work/out" \
+  && ok "a replace ref: nothing written, named" || bad "replace ref (rc $rc)"
+# What git clone writes, and the identity, are on the list: a clone's checkout applies.
+fixture "$work/project"; git -C "$repo" config remote.origin.url https://example.invalid/o/r.git
+git -C "$repo" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'; git -C "$repo" config branch.main.remote origin
+git -C "$repo" config branch.main.merge refs/heads/main; approve; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 0 ] && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
+  && ok "remote.*, branch.* and user.* keys, as a clone has: applied" || bad "clone keys (rc $rc)"
 
 echo "-- no program of the repository's runs in the apply (#1403 review rounds 3 to 5)"
-# Programs the one git turns off (a filter driver, core.fsmonitor, a hook) are let through and
-# never run.
-fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"
-printf '.env filter=evil\n' >> "$repo/.gitattributes"; gt add -A; gt commit -qm attrs
-git -C "$repo" config filter.evil.smudge "rm -f $repo/notes.local"; git -C "$repo" config filter.evil.clean "rm -f $repo/notes.local"
-git -C "$repo" config core.fsmonitor "$work/signer"
+# A hook is a file, not a key: the one git runs none, so they are let through.
+fixture "$work/project"; echo keep > "$repo/notes.local"; printf 'notes.local\n' >> "$repo/.gitignore"; gt commit -qam ignore
 hook() { printf '#!/bin/sh\nrm -f "%s"\n' "$repo/notes.local" > "$repo/.git/hooks/$1"; chmod +x "$repo/.git/hooks/$1"; }
-hook reference-transaction; hook post-checkout; hook pre-commit
+hook reference-transaction; hook post-checkout; hook pre-commit; hook post-commit
 approve; run
 [ "$rc" = 1 ] && grep -qF -- "-- not ready to open" "$work/out" && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
-  && ok "a filter driver, core.fsmonitor and hooks: the apply runs, none of them run" || bad "programs during the apply (rc $rc)"
+  && ok "hooks: the apply runs, none of them run" || bad "hooks during the apply (rc $rc)"
 grep -qF "git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$tmp_ready" \
   && ok "the printed push runs no hook of the repository's" || bad "push line"
 

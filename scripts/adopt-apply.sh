@@ -43,35 +43,41 @@ done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { echo "adopt-apply: $*" >&2; }
 # The one git: no system config, and no hook, fsmonitor, filter (every driver any config names is
-# emptied, as adopt-preview.sh's gitq does, #1278), pager, editor or signer. Reading the config
-# to empty the filters runs no program.
+# emptied, as adopt-preview.sh's gitq does, #1278), pager, editor, signer, replace object, or
+# automatic gc or maintenance (#1403 review round 10). Reading the config to empty the filters
+# runs no program.
 g() {
   local args=() f
   while IFS= read -r f; do
     [ -n "$f" ] && args+=(-c "filter.$f.clean=" -c "filter.$f.smudge=" -c "filter.$f.process=" -c "filter.$f.required=false")
   done < <(GIT_CONFIG_NOSYSTEM=1 git -C "$root" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -E 's/^filter\.(.*)\.[^.]+$/\1/' | sort -u)
-  GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_PAGER=cat GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_TERMINAL_PROMPT=0 \
+  GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 GIT_PAGER=cat GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_TERMINAL_PROMPT=0 \
     git -C "$root" -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c core.editor=: \
-    -c commit.gpgSign=false -c tag.gpgSign=false ${args[@]+"${args[@]}"} "$@"
+    -c commit.gpgSign=false -c tag.gpgSign=false -c gc.auto=0 -c maintenance.auto=false ${args[@]+"${args[@]}"} "$@"
 }
 root="$(g rev-parse --show-toplevel 2>/dev/null)" || { say "$root is not a git checkout; nothing written"; exit 1; }
 branch="plinth/adopt"
 body="$(g rev-parse --absolute-git-dir)/plinth-adopt-body.md"
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
 from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
-# A key git runs as a program (floor-check.py's GIT_PROGRAM_KEYS) that g() does not turn off, in
-# the checkout's local or worktree config or a file they include, stops it before writing.
-keys="$( { g config --local --includes --name-only --list && { g config --worktree --includes --name-only --list 2>/dev/null || :; }; } )" \
-  || { say "the checkout's config could not be read; nothing written"; exit 1; }
-judge='import importlib.util, sys
-spec = importlib.util.spec_from_file_location("floor_check", sys.argv[1])
-fc = importlib.util.module_from_spec(spec); sys.modules["floor_check"] = fc; spec.loader.exec_module(fc)
-for k in sorted({k.strip().lower() for k in sys.stdin if k.strip()}):
-    off = k.startswith(("filter.", "pager.", "gpg.")) or k in ("core.fsmonitor", "core.pager", "core.editor", "sequence.editor")
-    if fc.GIT_PROGRAM_KEYS.fullmatch(k) and not off:
-        print(k)'
-named="$(python3 -c "$judge" "$here/floor-check.py" <<<"$keys")" || { say "the checkout's config could not be judged; nothing written"; exit 1; }
-[ -z "$named" ] || { say "the checkout's config names a program git would run ($(tr '\n' ' ' <<<"$named" | sed 's/ $//')): adopt-apply runs none; set it aside, or apply by hand; nothing written"; exit 1; }
+# The repository's own config is read as a list of keys allowed, not of keys refused (#1403
+# review rounds 1, 3, 4, 5 and 10 were each one more key that changed the git it runs). Any
+# local key outside the list, and any replace ref, stops it before writing, named. The list is
+# what `git init` and `git clone` write and the identity: none of it names a program this
+# script's git calls run (no fetch or push is run here; remote.* is read by those alone).
+keys="$(g config --local --name-only --list)" || { say "the checkout's config could not be read; nothing written"; exit 1; }
+named=()
+while IFS= read -r k; do
+  [ -n "$k" ] || continue
+  case "$(tr '[:upper:]' '[:lower:]' <<<"$k")" in
+    core.repositoryformatversion|core.filemode|core.bare|core.logallrefupdates|core.ignorecase|core.precomposeunicode) ;;
+    remote.*|branch.*|user.*) ;;
+    *) named+=("$k") ;;
+  esac
+done <<<"$keys"
+[ "${#named[@]}" = 0 ] || { say "the checkout's config has keys outside the few adopt-apply knows are harmless (${named[*]}): set them aside, or apply by hand; nothing written"; exit 1; }
+replaced="$(g for-each-ref --format='%(refname)' refs/replace/)" || { say "the checkout's refs could not be read; nothing written"; exit 1; }
+[ -z "$replaced" ] || { say "the checkout has replace refs ($(tr '\n' ' ' <<<"$replaced" | sed 's/ $//')): they change what git reads; set them aside, or apply by hand; nothing written"; exit 1; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-apply.XXXXXX")" || { say "no temporary folder"; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
