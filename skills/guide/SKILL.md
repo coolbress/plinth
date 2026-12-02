@@ -14,9 +14,7 @@ picks from that catalog for the step the project is at. What it says of each
 step, the Next action, How to use it and It leaves cells, is its own, in
 `steps.md` beside this file, joined to the arsenal's row by the step's name;
 the script prints the two as one row, its tool cell the arsenal's Tool,
-plinth piece, Also and Class. Which tool for a task
-in general, every tool plinth installs or lists, and what each costs, is
-`/plinth:arsenal`.
+plinth piece, Also and Class.
 
 ## Read
 
@@ -29,7 +27,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/guide-state.sh" .
 Three other forms, each typed after the `.`:
 
 - `map`, when the person asks for the whole way (`/plinth:guide map`, or in
-  their own words): the one-screen map of the whole way.
+  their own words): the one-screen map.
 - `map <step>`, when they ask about one step (`/plinth:guide map <step>`,
   with a number 1 to 9 or a name such as `merge` or `release`): that step in
   depth. An unknown step is exit 2: show its message, which lists the names,
@@ -143,7 +141,9 @@ to a table wider than four columns: a wide table wraps at 200% zoom and in
    neither names one, or you could not read them, say the cause is
    not known yet; do not guess one. A failing `main ci:` line gives its
    `gh run view` command in words, not a second code block.
-3. **The one next step**, from `next:`, and the command from `command:`,
+3. **The one next step**: a `checkout:` line goes above it, with one
+   sentence: switch back when nothing there is uncommitted, and work in a
+   worktree. Then `next:`, and the command from `command:`,
    copied exactly as printed, in the one code block of your answer; never a
    command or instruction of your own in its place, and no second code block
    for a command that comes later. A `before:` command is the one exception:

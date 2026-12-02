@@ -544,7 +544,7 @@ the check (`one name only`).
 
 A stop about the description means the line is still too long: shorten
 it and check again. A stop about the records language means it was not
-named in English: write it as `Korean`, not `ko` or `한국어`, and check
+named in English: write it as `Japanese`, not `ja` or `日本語`, and check
 again. Any other stop is shown and explained as
 [What the script printed](SKILL.md#what-the-script-printed) says.
 
@@ -560,7 +560,7 @@ as written:
 | 5 | Third-party reviewer | The answer of step 8 | `--no-third-party-review` or `--third-party-review` |
 | 6 | Code of conduct | The answer of step 8; "the owner's applies (`<owner>/.github`)" when `owner-files.sh` said yes | `--no-code-of-conduct` or `--code-of-conduct=<contact>`; none when the owner's applies |
 | 7 | Description | The answer of step 8 | `--description=<line>` or `--no-description` |
-| 8 | Records language | The answer of step 8, named in English (`Korean`, not `ko`) | `--records-language=<language>` |
+| 8 | Records language | The answer of step 8, named in English (`Japanese`, not `ja`) | `--records-language=<language>` |
 | 9 | Local folder | The answer of step 8, written out as an absolute path | `--dir=<path>` |
 
 On GitLab.com leave out rows 5 and 6, and keep the other rows' numbers:

@@ -239,12 +239,13 @@ Tutorial: [Getting started](docs/tutorials/getting-started.md).
 
 ## Skills and dependencies
 
-Five skills, prefixed `/plinth:`:
+Six skills, prefixed `/plinth:`:
 
 | Skill | Does | Who can call it |
 | --- | --- | --- |
 | `new-project <owner>/<name>` | Creates a repository with the required checks enforced; if a wall step fails it deletes the repository when the token allows and prints the URL when it cannot | You only: type `/` and pick it. The agent cannot see or run it; an agent saying it is not installed usually means the line was typed as text (`/plinth:arsenal` shows what is installed) |
 | `floor-check [owner/name]` | Reads an existing repository against the same floor the CI job checks, the live ruleset, whether it is behind the template plinth is tested with today, and what this machine's Claude Code settings say about the sandbox; lists each miss with one fix; changes nothing. `floor-check records` also reads the issue and pull-request records: references to nothing, home paths, bodies near GitHub's size limit, completed issues with no ending, and, with `--all`, merged pull requests with no AI trailer and unticked acceptance criteria for a person to read | You or the agent |
+| `adopt` | For a repository plinth did not make: shows the plan for plinth's missing files (new files only, your code untouched), and after your yes makes one branch and one commit, runs `floor-check` on it again and opens the pull request; it never merges | You only, and it asks before it writes |
 | `template-update` | Applies the template update `floor-check` reports: runs its `copier update` line in a worktree beside the repository, branched from the verified default branch, and opens a draft pull request; on a conflict it recommends a resolution for each file and applies it only on your word, before anything is pushed | You only, and it asks before it writes |
 | `arsenal` | Catalog of the tools below: what, when, cost | You or the agent |
 | `guide` | Explains in plain words, in your language, the one command to type next, then what is open and what happened so far, copied from the record; before the first merge, how to use the tools of that step and the next from the arsenal's table; the whole way on one screen with `/plinth:guide map`, one step in depth with `/plinth:guide map <step>`, what started off with `/plinth:guide features`; changes nothing | You only: type `/` and pick it |

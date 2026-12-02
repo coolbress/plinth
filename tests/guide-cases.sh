@@ -324,6 +324,26 @@ expect "another Copier template's answers file: not made by plinth" "$d" "A repo
 d="$(SRC=/home/x/coolbress/plinth-template repo local-src)"
 expect "a local copy of the template is not the door's form either" "$d" "A repository plinth did not make" "/plinth:floor-check"
 
+# The checkout line (#1408): a main checkout off its default branch is named; the default
+# branch, a linked worktree and an unborn branch print none. The default is origin/HEAD's, else main.
+echo "-- the checkout line"
+co() { # <dir>: the checkout lines of a run, read only from git
+  MOCK_GH_FAIL=1 MOCK_DIR="$1" "$script" "$1" 2>/dev/null | grep '^checkout: '; }
+gc() { git -C "$1" -c user.name=t -c user.email=t@t "${@:2}"; }
+d="$(repo checkout none)"; git -C "$d" symbolic-ref HEAD refs/heads/main; gc "$d" commit -q --allow-empty -m one
+[ -z "$(co "$d")" ] && ok "on the default branch (main, no origin/HEAD): no checkout line" || bad "default branch: $(co "$d")"
+gc "$d" switch -q -c feat/x
+[ "$(co "$d")" = "checkout: on feat/x, not main" ] && ok "on another branch: named, with the default" || bad "other branch: $(co "$d")"
+sha="$(git -C "$d" rev-parse --short HEAD)"; gc "$d" switch -q --detach
+[ "$(co "$d")" = "checkout: detached at $sha" ] && ok "detached: named, with the commit" || bad "detached: $(co "$d")"
+gc "$d" switch -q main; gc "$d" worktree add -q -b wt/y "$work/checkout-wt"
+[ -z "$(co "$work/checkout-wt")" ] && ok "in a linked worktree on another branch: no checkout line" || bad "linked worktree: $(co "$work/checkout-wt")"
+gc "$d" switch -q -c trunk; gc "$d" update-ref refs/remotes/origin/trunk HEAD
+gc "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+[ -z "$(co "$d")" ] && ok "a default branch that is not main (origin/HEAD names trunk), on it: no checkout line" || bad "trunk default: $(co "$d")"
+gc "$d" switch -q main
+[ "$(co "$d")" = "checkout: on main, not trunk" ] && ok "on main when origin/HEAD names trunk: named" || bad "main under trunk: $(co "$d")"
+
 # floor-check has read this commit (#1106): its note names HEAD, so the guide does not send the
 # person back; another commit, an unreadable note or none keeps the floor-check row.
 d="$(repo read-by-fc none)"
@@ -1531,6 +1551,8 @@ grep -qF 'failing checks' <<<"$p2" && grep -qF 'not known yet' <<<"$p2" && grep 
   ok "part 2 says the failing check and its cause, before the command" || bad "part 2 does not hold the failing check"
 grep -qF 'one code block' <<<"$p3" && grep -qF '`command:`' <<<"$p3" &&
   ok "part 3 is the command, in the one code block" || bad "part 3 is not the command"
+grep -qF '`checkout:` line goes above it' <<<"$p3" && grep -qF 'nothing there is uncommitted' <<<"$p3" &&
+  ok "part 3: a checkout: line goes above the next step, with its one sentence (#1408)" || bad "part 3 does not place the checkout: line"
 grep -qF '`map <step>`' <<<"$p4" && grep -qF '`mode: focused`, no step is explained in depth' <<<"$p4" &&
   ok "part 4: the depth only in mode: full or on map <step>" || bad "part 4 does not hold the depth rule"
 grep -qF 'in one line, in both modes' <<<"$p5" && grep -qF 'not a paragraph each' <<<"$p5" &&

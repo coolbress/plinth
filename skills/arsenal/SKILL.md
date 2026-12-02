@@ -74,7 +74,7 @@ When a pasted line drew "not installed", the line arrived as text, and this
 catalog being open shows plinth is installed. This is the one list; other pages
 point here.
 
-- plinth: `/plinth:new-project`, `/plinth:template-update`, `/plinth:guide`
+- plinth: `/plinth:new-project`, `/plinth:adopt`, `/plinth:template-update`, `/plinth:guide`
 - Installed by default: `/implement`, `/triage`, `/to-spec`, `/to-tickets`,
   `/wayfinder`, `/improve-codebase-architecture`, `/handoff`, `/retro`
 - Listed, once installed: `/ask-matt`, `/grill-with-docs`, `/wait-what`

@@ -267,9 +267,10 @@ not asking` or `nothing from an accepted reviewer since the first ask point
 Without a token nothing is posted, the job needs only `pull-requests: read`,
 and the check waits for the reviewer's own trigger, which with the provider's
 automatic reviews on arrives about four minutes after a push (measured
-on #186). An empty secret reads as no token. This repository's own caller passes
-`secrets.SUMMONS_TOKEN`, which the owner created on 2026-09-19; on #214 the
-check logged `summons-token reads as coolbress`.
+on #186). An empty secret reads as no token. A caller passes the token as
+`secrets.SUMMONS_TOKEN`; with it set, the check logs
+`summons-token reads as <login>`, the account the token belongs to (first
+seen on #214).
 
 Two things this does not do. It does not stop the provider's own app from
 reviewing anyway: Codex starts on its own when a pull request is opened or

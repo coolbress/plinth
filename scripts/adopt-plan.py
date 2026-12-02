@@ -162,7 +162,12 @@ def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
             ("Every other file this repository already has is left as it is. The ones marked `kept as` above are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
              "the first green `ci / *` run on the default branch."),
-            "", "Merging starts the `ci / *` checks. Closing this pull request unmerged changes nothing."]
+            "", "Merging starts the `ci / *` checks. Closing this pull request unmerged changes nothing.",
+            "", "## Expected to fail on this pull request", "",
+            ("- `ci / diff-size`: the template's files are more than the 400 lines one pull request is held to; "
+             "this one is not split, so that all the files and the record arrive together."),
+            ("- `ci / deps`: GitHub's dependency graph is off on a repository that never turned it on, and dependency "
+             "review answers Forbidden until a repository admin turns it on in the repository's security settings.")]
     return "\n".join(out) + "\n"
 
 

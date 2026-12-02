@@ -26,6 +26,7 @@ AGENTS_MAX_BYTES = 7500
 # its body says to read before acting (tests/lib/skill_reads.py says how they
 # are found), set at the day's size and a little over (#1181). A file the
 # body names to read only when asked is not counted.
+READS_ADOPT_MAX_BYTES = 5000
 READS_ARSENAL_MAX_BYTES = 12000
 READS_FLOOR_CHECK_MAX_BYTES = 10500
 READS_GUIDE_MAX_BYTES = 19500
@@ -42,6 +43,7 @@ READS_RECORDS_CHECK_MAX_BYTES = 5500
 READS_TEMPLATE_UPDATE_MAX_BYTES = 26500
 
 # Each shipped skill's description, read on every turn to choose a skill.
+DESCRIPTION_ADOPT_MAX_BYTES = 400
 DESCRIPTION_ARSENAL_MAX_BYTES = 400
 DESCRIPTION_FLOOR_CHECK_MAX_BYTES = 600
 DESCRIPTION_GUIDE_MAX_BYTES = 550
