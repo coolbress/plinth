@@ -8657,9 +8657,7 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
             for c in r.get("parameters", {}).get("required_status_checks", []):
                 live.setdefault(c["context"], set()).add(c.get("integration_id"))
     if own_ci is not None:
-        # The ruleset file's names are those of plinth's python-ci.yml jobs; plinth's own ci job
-        # reports its own. Each is compared with the app the ruleset file's checks share
-        # (GitHub Actions'), as any expected check is: one pinned elsewhere or nowhere fails.
+        # plinth's own ci job reports its own names; each still from the ruleset file's shared app.
         shared = {v for v in (sources or {}).values() if v is not None}
         expected = sorted(live)
         if sources is not None:
@@ -9909,9 +9907,7 @@ def main() -> int:
             sources = {c: pinned.get(c, common) for c in expected}
         emit("FC-E06", "info", "expect", {"expected": expected, "methods": sorted(merge_methods)})
         merge = json.loads(read(Path(a.merge_ruleset))) if a.merge_ruleset else None
-        # coolbress/plinth's ci job calls its own workflow by local path (#1107), the one caller
-        # check_caller accepts there; its names are the live ruleset's. Only when no
-        # --expect-checks names them: a list given (plinth's canary) is compared as given.
+        # plinth's own caller (#1107), as check_caller accepts it, with no --expect-checks (the canary's).
         own_ci = None
         ci_yml = root / ".github" / "workflows" / "ci.yml"
         if a.repo.lower() == PLINTH_REPO and not a.expect_checks and ci_yml.is_file():

@@ -5038,11 +5038,9 @@ wall "no description is an INFO with the command" "FC-E30 info" \
   "jq -c '. + {description: null}' <<<\"\$good_meta\" > \"$api/repos/o/r.json\""
 wall "no description fails nothing and is not counted" "-- 0 failed, 1 not verified" "jq -c '. + {description: \"\"}' <<<\"\$good_meta\" > \"$api/repos/o/r.json\""
 
-# coolbress/plinth's ci job calls its own workflow by local path (#1107): run as the skill runs
-# it (--ruleset, no --expect-checks), the required names are the live ruleset's own, so
-# "required checks dropped" does not print; each is still compared with the ruleset file's app.
-# Anywhere else, or with --expect-checks (plinth's canary), the names are compared as before.
-# The checkouts hold ci.yml alone: the wall is read from the API, and the records stay short.
+# coolbress/plinth's ci job calls its own workflow by local path (#1107): run as the skill runs it,
+# the required names are the live ruleset's own; anywhere else, or with --expect-checks (plinth's
+# canary), they are compared as before. The checkouts hold ci.yml alone, so the records stay short.
 own="$work/own-ci"; rm -rf "$own" "$work/own-consumer"; mkdir -p "$own/.github/workflows" "$work/own-consumer"
 printf 'jobs:\n  ci:\n    uses: ./.github/workflows/plinth-ci.yml\n' > "$own/.github/workflows/ci.yml"
 cp -R "$own/.github" "$work/own-consumer/"; cp "$good/.github/workflows/ci.yml" "$work/own-consumer/.github/workflows/ci.yml"
