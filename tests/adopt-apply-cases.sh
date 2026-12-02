@@ -126,33 +126,57 @@ fixture "$work/project"; approve; run
 [ "$rc" = 1 ] && grep -qE -- "^-- floor-check on plinth/adopt: exit [1-9]" "$work/out" && grep -qF -- "-- not ready to open" "$work/out" \
   && ! grep -qF "gh pr create" "$work/out" && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
   && ok "the real floor-check failing on the branch: no pull-request line, the branch kept, how to go back said" || bad "not ready (rc $rc)"
-# The way back is one line, --undo, through the same git: it returns to the branch the run
-# started from, removes the branch and the files the run wrote, and keeps the .env.
+# The way back is one line, --undo, through the same git. It deletes and overwrites nothing
+# (#1403 review rounds 6 and 7): it switches back without -f, so git refuses rather than lose a
+# change, and it keeps plinth/adopt for the person to remove.
 undo_of() { sed -nE 's/^.*[Tt]o go back(: | instead: )//p' "$work/out" | tail -1; }
+on() { git -C "$repo" symbolic-ref --short HEAD; }
 back="$(undo_of)"
-grep -qE -- "--undo --root " <<<"$back" && (cd "$repo" && eval "$back") > /dev/null 2>&1 \
-  && [ "$(git -C "$repo" symbolic-ref --short HEAD)" = main ] && ! git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
+grep -qE -- "--undo --root " <<<"$back" && (cd "$repo" && eval "$back") > "$work/out" 2>&1 \
+  && [ "$(on)" = main ] && git -C "$repo" rev-parse -q --verify plinth/adopt >/dev/null \
+  && grep -qF "plinth/adopt is kept with its commits" "$work/out" && grep -qF "remove it yourself" "$work/out" \
   && [ "$(cat "$repo/.env")" = "TOKEN=x" ] && [ ! -e "$repo/AGENTS.md" ] && [ ! -e "$repo/src/my_proj/__init__.py" ] \
   && [ ! -e "$repo/.plinth-adoption.yml" ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
-  && ok "the printed way back is --undo: on main again, the branch and the written files gone, the .env as it was" || bad "way back: $back"
+  && ok "the printed way back is --undo: on main again, the run's files gone with the switch, the .env clean as it was, plinth/adopt kept" || bad "way back: $back"
 (cd "$repo" && eval "$back") > "$work/out" 2>&1; [ $? = 1 ] && grep -qF "no adopt run to undo here" "$work/out" \
   && ok "--undo with no run to undo: nothing undone" || bad "second undo"
 
-# A change of the person's since the run: --undo undoes nothing.
+# An edit of the untracked .env since the run: the switch keeps it as an uncommitted change.
 fixture "$work/project"; approve; run; back="$(undo_of)"
-echo "my edit" >> "$repo/AGENTS.md"; before="$(state)"
+echo "TOKEN=edited" > "$repo/.env"
 (cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 1 ] && grep -qF "AGENTS.md changed since the run" "$work/out" && [ "$(state)" = "$before" ] && grep -qF "my edit" "$repo/AGENTS.md" \
-  && ok "an edit since the run: --undo undoes nothing, the edit kept" || bad "undo over an edit (rc $urc)"
-git -C "$repo" checkout -q -- AGENTS.md
-# An edit of the untracked .env since the run: --undo would put the committed copy back, so it
-# stops and names it (#1403 review round 6).
-echo "TOKEN=edited" > "$repo/.env"; before="$(state)"
+[ "$urc" = 0 ] && [ "$(on)" = main ] && [ "$(cat "$repo/.env")" = "TOKEN=edited" ] \
+  && [ "$(git -C "$repo" status --porcelain)" = " M .env" ] && grep -qF "changes the switch kept" "$work/out" \
+  && ok "an edit of the .env since the run: back on main, the edit kept as an uncommitted change and named" || bad "undo over an edited .env (rc $urc)"
+
+# An edit of a file the run wrote: git refuses the switch; --undo says what it did (the .env's
+# index entry only) and stops, the edit kept.
+fixture "$work/project"; approve; run; back="$(undo_of)"
+echo "my edit" >> "$repo/AGENTS.md"
 (cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
-[ "$urc" = 1 ] && grep -qF "changed since the run: .env:" "$work/out" && [ "$(cat "$repo/.env")" = "TOKEN=edited" ] && [ "$(state)" = "$before" ] \
-  && ok "an edit of the .env since the run: --undo undoes nothing, names it, the edit kept" || bad "undo over an edited .env (rc $urc)"
-echo "TOKEN=x" > "$repo/.env"; run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
+[ "$urc" = 1 ] && grep -qF "git refused the switch back to main" "$work/out" && grep -qF "in the index only: .env" "$work/out" \
+  && [ "$(on)" = plinth/adopt ] && grep -qF "my edit" "$repo/AGENTS.md" && [ "$(cat "$repo/.env")" = "TOKEN=x" ] \
+  && ok "an edit of a written file since the run: git refuses, --undo stops and says the index alone changed, the edit kept" || bad "undo over an edit (rc $urc)"
+run; [ "$rc" = 1 ] && grep -qF "a run's record is here: run" "$work/out" \
   && ok "a second apply before the first is undone: nothing written" || bad "apply over a record (rc $rc)"
+git -C "$repo" checkout -q -- AGENTS.md
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 0 ] && [ "$(on)" = main ] && [ -z "$(git -C "$repo" status --porcelain)" ] \
+  && ok "--undo again from that stop, the edit set aside: back on main, clean" || bad "undo after a stop (rc $urc)"
+
+# An edit hidden by assume-unchanged: git still refuses the switch (#1403 review round 7).
+fixture "$work/project"; approve; run; back="$(undo_of)"
+git -C "$repo" update-index --assume-unchanged AGENTS.md; echo "hidden edit" >> "$repo/AGENTS.md"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 1 ] && grep -qF "git refused the switch" "$work/out" && [ "$(on)" = plinth/adopt ] && grep -qF "hidden edit" "$repo/AGENTS.md" \
+  && ok "an edit hidden by assume-unchanged: git refuses, --undo stops, the edit kept" || bad "assume-unchanged (rc $urc)"
+
+# A commit of the person's on plinth/adopt: the branch is kept, so the commit is too (round 7).
+fixture "$work/project"; approve; run; back="$(undo_of)"
+echo "more" >> "$repo/AGENTS.md"; gt commit -qam "my work"; mine="$(git -C "$repo" rev-parse HEAD)"
+(cd "$repo" && eval "$back") > "$work/out" 2>&1; urc=$?
+[ "$urc" = 0 ] && [ "$(on)" = main ] && [ "$(git -C "$repo" rev-parse plinth/adopt)" = "$mine" ] \
+  && ok "a commit on plinth/adopt since the run: back on main, the branch and the commit kept" || bad "commit on the branch (rc $urc)"
 
 # A branch name git allows that is shell syntax: the run's record keeps it as data, and the one
 # printed line names only the script and the folder (#1403 review round 1).
@@ -170,7 +194,7 @@ approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
 [ "$rc" = 0 ] && [ "$(cat "$repo/notes.local" 2>/dev/null)" = keep ] \
   && ! git -C "$repo" cat-file commit plinth/adopt | grep -q '^gpgsig' \
   && ok "commit.gpgSign and a gpg.program in the checkout's config: applied unsigned, the signer not run, the ignored file kept" || bad "signer (rc $rc)"
-(cd "$repo" && eval "$(undo_of)") > /dev/null 2>&1; git -C "$repo" config --unset gpg.program
+(cd "$repo" && eval "$(undo_of)") > /dev/null 2>&1; gt branch -q -D plinth/adopt; git -C "$repo" config --unset gpg.program
 # A program key the one git does not turn off, here in a file the checkout's config includes: stopped.
 mkdir -p "$repo/.git/inc"; printf '[core]\n\tsshCommand = %s\n' "$work/signer" > "$repo/.git/inc/cfg"; git -C "$repo" config include.path inc/cfg
 approve; before="$(state)"; MOCK_FLOOR_EXIT=0 run
