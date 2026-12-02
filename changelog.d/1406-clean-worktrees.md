@@ -10,7 +10,9 @@
   files are caches a command rebuilds (others with `--ignored-ok`). `--yes
   --plan <id>` removes only what that plan listed and is unchanged, with
   `git worktree remove` and a branch deletion pinned to the planned commit;
-  a read that fails keeps the entry. It reads `gh` on GitHub and `glab` on a
+  a read that fails keeps the entry. A branch being rebased or bisected in a
+  detached worktree is never listed, and a branch two worktrees share stays
+  when one of them goes. It reads `gh` on GitHub and `glab` on a
   GitLab host. `/plinth:guide`'s "between pieces of work" row and
   [run a project](https://github.com/coolbress/plinth/blob/main/docs/how-to/run-a-project.md)
   name it.

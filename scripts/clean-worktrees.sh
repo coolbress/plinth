@@ -22,7 +22,9 @@
 # merged and its tip is that pull request's last head or an ancestor of it.
 # Every read that fails is `keep`, with the reason: a pull request read, a
 # commit that is not here, a status, the processes. The main checkout, a
-# detached worktree and a branch any worktree has checked out are never listed.
+# detached worktree and a branch any worktree has checked out (a branch being
+# rebased or bisected there included) are never listed. A branch two
+# worktrees share stays when one of them goes.
 #
 # --yes --plan <id> reads everything again and removes only an entry of that
 # plan whose path, branch and commit still match and which is still removable;
@@ -209,15 +211,34 @@ assess_worktree() { # <path> <head> <branch> <locked> <prunable>
       rec keep worktree "$p" "$b" "$h" - "$others" "$why"; return
     fi
   fi
-  if [ "$pr_state" = merged ]; then action=both; why="pull request #$pr_num merged; the branch goes too; $what"
+  if [ "$pr_state" = merged ] && [ "$(grep -oF -- "|$b|" <<<"$checked_out" | wc -l)" -gt 1 ]; then
+    action=worktree; why="pull request #$pr_num merged; another worktree has this branch too, so the worktree goes and the branch stays; $what"
+  elif [ "$pr_state" = merged ]; then action=both; why="pull request #$pr_num merged; the branch goes too; $what"
   else action=worktree; why="pull request #$pr_num closed without merging; the worktree goes, the branch stays; $what"; fi
   rec remove worktree "$p" "$b" "$h" "$action" "$others" "$why"
 }
 
 p=""; h=""; b=""; locked=""; prunable=""; first=1
+# A detached worktree may be one in the middle of a rebase or a bisect: its
+# branch is still its own, and that branch stays unlisted. One whose git
+# folder cannot be read keeps every loose branch.
+detached_unread=""
+held_branches() { # <worktree path>: the branches a rebase or bisect there holds
+  local gd f
+  gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
+  for f in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
+    [ ! -f "$gd/$f" ] || sed -n '1s#^refs/heads/##p' "$gd/$f" || return 1
+  done
+}
 flush() {
+  local held hb
   if [ -n "$p" ]; then
     [ -z "$b" ] || checked_out="$checked_out|$b|"
+    if [ -z "$b" ] && [ -z "$prunable" ]; then
+      if held="$(held_branches "$p")"; then
+        while IFS= read -r hb; do [ -z "$hb" ] || checked_out="$checked_out|$hb|"; done <<<"$held"
+      else detached_unread="$p"; fi
+    fi
     if [ -z "$first" ] && [ -n "$b" ]; then wts+=("$p$TAB$h$TAB$b$TAB${locked:--}$TAB${prunable:--}"); fi
     first=""
   fi
@@ -241,11 +262,14 @@ for w in ${wts[@]+"${wts[@]}"}; do
 done
 
 # Branches no worktree has checked out.
-refs="$(git -C "$main" for-each-ref --format="%(refname:short)$TAB%(objectname)" refs/heads 2>&1)" ||
+refs="$(git -C "$main" for-each-ref --format="%(refname:lstrip=2)$TAB%(objectname)" refs/heads 2>&1)" ||
   { echo "clean-worktrees: could not read the branches: $refs" >&2; exit 1; }
 while IFS="$TAB" read -r rb rh; do
   [ -n "$rb" ] || continue
   case "$checked_out" in *"|$rb|"*) continue ;; esac
+  if [ -n "$detached_unread" ]; then
+    rec keep branch - "$rb" "$rh" - - "could not read whether the detached worktree $(shown "$detached_unread") is rebasing or bisecting a branch"; continue
+  fi
   pr_read "$rb"; pr_reason "$rh"
   if [ -n "$why" ]; then rec keep branch - "$rb" "$rh" - - "$why"
   elif [ "$pr_state" = closed ]; then rec keep branch - "$rb" "$rh" - - "pull request #$pr_num closed without merging; a branch with no worktree stays"

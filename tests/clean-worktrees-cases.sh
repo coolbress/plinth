@@ -159,6 +159,34 @@ out="$(run --yes --plan "$id")"
 has_br feat/e && [ "$(git -C "$R" rev-parse feat/e)" != "$e" ] && expect_line "a branch that moved between the read and the deletion: kept, named" "$out" "keep          branch feat/e" ||
   bad "the moved branch was deleted: $out"
 
+# A branch mid-rebase in a worktree: porcelain shows the worktree detached, and
+# the branch is still that worktree's; never listed, never deleted.
+fresh
+h="$(worktree rb)"; echo a >"$R/.claude/worktrees/rb/f"; git -C "$R/.claude/worktrees/rb" add f; git -C "$R/.claude/worktrees/rb" commit -q -m rb-f
+pr feat/rb 41 MERGED "$(git -C "$R/.claude/worktrees/rb" rev-parse HEAD)"
+echo b >"$R/f"; git -C "$R" add f; git -C "$R" commit -q -m main-f
+git -C "$R/.claude/worktrees/rb" rebase -q main >/dev/null 2>&1
+git -C "$R" worktree list --porcelain | grep -q '^detached' || bad "setup: the rebase did not stop on its conflict"
+out="$(run)"; id="$(plan_of "$out")"
+grep -qF "feat/rb" <<<"$out" && bad "a branch being rebased in a worktree was listed: $out" || ok "a branch mid-rebase in a worktree is never listed"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/rb && ok "a branch mid-rebase is not deleted" || bad "the branch being rebased was deleted"
+
+# Two worktrees on one branch (git worktree add -f): removing one leaves the branch.
+fresh
+h="$(worktree w1)"; git -C "$R" worktree add -q -f "$R/.claude/worktrees/w2" feat/w1 2>/dev/null
+echo x >"$R/.claude/worktrees/w2/f2"; pr feat/w1 51 MERGED "$h"
+out="$(run)"; id="$(plan_of "$out")"
+expect_line "a branch another worktree also has: the worktree goes, the branch stays" "$out" "would remove  worktree .claude/worktrees/w1 (feat/w1)" "the branch stays"
+(cd "$R" && "$script" --yes --plan "$id") >/dev/null 2>&1
+has_br feat/w1 && has_wt w2 && ok "the shared branch is kept" || bad "the branch another worktree has was deleted"
+
+# A tag with a branch's name: the branch checked out in the main checkout stays unlisted.
+fresh
+git -C "$R" tag main
+out="$(run)"
+grep -qF "heads/main" <<<"$out" && bad "a checked-out branch with a tag of its name was listed: $out" || ok "a tag named like a checked-out branch changes nothing"
+
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
