@@ -31,7 +31,7 @@
 # --no-code-of-conduct and --no-description say the default out loud, so a
 # run can give every choice. --description is also README.md's first line, and
 # --records-language (default English, a language named in English such as
-# Korean) the language AGENTS.md says the project's records are written in
+# Japanese) the language AGENTS.md says the project's records are written in
 # (coolbress/plinth-template#331). A web project starts with its own user
 # model, accounts.User (coolbress/plinth-template#332), unless
 # --no-custom-user-model says otherwise (#1092): Django sets it before the

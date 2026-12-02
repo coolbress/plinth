@@ -754,6 +754,7 @@ do. Each line it prints comes out as one result:
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 | FC-R17 | a record naming a private repository of this owner while this one is public, or one that does not exist or is not visible to this login; experimental |
+| FC-R18 | an open `ready-for-agent` issue whose "Not sure yet" holds a question with no default (#1389): a question for the person, answer it in the issue or move it to `needs-info`; experimental |
 
 - **The window (#1109):** `--since <date|commit>` judges only the records
   updated since then (a commit means its committer date), and leaves the
@@ -797,7 +798,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R03, FC-R04, FC-R13, #1109):** judgement checks are `review`
+- **Questions (FC-R03, FC-R04, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -817,6 +818,12 @@ do. Each line it prints comes out as one result:
   repository keeps its own state.
   An ending's reason for an unticked criterion is a word such as "moved
   to", "not met", "follow-up" or "unticked" in its ending section.
+  FC-R18 counts the "Not sure yet" questions as `/plinth:guide` does, on
+  the body as written: every level-2 or -3 "Not sure yet" heading, each to
+  the next heading of any level; none when that holds nothing, or starts
+  with `_No response_` or `None`; otherwise each list item (or each line,
+  when it has no list) that does not state `Default:` is one. Only open issues labelled `ready-for-agent` are read, and one whose
+  labels were cut before that label is known leaves it not verified.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it

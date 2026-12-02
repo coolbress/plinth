@@ -5774,6 +5774,27 @@ PY
 out="$(RECORDS_CHECK_API_DIR="$work/rec-api2" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all 2>&1)"; rc=$?
 [ "$rc" != 2 ] && is "$out" FC-R03 unknown && is "$out" FC-R04 unknown \
   && ok "--records: a parent past one page of sub-issues and labels cut before the kind are not verified, and the run does not stop" || bad "records partial parent: rc $rc"
+# FC-R18 (#1389): an open ready-for-agent issue whose Not sure yet holds a question
+# with no default is a question (review); its labels cut before the label is known, not verified.
+for how in ask cut; do
+  rm -rf "$work/rec-api3"; cp -R "$rapi" "$work/rec-api3"
+  python3 - "$work/rec-api3/graphql/issues-1.json" "$how" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[1]["body"] += "\n## Not sure yet\n\n- Whether a or b.\n"
+n[1]["labels"] = ({"totalCount": 1, "nodes": [{"name": "ready-for-agent"}]} if sys.argv[2] == "ask"
+                  else {"totalCount": 1, "nodes": []})
+json.dump(d, open(sys.argv[1], "w"))
+PY
+  rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+  if [ "$how" = ask ]; then
+    is "$out" FC-R18 review && grep -q 'unsure: https://github.com/o/r/issues/2 is ready-for-agent and its Not sure yet holds 1 question(s) with no default' <<<"$out" \
+      && ok "--records: a ready-for-agent issue with an open question in Not sure yet is a question (review)" || bad "records unsure review"
+  else
+    is "$out" FC-R18 unknown && ! is "$out" FC-R18 pass \
+      && ok "--records: an open issue's labels cut before ready-for-agent is known is not verified" || bad "records unsure cut"
+  fi
+done
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \
@@ -5801,7 +5822,7 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
-  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass \
+  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass && is "$out" FC-R18 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
 rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
 is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"
