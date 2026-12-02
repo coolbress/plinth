@@ -5121,6 +5121,40 @@ wall "no description is an INFO with the command" "FC-E30 info" \
   "jq -c '. + {description: null}' <<<\"\$good_meta\" > \"$api/repos/o/r.json\""
 wall "no description fails nothing and is not counted" "-- 0 failed, 1 not verified" "jq -c '. + {description: \"\"}' <<<\"\$good_meta\" > \"$api/repos/o/r.json\""
 
+# coolbress/plinth's ci job calls its own workflow by local path (#1107): run as the skill runs it,
+# the required names are the live ruleset's own; anywhere else, or with --expect-checks (plinth's
+# canary), they are compared as before. The checkouts hold ci.yml alone, so the records stay short.
+own="$work/own-ci"; rm -rf "$own" "$work/own-consumer"; mkdir -p "$own/.github/workflows" "$work/own-consumer"
+printf 'jobs:\n  ci:\n    uses: ./.github/workflows/plinth-ci.yml\n' > "$own/.github/workflows/ci.yml"
+cp -R "$own/.github" "$work/own-consumer/"; cp "$good/.github/workflows/ci.yml" "$work/own-consumer/.github/workflows/ci.yml"
+mkdir -p "$api/repos/coolbress"; ln -sfn "$api/repos/o/r" "$api/repos/coolbress/plinth"; ln -sfn "$api/repos/o/r.json" "$api/repos/coolbress/plinth.json"
+own_rules() { # <app of ci / docs, or null; another app id is FC-E20's usual comparison>: plinth-like live names, not the ruleset file's
+  jq -c --argjson app "$1" 'map(if .type == "required_status_checks" then .parameters.required_status_checks =
+    [{context: "ci / docs", integration_id: $app}, {context: "ci / tools", integration_id: 15368}] else . end)' <<<"$good_rules"
+}
+own_run() { # <root> <repo> <rules json> [checker args...]
+  local r="$1" n="$2"; printf '%s' "$3" > "$api/repos/o/r/rules/branches/main.json"; shift 3
+  out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$r" --no-network --repo "$n" --ruleset "$root/ruleset.json" "$@" 2>&1)"
+  printf '%s' "$good_rules" > "$api/repos/o/r/rules/branches/main.json"
+}
+own_run "$own" coolbress/plinth "$(own_rules 15368)"
+is "$out" FC-E19 info && ! grep -qF "required checks dropped" <<<"$out" \
+  && grep -qF "the 2 required checks are plinth's own, not compared with its ruleset file: its ci job calls ./.github/workflows/plinth-ci.yml" <<<"$out" \
+  && ok "plinth's local-path ci job: the live names are expected, said as an INFO, no required checks dropped" || bad "own-ci FC-E19"
+is "$out" FC-E20 pass && ok "plinth's local-path ci job: its checks from GitHub Actions pass the app comparison" || bad "own-ci FC-E20 pass"
+own_run "$own" coolbress/plinth "$(own_rules null)"
+is "$out" FC-E20 fail && ok "plinth's local-path ci job: a check pinned to no app still FAILs" || bad "own-ci any app"
+own_run "$own" coolbress/plinth "$(own_rules 15368)" --expect-checks "ci / docs, ci / install"
+is "$out" FC-E19 fail && grep -qF "required checks dropped: ['ci / install']" <<<"$out" \
+  && ok "plinth's canary form (--expect-checks): a name the live ruleset dropped still FAILs" || bad "own-ci expect-checks"
+own_run "$own" o/r "$(own_rules 15368)"
+is "$out" FC-E19 fail && grep -qF "required checks dropped" <<<"$out" \
+  && ok "another repository whose ci job calls a local workflow: compared with the ruleset file, a FAIL" || bad "other repo local ci"
+own_run "$work/own-consumer" coolbress/plinth "$(own_rules 15368)"
+is "$out" FC-E19 fail && grep -qF "required checks dropped" <<<"$out" \
+  && ok "a ci job that calls plinth's python-ci.yml: the same live names are still the dropped ones, a FAIL" || bad "consumer dropped"
+rm -f "$api/repos/coolbress/plinth" "$api/repos/coolbress/plinth.json"
+
 # The project's answers: each one that turns something on, against the file.
 answers() { # <description> <`<id> <state>` expected, or !regex for absent> <answers lines> [shell in the copy] [api dir]
   local copy="$work/ans"; rm -rf "$copy"; cp -R "$good" "$copy"; printf '%b' "$3" >> "$copy/.copier-answers.yml"

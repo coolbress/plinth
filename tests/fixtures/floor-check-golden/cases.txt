@@ -105565,6 +105565,333 @@ floor check: root=$WORK/good project=.
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/own-ci --no-network --repo coolbress/plinth --ruleset $ROOT/ruleset.json
+--- exit 1
+--- stdout
+floor check: root=$WORK/own-ci project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  PASS  every action in 1 workflow file is pinned to a commit (1 uses)
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls ./.github/workflows/plinth-ci.yml (coolbress/plinth calls its own workflow by local path)
+  INFO  wall expectation: checks ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  coolbress/plinth deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  PASS  main: deletion rule active
+  PASS  main: non_fast_forward rule active
+  PASS  main: pull_request rule active
+  PASS  main: required_status_checks rule active
+  PASS  main: merge methods within ['squash']
+  PASS  main: required checks are strict (branch must be current)
+  INFO  main: the 2 required checks are plinth's own, not compared with its ruleset file: its ci job calls ./.github/workflows/plinth-ci.yml, a workflow in the repository
+  PASS  main: required checks come from the expected app (15368)
+  PASS  main: CodeQL enforced (rule)
+  PASS  main: CodeQL alert thresholds errors / high_or_higher (expected errors / high_or_higher)
+  PASS  CodeQL default setup analyses ['actions', 'python']
+  PASS  ruleset 1: no bypass actors
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 13 failed, 4 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/own-ci --no-network --repo coolbress/plinth --ruleset $ROOT/ruleset.json
+--- exit 1
+--- stdout
+floor check: root=$WORK/own-ci project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  PASS  every action in 1 workflow file is pinned to a commit (1 uses)
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls ./.github/workflows/plinth-ci.yml (coolbress/plinth calls its own workflow by local path)
+  INFO  wall expectation: checks ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  coolbress/plinth deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  PASS  main: deletion rule active
+  PASS  main: non_fast_forward rule active
+  PASS  main: pull_request rule active
+  PASS  main: required_status_checks rule active
+  PASS  main: merge methods within ['squash']
+  PASS  main: required checks are strict (branch must be current)
+  INFO  main: the 2 required checks are plinth's own, not compared with its ruleset file: its ci job calls ./.github/workflows/plinth-ci.yml, a workflow in the repository
+  FAIL  main: required check ci / docs accepts a status from any source (expected app 15368); anyone with write access can satisfy it
+  PASS  main: CodeQL enforced (rule)
+  PASS  main: CodeQL alert thresholds errors / high_or_higher (expected errors / high_or_higher)
+  PASS  CodeQL default setup analyses ['actions', 'python']
+  PASS  ruleset 1: no bypass actors
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 14 failed, 4 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: main: required check ci / docs accepts a status from any source (expected app 15368); anyone with write access can satisfy it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/own-ci --no-network --repo coolbress/plinth --ruleset $ROOT/ruleset.json --expect-checks ci / docs, ci / install
+--- exit 1
+--- stdout
+floor check: root=$WORK/own-ci project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  PASS  every action in 1 workflow file is pinned to a commit (1 uses)
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls ./.github/workflows/plinth-ci.yml (coolbress/plinth calls its own workflow by local path)
+  INFO  wall expectation: checks ['ci / docs', 'ci / install'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  coolbress/plinth deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  PASS  main: deletion rule active
+  PASS  main: non_fast_forward rule active
+  PASS  main: pull_request rule active
+  PASS  main: required_status_checks rule active
+  PASS  main: merge methods within ['squash']
+  PASS  main: required checks are strict (branch must be current)
+  FAIL  main: required checks dropped: ['ci / install']
+  INFO    require them again (repository administration): scripts/with-admin-token.sh scripts/upgrade-ruleset.sh coolbress/plinth 'ci / install:15368'
+  PASS  main: CodeQL enforced (rule)
+  PASS  main: CodeQL alert thresholds errors / high_or_higher (expected errors / high_or_higher)
+  PASS  CodeQL default setup analyses ['actions', 'python']
+  PASS  ruleset 1: no bypass actors
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 14 failed, 4 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: main: required checks dropped: ['ci / install']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/own-ci --no-network --repo o/r --ruleset $ROOT/ruleset.json
+--- exit 1
+--- stdout
+floor check: root=$WORK/own-ci project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  PASS  every action in 1 workflow file is pinned to a commit (1 uses)
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  FAIL  the ci job in the checkout, not the default branch (--no-network) calls ./.github/workflows/plinth-ci.yml, not coolbress/plinth/.github/workflows/python-ci.yml
+  INFO    gh api "repos/coolbress/plinth/commits/$(gh api repos/coolbress/plinth/releases/latest --jq .tag_name)" --jq .sha   (plinth's latest release; then set the ci job's uses: to coolbress/plinth/.github/workflows/python-ci.yml@<that SHA>)
+  INFO  wall expectation: checks ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  o/r deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  PASS  main: deletion rule active
+  PASS  main: non_fast_forward rule active
+  PASS  main: pull_request rule active
+  PASS  main: required_status_checks rule active
+  PASS  main: merge methods within ['squash']
+  PASS  main: required checks are strict (branch must be current)
+  FAIL  main: required checks dropped: ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check']
+  INFO    require them again (repository administration): scripts/with-admin-token.sh scripts/upgrade-ruleset.sh o/r 'ci / pr-title:15368' 'ci / lint:15368' 'ci / typecheck:15368' 'ci / test:15368' 'ci / build:15368' 'ci / secrets:15368' 'ci / deps:15368' 'ci / diff-size:15368' 'ci / floor-check:15368'
+  PASS  main: CodeQL enforced (rule)
+  PASS  main: CodeQL alert thresholds errors / high_or_higher (expected errors / high_or_higher)
+  PASS  CodeQL default setup analyses ['actions', 'python']
+  PASS  ruleset 1: no bypass actors
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 15 failed, 4 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: the ci job in the checkout, not the default branch (--no-network) calls ./.github/workflows/plinth-ci.yml, not coolbress/plinth/.github/workflows/python-ci.yml; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: main: required checks dropped: ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/own-consumer --no-network --repo coolbress/plinth --ruleset $ROOT/ruleset.json
+--- exit 1
+--- stdout
+floor check: root=$WORK/own-consumer project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  FAIL  SECURITY.md neither local nor in the owner's .github repository
+  FAIL  issue forms neither local nor in the owner's .github repository
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  PASS  every action in 1 workflow file is pinned to a commit (1 uses)
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  INFO  wall expectation: checks ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check'], merge methods ['squash']
+  INFO  the wall is checked on main, the repository's default branch
+  PASS  squash commits carry the pull request title and description
+  PASS  coolbress/plinth deletes a merged request's source branch (delete_branch_on_merge on)
+  PASS  push protection is on: GitHub refuses a push that carries a secret in a format it knows; anyone with write access can still push it past the block by giving a reason
+  PASS  private vulnerability reporting is on: SECURITY.md's Security → Report a vulnerability works
+  PASS  main: deletion rule active
+  PASS  main: non_fast_forward rule active
+  PASS  main: pull_request rule active
+  PASS  main: required_status_checks rule active
+  PASS  main: merge methods within ['squash']
+  PASS  main: required checks are strict (branch must be current)
+  FAIL  main: required checks dropped: ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check']
+  INFO    require them again (repository administration): scripts/with-admin-token.sh scripts/upgrade-ruleset.sh coolbress/plinth 'ci / pr-title:15368' 'ci / lint:15368' 'ci / typecheck:15368' 'ci / test:15368' 'ci / build:15368' 'ci / secrets:15368' 'ci / deps:15368' 'ci / diff-size:15368' 'ci / floor-check:15368'
+  PASS  main: CodeQL enforced (rule)
+  PASS  main: CodeQL alert thresholds errors / high_or_higher (expected errors / high_or_higher)
+  PASS  CodeQL default setup analyses ['actions', 'python']
+  PASS  ruleset 1: no bypass actors
+  PASS  the Actions allowlist lets every action the workflows use start (1 uses)
+  PASS  the Actions token reads only by default and cannot approve a pull request
+  PASS  Dependabot alerts are on, and none is open
+  PASS  Dependabot security updates are on: Dependabot opens a pull request that moves a vulnerable dependency to a fixed version
+  PASS  secret scanning is on, and no alert is open
+  SKIP  labels not verified (offline, not logged in, or API error)
+-- 14 failed, 4 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: SECURITY.md neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: issue forms neither local nor in the owner's .github repository; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: main: required checks dropped: ['ci / pr-title', 'ci / lint', 'ci / typecheck', 'ci / test', 'ci / build', 'ci / secrets', 'ci / deps', 'ci / diff-size', 'ci / floor-check']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/ans --repo o/r
 --- exit 1
 --- stdout
