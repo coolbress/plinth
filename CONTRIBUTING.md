@@ -387,7 +387,8 @@ first: ask the person about each "Not sure yet" item before writing code.
    one that differs from it by merges of the base branch alone (each such
    merge's second parent on the base, and its tree what the merge gives with
    no edit), and stops before any wait otherwise, naming both heads. A
-   comparison it cannot make stops too. The head `--update` makes is accepted.
+   comparison it cannot make stops too. The head read after `--update` is
+   compared the same way.
 
    After the merge it prints, for each issue the pull request closes or names
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue

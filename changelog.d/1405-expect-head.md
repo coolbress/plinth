@@ -4,4 +4,5 @@
   person's word passes the head it showed them, and the script merges only
   that head or one that differs from it by merges of the base branch alone. A
   head moved by any other commit, a merge that carries an edit of its own, or
-  a comparison that cannot be made stops it before any wait (#1405).
+  a comparison that cannot be made stops it before any wait; the head read
+  after `--update` is compared the same way (#1405).

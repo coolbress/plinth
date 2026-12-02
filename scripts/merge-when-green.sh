@@ -95,9 +95,10 @@
 # default, with gh as the credential helper), `refs/pull/<n>/head` and the base
 # branch. Anything else stops before any wait or update, with a line naming
 # both heads; a comparison that cannot be made (a fetch or a read that fails)
-# stops too, as "cannot compare": unknown is not the same. The head --update
-# makes is accepted without the comparison, as above, and the merge names
-# the head that was compared, or that one, with --match-head-commit.
+# stops too, as "cannot compare": unknown is not the same. The head read after
+# --update is compared the same way (the update's merge has the base as its
+# second parent and its tree), and the merge names the head that was compared
+# with --match-head-commit.
 set -uo pipefail
 
 usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
@@ -269,6 +270,10 @@ if [ "$update" = 1 ]; then
     parent="$(gh api "repos/$repo/commits/$head" --jq '.parents[0].sha')" || stop "cannot read the parent of $head"
     [ "$parent" = "$old" ] || stop "the head is now $head, whose first parent is ${parent:-none}, not $old: a commit was pushed besides the update. Read it, then run this again."
     echo "update: head is now $head"
+    # The head read after the update is compared with the expected head too: its
+    # first parent being the head read before is not enough, since a commit
+    # pushed in its place has that parent as well (#1405, review).
+    [ -z "$expect" ] || expect_head
     t0=$SECONDS   # the checks get their own wait, not what the head left of it
     while [ -z "$(gh pr checks "$pr" -R "$repo" --json name --jq '.[].name' 2>/dev/null)" ] && [ $((SECONDS - t0)) -lt "$wait" ]; do
       sleep "$poll"

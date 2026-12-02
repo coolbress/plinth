@@ -863,9 +863,22 @@ eh_setup eh-unread
 MERGE_GIT_URL="$work/no-such-origin.git" run stop "the comparison's read fails (the fetch)" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
 
-eh_setup eh-update; echo 3 >"$FX/behind"; printf '0\n' >>"$FX/behind"; echo 2222222222222222222222222222222222222222 >"$FX/new_head"
-eh_run merge "--update: the head the update makes is accepted without a comparison" --update --expect-head "$A"
-grep -q -- "--match-head-commit 2222222222222222222222222222222222222222" "$FX/merged"; pre "  the merge names the updated head" $?
+# --update: GitHub makes the new head asynchronously; what the run reads after it
+# is compared too (first parent the head it read, second on the base, the
+# merge's own tree), so a commit pushed in its place does not merge on the approval.
+eh_update() { # <case> <how>: the head after the update is a merge of main into A, or a plain child of A
+  eh_setup "$1"; eh_main_moves
+  if [ "$2" = merge ]; then ( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1
+  else ( cd "$EW" && printf 'print("AB")\n' >a.py && gitq commit -qam child ) >/dev/null 2>&1; fi
+  U="$(git -C "$EW" rev-parse HEAD)"; git -C "$EW" push -q -f origin "$U:refs/pull/7/head" >/dev/null 2>&1
+  echo 3 >"$FX/behind"; printf '0\n' >>"$FX/behind"; echo "$U" >"$FX/new_head"
+}
+eh_update eh-update merge
+eh_run merge "--update: the head the update makes, a merge of the base, merges" --update --expect-head "$A"
+grep -q -- "--match-head-commit $U" "$FX/merged"; pre "  the merge names the updated head" $?
+eh_update eh-update-child child
+eh_run stop "--update: a plain child of the approved head read after the update stops" --update --expect-head "$A"
+grep -qF "STOP: expect-head: the head is $U, not $A" "$FX/out"; pre "  it names both heads" $?
 
 setup eh-badsha
 PATH="$work/bin:$PATH" bash "$script" 7 --repo o/r --expect-head abc1234 >"$FX/out" 2>&1; rc=$?
