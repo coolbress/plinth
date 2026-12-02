@@ -69,6 +69,9 @@ grep -qxF -- "- \`FC-A04\`: AGENTS.md present" <<<"$why" && grep -qxF -- "- \`FC
   && ok "a reason only for what the pull request adds or untracks; the rest still open; no wall, machine or plinth item" || bad "why each change"
 grep -qF "Merging starts the \`ci / *\` checks. Closing this pull request unmerged changes nothing." "$work/body" \
   && ok "the body says merging starts the checks and closing changes nothing" || bad "closing line"
+grep -qxF "## Expected to fail on this pull request" "$work/body" && grep -qF -- "- \`ci / diff-size\`: " "$work/body" \
+  && grep -qF -- "- \`ci / deps\`: GitHub's dependency graph is off" "$work/body" \
+  && ok "the body says why ci / diff-size and ci / deps are expected to fail" || bad "expected reds"
 
 run --paths
 [ "$rc" = 0 ] && [ "$(cat "$work/out")" = "$(printf 'new\tAGENTS.md\nnew\t.github/workflows/ci.yml\nnew\tpyproject.toml\nnew\tuv.lock\nuntrack\t.env')" ] \

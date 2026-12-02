@@ -76,6 +76,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - The records check is absorbed into floor-check as `floor-check records`; the standalone records skill is removed in the merging release with no pointer skill, and `scripts/records-check.py` stays as the script it runs. 2026-11-25, #1108
 - Records checks that need judgement (a reversal, a parent to close, no tags) are questions for the person, never failures; nothing is written before the person approves that record's drafted line, one record at a time. 2026-11-25, #1109 (decided; not built yet: #1109)
 - The adopt pull request adds new files only; an existing file the template also renders is left untouched and listed as kept in `.plinth-adoption.yml`. 2026-11-25, #1106 (decided; not built yet: #1106)
+- `/plinth:floor-check` stays read-only; the adopt plan is applied by `/plinth:adopt`, user-invoked, which floor-check's last question names for a repository plinth did not make. 2026-12-02, #1106
 - Choices about a repository live in the repository; the machine cache keeps only the last run and accepted machine warnings. 2026-11-25, #1112 (decided; not built yet: #1112)
 - Scorecard is not run inside plinth. 2026-11-25, #1114 (decided; not built yet: #1114)
 - There is no score, badge or `security-insights.yml` by default. 2026-11-25, #1116 (decided; not built yet: #1116)
