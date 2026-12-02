@@ -225,7 +225,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -515,6 +515,81 @@ has "a record not read leaves the parents not verified" "SKIP  parent: 1 records
 has "and the criteria" "SKIP  unticked: 1 records not read, so their criteria not verified"
 hasnt "no pass from a part read" "PASS  parent"
 
+
+# ---- FC-R18 (#1389): an open ready-for-agent issue whose Not sure yet holds a
+# question with no default is a question for the person; a default, an empty
+# section, `_No response_`, `None`, another label or a closed issue is not.
+uapi="$work/uapi"; mkdir -p "$uapi/graphql"
+python3 - "$uapi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, nsy, labels=("task", "ready-for-agent"), state="OPEN", total=None):
+    body = "## What to build\n\nx\n" + ("" if nsy is None else f"\n## Not sure yet\n\n{nsy}\n") + "\n## Not building\n\n- y\n"
+    return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": None if state == "OPEN" else "COMPLETED",
+            "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None if state == "OPEN" else "2026-11-01T00:00:00Z",
+            "body": body + ("\n## Outcome\n\ndone\n" if state == "CLOSED" else ""),
+            "labels": {"totalCount": total if total is not None else len(labels), "nodes": [{"name": x} for x in labels]},
+            "parent": None, "subIssues": {"totalCount": 0, "nodes": []}}
+issues = [
+    issue(100, "- Whether a or b.\n- Which default the flag takes."),                    # two questions
+    issue(101, "- Whether a or b. Default: a, since b costs more.\n- Which name. default: `x`."),  # each has a default
+    issue(102, "_No response_"),
+    issue(103, "None."),
+    issue(104, None),                                                                     # no section
+    issue(105, "- Whether a or b.", labels=("task", "needs-info")),                       # not ready-for-agent
+    issue(106, "- Whether a or b.", state="CLOSED"),                                      # closed
+    issue(107, "Whether the screen comes first or last."),                                # prose, no list
+    # Counted as guide-state.sh counts: a level-4 heading starts no section; two sections both count.
+    {**issue(109, None), "body": "#### Not sure yet\n\n- Whether a.\n\n## Not sure yet\n\n- Whether b.\n\n### Not sure yet\n\n- Whether c.\n"},
+]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": []}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
+PY
+out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a ready-for-agent issue with two questions and no default is a question" "INFO  unsure: $U/issues/100 is ready-for-agent and its Not sure yet holds 2 question(s) with no default"
+has "a prose line with no default counts as one" "INFO  unsure: $U/issues/107 is ready-for-agent and its Not sure yet holds 1 question(s)"
+has "a level-4 heading starts no section, and two sections both count, as the guide counts" "INFO  unsure: $U/issues/109 is ready-for-agent and its Not sure yet holds 2 question(s)"
+# A `+` item's indented paragraph is prose, not code (review of #1389's FC-R18): the
+# references and comments rules read it through outside_fences, which FC-R18's own
+# patterns must not replace.
+if python3 - "$checker" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+got = m.outside_fences("+ item one\n\n    continued, see #5\n")
+sys.exit(0 if (3, "    continued, see #5") in got else 1)
+PY
+then ok "a + item's indented paragraph is read as prose, not code"; else bad "a + item's indented paragraph was dropped as code"; fi
+for n in 101 102 103 104 105 106; do
+  if grep -q "unsure: $U/issues/$n " <<<"$out"; then bad "unsure: #$n is not a question here"; else ok "unsure: #$n (a default, empty, None, no section, another label or closed) is not asked about"; fi
+done
+hasnt "a judgement check is never a WARN" "WARN  unsure:"
+hasnt "and no pass while one is asked" "PASS  unsure"
+# None left: a pass; labels cut before ready-for-agent is known: not verified, no pass.
+python3 - "$uapi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
+nodes = [x for x in d["data"]["repository"]["issues"]["nodes"] if x["number"] not in (100, 107, 109)]
+d["data"]["repository"]["issues"]["nodes"] = nodes; json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "no question left: a pass" "PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet"
+python3 - "$uapi" <<'PY'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p))
+U = "https://github.com/o/r"
+d["data"]["repository"]["issues"]["nodes"].append({"number": 108, "url": f"{U}/issues/108", "state": "OPEN", "stateReason": None,
+    "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None, "body": "## Not sure yet\n\n- Whether a or b.\n",
+    "labels": {"totalCount": 21, "nodes": [{"name": f"l{i}"} for i in range(20)]}, "parent": None,
+    "subIssues": {"totalCount": 0, "nodes": []}})
+json.dump(d, open(p, "w"))
+PY
+out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "labels cut before ready-for-agent is known: not verified" "SKIP  unsure: 1 open issues whose labels were cut before ready-for-agent is known not verified"
+hasnt "and no pass" "PASS  unsure"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"

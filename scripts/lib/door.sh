@@ -93,10 +93,10 @@ answers_fit() {
   n="$(printf '%s' "$desc" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')"
   if [[ "$desc" == *$'\n'* ]] || [ "$n" -gt 350 ]; then
     printf '%s\n' "--description is one line of at most 350 characters (got $n)" "$usage" >&2; exit 2; fi
-  # The template writes the value into a sentence ("written in Korean"), so a
-  # code (ko) or a name in its own script (한국어) would read wrong there.
+  # The template writes the value into a sentence ("written in Japanese"), so a
+  # code (ja) or a name in its own script (日本語) would read wrong there.
   if [ -n "$lang" ] && ! [[ "$lang" =~ ^[A-Z][A-Za-z]*([ -][A-Za-z]+)*$ && ${#lang} -le 40 ]]; then
-    printf '%s\n' "--records-language= takes a language named in English, such as Korean or Brazilian Portuguese, not a code or a name in its own script (got: $lang)" "$usage" >&2; exit 2; fi
+    printf '%s\n' "--records-language= takes a language named in English, such as Japanese or Brazilian Portuguese, not a code or a name in its own script (got: $lang)" "$usage" >&2; exit 2; fi
   return 0
 }
 warn() { printf 'warning: %s\n' "$1" >&2; }

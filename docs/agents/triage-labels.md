@@ -19,6 +19,8 @@ column.
 A task or feature whose "Not sure yet" holds a question for the person is
 `needs-info` until the answer is written in its body, then `ready-for-agent`;
 an item there that states its default does not hold the ticket back.
+`/plinth:guide` names such a ticket with a line to ask first, and
+`floor-check records` asks about one still labelled `ready-for-agent`.
 
 The first four describe the state of an open issue, so closing an issue removes
 them: `scripts/merge-when-green.sh` takes them off each issue its merge closed,

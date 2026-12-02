@@ -3,12 +3,13 @@
 
     adopt-plan.py --floor <floor-check --format json output> --preview <adopt-preview.sh output>
                   --archetype <archetype> [--root .] [--origin none] [--today YYYY-MM-DD]
-                  (--plan | --body | --record)
+                  (--plan | --body | --record | --paths)
 
 Reads what floor-check.py and adopt-preview.sh printed and writes nothing: it
 prints one of three texts. The plan is what the person approves once; it shows
 the body and the record byte for byte as --body and --record print them, so
-what is sent is what was approved.
+what is sent is what was approved. --paths prints what scripts/adopt-apply.sh
+writes, one `new<TAB>path` or `untrack<TAB>path` line each.
 
 The body and the record are built from the checker's ids, its registry's own
 names for them, the preview's paths and fixed sentences only. No message,
@@ -39,6 +40,11 @@ PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \(.*\))?$")
 REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]*$")
 
 
+# git deletes a file another checkout pulls as removed from the index: say so where it is decided.
+DOTENV_PULL = ("In every other checkout, pulling this change once merged deletes these files from disk: "
+               "copy them aside before pulling.")
+
+
 class Unsure(Exception):
     """Input this does not read with certainty: nothing is printed."""
 
@@ -63,7 +69,7 @@ def plain_path(p: str) -> str:
 def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
     """adopt-preview.sh's lines: new, there (left untouched) and leftover paths,
     of a preview rendered for the archetype the plan names."""
-    out: dict[str, list[str]] = {"new": [], "there": [], "leftover": []}
+    out: dict[str, list[str]] = {"new": [], "there": [], "leftover": [], "from": [text.split("\n", 1)[0][3:].removesuffix(" (nothing written)")]}
     if not text.startswith("-- preview: ") or not re.search(r"^-- new \d+ · ", text, re.MULTILINE):
         raise Unsure("the preview is not adopt-preview.sh's complete output")
     if not re.match(rf"-- preview: \S+ \S+, archetype {re.escape(archetype)}, ", text):
@@ -95,11 +101,12 @@ def open_ids(floor: dict, registry: dict, areas: dict) -> list[str]:
 
 
 def presence_ids(registry: dict, areas: dict, keepable: bool = False) -> dict[str, str]:
-    """A file's path to the id that reads its presence (`<path> present`); with
+    """A file's path to the id that reads its presence (`<path> present` or
+    `<path> committed`); with
     keepable, only those .plinth-adoption.yml may keep."""
     out = {}
     for cid, c in registry.items():
-        m = re.fullmatch(r"(\S+) present", c["name"])
+        m = re.fullmatch(r"(\S+) (?:present|committed)", c["name"])
         if m and areas.get(c["area"]) in ANSWERED_AREAS and (c["keepable"] or not keepable):
             out[m.group(1)] = cid
     return out
@@ -129,7 +136,7 @@ def record(a, preview, kept_map) -> str:
 
 
 def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
-    n = {k: len(v) for k, v in preview.items()}
+    n = {k: len(preview[k]) for k in ("new", "there", "leftover")}
     # An id is answered here only when this pull request adds the file it reads
     # (or untracks the .env it names); every other open id stays open, named as such.
     answered = [cid for cid in ids if any(present.get(p) == cid for p in preview["new"]) or (cid == "FC-A28" and dotenv)]
@@ -142,13 +149,15 @@ def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
            "", "## Change map", ""]
     out += [f"- new: `{p}`" for p in [*preview["new"], ".plinth-adoption.yml"]]
     out += [f"- unchanged: `{p}`" + (f" (kept as `{kept_map[p]}`)" if p in kept_map else "") for p in preview["there"]]
-    out += [f"- untracked only: `{p}` (removed from git, kept on disk, never deleted)" for p in dotenv]
+    out += [f"- untracked only: `{p}` (removed from git, kept on disk here)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
     out += ["", "## Why each change", ""]
     out += [f"- `{cid}`: {registry[cid]['name']}" for cid in answered] or ["- none of floor-check's open items is answered by a new file"]
     if still:
         out += ["", "## Still open after this pull request", ""]
         out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still]
+    if dotenv:
+        out += ["", DOTENV_PULL]
     out += ["", "## What stays", "",
             ("Every other file this repository already has is left as it is. The ones marked `kept as` above are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
@@ -158,11 +167,14 @@ def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
 
 
 def plan(a, preview, rec, bod, dotenv) -> str:
-    out = [f"Adopt plan: archetype `{a.archetype}` (confirm it, or name another: the preview is rendered again).", "",
+    out = [f"Adopt plan: archetype `{a.archetype}` (confirm it, or name another: the preview is rendered again).",
+           f"From the {preview['from'][0]}", "",
            "New files:"] + [f"  {p}" for p in preview["new"]] + ["  .plinth-adoption.yml"]
     out += ["Left untouched (the repository's own):"] + ([f"  {p}" for p in preview["there"]] or ["  none"])
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
-    out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
+    out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
+    if dotenv:
+        out += [DOTENV_PULL]
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
     return "\n".join(out) + "\n"
@@ -177,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--origin", default="none")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     mode = ap.add_mutually_exclusive_group(required=True)
-    for m in ("plan", "body", "record"):
+    for m in ("plan", "body", "record", "paths"):
         mode.add_argument(f"--{m}", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -192,7 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         rec = record(a, preview, kept_map)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
                    presence_ids(registry, fc.AREAS), dotenv)
-        text = rec if a.record else bod if a.body else plan(a, preview, rec, bod, dotenv)
+        paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv])
+        text = rec if a.record else bod if a.body else paths if a.paths else plan(a, preview, rec, bod, dotenv)
     except (Unsure, OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
         print(f"adopt-plan: {exc}; nothing printed", file=sys.stderr)
         return 1
