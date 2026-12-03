@@ -130,6 +130,12 @@ on:
           faster. Raise it when none stands out and the time moves between runs of
           the same commit, which comes from the runner: the same suite was
           measured at 345 s and 589 s one commit apart (#941).
+
+          Each version in `extra-python-versions` runs the suite once more,
+          one after another, and this limit is on their sum; on a pull
+          request the first version runs under coverage. The job summary
+          says each run's seconds and the share of the limit they used, and
+          warns past one half (#1437).
         required: false
         type: number
         default: 10
@@ -261,7 +267,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           # The block the job's log ends with on a failure (#1098, #1099).
@@ -403,7 +409,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           # The block the job's log ends with on a failure (#1098, #1099).
@@ -632,9 +638,11 @@ jobs:
             now="$(date +%s)"; margin=$((LIMIT * 12 < TEST_MARGIN_SECONDS ? LIMIT * 12 : TEST_MARGIN_SECONDS))
             left=$((LIMIT * 60 - (now - $(cat "$RUNNER_TEMP/test.started")) - margin))
             if [ "$left" -gt 0 ]; then timeout -k 10 "$left" "$@" || rc=$?; else rc=124; fi
+            # The seconds this run took, for Verdict's time lines (#1437).
+            printf '%s\t%s\t%s\n' ".python-version" "$(( $(date +%s) - now ))" "$([ "$COV" = success ] && echo cov)" >> "$RUNNER_TEMP/test.times"
             if [ "$rc" = 124 ] || { [ "$rc" = 137 ] && [ "$(date +%s)" -ge $((now + left)) ]; }; then
               echo "$LIMIT" > "$RUNNER_TEMP/pytest.time-limit"
-              echo "::error::pytest stopped at the time limit, not at a failing test: the job's $LIMIT-minute limit (test-timeout-minutes) less $margin s for the steps after it; measure first: uv run pytest --durations=20 lists the slowest tests, and when a few take most of the time, make them faster; raise test-timeout-minutes under ci.yml's with: only when none stands out and the time moves between runs of the same commit (docs/reference/required-checks.md)"
+              echo "::error::pytest stopped at the time limit, not at a failing test: the job's $LIMIT-minute limit (test-timeout-minutes) less $margin s for the steps after it; pytest on .python-version $(( $(date +%s) - now )) s; read these seconds and the time lines of earlier runs' summaries before a re-run: a re-run that passes says nothing about the growth; measure first: uv run pytest --durations=20 lists the slowest tests, and when a few take most of the time, make them faster; raise test-timeout-minutes under ci.yml's with: only when none stands out and the time moves between runs of the same commit (docs/reference/required-checks.md)"
             fi
             return "$rc"
           }
@@ -798,9 +806,11 @@ jobs:
             now="$(date +%s)"; margin=$((LIMIT * 12 < TEST_MARGIN_SECONDS ? LIMIT * 12 : TEST_MARGIN_SECONDS))
             left=$((LIMIT * 60 - (now - $(cat "$RUNNER_TEMP/test.started")) - margin))
             if [ "$left" -gt 0 ]; then timeout -k 10 "$left" "$@" || rc=$?; else rc=124; fi
+            # The seconds this run took, for Verdict's time lines (#1437).
+            printf '%s\t%s\t\n' "python $v" "$(( $(date +%s) - now ))" >> "$RUNNER_TEMP/test.times"
             if [ "$rc" = 124 ] || { [ "$rc" = 137 ] && [ "$(date +%s)" -ge $((now + left)) ]; }; then
               echo "$LIMIT" > "$RUNNER_TEMP/extra.time-limit"
-              echo "::error::pytest on $v stopped at the time limit, not at a failing test: the job's $LIMIT-minute limit (test-timeout-minutes) less $margin s for the steps after it; measure first: uv run pytest --durations=20 lists the slowest tests, and when a few take most of the time, make them faster; raise test-timeout-minutes under ci.yml's with: only when none stands out and the time moves between runs of the same commit (docs/reference/required-checks.md)"
+              echo "::error::pytest on $v stopped at the time limit, not at a failing test: the job's $LIMIT-minute limit (test-timeout-minutes) less $margin s for the steps after it; $(awk -F'\t' '{printf "%spytest on %s %s s", (NR > 1 ? ", " : ""), $1, $2}' "$RUNNER_TEMP/test.times"); read these seconds and the time lines of earlier runs' summaries before a re-run: a re-run that passes says nothing about the growth; measure first: uv run pytest --durations=20 lists the slowest tests, and when a few take most of the time, make them faster; raise test-timeout-minutes under ci.yml's with: only when none stands out and the time moves between runs of the same commit (docs/reference/required-checks.md)"
             fi
             return "$rc"
           }
@@ -826,7 +836,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           # The time limit stopped it (#941): the step left a file saying so.
@@ -836,7 +846,11 @@ jobs:
           # test when pytest's log has one.
           fail_check="ci / test"; fail_more="https://github.com/coolbress/plinth/blob/$at/docs/reference/required-checks.md#ci--test"
           nx() { [ -n "$fail_next" ] || { fail_next="$1"; [ -z "${2:-}" ] || fail_what="$2"; }; }
-          slow="run uv run pytest --durations=20 here and make the slowest tests faster; raise test-timeout-minutes only when none stands out"
+          # The time each pytest run took (#1437), from the lines the pytest
+          # steps wrote: "<what>\t<seconds>\t<cov or empty>".
+          usable=$((LIMIT * 60 - (LIMIT * 12 < TEST_MARGIN_SECONDS ? LIMIT * 12 : TEST_MARGIN_SECONDS)))
+          times="$(awk -F'\t' 'NF >= 2 {printf "%spytest on %s %s s%s", (NR > 1 ? ", " : ""), $1, $2, ($3 == "cov" ? " under coverage" : "")}' "$RUNNER_TEMP/test.times" 2>/dev/null || true)"
+          slow="run uv run pytest --durations=20 here and make the slowest tests faster; raise test-timeout-minutes only when none stands out${times:+. This run: $times}; read these seconds and the time lines of earlier runs' summaries before a re-run: a re-run that passes says nothing about the growth"
           # pytest's FAILED and ERROR lines in <log>: at most nine annotations
           # at file and line across both logs, then one line saying how many.
           tests() {
@@ -910,6 +924,22 @@ jobs:
             else nx "read the pytest step's log above its last line, fix what it names, and push"; fi
           }
           if [ "$LIMIT_OUTCOME" = failure ]; then say "fail: test-timeout-minutes, '$LIMIT' is not whole minutes from 1 to 360"; nx "set test-timeout-minutes under ci.yml's with: to whole minutes from 1 to 360"; fi
+          # One line per pytest run and the share of the time pytest may use
+          # (#1437). Past one half, a warning, never a fail: one half is a
+          # starting value from one project's spread between runs (1.7 times).
+          # At the limit the fail line and next: carry the seconds instead.
+          if [ -s "$RUNNER_TEMP/test.times" ] && [ "$usable" -gt 0 ] 2>/dev/null; then
+            while IFS=$'\t' read -r what secs cov; do
+              [ -n "$secs" ] && say "time: pytest on $what, $secs s${cov:+, under coverage}"
+            done < "$RUNNER_TEMP/test.times"
+            used="$(awk -F'\t' '{s += $2} END {print s + 0}' "$RUNNER_TEMP/test.times")"
+            say "time: $used s in all, $((used * 100 / usable))% of the $usable s pytest may use (the $LIMIT-minute limit less $((LIMIT * 60 - usable)) s)"
+            if [ $((used * 2)) -gt "$usable" ] && [ ! -s "$RUNNER_TEMP/pytest.time-limit" ] && [ ! -s "$RUNNER_TEMP/extra.time-limit" ]; then
+              tw="time: pytest used $((used * 100 / usable))% of the $usable s it may use, more than one half ($times): uv run pytest --durations=20 lists the slowest tests; an extra version runs the suite once more, and on a pull request the first runs under coverage"
+              echo "- $tw" >> "$GITHUB_STEP_SUMMARY"; printf '%s\n' "$tw"
+              nw=$((nw + 1)); echo "::warning::${tw//'%'/%25}"
+            fi
+          fi
           v "$SYNC" "uv sync --locked"
           [ "$SYNC" != failure ] || nx "run uv sync --locked here: when it says uv.lock needs updating, run uv lock, commit uv.lock and push"
           if [ "$WEB" = true ]; then v "$PG" "a disposable Postgres for the tests"; [ "$PG" != failure ] || nx "re-run this job: Postgres did not start, and the Start Postgres step's log says why"; fi
@@ -1087,7 +1117,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           if [ "$WEB" != true ]; then
@@ -1169,7 +1199,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           if [ "$WEB" != true ]; then
@@ -1276,7 +1306,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           # The block the job's log ends with on a failure (#1098, #1100).
@@ -1380,7 +1410,7 @@ jobs:
           set -euo pipefail
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
 
           # Not a PR: report a pass instead of skipping the job. A job skipped
@@ -1506,7 +1536,7 @@ jobs:
           set -uo pipefail
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           # Not a pull request: the title step said so for both (#1141).
           [ -n "${PR:-}" ] || exit 0
@@ -1790,7 +1820,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           # The block the job's log ends with on a failure (#1098, #1100): an
           # advisory and a review that could not run are two causes, each with
@@ -1893,7 +1923,7 @@ jobs:
           set -euo pipefail
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
 
           # Not a PR: report a pass instead of skipping the job. The condition
@@ -2055,7 +2085,7 @@ jobs:
           set -uo pipefail
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
             echo "Not a pull request: no diff to read."
@@ -2754,7 +2784,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           v() { case "$1" in success) say "pass: $2" ;; failure) say "fail: $2" ;; *) say "not yet confirmed: $2. Why: it did not run because an earlier step failed. What confirms it: a run that gets past that step." ;; esac; }
           # The block the job's log ends with on a failure (#1098, #1100).
@@ -2838,7 +2868,7 @@ jobs:
           set -euo pipefail
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           t="$RUNNER_TEMP/floor"; rc=0
           python3 "$RUNNER_TEMP/plinth/floor-check.py" \
@@ -3103,7 +3133,7 @@ jobs:
         run: |
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           t="$RUNNER_TEMP/growth"
           if [ ! -s "$t.verdict" ]; then
@@ -3400,7 +3430,7 @@ jobs:
           at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
           nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
           # shellcheck disable=SC2329 # ends runs from the EXIT trap
-          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e; e="$w"; [ "${#e}" -le $((297 - ${#x})) ] || e="${e:0:$((294 - ${#x}))}..."; e="$e — $x"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 200 ] || y="${y:0:197}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
           say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
           if [ "$WEB" != true ]; then
             say "pass: web-audit, does not apply (the web input is false: not a web project)"
