@@ -6463,8 +6463,8 @@ def newer_template_lines(d: dict, network: bool) -> list[str]:
     release = api(f"repos/{repo}/releases/latest", network)
 
     def unchecked(why: str) -> list[str]:
-        return [f"newer template: whether {repo} has a release newer than {target} was not checked ({why}); "
-                f"nothing to update means the project is at the tag this plinth pins, not that it has the newest template"]
+        return [(f"newer template: whether {repo} has a release newer than {target} was not checked ({why}); "
+                 f"nothing to update means the project is at the tag this plinth pins, not that it has the newest template")]
 
     if not isinstance(release, dict):
         if not network and not os.environ.get("FLOOR_CHECK_API_DIR"):
@@ -6485,10 +6485,10 @@ def newer_template_lines(d: dict, network: bool) -> list[str]:
 
     if key(tag) <= key(target):
         return []
-    return [f"newer template: {repo} has released {tag}, newer than {target}, the tag this plinth was tested with; "
-            f"this plinth does not move a project past {target}. {tag} reaches this project with a plinth release "
-            "that pins it: once one is out, run claude plugin marketplace update plinth, then "
-            "claude plugin update plinth@plinth, then /reload-plugins, then /plinth:template-update"]
+    return [(f"newer template: {repo} has released {tag}, newer than {target}, the tag this plinth was tested with; "
+             f"this plinth does not move a project past {target}. {tag} reaches this project with a plinth release "
+             "that pins it: once one is out, run claude plugin marketplace update plinth, then "
+             "claude plugin update plinth@plinth, then /reload-plugins, then /plinth:template-update")]
 
 
 def print_update_command(root: Path, network: bool = True, host: str | None = None,
