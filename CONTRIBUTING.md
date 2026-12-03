@@ -388,7 +388,8 @@ first: ask the person about each "Not sure yet" item before writing code.
    merge's second parent on the base, and its tree what the merge gives with
    no edit), and stops before any wait otherwise, naming both heads. A
    comparison it cannot make stops too. The head read after `--update` is
-   compared the same way. A run takes one `--expect-head` and one `--repo`: a second
+   compared the same way, so that stop comes after the branch was updated:
+   run it again. A run takes one `--expect-head` and one `--repo`: a second
    one is a usage error, so an option added after the caller's cannot replace
    the head the person saw or the repository. What counts as the base branch
    is the commit the pull request's own repository names as its tip, wherever

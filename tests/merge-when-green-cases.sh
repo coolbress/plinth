@@ -858,6 +858,7 @@ grep -qF 'carries an edit of its own' "$FX/out"; pre "  it says the merge carrie
 eh_setup eh-space
 ( cd "$EW" && printf 'print("AB")\n' >a.py && gitq commit -qam ws ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
 eh_run stop "the head moved by a whitespace-only edit inside a string" --expect-head "$A"
+grep -qF "STOP: expect-head: the head is" "$FX/out"; pre "  it stops as a head that differs" $?
 
 eh_setup eh-gone
 ( cd "$EW" && printf 'print("A B")\nx = 1\n' >a.py && gitq commit -q --amend -am rewritten ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"

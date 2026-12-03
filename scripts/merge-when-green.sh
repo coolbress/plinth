@@ -98,7 +98,8 @@
 # (`refs/pull/<n>/head` and the base branch); MERGE_GIT_URL, which the tests
 # set, names another place to fetch the same commits from and cannot change
 # what counts as the base: a fetch that does not hold the head and that tip is
-# "cannot compare". Anything else stops before any wait or update, with a line naming
+# "cannot compare". Anything else stops before any wait or update (after the
+# update, when it is the head --update made that differs), with a line naming
 # both heads; a comparison that cannot be made (a fetch or a read that fails)
 # stops too, as "cannot compare": unknown is not the same. The head read after
 # --update is compared the same way (the update's merge has the base as its
