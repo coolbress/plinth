@@ -717,7 +717,7 @@ grep -q "first parent is $H3, not $H" "$FX/out"; upd "  it says whose parent it 
 behind_pr upd-again 3 2
 run stop "behind again just before the merge: stops, does not update twice" --update
 grep -q "behind main again" "$FX/out"; upd "  it says it is behind again" $?
-[ "$(grep -c 'update-branch' "$FX/calls")" = 1 ]; upd "  and it updated once only" $?
+[ "$(grep -c 'update-branch' "$FX/calls")" = 1 ] && s=0 || s=1; upd "  and it updated once only" $s
 
 behind_pr upd-stuck 3 0; rm "$FX/new_head"
 run stop "the update is accepted but the head never moves: stops" --update
@@ -732,8 +732,8 @@ run stop "--update and how far behind cannot be read: stops" --update
 ! grep -q 'update-branch' "$FX/calls"; upd "  and nothing is updated" $?
 
 setup upd-round
-PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --round --update >"$FX/out" 2>&1
-[ "$?" = 2 ]; upd "--update with --round: usage, exit 2 (--round only reads)" $?
+PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --round --update >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && s=0 || s=1; upd "--update with --round: usage, exit 2 (--round only reads)" $s
 
 behind_pr upd-off 3 0
 run merge "behind, no --update: merged as before, on the head it read"
@@ -789,8 +789,8 @@ for r in comments checks mergeable; do
     mergeable) read_pat='^pr view 7 -R o/r --json mergeable'; used="" ;;
   esac
   first="$(grep -n -m1 "$read_pat" "$FX/calls" | cut -d: -f1)"; upd_at="$(grep -n -m1 'update-branch' "$FX/calls" | cut -d: -f1)"
-  [ -n "$first" ] && [ -n "$upd_at" ] && [ "$first" -lt "$upd_at" ] && { [ -z "$used" ] || [ ! -f "$used" ]; }
-  pre "  the failed read was the pre-check's, before the update, and the branch is still updated" $?
+  [ -n "$first" ] && [ -n "$upd_at" ] && [ "$first" -lt "$upd_at" ] && { [ -z "$used" ] || [ ! -f "$used" ]; } && s=0 || s=1
+  pre "  the failed read was the pre-check's, before the update, and the branch is still updated" $s
 done
 
 setup pre-round
@@ -807,9 +807,9 @@ gitq() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c init.de
 eh_setup() { # <case>: sets FX (setup), EH (the origin), EW (a clone on the PR's branch), A
   setup "$1"; EH="$work/$1-origin.git"; EW="$work/$1-dev"
   git init -q --bare "$EH"; git -C "$EH" symbolic-ref HEAD refs/heads/main
-  { gitq init -q "$EW" && cd "$EW" && echo base >b.txt && gitq add . && gitq commit -qm base && git remote add origin "$EH" \
+  { gitq init -q "$EW" && ( cd "$EW" && echo base >b.txt && gitq add . && gitq commit -qm base && git remote add origin "$EH" \
       && git push -q origin HEAD:refs/heads/main && git switch -qc feat && printf 'print("A B")\n' >a.py && gitq add . \
-      && gitq commit -qm feat && git push -q origin HEAD:refs/pull/7/head && cd "$root"; } >/dev/null 2>&1
+      && gitq commit -qm feat && git push -q origin HEAD:refs/pull/7/head ); } >/dev/null 2>&1
   A="$(git -C "$EW" rev-parse HEAD)"; eh_head "$A"
 }
 eh_head() { # <sha>: the pull request's head, in the fixture and on the origin
@@ -882,7 +882,7 @@ grep -qF "STOP: expect-head: the head is $U, not $A" "$FX/out"; pre "  it names 
 
 setup eh-badsha
 PATH="$work/bin:$PATH" bash "$script" 7 --repo o/r --expect-head abc1234 >"$FX/out" 2>&1; rc=$?
-[ "$rc" = 2 ] && [ ! -f "$FX/merged" ]; pre "--expect-head with a short sha: usage, exit 2" $?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && s=0 || s=1; pre "--expect-head with a short sha: usage, exit 2" $s
 bash "$script" --help | grep -q -- '--expect-head <sha>'; pre "--help names --expect-head" $?
 
 echo "-- the checks wait has a bound, and names a job GitHub left hanging (#1264)"
