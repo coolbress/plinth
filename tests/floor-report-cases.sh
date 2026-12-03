@@ -48,6 +48,29 @@ if grep -qE '^1\. I can do it in one pull request: ' <<<"$out" && [ "$(grep -c '
    && [ "$(grep -c 'as one pull request for you to approve?$' <<<"$out")" = 1 ]
 then ok "an empty folder: every file item is one row, and the pull request is offered once"
 else bad "an empty folder: the file items are not one row, or the pull request is offered more than once" "$out"; fi
+# A GitHub checkout plinth did not make and has not adopted (#1106): the file items are
+# offered through /plinth:adopt, the command as typed, since this skill stays read-only. One
+# plinth made, one with an adoption record, and a folder that is no checkout keep the question.
+adopt_q='Do you want the file items as one pull request, through `/plinth:adopt`, which shows the plan first and writes nothing before your yes?'
+mkdir -p "$work/foreign" && git -C "$work/foreign" init -q
+python3 "$checker" --root "$work/foreign" --no-network --format json > "$work/foreign.json" 2>/dev/null
+out="$(python3 "$report" --no-note "$work/foreign.json")"
+if [ "$(tail -1 <<<"$out")" = "$adopt_q" ] && ! grep -qF 'Shall I prepare' <<<"$out"
+then ok "a checkout plinth did not make: the last question names /plinth:adopt, and nothing offers to prepare it here"
+else bad "a checkout plinth did not make: the last question" "$out"; fi
+shape "a checkout plinth did not make" "$out"
+for kind in made adopted; do
+  d="$work/foreign-$kind"; mkdir -p "$d" && git -C "$d" init -q
+  case "$kind" in
+    made) printf '_commit: v1.54.0\n_src_path: gh:coolbress/plinth-template\narchetype: cli\n' > "$d/.copier-answers.yml" ;;
+    adopted) printf 'schema: 1\n' > "$d/.plinth-adoption.yml" ;;
+  esac
+  python3 "$checker" --root "$d" --no-network --format json > "$d.json" 2>/dev/null
+  out="$(python3 "$report" --no-note "$d.json")"
+  if ! grep -qF '/plinth:adopt' <<<"$out" && [ "${out: -1}" = "?" ]
+  then ok "a checkout plinth $kind: no /plinth:adopt, the question as before"
+  else bad "a checkout plinth $kind: /plinth:adopt named" "$out"; fi
+done
 # A checkout with no Python packaging metadata (#1106): the packaging items are
 # said not to apply for that reason, never for the repository's language.
 mkdir -p "$work/bare/scripts"; echo 'print(1)' > "$work/bare/scripts/t.py"

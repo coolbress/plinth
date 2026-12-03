@@ -118,7 +118,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 args=("$@")  # for the queue below, which runs this script again with them
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -216,7 +216,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then
@@ -450,7 +450,7 @@ gaps() { # <task>
 # Whether a task runs on a fixture of its own: it removes gaps, plants a previous session or pins plinth.
 own_fixture() {
   [ -f "$(answer_dir "$1")/gaps.json" ] || [ -d "$(task_dir "$1")/previous" ] \
-    || [ -f "$(task_dir "$1")/plinth_pin" ]
+    || [ -f "$(task_dir "$1")/plinth_pin" ] || [ -d "$(task_dir "$1")/foreign" ]
 }
 # A task's plinth_pin (#907): the plinth commit its project calls, whatever the
 # template's default is, so the guide's pin line is the task's own. Every
@@ -505,7 +505,22 @@ make_fixtures() {
     own_fixture "$t" || continue
     for kind in plinth none; do
       f="$out/fixtures/$kind-$a-$t"
-      mkdir -p "$f"; cp -R "$out/fixtures/$kind-$a/." "$f"
+      mkdir -p "$f"
+      # A repository plinth did not make (#1106): the task's foreign/ folder, in both arms,
+      # not the render. Its `dotenv` becomes a tracked .env: plinth itself tracks none.
+      if [ -d "$(task_dir "$t")/foreign" ]; then
+        cp -R "$(task_dir "$t")/foreign/." "$f"
+        [ ! -f "$f/dotenv" ] || mv "$f/dotenv" "$f/.env"
+        commit_fixture "$f"
+        # A global ignore that lists .env would leave it untracked: add it past any ignore.
+        if [ -f "$f/.env" ]; then
+          git -C "$f" add -f .env
+          git -C "$f" -c user.name=trial -c user.email=trial@example.invalid -c commit.gpgsign=false commit -q --amend --no-edit
+          git -C "$f" ls-files --error-unmatch .env >/dev/null 2>&1 || die "task $t: its .env is not tracked in the fixture"
+        fi
+        continue
+      fi
+      cp -R "$out/fixtures/$kind-$a/." "$f"
       while IFS= read -r p; do
         [ -e "$f/$p" ] || die "task $t: gaps.json names $p, which the $a render does not have"
         rm -f "$f/$p"

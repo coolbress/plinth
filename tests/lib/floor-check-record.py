@@ -29,7 +29,10 @@ import time
 from pathlib import Path
 
 record_dir, checker, *args = sys.argv[1:]
-stamp = f"{time.time_ns():020d}.{os.getpid()}"
+# Records sort by name: in time, and when tests/floor-check-cases.sh runs its
+# groups in parallel (#1135), by group first, so they keep the serial order.
+group = os.environ.get("PLINTH_CASES_GROUP", "")
+stamp = (f"{int(group):04d}." if group.isdigit() else "") + f"{time.time_ns():020d}.{os.getpid()}"
 trace = Path(record_dir) / f"{stamp}.trace"
 # GIT_OPTIONAL_LOCKS=0 for all three runs: `git status` otherwise refreshes
 # the index under an index.lock (#1364). The checker only reads, so nothing it

@@ -42,14 +42,14 @@ in `scripts/` for the scripts that do, then for those scripts' names in
 one: `markdownlint` and `doc-consistency`.
 
 The whole set, for whoever wants it locally, queues each test on its own in
-`scripts/heavy.sh`, plinth-template's queue (#989), so the slot goes back
+`scripts/heavy.sh`, this repository's own queue (#989), so the slot goes back
 between tests and another project's heavy command can take it.
 install-smoke, markdownlint, workflow-lint, python-lint, gitlab-ci-cases,
 build-cases, release-allowlist, template-render, doc-consistency, uv-pin and
 release-download-token need network:
 
 ```bash
-bash -c 'failed=; notrun=; for t in tests/*.sh; do scripts/heavy.sh "./$t"; s=$?
+bash -c 'failed=; notrun=; for t in tests/*.sh; do PLINTH_HEAVY_HELD=1 scripts/heavy.sh "./$t"; s=$?
 case $s in 0) ;; 75) notrun="$notrun $t" ;; *) failed="$failed $t" ;; esac; done
 [ -z "$notrun" ] || echo "DID NOT RUN (no free slot):$notrun"
 [ -z "$failed" ] || echo "FAILED:$failed"
@@ -72,8 +72,13 @@ as soon as the commands it saw end say it would, the test does not run and
 `scripts/heavy.sh` exits 75 with a "did not run" line, which the block lists
 under "DID NOT RUN", not as failed or passed: report those tests as not
 verified. A test that itself exits 75 lands there too; run it on its own to
-tell. A single test run while working needs no queue. CI does not queue:
-each runner is a machine of its own.
+tell. A single test run while working needs no queue, except
+`tests/floor-check-cases.sh` and `tests/floor-check-golden.sh`: outside CI
+they take a slot themselves and run their cases in parallel groups inside it
+(#1135), so they too can wait and exit 75. A caller that already holds a slot,
+sets `PLINTH_HEAVY_HELD=1`, as the block above does, so they run in it; with
+`PLINTH_CASES_SERIAL=1` they run one case at a time, as CI does. CI does not
+queue: each runner is a machine of its own.
 
 `tests/install-smoke.sh` installs plinth into a temporary Claude Code config
 directory exactly as the README says, so it needs network and a few minutes.
@@ -258,8 +263,10 @@ first: ask the person about each "Not sure yet" item before writing code.
    From round 3, or when the round cannot be read, it exits 1 until you add
    `--row <irreversible|issue|answer|unclassified> "<why>"`: the finding's row
    of that table, judged by what the diff does, and the reason. It prints a
-   line for the description's review section. It runs only when you run it;
-   `git push` does not.
+   line for the description's review section. From round 4, `--row
+   irreversible` adds a line pointing to
+   [A first-row finding that repeats its kind](docs/how-to/configure-the-third-party-reviewer.md#a-first-row-finding-that-repeats-its-kind).
+   It runs only when you run it; `git push` does not.
 4. Before merging, read the title and the description against the final
    diff: what changed and why, what was verified and what was not, as of the
    last commit. A review fix that changed the scope or the approach changes

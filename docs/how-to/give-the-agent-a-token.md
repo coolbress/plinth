@@ -80,12 +80,13 @@ first pull request is merged, give the agent a token of its own without it:
      keychain helper is the usual one: git installed on macOS often lists it
      for every host in its system config. Delete its github.com entry (**Keychain
      Access**, search `github.com`), then keep it out with an empty
-     `helper =` line before gh's, which is what `gh auth setup-git` writes:
+     `helper =` line before gh's. `gh auth setup-git` writes both lines, with
+     the path of your own `gh` (`command -v gh` prints it):
 
      ```ini
      [credential "https://github.com"]
          helper =
-         helper = !/opt/homebrew/bin/gh auth git-credential
+         helper = !<path of gh> auth git-credential
      ```
 
    - **A `machine github.com` line in `~/.netrc`**, or an `Authorization`

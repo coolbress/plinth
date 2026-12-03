@@ -31,8 +31,6 @@ command to type next.
 
 ## Install plinth
 
-No one but the author has used plinth yet.
-
 plinth installs as a Claude Code plugin:
 
 <!-- install-block:start -->
@@ -141,7 +139,7 @@ deployed app are outside every check
 ([what plinth does not do](docs/explanation/concepts.md#about-what-plinth-does-not-do));
 [four things to set by hand](docs/how-to/set-four-things-by-hand.md)
 cover them as guidance, not checks.
-No one but the author has used plinth yet. It covers GitHub.com and, with a
+It covers GitHub.com and, with a
 lower wall, GitLab.com ([about GitLab](docs/explanation/concepts.md#about-gitlab)),
 Python projects managed with uv, and Claude Code as the harness. An existing
 repository is only read, except that one made from plinth's template is
@@ -241,12 +239,13 @@ Tutorial: [Getting started](docs/tutorials/getting-started.md).
 
 ## Skills and dependencies
 
-Five skills, prefixed `/plinth:`:
+Six skills, prefixed `/plinth:`:
 
 | Skill | Does | Who can call it |
 | --- | --- | --- |
 | `new-project <owner>/<name>` | Creates a repository with the required checks enforced; if a wall step fails it deletes the repository when the token allows and prints the URL when it cannot | You only: type `/` and pick it. The agent cannot see or run it; an agent saying it is not installed usually means the line was typed as text (`/plinth:arsenal` shows what is installed) |
 | `floor-check [owner/name]` | Reads an existing repository against the same floor the CI job checks, the live ruleset, whether it is behind the template plinth is tested with today, and what this machine's Claude Code settings say about the sandbox; lists each miss with one fix; changes nothing. `floor-check records` also reads the issue and pull-request records: references to nothing, home paths, bodies near GitHub's size limit, completed issues with no ending, and, with `--all`, merged pull requests with no AI trailer and unticked acceptance criteria for a person to read | You or the agent |
+| `adopt` | For a repository plinth did not make: shows the plan for plinth's missing files (new files only, your code untouched), and after your yes makes one branch and one commit, runs `floor-check` on it again and opens the pull request; it never merges | You only, and it asks before it writes |
 | `template-update` | Applies the template update `floor-check` reports: runs its `copier update` line in a worktree beside the repository, branched from the verified default branch, and opens a draft pull request; on a conflict it recommends a resolution for each file and applies it only on your word, before anything is pushed | You only, and it asks before it writes |
 | `arsenal` | Catalog of the tools below: what, when, cost | You or the agent |
 | `guide` | Explains in plain words, in your language, the one command to type next, then what is open and what happened so far, copied from the record; before the first merge, how to use the tools of that step and the next from the arsenal's table; the whole way on one screen with `/plinth:guide map`, one step in depth with `/plinth:guide map <step>`, what started off with `/plinth:guide features`; changes nothing | You only: type `/` and pick it |
@@ -305,16 +304,15 @@ and otherwise prints the repository to delete; a step it can go on without,
 such as a label, is named and left. If the create's own answer is lost, it
 does neither, so check whether the repository exists (its failure paths run in CI against a mocked
 `gh`). It renders
-[plinth-template v1.54.0](https://github.com/coolbress/plinth-template/releases/tag/v1.54.0),
+[plinth-template v1.55.0](https://github.com/coolbress/plinth-template/releases/tag/v1.55.0),
 whose CI reports every check the wall requires. Since the release gate (#62),
 each release is tagged only after `e2e`, run on its files, has
 created a repository on real GitHub, merged its first pull request and deleted
 it. When CodeQL has not analysed the first push after a while, the door
-pushes one empty commit to start it (#117). The owner ran three tasks on a generated
-repository with 0.5.28: a first feature, a recovery from a failure, and a
-resume in a new session. The install, the login and a merge were run again
-with 0.5.29. Both runs are in #65. No one but the author has used plinth yet
-(#163). What each required check asserts, what a red means and its fix,
+pushes one empty commit to start it (#117). Three tasks were run on a generated
+repository with 0.5.28 (a first feature, a recovery from a failure, a resume
+in a new session), and the install, the login and a merge with 0.5.29 (#65).
+What each required check asserts, what a red means and its fix,
 CodeQL on a head Dependabot pushed included (#179), is in
 [Required checks](docs/reference/required-checks.md). `floor-check` runs the checker `ci / floor-check` runs, read-only;
 exit 0 means no FAIL in what it could read, and its summary counts what it

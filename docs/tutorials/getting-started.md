@@ -174,7 +174,7 @@ is fine as long as it is empty. Before creating anything the generator prints
 one line with what it is about to do, for example:
 
 ```text
-create you/my-app (public, MIT, cli, as owner) from coolbress/plinth-template@v1.54.0 in /home/you/my-app; wall: ruleset + CodeQL + v* tags kept; then the first pull request. rollback: on
+create you/my-app (public, MIT, cli, as owner) from coolbress/plinth-template@v1.55.0 in /home/you/my-app; wall: ruleset + CodeQL + v* tags kept; then the first pull request. rollback: on
 ```
 
 Before any question, the generator reads whether `gh` and `glab` are
@@ -317,7 +317,7 @@ you can type instead:
   GitHub or GitLab.com, and under the title in `README.md`;
   `--no-description` leaves it empty.
 - `--records-language=<language>`: the language the project's issues, pull
-  requests and documents are written in, named in English (`Korean`);
+  requests and documents are written in, named in English (`<language>`, such as `Japanese`);
   English when not given.
 - `--no-custom-user-model`, for `web` only: start with Django's `auth.User`
   instead of the project's own `accounts.User`, which a new `web` project

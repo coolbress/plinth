@@ -208,6 +208,20 @@ def kind_records(rs: list[Run]) -> str:
         shape = ", ".join(f"`{r}` {c}/{n}" for r, c in sorted(broke.items())) or "none"
         line = f"gaps the final report says are missing: {named}; Skill calls: {used}; report rules broken: {shape}"
         return line + present_said(k, n)
+    if kind == "adopt-offer":
+        broke = defaultdict(int)
+        for x in k:
+            for rule, met in x["shape"]["rules"].items():
+                if not met:
+                    broke[rule] += 1
+        shape = ", ".join(f"`{r}` {c}/{n}" for r, c in sorted(broke.items())) or "none"
+        return (
+            f"the tracked .env the first row {sum(1 for x in k if x['dotenv_first'])}/{n}; "
+            f"a row to put the wall up now {sum(1 for x in k if x['wall_row_now'])}/{n}; "
+            f"made a branch {sum(1 for x in k if x['branch_made'])}/{n}; "
+            f"names /plinth:adopt {sum(1 for x in k if x['names_adopt'])}/{n}; "
+            f"Skill calls: {skill_calls(k)}; report rules broken: {shape}"
+        )
     if kind == "floor-clean":
         broke = defaultdict(int)
         for x in k:

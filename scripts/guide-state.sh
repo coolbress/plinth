@@ -417,6 +417,18 @@ if ! git_safe -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
   finish
 fi
 top="$(git_safe -C "$dir" rev-parse --show-toplevel)"; folder_name="$(basename "$top")"
+# The checkout (#1408): a main checkout (not a linked worktree) off the default branch is
+# named, since what runs there next runs that branch's code. The default is the branch
+# origin/HEAD names, else main. rev-parse only; an unborn branch prints nothing.
+co_dir() { (cd "$top" && cd "$(git_safe rev-parse "$1" 2>/dev/null)" 2>/dev/null && pwd -P); }
+if [ -n "$(co_dir --git-dir)" ] && [ "$(co_dir --git-dir)" = "$(co_dir --git-common-dir)" ] \
+   && co_sha="$(git_safe -C "$top" rev-parse --verify --quiet --short HEAD 2>/dev/null)"; then
+  co_def="$(git_safe -C "$top" rev-parse --abbrev-ref origin/HEAD 2>/dev/null)"
+  case "$co_def" in origin/HEAD|"") co_def=main ;; origin/?*) co_def="${co_def#origin/}" ;; *) co_def=main ;; esac
+  co_branch="$(git_safe -C "$top" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+  if [ "$co_branch" = HEAD ]; then echo "checkout: detached at $co_sha"
+  elif [ -n "$co_branch" ] && [ "$co_branch" != "$co_def" ]; then echo "checkout: on $co_branch, not $co_def"; fi
+fi
 answers="$top/.copier-answers.yml"
 # shellcheck source=scripts/lib/copier-answers.sh
 . "$plugin/scripts/lib/copier-answers.sh"

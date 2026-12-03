@@ -974,7 +974,7 @@ else bad answers "copier did not get them as given"; grep '^uvx' "$work/home-ans
 run lang-english ok yes no "(public, MIT, cli, as owner)" -- probe --records-language=English
 grep -qF -- '--data records_language=English' "$work/home-lang-english/calls.log" \
   && ok lang-english "English said out loud is passed, and the summary says nothing more" || bad lang-english "--records-language=English did not reach copier"
-run lang-code err no no "--records-language= takes a language named in English, such as Korean" -- probe --records-language=ko
+run lang-code err no no "--records-language= takes a language named in English, such as Japanese" -- probe --records-language=ko
 run lang-own-script err no no "not a code or a name in its own script (got: 한국어)" -- probe --records-language=한국어
 run lang-two-words ok yes no "records in Brazilian Portuguese" -- probe "--records-language=Brazilian Portuguese"
 E="MOCK_NO_ANSWER_Q=1" run lang-old-template err no no "does not ask records_language, so --records-language would be dropped" -- probe --records-language=Korean
@@ -1459,7 +1459,7 @@ check "a web ruleset is the wall plus image, ci / migrations and ci / deploy-che
   '[ "$(jq -c "[.rules[] | select(.type == \"required_status_checks\") | .parameters.required_status_checks[] | select(.context == \"image\" or .context == \"ci / migrations\" or .context == \"ci / deploy-check\") | .integration_id] | unique" "$work/home-web/ruleset-posted.json")" = "[15368]" ] && [ "$(jq "[.rules[] | select(.type == \"required_status_checks\") | .parameters.required_status_checks[] | select(.context == \"image\" or .context == \"ci / migrations\" or .context == \"ci / deploy-check\")] | length" "$work/home-web/ruleset-posted.json")" = 3 ]'
 check "a web render passes archetype=web to copier" 'grep -q "archetype=web" "$work/home-web/calls.log"'
 check "the summary line names owner, visibility, license, archetype, role and the template tag" \
-  'grep -q "^create tester/probe (public, MIT, cli, as owner) from coolbress/plinth-template@v1.54.0 in " "$work/home-none/out"'
+  'grep -q "^create tester/probe (public, MIT, cli, as owner) from coolbress/plinth-template@v1.55.0 in " "$work/home-none/out"'
 check "the tag's commit is checked, and the template's copier.yml read at that commit, not at the tag (#519)" \
   'grep -q "^git ls-remote https://github.com/coolbress/plinth-template refs/tags/$TEMPLATE_REF " "$log" && grep -qF "contents/copier.yml?ref=$TEMPLATE_SHA" "$log"'
 check "copier renders the tag's pinned commit, not the tag: a tag moved after the check changes nothing (#519)" \

@@ -31,7 +31,7 @@
 # --no-code-of-conduct and --no-description say the default out loud, so a
 # run can give every choice. --description is also README.md's first line, and
 # --records-language (default English, a language named in English such as
-# Korean) the language AGENTS.md says the project's records are written in
+# Japanese) the language AGENTS.md says the project's records are written in
 # (coolbress/plinth-template#331). A web project starts with its own user
 # model, accounts.User (coolbress/plinth-template#332), unless
 # --no-custom-user-model says otherwise (#1092): Django sets it before the
@@ -105,8 +105,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # constraints (scripts/lib/copier-pin.sh), and Dependabot raises it. Raising
 # the tag with its commit is the only edit here.
 template_repo="coolbress/plinth-template"
-template_ref="v1.54.0"
-template_sha="bf59e7b02e7eb4b4c2eda38f3324242a7a2dff79"
+template_ref="v1.55.0"
+template_sha="11b834fde201c4d5f28eaf5bcff7f8a67ad264eb"
 template_ci=".github/workflows/ci.yml"
 # shellcheck source=scripts/lib/copier-pin.sh
 . "$here/lib/copier-pin.sh"

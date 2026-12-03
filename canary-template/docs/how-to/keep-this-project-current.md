@@ -123,8 +123,7 @@ install on the next version, and step 2 brings that here.
 the whole test suite again, one after another, inside the one
 `ci / test` check and
 its time limit (`test-timeout-minutes`, 10 minutes unless this project set
-it). A project whose suite ran twice took 8 minutes against a 10-minute limit and was
-stopped at the limit twice. The value is space separated, as in
+it). A suite that takes most of the limit once is stopped at the limit when it runs twice. The value is space separated, as in
 `"3.13 3.14"`.
 
 **Raising the lowest version is a separate, MAJOR template change.** The

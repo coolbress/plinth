@@ -889,7 +889,10 @@ def _wall() -> tuple[dict, ...]:
                         "edit": "  {edit}#js-protected-branches-settings   (each rule that matches {branch}: Allowed "
                                 "to push and merge: No one; Allowed to merge: Maintainers; Allowed to force push: off)",
                         "good": "{branch} is protected on {repo}: no one pushes, Maintainers merge, no force push "
-                                "(rules that apply: {names})"}),
+                                "(rules that apply: {names})",
+                        "nomerge": "the merge: this login is {role} on {repo} as the project's answer shows (access "
+                                   "through a shared group is not read), below Maintainer, so it cannot merge into "
+                                   "{branch}; a Maintainer merges, as the protection says"}),
         check("FC-E02", "a GitLab merge request merges only on a green pipeline",
               states=("pass", "fail", "unknown", "info"), handoff="admin", docs=GITLAB_DOCS, hosts=gl, needs=net,
               baseline=("OSPS-QA-03.01",), not_keepable=WALL_IS_THE_RULES,
@@ -1073,6 +1076,8 @@ def _wall() -> tuple[dict, ...]:
                                 "requires it (repository administration): scripts/with-admin-token.sh "
                                 "scripts/require-check.sh --repo {repo} '{check}'",
                         "good": "{branch}: all {count} expected checks are required",
+                        "own": "{branch}: the {count} required checks are plinth's own, not compared with its "
+                               "ruleset file: its ci job calls {uses}, a workflow in the repository",
                         "bad": "{branch}: required checks dropped: {missing}",
                         "hint": "  require them again (repository administration): scripts/with-admin-token.sh "
                                 "scripts/upgrade-ruleset.sh {repo} {pairs}"}),
@@ -1707,6 +1712,9 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R04", "every completed issue's unticked criteria have a reason in its ending",
             states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="add the reason to the issue's ending", messages=msg),
+        rec("FC-R18", "no open issue ready for an agent holds a question with no default in Not sure yet",
+            states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
+            fix="write each answer or default in the issue, or move it to needs-info", messages=msg),
         rec("FC-R06", "no bare #N in CHANGELOG.md follows another repository's reference",
             states=("pass", "review", "info"), handoff="person", lifecycle="experimental", hosts=("github", "gitlab"),
             needs=("files",), fix="write the repository in front of the number (owner/name#N)", messages=msg),
@@ -1739,7 +1747,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -1996,7 +2004,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R03", "FC-R04", "FC-R13") and kind == "info":
+        if cid in ("FC-R03", "FC-R04", "FC-R13", "FC-R18") and kind == "info":
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
@@ -7427,6 +7435,28 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
                 emit("FC-E01", "info", "edit", values)
             else:
                 emit("FC-E01", "pass", "good", values)
+            # The counterpart of GitHub's `the merge:` line (#1349, decided
+            # 2026-12-02): a login below Maintainer cannot merge where only
+            # Maintainers may. Its level is the higher of its project and group
+            # access in the project's answer; one not returned says nothing.
+            perms = project.get("permissions")
+            access = [perms.get(k) for k in ("project_access", "group_access")] if isinstance(perms, dict) else []
+            got: list[int] = [x for x in (a.get("access_level") for a in access if isinstance(a, dict))
+                              if isinstance(x, int) and not isinstance(x, bool)]
+            # "Allowed to push and merge" lets a role merge merge requests
+            # without "Allowed to merge" (GitLab's protected-branch docs, push
+            # and merge permissions; #1421 review): both lists must hold only
+            # No one (0) or Maintainers and above, and name no one, whose
+            # grant could be this login's.
+            def maintainers_only(xs: list, zero: bool) -> bool:
+                return not named(xs) and all(isinstance(lv, int) and (lv >= 40 or (zero and lv == 0))
+                                             for lv in (a.get("access_level") for a in xs))
+            only_maintainers = bool(merge) and maintainers_only(merge, False) and maintainers_only(push, True)
+            if got and max(got) < 40 and only_maintainers:
+                top = max(got)
+                role = {10: "a Guest", 15: "a Planner", 20: "a Reporter", 30: "a Developer"}.get(
+                    top, f"access level {top}")
+                emit("FC-E01", "info", "nomerge", {**values, "role": role})
 
     # Each group is judged on the fields GitLab returned (#548 review, round 2):
     # a readable mismatch is a FAIL even when another field is missing, and
@@ -8481,8 +8511,13 @@ def check_owner_copy(cid: str, root: Path, owner: str | None, network: bool, key
 def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: dict[str, str] | None, network: bool,
                sources: dict[str, int | None] | None = None, actions_token: bool = False,
                merge: dict | None = None, not_applying: list[str] | None = None, root: Path | None = None,
-               archetype: str | None = None, answers: str = ".copier-answers.yml") -> None:
-    """archetype: the one this checkout records (None when --archetype
+               archetype: str | None = None, answers: str = ".copier-answers.yml", own_ci: str | None = None) -> None:
+    """own_ci: coolbress/plinth's own caller, when its `ci` job calls it and no
+    --expect-checks names the checks: the required names are then the
+    repository's own, so the live ruleset's names are the ones expected (#1107),
+    each still from the app every check of the ruleset file shares.
+
+    archetype: the one this checkout records (None when --archetype
     overrode it), compared with the one the default branch records at
     <answers> for a check an archetype move gains (#1017).
 
@@ -8621,6 +8656,13 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
         if r.get("type") == "required_status_checks":
             for c in r.get("parameters", {}).get("required_status_checks", []):
                 live.setdefault(c["context"], set()).add(c.get("integration_id"))
+    if own_ci is not None:
+        # plinth's own ci job reports its own names; each still from the ruleset file's shared app.
+        shared = {v for v in (sources or {}).values() if v is not None}
+        expected = sorted(live)
+        if sources is not None:
+            sources = {c: min(shared) if len(shared) == 1 else None for c in expected}
+        emit("FC-E19", "info", "own", {"branch": branch, "count": len(expected), "uses": own_ci})
     have = set(live)
     missing = [c for c in expected if c not in live]
     # A check the archetype gains in this checkout and not on the default
@@ -8633,7 +8675,7 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     for c in held:
         emit("FC-E19", "unknown", "held", {"branch": branch, "check": c, "archetype": archetype, "old": old, "repo": repo},
              reason="an archetype move")
-    if not checks or (held and not missing):
+    if not checks or (held and not missing) or own_ci is not None:
         pass
     elif not verdict("FC-E19", not missing, {"branch": branch, "count": len(expected), "missing": missing}) \
             and sources is not None and all(sources.get(c) is not None for c in missing):
@@ -9865,8 +9907,18 @@ def main() -> int:
             sources = {c: pinned.get(c, common) for c in expected}
         emit("FC-E06", "info", "expect", {"expected": expected, "methods": sorted(merge_methods)})
         merge = json.loads(read(Path(a.merge_ruleset))) if a.merge_ruleset else None
+        # plinth's own caller (#1107), as check_caller accepts it, with no --expect-checks (the canary's).
+        own_ci = None
+        ci_yml = root / ".github" / "workflows" / "ci.yml"
+        if a.repo.lower() == PLINTH_REPO and not a.expect_checks and ci_yml.is_file():
+            try:
+                kind, uses, _ = caller_job(ci_yml.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError):
+                kind, uses = "unread", ""
+            own_ci = uses if kind == "uses" and uses == PLINTH_OWN_CALLER else None
         check_wall(a.repo, expected, merge_methods, policy, network, sources, a.actions_token, merge, not_applying, root,
-                   None if a.archetype else archetype, (project / ".copier-answers.yml").relative_to(root).as_posix())
+                   None if a.archetype else archetype, (project / ".copier-answers.yml").relative_to(root).as_posix(),
+                   own_ci)
         check_actions_allowlist(root, a.repo, network, a.actions_token)
         check_actions_token(a.repo, network, a.actions_token)
         check_security_reads(root, a.repo, network, a.actions_token)

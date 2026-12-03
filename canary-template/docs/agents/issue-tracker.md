@@ -121,8 +121,10 @@ until someone with write access deletes them.
 
 - **Another repository's issue or pull request**: A reference to another repository's issue or pull request is `owner/repo#N`; a bare `#N`, or `plinth #N`, links to this repository's own `#N`. That holds in bodies, comments and the closing line alike.
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Multi-line bodies via heredoc.
-- **Title**: one sentence saying what the issue does, such as "Make the engine spec English canonical with a Korean translation". Not a pull request's `type(scope):` form: nothing reads an issue title but people scanning a list. A record's title starts with its kind's prefix, in English: `Map:`, `Research:`, `Decision:` for a grilling, or `Prototype:`, as [Record skeletons](#record-skeletons) shows.
-- **A ticket from a spec or plan**: keep its id (such as `T6.16`) and its original title in `## Parent`, beside the parent's `#N`, so a search for the id still finds it.
+- **Change an issue's body**: fetch it fresh into a file not used before (`gh issue view <n> --json body --jq .body > <new file>`), edit a copy of it, and just before sending compare the live body with that fetch (`gh issue view <n> --json body --jq .body | diff - <new file>`); send the copy (`gh issue edit <n> --body-file <copy>`) only when they match, and fetch again when they do not: an edit made from a stale copy wipes whatever someone wrote in between.
+- **Issues that name each other**: create each one with a placeholder where the others' numbers go, then edit the real numbers in. Issues and pull requests share one counter, so a number guessed before creating belongs to whatever is opened first.
+- **Title**: one sentence saying what the issue does, such as "Let a reader filter the report by date". Not a pull request's `type(scope):` form: nothing reads an issue title but people scanning a list. A record's title starts with its kind's prefix, in English: `Map:`, `Research:`, `Decision:` for a grilling, or `Prototype:`, as [Record skeletons](#record-skeletons) shows.
+- **A ticket from a spec or plan**: keep its id (such as `T4.2`) and its original title in `## Parent`, beside the parent's `#N`, so a search for the id still finds it.
 - **Read an issue**: `gh issue view <number> --comments`
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` (filter with `--label`, `--state`)
 - **Comment**: `gh issue comment <number> --body "..."`

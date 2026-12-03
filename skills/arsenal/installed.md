@@ -10,9 +10,8 @@ built-ins plinth points to.
 
 "Always on" is each plugin's share of the skill listing, as `/context`
 reports it with a 1M-context model, on an installed default set. With
-plinth's own two listed skills (~0.27k) the set came to ~0.91k with
-`taste-skill`, measured; with `frontend-design` in its place, ~0.86k by the
-estimate above. Claude Code
+plinth's own two listed skills (~0.27k) the set comes to ~0.86k, an
+estimate with `frontend-design`'s share above, not a measurement. Claude Code
 caps the listing, built-in skills included, at 1% of the context window. At
 1M that leaves room for all of it. At 200k the cap is ~2k, and because the
 built-in skills share it, some descriptions are cut to about the skill's

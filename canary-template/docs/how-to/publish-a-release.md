@@ -76,7 +76,7 @@ you decide who may let a release out.
      tags**, press **Add deployment branch or tag rule**, choose **Tag**,
      and type `v*`. Only a version tag can then use this environment. A
      member of a uv workspace released on its own tags needs a second rule
-     with its prefix, such as `checker-v*` (see "A member released on its
+     with its prefix, such as `lib-v*` (see "A member released on its
      own tags").
 4. Press **Save protection rules**.
 
@@ -154,7 +154,7 @@ below.
 ## A member released on its own tags
 
 Skip this section unless a member of the workspace is released on a
-schedule of its own: for example a checker that is reviewed before its
+schedule of its own: for example a library that is reviewed before its
 1.0, while the root goes on at 0.x. Such a member is released only on its
 own tags, never on the root's.
 
@@ -163,18 +163,18 @@ own tags, never on the root's.
 
    ```toml
    [tool.plinth.release]
-   own-tags = { "<member's name>" = "checker-" }
+   own-tags = { "<member's name>" = "lib-" }
    ```
 
-   Its tags are then the prefix, `v` and its version: `checker-v1.0.0`, or
-   `checker-v1.0.0-rc.1` for a release candidate. The tag is compared with
+   Its tags are then the prefix, `v` and its version: `lib-v1.0.0`, or
+   `lib-v1.0.0-rc.1` for a release candidate. The tag is compared with
    the member's own `pyproject.toml` after PEP 440 normalisation, so
-   `checker-v1.0.0-rc.1` matches `version = "1.0.0rc1"`.
+   `lib-v1.0.0-rc.1` matches `version = "1.0.0rc1"`.
 2. **A publisher for it, once, by you.** The member needs its own pending
    publisher on PyPI, as in step 2, with its `name` as the PyPI Project
    Name and the other four fields as in the table.
 3. **Let its tags use the `pypi` environment.** In step 3, add a second
-   tag rule with its prefix and `v*`: `checker-v*`.
+   tag rule with its prefix and `v*`: `lib-v*`.
 4. **Tag the member first, the root after.** A `v*` tag leaves a listed
    member out: it builds and uploads the root and the other members only.
    Before it uploads anything, the run checks that PyPI already has a
@@ -186,8 +186,8 @@ own tags, never on the root's.
 
    ```bash
    git fetch origin
-   git tag checker-v1.0.0 origin/main
-   git push origin checker-v1.0.0
+   git tag lib-v1.0.0 origin/main
+   git push origin lib-v1.0.0
    # wait for that Release run to be green, then:
    git tag v0.2.0 origin/main
    git push origin v0.2.0

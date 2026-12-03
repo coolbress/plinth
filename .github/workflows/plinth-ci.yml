@@ -486,6 +486,9 @@ jobs:
       - name: The adopt plan shows the body and the record it sends, built from ids, paths and fixed sentences only
         run: ./tests/adopt-plan-cases.sh
 
+      - name: An approved adopt plan is applied on one branch, new files only, and stops on anything it was not shown
+        run: ./tests/adopt-apply-cases.sh
+
       - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
         run: ./tests/create-ruleset-guard.sh
 
@@ -542,6 +545,9 @@ jobs:
 
       - name: No merge while a check is red, the reviewer has not answered the head, or an inline comment has no reply
         run: ./tests/merge-when-green-cases.sh
+
+      - name: Worktrees and branches of merged pull requests are removed only as a seen plan listed them, and every unreadable or changed one is kept
+        run: ./tests/clean-worktrees-cases.sh
 
       - name: The e2e driver deletes what it made on every failure, and names what it could not
         run: ./tests/e2e-driver.sh

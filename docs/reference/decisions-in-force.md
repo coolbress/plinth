@@ -76,6 +76,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - The records check is absorbed into floor-check as `floor-check records`; the standalone records skill is removed in the merging release with no pointer skill, and `scripts/records-check.py` stays as the script it runs. 2026-11-25, #1108
 - Records checks that need judgement (a reversal, a parent to close, no tags) are questions for the person, never failures; nothing is written before the person approves that record's drafted line, one record at a time. 2026-11-25, #1109 (decided; not built yet: #1109)
 - The adopt pull request adds new files only; an existing file the template also renders is left untouched and listed as kept in `.plinth-adoption.yml`. 2026-11-25, #1106 (decided; not built yet: #1106)
+- `/plinth:floor-check` stays read-only; the adopt plan is applied by `/plinth:adopt`, user-invoked, which floor-check's last question names for a repository plinth did not make. 2026-12-02, #1106
 - Choices about a repository live in the repository; the machine cache keeps only the last run and accepted machine warnings. 2026-11-25, #1112 (decided; not built yet: #1112)
 - Scorecard is not run inside plinth. 2026-11-25, #1114 (decided; not built yet: #1114)
 - There is no score, badge or `security-insights.yml` by default. 2026-11-25, #1116 (decided; not built yet: #1116)
@@ -202,7 +203,6 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - Force-push spellings are denied in settings. 2026-11-16, #942
 - A Render API key is never in the agent's session; deploys go only through Render's GitHub integration after the required checks. 2026-10-20, #604
 - The agent's identity line shows only when the account is an admin, the read failed, or before a merge decision. 2026-11-24, coolbress/plinth-template#337 (decided; not built yet: coolbress/plinth-template#337)
-- At most two parallel workers plus the coordinator on an 8 GB machine; a worker stops at the pull request. 2026-11-22, #1030
 - Each skill states its read-only or no-edit rule within its first 40 lines, and may repeat it at the end; no other copies in the body. 2026-11-25, #1124
 
 ## Unresolved: two records disagree
