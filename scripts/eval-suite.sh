@@ -106,18 +106,9 @@
 # stay small (#687); --keep-caches keeps them. A run whose grade failed is left
 # whole for a person to look at. At the end the records' size is printed.
 #
-# The whole suite holds one of the machine's slots (scripts/heavy.sh, #989),
-# the queue projects made with plinth share: one holder, not one per run, so
-# no wait falls between runs. With every slot taken it waits, saying so once a
-# minute; past PLINTH_HEAVY_WAIT it exits 75 before it makes or spends
-# anything. PLINTH_HEAVY_HELD set means a slot is already held for it. Each
-# session gets a TMPDIR and a PLINTH_HEAVY_DIR of its own in its run's folder,
-# so a project's scripts/heavy.sh inside it queues apart from the slot the
-# suite holds (from plinth-template v1.50.1 the queue no longer follows TMPDIR
-# alone: it lives in /tmp/claude-<uid> unless PLINTH_HEAVY_DIR names a place).
+# Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-args=("$@")  # for the queue below, which runs this script again with them
 all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
@@ -371,14 +362,6 @@ Run the original command, or name a new directory."
   resuming=1
 fi
 
-if [ -z "${PLINTH_HEAVY_HELD:-}" ]; then
-  export PLINTH_HEAVY_HELD=1
-  # A fetched copy is this process's to remove, so it waits for the run.
-  [ -n "$fetched" ] || exec "$root/scripts/heavy.sh" "$root/scripts/eval-suite.sh" ${args[@]+"${args[@]}"}
-  set +e; "$root/scripts/heavy.sh" "$root/scripts/eval-suite.sh" ${args[@]+"${args[@]}"}; s=$?; set -e
-  exit "$s"
-fi
-
 made_cfg=""
 cleanup() { [ -z "$made_cfg" ] || rm -rf "$made_cfg"; [ -z "$fetched" ] || rm -rf "$fetched"; }
 trap cleanup EXIT
@@ -619,8 +602,8 @@ run_one() { # <task> <arm> <n> <budget>
   # perl's alarm is the timeout: `timeout` is not on a stock macOS.
   (cd "$r/repo" && printf '%s' "$(cat "$(task_dir "$task")/prompt.txt")" \
     | env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_HOST \
-        -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_HEAVY_HELD -u PLINTH_EVALS_ANSWERS \
-        TMPDIR="$r/tmp" PLINTH_HEAVY_DIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
+        -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_EVALS_ANSWERS \
+        TMPDIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
         ${offline[@]+"${offline[@]}"} \
         perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$session_timeout" \
         claude -p --model "$model" --permission-mode auto --output-format stream-json --verbose \

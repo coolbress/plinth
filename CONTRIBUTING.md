@@ -41,44 +41,27 @@ in `scripts/` for the scripts that do, then for those scripts' names in
 `tests/*.sh`. A change to a Markdown file reaches the tests that read every
 one: `markdownlint` and `doc-consistency`.
 
-The whole set, for whoever wants it locally, queues each test on its own in
-`scripts/heavy.sh`, this repository's own queue (#989), so the slot goes back
-between tests and another project's heavy command can take it.
+The whole set, for whoever wants it locally, one test after another.
 install-smoke, markdownlint, workflow-lint, python-lint, gitlab-ci-cases,
 build-cases, release-allowlist, template-render, doc-consistency, uv-pin and
 release-download-token need network:
 
 ```bash
-bash -c 'failed=; notrun=; for t in tests/*.sh; do PLINTH_HEAVY_HELD=1 scripts/heavy.sh "./$t"; s=$?
-case $s in 0) ;; 75) notrun="$notrun $t" ;; *) failed="$failed $t" ;; esac; done
-[ -z "$notrun" ] || echo "DID NOT RUN (no free slot):$notrun"
+bash -c 'failed=; for t in tests/*.sh; do "./$t" || failed="$failed $t"; done
 [ -z "$failed" ] || echo "FAILED:$failed"
-[ -z "$failed$notrun" ]'
+[ -z "$failed" ]'
 ```
 
 The last lines are there because a loop ends with the status of its last
 test: without them a failure in the middle scrolls past and the block still
-ends in 0. The block ends non-zero when any test failed or did not run, and
-names each under its own heading.
-
-The queue's slots are shared with every project made with plinth on the
-machine, sandboxed Claude Code sessions included (it needs `perl`; without it
-the test does not run and exits 75). A test waits while
-all are taken, in the order it arrived, and `scripts/heavy.sh` prints once a
-minute how many wait ahead and what runs for how long. `PLINTH_HEAVY_SLOTS`
-sets how many run at once (2 unless set; 1 on a small machine) and
-`PLINTH_HEAVY_WAIT` the minutes each test waits (20 unless set). Past that, or
-as soon as the commands it saw end say it would, the test does not run and
-`scripts/heavy.sh` exits 75 with a "did not run" line, which the block lists
-under "DID NOT RUN", not as failed or passed: report those tests as not
-verified. A test that itself exits 75 lands there too; run it on its own to
-tell. A single test run while working needs no queue, except
-`tests/floor-check-cases.sh` and `tests/floor-check-golden.sh`: outside CI
-they take a slot themselves and run their cases in parallel groups inside it
-(#1135), so they too can wait and exit 75. A caller that already holds a slot,
-sets `PLINTH_HEAVY_HELD=1`, as the block above does, so they run in it; with
-`PLINTH_CASES_SERIAL=1` they run one case at a time, as CI does. CI does not
-queue: each runner is a machine of its own.
+ends in 0. The block ends non-zero when any test failed, and names each. A test
+that could not run (a missing tool it names) is reported as not verified, not
+as passed. This repository keeps no queue for heavy tests: limiting what
+several sessions run at once on one machine belongs to whoever runs the
+machine. `tests/floor-check-cases.sh` and `tests/floor-check-golden.sh` run
+their cases in parallel groups outside CI (#1135); `PLINTH_CASES_JOBS` (the
+machine's core count unless set) lowers how many groups one run starts at
+once, and with `PLINTH_CASES_SERIAL=1` they run one case at a time, as CI does.
 
 `tests/install-smoke.sh` installs plinth into a temporary Claude Code config
 directory exactly as the README says, so it needs network and a few minutes.

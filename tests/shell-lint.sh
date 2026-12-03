@@ -17,16 +17,8 @@ if ! command -v shellcheck >/dev/null; then
   echo "  FAIL  shellcheck not found: brew install shellcheck (apt-get install shellcheck)"; fail=1
 else
   v="$(shellcheck --version | sed -n 's/^version: //p')"
-  files=()
-  for f in scripts/*.sh scripts/lib/*.sh scripts/pr-review/*.sh tests/*.sh tests/lib/*.sh; do
-    [ "$f" = scripts/heavy.sh ] || files+=("$f")
-  done
+  files=(scripts/*.sh scripts/lib/*.sh scripts/pr-review/*.sh tests/*.sh tests/lib/*.sh)
   if shellcheck -x -S warning "${files[@]}"; then echo "  PASS  shellcheck $v"
   else echo "  FAIL  shellcheck $v"; fail=1; fi
-  # scripts/heavy.sh was plinth-template's, byte for byte, until its v1.55.0 stopped
-  # rendering it; it is this repository's own now. SC2174 says `mkdir -p -m 700` sets the mode of the
-  # last directory only, which is the one it means: ${TMPDIR:-/tmp} exists.
-  if shellcheck -x -S warning -e SC2174 scripts/heavy.sh; then echo "  PASS  shellcheck $v: scripts/heavy.sh, all but SC2174"
-  else echo "  FAIL  shellcheck $v: scripts/heavy.sh"; fail=1; fi
 fi
 exit "$fail"
