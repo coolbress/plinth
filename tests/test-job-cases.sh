@@ -210,7 +210,7 @@ printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-
   && ok "coverage not installed on a pull request: the run is not called under coverage" || bad "coverage not installed: time line" "$summary"
 timed skipped 1 "3.13" 1
 if printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-9]+ s$' \
-   && printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on python 3\.13, [0-9]+ s$' \
+   && printf '%s\n' "$summary" | grep -qE -- "^- time: pytest on python 3\\.13, [0-9]+ s, uv's setup of that Python and its environment included$" \
    && [ "$(printf '%s\n' "$summary" | grep -c -- '^- time: ')" = 3 ]; then ok "two versions: one line each, and one total"
 else bad "two versions' time lines" "$summary"; fi
 timed skipped 26
@@ -232,6 +232,20 @@ n_ann="$(printf '%s\n' "$out" | grep -c '^::warning::' || true)"
 [ "$n_ann" = 10 ] && printf '%s\n' "$out" | grep -q '^::warning::time: pytest used' && printf '%s\n' "$out" | grep -q '^::warning::1 more ' \
   && ok "with nine other warnings the time warning is among the step's nine, the tenth says how many more" \
   || bad "annotation count with the time warning ($n_ann)" "$out"
+# One second past one half reads above 50%: the share is rounded up.
+fresh; started 0; printf '.python-version\t25\t\n' > "$rt/test.times"
+echo "pass: changed lines ran under the tests, does not apply (not a pull request)" > "$rt/changed.verdict"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+printf '%s\n' "$out" | grep -q '^::warning::time: pytest used 53%25 of the 48 s' && ok "past one half the share reads above 50% (25 of 48 s: 53%)" || bad "rounding past one half" "$out"
+fresh; started 0; printf '.python-version\t24\t\n' > "$rt/test.times"
+echo "pass: changed lines ran under the tests, does not apply (not a pull request)" > "$rt/changed.verdict"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+! printf '%s\n' "$out" | grep -q '^::warning::' && printf '%s\n' "$summary" | grep -q -- '- time: 24 s in all, 50% of the 48 s' && ok "exactly one half: no annotation" || bad "exactly one half" "$out"
+# A limit that is not whole minutes: no arithmetic error, Verdict as before.
+fresh; printf '.python-version\t5\t\n' > "$rt/test.times"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=2.5 LIMIT_OUTCOME=failure
+[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q 'syntax error' && printf '%s\n' "$summary" | grep -q "fail: test-timeout-minutes, '2.5'" \
+  && ok "a limit of 2.5: no arithmetic error, no time share, the input's fail line as before" || bad "a limit of 2.5" "$out"
 # At the limit: the error and Verdict's next: line give the seconds and say what to read before a re-run.
 fresh
 started $(( 60 - 12 - 3 ))
