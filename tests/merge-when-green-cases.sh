@@ -976,6 +976,69 @@ eh_setup eh-after-unread; : >"$FX/base_after_merge"
 eh_run merge "the base cannot be read again after the merge: it merged" --expect-head "$A"
 grep -q '^WARNING: expect-head: the branch .* merged into could not be read again' "$FX/out" && ! grep -q retargeted "$FX/out"; pre "  and the WARNING says unread, not retargeted" $?
 
+# The base a person was shown (#1405, --expect-base). eh_retargeted: the pull
+# request's base is already release/1 when the run starts, the head still A.
+eh_retargeted() { eh_setup "$1"; jq '.baseRefName = "release/1"' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"; }
+eh_retargeted eh-base-before
+eh_run merge "retargeted before the run starts, no --expect-base: it merges, as the run is not told the base the person saw" --expect-head "$A"
+grep -q -- "--match-head-commit $A" "$FX/merged" && ! grep -q 'expect-base' "$FX/out"; pre "  the approved head went into release/1, and nothing is said about the base" $?
+eb_msg='STOP: expect-base: the pull request'"'"'s base branch is release/1, not main, the one the person was shown: it was retargeted. Nothing merges.'
+quiet() { ! grep -qE '^pr checks|update-branch|/compare/|/comments' "$FX/calls"; } # no check, comment or behind read, no update
+eh_retargeted eh-base-stop
+eh_run stop "retargeted before the run starts, --expect-base main" --expect-head "$A" --expect-base main
+grep -qxF "$eb_msg" "$FX/out" && quiet; pre "  it names both branches, before any wait, with no check or comment read" $?
+eh_retargeted eh-base-stop-update; echo 3 >"$FX/behind"; printf '0\n' >>"$FX/behind"; echo "$H" >"$FX/new_head"
+eh_run stop "the same with --update, on a head that is behind" --update --expect-head "$A" --expect-base main
+grep -qxF "$eb_msg" "$FX/out" && quiet; pre "  the same stop, and no update is attempted" $?
+eh_setup eh-base-same
+eh_run merge "--expect-base names the base the pull request has" --expect-head "$A" --expect-base main
+grep -q -- "--match-head-commit $A" "$FX/merged" && [ "$(grep -c 'expect-base' "$FX/out")" = 1 ] \
+  && [ "$(grep -n -m1 -xF 'expect-base: main is the expected base' "$FX/out" | cut -d: -f1)" = 2 ] && grep -n -xF "expect-head: $A is the expected head" "$FX/out" | grep -q '^3:'
+pre "  the expected head is merged, after one line naming the base, before the head's line" $?
+eh_setup eh-base-order
+eh_run merge "the same with --expect-base before --expect-head" --expect-base main --expect-head "$A"
+grep -qxF 'expect-base: main is the expected base' "$FX/out" && grep -q -- "--match-head-commit $A" "$FX/merged"; pre "  the same line, and the expected head is merged" $?
+eh_retargeted eh-base-slash
+eh_run merge "a base name with a slash, expected and present" --expect-head "$A" --expect-base release/1
+grep -qxF 'expect-base: release/1 is the expected base' "$FX/out"; pre "  and the line names it" $?
+eh_retargeted eh-base-slash-merge; eh_main_moves; git -C "$EH" update-ref refs/heads/release/1 refs/heads/main
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+eh_run merge "the same, the head moved by a merge of that base" --expect-head "$A" --expect-base release/1
+grep -qF "with merges of release/1 alone (1)" "$FX/out" && grep -qxF 'expect-base: release/1 is the expected base' "$FX/out"; pre "  the line names release/1, and the comparison is made against it" $?
+eh_setup eh-base-prefix; jq '.baseRefName = "main2"' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
+eh_run stop "a base whose name only starts with the expected one" --expect-head "$A" --expect-base main
+grep -qF "STOP: expect-base: the pull request's base branch is main2, not main," "$FX/out"; pre "  the whole name is compared" $?
+eh_setup eh-base-retarget; echo "jq '.baseRefName = \"release/1\"' '$FX/pr.json' >'$FX/p' && mv '$FX/p' '$FX/pr.json'" >"$FX/hook_checks"
+eh_run stop "retargeted after the first read, with --expect-base: the stop just before the merge, as without it" --expect-head "$A" --expect-base main
+grep -qF 'STOP: expect-head: the pull request'"'"'s base branch is now release/1, not main' "$FX/out" && ! grep -q 'STOP: expect-base' "$FX/out" && grep -qxF 'expect-base: main is the expected base' "$FX/out"; pre "  the first read matched, and it is the existing stop, naming both branches" $?
+eh_setup eh-base-name-unread; jq '.baseRefName = ""' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
+eh_run stop "the base cannot be read, with --expect-base" --expect-head "$A" --expect-base main
+grep -qF 'its base branch could not be read; unknown is not the same' "$FX/out" && ! grep -q 'expect-base' "$FX/out"; pre "  it stops as cannot compare, as without it" $?
+eb_usage() { # <label> <message> [args]: exit 2 with that message, nothing read or merged
+  local label="$1" msg="$2" rc s; shift 2
+  PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_GIT_URL="$EH" bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?
+  [ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && grep -qxF -- "$msg" "$FX/out" && s=0 || s=1
+  pre "$label: usage, exit 2, nothing read or merged" $s
+}
+eh_retargeted eh-base-alone
+eb_usage "--expect-base without --expect-head" "--expect-base goes with --expect-head" --expect-base main
+eh_retargeted eh-base-twice
+eb_usage "--expect-base twice (the base shown, then the current one)" "--expect-base given twice: a run is bound to one base" --expect-head "$A" --expect-base main --expect-base release/1
+eh_setup eh-base-twice-same
+eb_usage "--expect-base twice with the same name" "--expect-base given twice: a run is bound to one base" --expect-head "$A" --expect-base main --expect-base main
+eh_setup eh-base-empty
+eb_usage "--expect-base with an empty name" "--expect-base takes a branch name" --expect-head "$A" --expect-base ""
+eh_retargeted eh-base-dash; echo 3 >"$FX/behind"
+eb_usage "--expect-base followed by another option (--update)" "--expect-base takes a branch name" --expect-head "$A" --expect-base --update
+eh_setup eh-base-novalue
+eb_usage "--expect-base as the last word, with no name" "--expect-base takes a branch name" --expect-head "$A" --expect-base
+# --round: --expect-head does not go with it, so the two together are refused as
+# --expect-head alone is; --expect-base alone is refused for lacking --expect-head.
+eh_setup eh-base-round
+eb_usage "--round with --expect-head and --expect-base" "--expect-head goes with a merge, not --round" --round --expect-head "$A" --expect-base main
+eh_setup eh-base-round-alone
+eb_usage "--round with --expect-base alone" "--expect-base goes with --expect-head" --round --expect-base main
+bash "$script" --help | grep -q -- '--expect-base <name>'; pre "--help names --expect-base" $?
 # A second --expect-head never replaces the first: the head is B, the caller
 # passes the approved A, and an option added after it names B.
 eh_setup eh-twice
