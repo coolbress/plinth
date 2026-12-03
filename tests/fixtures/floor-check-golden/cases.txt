@@ -56151,8 +56151,9 @@ floor check: root=$WORK/good project=.
   INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
   INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
   INFO    Linux, WSL2 and native Windows: not measured
-  WARN  Claude Code's bypass-permissions mode is not locked off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO  Claude Code's bypass-permissions mode is not turned off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
   INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude --dangerously-skip-permissions` (the session starts in the default mode, without saying so); a program running as you can edit that file first, and only managed settings, which an administrator sets, lock it
 -- 0 failed, 2 not verified (1 cannot be read here)
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -56231,8 +56232,9 @@ floor check: root=$WORK/good project=.
   INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
   INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
   INFO    Linux, WSL2 and native Windows: not measured
-  WARN  Claude Code's bypass-permissions mode is not locked off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" (none exists; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO  Claude Code's bypass-permissions mode is not turned off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" (none exists; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
   INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude --dangerously-skip-permissions` (the session starts in the default mode, without saying so); a program running as you can edit that file first, and only managed settings, which an administrator sets, lock it
 -- 0 failed, 2 not verified (1 cannot be read here)
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -56311,8 +56313,9 @@ floor check: root=$WORK/good project=.
   INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
   INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
   INFO    Linux, WSL2 and native Windows: not measured
-  WARN  Claude Code's bypass-permissions mode is not locked off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" (none exists; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO  Claude Code's bypass-permissions mode is not turned off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" (none exists; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
   INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude --dangerously-skip-permissions` (the session starts in the default mode, without saying so); a program running as you can edit that file first, and only managed settings, which an administrator sets, lock it
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -69566,8 +69569,9 @@ floor check: root=$WORK/mroot project=.
   INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
   INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
   INFO    Linux, WSL2 and native Windows: not measured
-  WARN  Claude Code's bypass-permissions mode is not locked off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/muser/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO  Claude Code's bypass-permissions mode is not turned off: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/muser/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
   INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/muser/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude --dangerously-skip-permissions` (the session starts in the default mode, without saying so); a program running as you can edit that file first, and only managed settings, which an administrator sets, lock it
 -- 11 failed, 8 not verified (1 cannot be read here)
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -69618,6 +69622,7 @@ floor check: root=$WORK/mroot project=.
   INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
   INFO    Linux, WSL2 and native Windows: not measured
   INFO  permissions.disableBypassPermissionsMode is "disable" in $WORK/muser/settings.json
+  INFO    it stops a plain `claude --dangerously-skip-permissions` (the session starts in the default mode, without saying so); a program running as you can edit that file first, and only managed settings, which an administrator sets, lock it
 -- 11 failed, 8 not verified (1 cannot be read here)
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report

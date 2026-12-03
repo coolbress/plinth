@@ -1688,17 +1688,23 @@ def _machine() -> tuple[dict, ...]:
                           "none": "no worktree is left on a branch whose pull request was merged",
                           "unread": "worktrees not judged: {why}"}),
         # Claude Code's own settings on this machine (#1107): read with --sandbox, experimental.
-        machine("FC-G16", "Claude Code's bypass-permissions mode is locked off", states=("warn", "unknown", "info"),
+        # An INFO, never a WARN (#1107, measured on Claude Code 2.1.335): the key in the user's
+        # settings.json starts `claude --dangerously-skip-permissions` in the default mode, silently,
+        # but any program run as the same user can edit that file; only managed settings lock it.
+        machine("FC-G16", "Claude Code's bypass-permissions mode is locked off", states=("unknown", "info"),
                 handoff="person", lifecycle="experimental",
                 view_why="--sandbox runs it; it reads this machine's Claude Code settings, not the repository",
                 fix="set permissions.disableBypassPermissionsMode to \"disable\" in ~/.claude/settings.json",
-                messages={"bad": "Claude Code's bypass-permissions mode is not locked off: no settings file read sets "
+                messages={"bad": "Claude Code's bypass-permissions mode is not turned off: no settings file read sets "
                                  "permissions.disableBypassPermissionsMode to \"disable\" ({read}; a managed policy "
                                  "delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that "
                                  "mode to hunt for secrets",
                           "hint": "  set permissions.disableBypassPermissionsMode to \"disable\" in {conf}/settings.json, "
                                   "inside its permissions object if it has one: it applies to every project on this "
                                   "machine; undo by taking the key out",
+                          "limit": "  it stops a plain `claude --dangerously-skip-permissions` (the session starts in "
+                                   "the default mode, without saying so); a program running as you can edit that file "
+                                   "first, and only managed settings, which an administrator sets, lock it",
                           "good": "permissions.disableBypassPermissionsMode is \"disable\" in {where}",
                           "unread": "{shown} not verified: it could not be read as JSON"}),
     )
@@ -9706,7 +9712,7 @@ def check_bypass_lock() -> None:
     managed settings file and the user's settings.json (Claude Code reads a
     settings.local.json there only for a session started in that folder).
     A file that cannot be read as JSON is named, never taken as unlocked or
-    locked. Experimental: a WARN at most."""
+    locked. An INFO at most: what the user's file holds is not a lock (#1107)."""
     conf = claude_conf()
     # The cases point the managed file at a fixture, so the machine running them does not decide.
     managed = [Path(os.environ["FLOOR_CHECK_MANAGED_SETTINGS"])] if os.environ.get("FLOOR_CHECK_MANAGED_SETTINGS") \
@@ -9724,9 +9730,12 @@ def check_bypass_lock() -> None:
         read_any.append(shown)
         if isinstance(perms, dict) and perms.get("disableBypassPermissionsMode") == "disable":
             emit("FC-G16", "info", "good", {"where": shown})
+            if p not in managed:
+                emit("FC-G16", "info", "limit")
             return
-    emit("FC-G16", "warn", "bad", {"read": ", ".join(read_any) or "none exists"})
+    emit("FC-G16", "info", "bad", {"read": ", ".join(read_any) or "none exists"})
     emit("FC-G16", "info", "hint", {"conf": conf})
+    emit("FC-G16", "info", "limit")
 
 
 # ── main ──────────────────────────────────────────────────────────────────
