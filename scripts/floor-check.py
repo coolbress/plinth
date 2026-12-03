@@ -1585,6 +1585,11 @@ def _machine() -> tuple[dict, ...]:
                                   "rules), where SSH and cloud keys are kept",
                           "keys_ok": "  inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, "
                                      "~/.config/gcloud and ~/.azure",
+                          "keys_unsure": "  inside the sandbox, whether the settings read here deny reading ~/.ssh, "
+                                         "~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in "
+                                         "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, holds "
+                                         "an environment variable, a glob other than *, a relative path or a symbolic "
+                                         "link that may reach one of them, and is not resolved here",
                           # Keys that undo the rest (the settings reference, read with each line above).
                           "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
                                     "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
@@ -9255,8 +9260,12 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     user's settings.json. Paths as Claude Code 2.1.335 resolves them:
     sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
     deny rule takes `~/` and an absolute `//` (a single `/` is under the
-    settings' own folder); sandbox.filesystem.allowRead re-opens what it
-    names. sandbox.filesystem.disabled true turns every denial off, and
+    settings' own folder; one relative to the project is not counted);
+    sandbox.filesystem.allowRead re-opens what it names. Each path is compared
+    after its `.` and `..` segments are resolved; one that an environment
+    variable, a glob other than `*`, a relative path or a symbolic link keeps
+    from being placed, and that may reach a key folder, leaves the folder not
+    verified. sandbox.filesystem.disabled true turns every denial off, and
     sandbox.failIfUnavailable not true lets commands run unsandboxed when the
     sandbox cannot start: both said. INFO lines, never a WARN: managed, project and --settings settings
     are not read here, and a deny of a parent folder is not counted."""
@@ -9274,32 +9283,69 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         if isinstance(ex, list) and any(isinstance(c, str) and c.strip() for c in ex):
             emit("FC-G01", "info", "excluded", {"path": p})
     home = str(Path.home())
+    # #1107's last criterion (the third review finding on #1441): a path is compared after its `.`
+    # and `..` segments are resolved, so ~/.config/../.ssh/id_ed25519 is inside ~/.ssh. A path
+    # the text alone cannot place (an environment variable, a glob other than `*`, a relative
+    # path, or a symbolic link on the way) that may reach a key folder leaves that folder "not
+    # verified", never denied.
+    odd = re.compile(r"[$?\[{]|\*\*")
 
-    def norm(p: object, rule: bool) -> str | None:
+    def sp(x: str) -> list[str]:   # an absolute path's segments; normpath keeps a leading //
+        x = "/" + x.lstrip("/")
+        return x.rstrip("/").split("/") if x != "/" else [""]
+
+    def place(p: object, rule: bool, base: Path) -> tuple[bool, list[str]] | None:
+        """(True, segments) for a path placed from its text, `*` kept as a glob; (False, the
+        literal prefix it cannot leave, [] for anywhere) for one that cannot be; None for one
+        not counted: a Read(...) rule relative to the project."""
         if not isinstance(p, str):
             return None
         p = p.strip()
-        if rule:
+        if p == "~" or p.startswith("~/"):
+            p = home + p[1:]
+        elif rule:
             if p.startswith("//"):
                 p = p[1:]
-            elif not p.startswith("~/"):
+            elif p.startswith("/"):
+                p = str(base) + p   # a single / is under the settings' own folder
+            else:
                 return None
-        p = p.removesuffix("/**").removesuffix("/*").rstrip("/")
-        return "~" + p[len(home):] if p.startswith(home + "/") else p
+        elif not p.startswith("/"):
+            return (False, [])
+        p = p.removesuffix("/**").removesuffix("/*").rstrip("/") or "/"
+        segs = p.split("/")
+        bad = next((i for i, x in enumerate(segs) if odd.search(x)), None)
+        if bad is None:
+            return (True, sp(posixpath.normpath(p)))
+        if ".." in segs[bad:]:
+            return (False, [])
+        return (False, sp(posixpath.normpath("/".join(segs[:bad]) or "/")))
+
+    def real(segs: list[str]) -> list[str]:
+        """The segments with every symbolic link up to the first glob resolved."""
+        g = next((i for i, x in enumerate(segs) if "*" in x), len(segs))
+        return sp(os.path.realpath("/".join(segs[:g]) or "/")) + segs[g:]
+
+    def over(a: list[str], k: list[str]) -> bool:   # one is the other or inside it; a's `*` a glob
+        return all(fnmatch.fnmatchcase(y, x) for x, y in zip(a, k))
+
+    def same(a: list[str], k: list[str]) -> bool:
+        return a == k and not any("*" in x for x in a)
 
     def strs(v: object) -> list:
         return v if isinstance(v, list) else []
 
-    denied, opened = set(), set()
-    for _, d in files:
+    allows: list[tuple[bool, list[str]]] = []
+    denies: list[tuple[bool, list[str]]] = []
+    for p, d in files:
         sb, perms = d.get("sandbox"), d.get("permissions")
         fs = sb.get("filesystem") if isinstance(sb, dict) else None
         fs = fs if isinstance(fs, dict) else {}
         deny = perms.get("deny") if isinstance(perms, dict) else None
-        denied |= {norm(p, False) for p in strs(fs.get("denyRead"))}
-        denied |= {norm(r[5:-1], True) for r in strs(deny)
-                   if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")}
-        opened |= {norm(p, False) for p in strs(fs.get("allowRead"))}
+        denies += [x for x in (place(q, False, p.parent) for q in strs(fs.get("denyRead"))) if x]
+        denies += [x for x in (place(r[5:-1], True, p.parent) for r in strs(deny)
+                               if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")) if x]
+        allows += [x for x in (place(q, False, p.parent) for q in strs(fs.get("allowRead"))) if x]
     fs_off = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
                    and isinstance(d["sandbox"].get("filesystem"), dict)
                    and d["sandbox"]["filesystem"].get("disabled") is True), None)
@@ -9312,9 +9358,35 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     if fs_off:
         emit("FC-G01", "info", "fs_off", {"path": fs_off})
         return
-    shut = all(k in denied and not any(o and (o == k or o.startswith(k + "/") or k.startswith(o + "/"))
-                                       for o in opened) for k in KEY_DIRS)
-    emit("FC-G01", "info", "keys_ok" if shut else "keys")
+
+    def reach(prefix: list[str], k: list[str]) -> bool:
+        return not prefix or over(prefix, k) or over(real(prefix), real(k))
+
+    states: list[str] = []
+    for key in KEY_DIRS:
+        k = sp(home + key[1:])
+        opened = maybe_open = denied = maybe_denied = False
+        for placed, a in allows:
+            if not placed:
+                maybe_open |= reach(a, k)
+            elif over(a, k) and over(real(a), real(k)):
+                opened = True
+            elif over(a, k) or over(real(a), real(k)):   # a symbolic link changes the answer
+                maybe_open = True
+        for placed, a in denies:
+            if not placed:
+                maybe_denied |= reach(a, k)
+            elif same(a, k) and same(real(a), real(k)):
+                denied = True
+            elif same(a, k) or same(real(a), real(k)) or (over(a, k) and any("*" in x for x in a)):
+                maybe_denied = True
+        if opened or not (denied or maybe_denied):
+            states.append("open")
+        elif denied and not maybe_open:
+            states.append("denied")
+        else:
+            states.append("unsure")
+    emit("FC-G01", "info", "keys" if "open" in states else "keys_unsure" if "unsure" in states else "keys_ok")
 
 
 SHA = re.compile(r"[0-9a-f]{40}")

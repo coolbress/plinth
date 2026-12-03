@@ -2107,6 +2107,37 @@ grep -qF "do not deny reading all of" <<<"$out" && grep -qF "is false in $sh/con
   && ! grep -qF "docker *" <<<"$out" \
   && ok "--sandbox on: allowRead inside a denied key folder re-opens it; excludedCommands are named as running outside, not shown" \
   || { bad "--sandbox allowRead"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+# Paths are compared after `.` and `..` are resolved (#1107, from the third review finding on #1441):
+# an allowRead path through ~/.config/.. re-opens ~/.ssh, and a denial written with `..`, or as a
+# single-/ rule that climbs out of the settings' folder, still counts.
+sset '' "Read(/../.azure/**)"
+sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/x/./../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+  && ok "--sandbox on: a denial written with . and .. segments, and a single-/ rule climbing out of ~/.claude, count once resolved" \
+  || { bad "--sandbox deny resolved"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+sset '' "Read(/$sh/.azure/)"
+sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/.config/../.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "do not deny reading all of" <<<"$out" && ! grep -qF "deny reading ~/.ssh" <<<"$out" \
+  && ok "--sandbox on: an allowRead path whose .. lands in ~/.ssh re-opens it" \
+  || { bad "--sandbox allowRead .."; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+# A path the text alone cannot place, that may reach a key folder: not verified, never "denied".
+sset '' "Read(/$sh/.azure/)"
+sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["$HOME/.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified" <<<"$out" \
+  && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
+  && ok "--sandbox on: an allowRead path holding \$HOME leaves the key folders not verified, not denied" \
+  || { bad "--sandbox allowRead \$HOME"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+mkdir -p "$sh/.ssh"; ln -s .ssh "$sh/keys"
+sset '' "Read(/$sh/.azure/)"
+sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/keys/id_ed25519","~/src/*.{js,ts}"],|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
+  && ok "--sandbox on: an allowRead path through a symbolic link to ~/.ssh is not verified; a brace glob under ~/src reaches no key folder" \
+  || { bad "--sandbox allowRead symlink"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+sed -i.bak 's|"~/keys/id_ed25519",||' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+  && ok "--sandbox on: a glob other than * whose literal part reaches no key folder leaves the denial verified" \
+  || { bad "--sandbox brace glob"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+rm -f "$sh/keys"
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at
