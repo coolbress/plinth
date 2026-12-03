@@ -42,7 +42,7 @@ in `scripts/` for the scripts that do, then for those scripts' names in
 one: `markdownlint` and `doc-consistency`.
 
 The whole set, for whoever wants it locally, queues each test on its own in
-`scripts/heavy.sh`, plinth-template's queue (#989), so the slot goes back
+`scripts/heavy.sh`, this repository's own queue (#989), so the slot goes back
 between tests and another project's heavy command can take it.
 install-smoke, markdownlint, workflow-lint, python-lint, gitlab-ci-cases,
 build-cases, release-allowlist, template-render, doc-consistency, uv-pin and
