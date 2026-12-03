@@ -7,7 +7,9 @@
   and prints a `causes:` line for each one it finds, with what clears it: a
   cancelled run (`gh run rerun <id>`), a job GitHub left `in_progress` with
   its conclusion set or its run completed (`gh run rerun <run> --job <job>`),
-  and a head behind its base (`--update`). It re-runs nothing; its stops and
+  and a head behind its base, which a base requiring up-to-date branches
+  refuses (`--update`). It reads every check run on the head, not only the
+  newest of each name. It re-runs nothing; its stops and
   exit status are unchanged. One line says when none of the three is found,
   or which read failed. `docs/how-to/run-a-project.md` gains "The merge is
   refused and everything looks green": the three causes, and why a

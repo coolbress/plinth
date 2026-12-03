@@ -358,9 +358,11 @@ first: ask the person about each "Not sure yet" item before writing code.
    and its base and prints a `causes:` line for each known cause it finds,
    with what clears it (#1407): a cancelled run (`gh run rerun <id>`), a job
    left in progress with its conclusion set or its run completed
-   (`gh run rerun <run> --job <job>`), and a head behind its base (`--update`).
-   It runs none of them, and the exit status and stops stay as they were. One
-   line says when none is found, or when a read failed.
+   (`gh run rerun <run> --job <job>`), and a head behind its base, which a
+   base requiring up-to-date branches refuses (`--update`).
+   It reads every check run on the head, not only the newest of each name. It
+   runs none of them, and the exit status and stops stay as they were. One
+   line says when none is found, or which read failed.
    [The merge is refused and everything looks green](docs/how-to/run-a-project.md#the-merge-is-refused-and-everything-looks-green)
    has why a description edited after a push is one of them.
 

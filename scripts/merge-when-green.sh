@@ -501,10 +501,12 @@ fi
 # left in progress with its conclusion set or its run completed, and a head
 # behind its base. GET calls only: it re-runs and updates nothing, never stops
 # the run and never changes the exit status. A read that fails says, in one
-# line, which cause was not looked for.
+# line, which cause was not looked for. Every check run on the head is read
+# (filter=all), not only the newest of each name: the run a description edit
+# cancelled can sit beside a newer one of the same name that passed.
 causes() {
-  local runs found=0 unread=0 base n id name st co url run job seen_job="" cancelled="" line
-  if runs="$(gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" \
+  local runs rs found=0 unread=0 base n id name st co url run job seen_job="" cancelled="" line
+  if runs="$(gh api --paginate "repos/$repo/commits/$head/check-runs?filter=all&per_page=100" \
       --jq '.check_runs[] | [.id, .name, .status, (.conclusion // "-"), (.details_url // "")] | @tsv' 2>/dev/null)"; then
     # A cancelled run: one line per Actions run, its cancelled jobs named.
     while IFS=$'\t' read -r id name st co url; do
@@ -517,7 +519,7 @@ causes() {
       found=1
       if [ "$run" = - ]; then echo "causes: a cancelled check on $head that no Actions run holds: $line. Re-run it where it ran."
       else echo "causes: a cancelled run on $head: $line (run $run). Re-run it: gh run rerun $run --repo $(sq "$repo")"; fi
-    done < <(awk -F'\t' 'NF { if (!($1 in names)) order[++k] = $1; names[$1] = ($1 in names) ? names[$1] ", " $2 : $2 }
+    done < <(awk -F'\t' 'NF { if ($1 in names) names[$1] = names[$1] ", " $2; else { order[++k] = $1; names[$1] = $2 } }
                          END { for (i = 1; i <= k; i++) print order[i] "\t" names[order[i]] }' <<<"$cancelled")
     # A job left in progress: its conclusion already set, or its run completed.
     while IFS=$'\t' read -r id name st co url; do
@@ -526,7 +528,9 @@ causes() {
       run="${BASH_REMATCH[1]}"; job="${BASH_REMATCH[2]}"
       case " $seen_job " in *" $job "*) continue ;; esac; seen_job+=" $job"
       if [ "$co" != - ]; then line="its conclusion is already $co"
-      elif [ "$(gh api "repos/$repo/actions/runs/$run" --jq .status 2>/dev/null)" = completed ]; then line="its run $run has completed"
+      elif ! rs="$(gh api "repos/$repo/actions/runs/$run" --jq .status 2>/dev/null)"; then
+        unread=1; echo "causes: whether run $run has completed could not be read, so $name (job $job) was not judged left in progress"; continue
+      elif [ "$rs" = completed ]; then line="its run $run has completed"
       else continue; fi
       found=1
       echo "causes: $name (job $job) is left in progress though $line. Re-run the job: gh run rerun $run --job $job --repo $(sq "$repo")"
@@ -538,7 +542,7 @@ causes() {
   base="${eh_base:-${base_ref:-}}"
   [ -n "$base" ] || base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName 2>/dev/null)" || base=""
   if [ -n "$base" ] && n="$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by 2>/dev/null)" && [[ "$n" =~ ^[0-9]+$ ]]; then
-    [ "$n" = 0 ] || { found=1; echo "causes: $head is $n commit(s) behind $base. Run this again with --update to bring it up to date."; }
+    [ "$n" = 0 ] || { found=1; echo "causes: $head is $n commit(s) behind $base, which refuses it where the base requires branches to be up to date. Run this again with --update to bring it up to date."; }
   else
     unread=1; echo "causes: whether $head is behind ${base:-its base branch} could not be read"
   fi

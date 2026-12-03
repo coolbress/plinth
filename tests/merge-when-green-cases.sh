@@ -1106,8 +1106,8 @@ ncause() { grep -c '^causes:' "$FX/out"; }
 refused_pr cause-cancelled; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"
 run stop "a cancelled run alone"
 grep -qxF 'causes: a cancelled run on '"$H"': lint (run 31). Re-run it: gh run rerun 31 --repo o/r' "$FX/out" && [ "$(ncause)" = 1 ] \
-  && grep -qF "$blocked" "$FX/out" && grep -qxF 'STOP: gh pr merge refused' "$FX/out" && clean
-cause "  one line names it with gh run rerun <id>; the refusal and the stop are as before; nothing re-run" $?
+  && grep -qF "$blocked" "$FX/out" && grep -qxF 'STOP: gh pr merge refused' "$FX/out" && clean && grep -qF 'check-runs?filter=all' "$FX/calls"
+cause "  one line names it with gh run rerun <id>; every check run is read, not only the newest of a name; the refusal and the stop are as before; nothing re-run" $?
 
 refused_pr cause-concluded; cr "$ok_run" "$(crun 42 test in_progress success 32)"
 run stop "a job in_progress whose conclusion is set, alone"
@@ -1126,9 +1126,14 @@ run stop "a job in progress in a run in progress is not a cause"
 grep -qxF 'causes: none of the three known ones found (a cancelled run, a job left in progress, a head behind its base)' "$FX/out" && [ "$(ncause)" = 1 ]
 cause "  the none line alone" $?
 
+refused_pr cause-rununread; cr "$ok_run" "$(crun 46 test in_progress null 36)"
+run stop "a job in progress whose run cannot be read"
+grep -qxF 'causes: whether run 36 has completed could not be read, so test (job 46) was not judged left in progress' "$FX/out" && [ "$(ncause)" = 1 ]
+cause "  one line says it was not judged, and no none line" $?
+
 refused_pr cause-behind; cr "$ok_run"; echo 2 >"$FX/behind"
 run stop "a head behind its base, alone"
-grep -qxF "causes: $H is 2 commit(s) behind main. Run this again with --update to bring it up to date." "$FX/out" && [ "$(ncause)" = 1 ] && clean
+grep -qxF "causes: $H is 2 commit(s) behind main, which refuses it where the base requires branches to be up to date. Run this again with --update to bring it up to date." "$FX/out" && [ "$(ncause)" = 1 ] && clean
 cause "  one line saying --update brings it up to date" $?
 
 refused_pr cause-two; cr "$ok_run" "$(crun 41 lint completed cancelled 31)" "$(crun 45 docs completed cancelled 31)"; echo 3 >"$FX/behind"

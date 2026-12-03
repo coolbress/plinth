@@ -250,8 +250,9 @@ check waits far longer than it takes. Three causes have been met:
   conclusion is already set, or whose run has completed; nothing ends it.
   Re-run that job: `gh run rerun <run id> --job <job id>`.
 - **A base that moved.** The same "expected" message when the head is behind
-  its base: bring the branch up to date (the pull request's "Update branch"
-  button, or `gh pr update-branch <n>`).
+  its base and the base requires branches to be up to date: bring the branch
+  up to date (the pull request's "Update branch" button, or
+  `gh pr update-branch <n>`).
 
 The check runs of the head (`gh api repos/<owner>/<name>/commits/<sha>/check-runs`)
 show the first two; the run and job ids are in each one's `details_url`.
