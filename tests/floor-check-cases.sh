@@ -2674,6 +2674,7 @@ is "$out" FC-G17 info && grep -qF "no MCP server in $hu/.claude.json holds a sec
 hreset; printf '{"mcpServers":' > "$hu/.claude.json"
 out="$(env -i PATH="$PATH" HOME="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} \
   python3 "$checker" --root "$hr" --no-network --sandbox 2>&1)"
+# shellcheck disable=SC2088 # the line prints a literal ~, not a path to expand
 is "$out" FC-G17 unknown && grep -qF "~/.claude.json not verified: it could not be read as JSON" <<<"$out" \
   && ok "--sandbox, MCP: \$HOME/.claude.json that is not JSON is a SKIP naming ~/.claude.json" || bad "home mcp bad json"
 printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"%s"}}}}' "$mcpv" > "$hu/.claude.json"; out="$(hrun)"
