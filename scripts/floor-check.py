@@ -1589,8 +1589,9 @@ def _machine() -> tuple[dict, ...]:
                                          "~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in "
                                          "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, holds "
                                          "an environment variable, a glob other than *, a relative path or a symbolic "
-                                         "link that may reach one of them, or names one in other letter case, and is "
-                                         "not resolved here",
+                                         "link that may reach one of them, or names one in other letter case, or a "
+                                         "folder under it cannot be read or holds more than 5,000 entries, and is not "
+                                         "resolved here",
                           # Keys that undo the rest (the settings reference, read with each line above).
                           "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
                                     "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
@@ -9288,9 +9289,10 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     # and `..` segments are resolved, so ~/.config/../.ssh/id_ed25519 is inside ~/.ssh. A path
     # the text alone cannot place (an environment variable, a glob other than `*`, a relative
     # path), or one whose answer a symbolic link on the way (a `..` after it, or one a glob or a
-    # variable can pass through) or the letters' case could change, leaves that folder "not
-    # verified", never denied.
-    odd = re.compile(r"[$?\[{]|\*\*")
+    # variable can pass through, at any depth and through linked folders) or the letters' case
+    # could change, leaves that folder "not verified", never denied; so does a folder under an
+    # allowed path that cannot be read, or one that would take more than `cap` entries to look through.
+    odd = re.compile(r"[$?\[{\\]|\*\*")   # a variable, a glob other than `*`, an escape
     cap = 5000   # directory entries read when looking for symbolic links under a path; past it, "may reach"
 
     def sp(x: str) -> list[str]:   # an absolute path's segments; normpath keeps a leading //
@@ -9304,6 +9306,8 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         if not isinstance(p, str):
             return None
         p = p.strip()
+        if "\0" in p:   # no path holds one; os calls refuse it
+            return (False, [], "")
         if p == "~" or p.startswith("~/"):
             p = home + p[1:]
         elif rule:
@@ -9318,6 +9322,9 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         p = p.removesuffix("/**").removesuffix("/*").rstrip("/") or "/"
         segs = p.split("/")
         bad = next((i for i, x in enumerate(segs) if odd.search(x)), None)
+        star = next((i for i, x in enumerate(segs) if "*" in x), None)
+        if bad is None and star is not None and ".." in segs[star:]:
+            bad = star   # `*/..` leaves wherever the glob went, which the text does not say
         if bad is None:
             return (True, sp(posixpath.normpath(p)), p)
         if ".." in segs[bad:]:
@@ -9337,17 +9344,18 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     def same(a: list[str], k: list[str]) -> bool:
         return a == k and not any("*" in x for x in a)
 
-    walked: dict[tuple[str, int], list[tuple[list[str], list[str]]] | None] = {}
+    walked: dict[str, list[tuple[list[str], list[str]]] | None] = {}
 
-    def links(prefix: list[str], depth: int) -> list[tuple[list[str], list[str]]] | None:
-        """Each symbolic link under the folder `prefix` names, down `depth` levels: (where it is,
-        where it leads). None when more than `cap` entries would have to be read."""
+    def links(prefix: list[str]) -> list[tuple[list[str], list[str]]] | None:
+        """Each symbolic link under the folder `prefix` names, at any depth and through linked
+        folders too: (where it is as a path through `prefix`, where it leads). None when more than
+        `cap` entries would have to be read, or a folder on the way cannot be read."""
         top = "/".join(prefix) or "/"
-        if (top, depth) not in walked:
+        if top not in walked:
             found: list[tuple[list[str], list[str]]] | None = []
-            seen, todo = 0, [(top, 0)]
+            seen, todo, been = 0, [(top, top)], {os.path.realpath(top)}
             while todo and found is not None:
-                d, lvl = todo.pop()
+                d, shown = todo.pop()
                 try:
                     with os.scandir(d) as it:
                         for e in it:
@@ -9355,14 +9363,21 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
                             if seen > cap:
                                 found = None
                                 break
+                            at = shown.rstrip("/") + "/" + e.name
                             if e.is_symlink():
-                                found.append((sp(e.path), sp(os.path.realpath(e.path))))
-                            elif lvl + 1 < depth and e.is_dir(follow_symlinks=False):
-                                todo.append((e.path, lvl + 1))
-                except OSError:
+                                to = os.path.realpath(e.path)
+                                found.append((sp(at), sp(to)))
+                                if os.path.isdir(to) and to not in been:
+                                    been.add(to)
+                                    todo.append((to, at))
+                            elif e.is_dir(follow_symlinks=False):
+                                todo.append((e.path, at))
+                except (FileNotFoundError, NotADirectoryError):
                     continue
-            walked[(top, depth)] = found
-        return walked[(top, depth)]
+                except (OSError, ValueError):
+                    found = None
+            walked[top] = found
+        return walked[top]
 
     def strs(v: object) -> list:
         return v if isinstance(v, list) else []
@@ -9391,10 +9406,11 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         emit("FC-G01", "info", "fs_off", {"path": fs_off})
         return
 
-    def through(pattern: list[str] | None, prefix: list[str], depth: int, rk: list[str]) -> bool:
+    def through(pattern: list[str] | None, prefix: list[str], rk: list[str]) -> bool:
         """Whether a symbolic link under `prefix` that `pattern` can match (any, for None) leads
-        into, onto or above the key folder `rk`; True when too much is there to look."""
-        found = links(prefix, depth)
+        into, onto or above the key folder `rk`; True when too much is there to look, or a folder
+        cannot be read."""
+        found = links(prefix)
         return found is None or any((pattern is None or over(pattern, at)) and over(to, rk) for at, to in found)
 
     states: list[str] = []
@@ -9404,15 +9420,15 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         opened = maybe_open = denied = maybe_denied = False
         for placed, a, raw in allows:
             if not placed:
-                maybe_open |= (not a or over(a, k) or over(real(a), rk)
-                               or through(None, a, 1 << 30, rk))
+                maybe_open |= (not a or over(a, k) or over(a, k, fold=True) or over(real(a), rk)
+                               or through(None, a, rk))
                 continue
             g = next((i for i, x in enumerate(a) if "*" in x), None)
             rl = over(sp(os.path.realpath(raw)), rk) if g is None else over(real(a), rk)
             lex = over(a, k)
             if lex and rl:
                 opened = True
-            elif lex or rl or over(a, k, fold=True) or (g is not None and through(a, a[:g], len(a) - g, rk)):
+            elif lex or rl or over(a, k, fold=True) or through(a, a if g is None else a[:g], rk):
                 maybe_open = True   # a symbolic link, or the letters' case, changes the answer
         for placed, a, raw in denies:
             if not placed:

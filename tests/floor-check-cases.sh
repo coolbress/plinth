@@ -2153,7 +2153,30 @@ sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/links/k/../../.ssh"|' "$sh/co
 grep -qF "is not verified: a path in" <<<"$out" \
   && ok "--sandbox on: a denial whose .. follows a symbolic link is not counted as denying" \
   || { bad "--sandbox deny through link"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-rm -rf "$sh/links"
+# From the second review: a link found through a second link, a trailing /* or a plain folder over a
+# link, a variable path in other letter case, `*/..`, a folder the walk cannot read, more than 5,000
+# entries to look through, and a NUL in a path (which stopped the whole run) leave them not verified too.
+mkdir -p "$sh/two" "$sh/other" "$sh/sub" "$sh/noread/in" "$sh/big"; ln -s ../other "$sh/two/a"; ln -s ../.ssh "$sh/other/k"
+ln -s ../sub "$sh/links/s2"; ln -s ../../.ssh "$sh/noread/in/k"
+(cd "$sh/big" && seq 1 5001 | xargs touch)
+chmod 111 "$sh/noread/in"
+for allow in '"~/two/*/k"' '"~/two/$X"' '"~/links/*"' '"~/links"' '"~/.SSH/$X"' '"~/links/*/../.ssh"' '"~/big/$X"' '"~/a\\u0000b"'; do
+  sset '' "Read(/$sh/.azure/)"
+  sed -i.bak "s|\"filesystem\":{|\"filesystem\":{\"allowRead\":[$allow],|" "$sh/conf/settings.json"; out="$(srun)"
+  grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
+    && ! grep -qF "Traceback" <<<"$out" \
+    && ok "--sandbox on: allowRead $allow leaves the key folders not verified" \
+    || { bad "--sandbox allowRead $allow"; grep -iE 'sandbox|deny|Error' <<<"$out" | sed 's/^/        /'; }
+done
+if [ "$(id -u)" != 0 ]; then   # root reads a folder whatever its mode
+  sset '' "Read(/$sh/.azure/)"
+  sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/noread/$X"],|' "$sh/conf/settings.json"; out="$(srun)"
+  grep -qF "is not verified: a path in" <<<"$out" \
+    && ok "--sandbox on: a folder under a variable path that cannot be listed is not verified, not counted as holding no link" \
+    || { bad "--sandbox unreadable folder"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+fi
+chmod 755 "$sh/noread/in"
+rm -rf "$sh/links" "$sh/two" "$sh/other" "$sh/sub" "$sh/noread" "$sh/big"
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at
