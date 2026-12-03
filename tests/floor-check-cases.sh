@@ -2274,6 +2274,21 @@ if [ "$rc" = 0 ] && is "$out" FC-G03 warn \
    && is "$out" FC-G03 info && ! grep -q "PASS  .*\`workflow\`" <<<"$out"
 then ok "--credentials: an active gh login holding \`workflow\` is a WARN naming the login and the how-to, and does not fail the run"
 else bad "--credentials workflow scope (rc=$rc)"; printf '%s\n' "$out" | grep -iE 'workflow|scope|gh' | sed 's/^/        /'; fi
+# `delete_repo` and `admin:org` (#1107) are named in the same line, with the command that takes them
+# off and its undo; held without `workflow`, an INFO: /plinth:new-project uses them (its rollback,
+# an organization's plan), so the setup's own login holds them.
+out="$(credrun FAKE_GH='{"hosts":{"github.com":[{"login":"me","active":true,"scopes":"repo, workflow, delete_repo, admin:org"}]}}')"
+[ "$(grep -c "^  WARN .*gh login (me)" <<<"$out")" = 1 ] \
+  && grep -qF 'holds `workflow`: it can push a change to `.github/workflows/`, the checks included; it also holds `delete_repo`: it can delete a repository it administers; `admin:org`: it can manage' <<<"$out" \
+  && grep -qF '`gh auth refresh --remove-scopes delete_repo,admin:org` takes them off the login, `gh auth refresh --scopes delete_repo,admin:org` adds them back' <<<"$out" \
+  && ok "--credentials: \`delete_repo\` and \`admin:org\` beside \`workflow\` are named in its one WARN, with the command and its undo" \
+  || { bad "--credentials extra scopes with workflow"; printf '%s\n' "$out" | grep -iE 'scope|gh login' | sed 's/^/        /'; }
+out="$(credrun FAKE_GH='{"hosts":{"github.com":[{"login":"me","active":true,"scopes":"gist, read:org, repo, delete_repo, admin:repo_hook"}]}}')"
+is "$out" FC-G03 info && ! is "$out" FC-G03 warn && grep -qF 'gh login (me) holds `delete_repo`: it can delete a repository it administers' <<<"$out" \
+  && grep -qF '/plinth:new-project uses `delete_repo` for its rollback; the work after it does not' <<<"$out" \
+  && ! grep -qF "admin:repo_hook" <<<"$out" && grep -qF -- "--remove-scopes delete_repo\` takes it off" <<<"$out" \
+  && ok "--credentials: \`delete_repo\` without \`workflow\` is an INFO naming new-project's use; \`admin:repo_hook\` (inside \`repo\`) is not named" \
+  || { bad "--credentials extra scope alone"; printf '%s\n' "$out" | grep -iE 'scope|gh login' | sed 's/^/        /'; }
 # The inactive account's scopes are not the agent's: only the active one counts.
 out="$(credrun FAKE_GH='{"hosts":{"github.com":[{"login":"me","active":true,"state":"success","scopes":"repo"},{"login":"other","active":false,"state":"success","scopes":"repo, workflow"}]}}')"
 is "$out" FC-G03 info && ! grep -q "holds \`workflow\`" <<<"$out" \
