@@ -520,6 +520,20 @@ def _agent() -> tuple[dict, ...]:
               messages={"good": "the checkout's git config (--local) runs no program of its own",
                         "bad": "the checkout's git config {key}: {why}; its value is not shown",
                         "unread": "the checkout's git config not verified: {why}"}),
+        # #1107: a tracked .mcp.json reaches everyone who can read the repository; moving the value to
+        # ${VAR}, with the old value revoked, removes the risk. Experimental, --experimental only.
+        check("FC-B21", "the tracked .mcp.json holds no secret in plain text", states=("warn", "unknown", "info"),
+              handoff="person", docs=EXPERIMENTAL_DOCS, needs=("files", "git"), lifecycle="experimental",
+              ci_visible=False, fix="revoke the value at its issuer, then write ${VAR} in its place",
+              not_keepable="a tracked secret reaches everyone who can read the repository, and stays in its history",
+              messages={"bad": ".mcp.json: MCP server {server}, {where} {key} holds a value in plain text, not a "
+                               "${{VAR}} reference, and everyone who can read the repository reads it; the value is "
+                               "not shown",
+                        "hint": "  revoke the value at its issuer first (it stays in the history), then write ${{VAR}} "
+                                "in its place and set the variable outside the repository",
+                        "none": "the tracked .mcp.json holds no secret in plain text; best effort: a key whose name does "
+                                "not say token, secret, key, password or auth, arguments and URLs are not read",
+                        "unread": ".mcp.json not verified: it could not be read as JSON"}),
     )
 
 
@@ -9701,6 +9715,61 @@ def check_database_urls(root: Path) -> None:
         emit("FC-G11", "info", "none")
 
 
+SECRET_KEY = re.compile(r"token|secret|key|password|passwd|auth|credential|\bpat\b", re.IGNORECASE)
+# A ${VAR} reference, or ${VAR:-} with an empty default: a default is a value written in the file.
+VAR_REF = re.compile(r"^\s*(?:Bearer\s+|token\s+|Basic\s+)?\$\{[A-Za-z_][A-Za-z0-9_]*(?::-)?\}\s*$", re.IGNORECASE)
+
+
+def plain_name(text: str, what: str) -> str:
+    """text when it is a plain name (letters, digits, . _ - and spaces), else what."""
+    return text if re.fullmatch(r"[A-Za-z0-9_.\- ]{1,80}", text) else what
+
+
+def mcp_servers(d: object) -> list[tuple[str, dict]]:
+    """The MCP servers of a .mcp.json or ~/.claude.json: top-level mcpServers,
+    and each project's in ~/.claude.json."""
+    out: list[tuple[str, dict]] = []
+    if not isinstance(d, dict):
+        return out
+    projects = d.get("projects")
+    # A project's key is its folder's path, which names the home folder: not printed.
+    blocks = [("", d.get("mcpServers"))] + [(" (one project's)", v.get("mcpServers")) for _, v in
+                                           sorted(projects.items() if isinstance(projects, dict) else [])
+                                           if isinstance(v, dict)]
+    for where, servers in blocks:
+        if isinstance(servers, dict):
+            out += [(f"{plain_name(str(name), '(a name not shown)')}{where}", cfg)
+                    for name, cfg in sorted(servers.items()) if isinstance(cfg, dict)]
+    return out
+
+
+def mcp_plaintext(d: object) -> list[tuple[str, str, str]]:
+    """(server, env or headers, key) for each key whose name says it holds a
+    secret and whose value is not a ${VAR} reference."""
+    return [(server, where, plain_name(str(key), "(a key not shown)"))
+            for server, cfg in mcp_servers(d) for where in ("env", "headers")
+            if isinstance(cfg.get(where), dict)
+            for key, value in sorted(cfg[where].items())
+            if SECRET_KEY.search(str(key)) and isinstance(value, str) and value.strip() and not VAR_REF.match(value)]
+
+
+def check_tracked_mcp(root: Path) -> None:
+    """FC-B21 (#1107): a plain-text secret in the .mcp.json git tracks, read
+    as the checkout has it. Nothing is said when git tracks none."""
+    tracked = tracked_files(root)
+    if tracked is None or ".mcp.json" not in tracked:
+        return
+    try:
+        d = json.loads(read(root / ".mcp.json"))
+    except (OSError, ValueError):
+        emit("FC-B21", "unknown", "unread", reason="a tracked .mcp.json not read")
+        return
+    found = mcp_plaintext({"mcpServers": d.get("mcpServers")} if isinstance(d, dict) else {})
+    for server, where, key in found:
+        emit("FC-B21", "warn", "bad", {"server": server, "where": where, "key": key})
+    emit("FC-B21", "info", "hint" if found else "none")
+
+
 def claude_conf() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
@@ -10007,6 +10076,7 @@ def main() -> int:
         check_merged_branches(root, a.repo, host, network)
     if a.experimental:
         check_claude_settings(root)
+        check_tracked_mcp(root)
         check_vscode_tasks(root)
         check_hidden_characters(root)
         check_git_config_programs(root)
