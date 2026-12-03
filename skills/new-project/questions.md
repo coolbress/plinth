@@ -441,9 +441,11 @@ person.
   typed into Other. Later: the About box on the repository's page, and
   the first line of `README.md`.
 - **Reviewer**, on GitHub only, header `Reviewer`, asked as a fact the
-  person knows, not a preference: "A third-party reviewer is an AI, such
-  as Codex's, that comments on each pull request. Is one already connected
-  to your GitHub account?" **No, or not sure (Recommended)**:
+  person knows, not a preference: "Codex code review is an AI
+  that comments on each pull request. Is it already connected to your
+  GitHub account? Answer No if you use another reviewer." It is the one reviewer the check is written for: Yes
+  wires the check to Codex only, so a person with another reviewer answers
+  No. **No, or not sure (Recommended)**:
   `--no-third-party-review`; nothing waits for a review. **Yes**:
   `--third-party-review`; each pull request gets a `third-party / review`
   result, which reports and is not required, so a pull request still
