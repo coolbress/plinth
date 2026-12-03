@@ -2107,76 +2107,56 @@ grep -qF "do not deny reading all of" <<<"$out" && grep -qF "is false in $sh/con
   && ! grep -qF "docker *" <<<"$out" \
   && ok "--sandbox on: allowRead inside a denied key folder re-opens it; excludedCommands are named as running outside, not shown" \
   || { bad "--sandbox allowRead"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-# Paths are compared after `.` and `..` are resolved (#1107, from the third review finding on #1441):
-# an allowRead path through ~/.config/.. re-opens ~/.ssh, and a denial written with `..`, or as a
-# single-/ rule that climbs out of the settings' folder, still counts.
+# Paths are compared as written once `~`, `.` and `..` are resolved (#1107, from the third review
+# finding on #1441), by what Claude Code's sandbox documents: the narrower of an overlapping allow
+# and deny applies, the same path in both reads as re-opened, a wildcard deny does not count, and a
+# path with a wildcard or a `$`, one the filesystem resolves elsewhere, or a name in other letter
+# case leaves a key folder not verified. Nothing under a path is listed.
 sset '' "Read(/../.azure/**)"
 sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/x/./../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
 grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
   && ok "--sandbox on: a denial written with . and .. segments, and a single-/ rule climbing out of ~/.claude, count once resolved" \
   || { bad "--sandbox deny resolved"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-sset '' "Read(/$sh/.azure/)"
-sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/.config/../.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "do not deny reading all of" <<<"$out" && ! grep -qF "deny reading ~/.ssh" <<<"$out" \
-  && ok "--sandbox on: an allowRead path whose .. lands in ~/.ssh re-opens it" \
-  || { bad "--sandbox allowRead .."; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-# A path the text alone cannot place, that may reach a key folder: not verified, never "denied".
-sset '' "Read(/$sh/.azure/)"
-sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["$HOME/.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified" <<<"$out" \
-  && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
-  && ok "--sandbox on: an allowRead path holding \$HOME leaves the key folders not verified, not denied" \
-  || { bad "--sandbox allowRead \$HOME"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-mkdir -p "$sh/.ssh"; ln -s .ssh "$sh/keys"
-sset '' "Read(/$sh/.azure/)"
-sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/keys/id_ed25519","~/src/*.{js,ts}"],|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
-  && ok "--sandbox on: an allowRead path through a symbolic link to ~/.ssh is not verified; a brace glob under ~/src reaches no key folder" \
-  || { bad "--sandbox allowRead symlink"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-sed -i.bak 's|"~/keys/id_ed25519",||' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
-  && ok "--sandbox on: a glob other than * whose literal part reaches no key folder leaves the denial verified" \
-  || { bad "--sandbox brace glob"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-rm -f "$sh/keys"
-# A symbolic link a glob or a variable can pass through, a `..` after a link, and a name that differs
-# only in letter case (one folder on macOS's default volume) leave the key folders not verified too.
-mkdir -p "$sh/links"; ln -s ../.ssh "$sh/links/k"
-for allow in '"~/links/*/id"' '"~/links/$X"' '"~/links/k/../.aws"' '"~/.SSH/id_ed25519"'; do
-  sset '' "Read(/$sh/.azure/)"
-  sed -i.bak "s|\"filesystem\":{|\"filesystem\":{\"allowRead\":[$allow],|" "$sh/conf/settings.json"; out="$(srun)"
-  grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
-    && ok "--sandbox on: allowRead $allow leaves the key folders not verified" \
-    || { bad "--sandbox allowRead $allow"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-done
-sset '' "Read(/$sh/.azure/)"
-sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/links/k/../../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "is not verified: a path in" <<<"$out" \
-  && ok "--sandbox on: a denial whose .. follows a symbolic link is not counted as denying" \
-  || { bad "--sandbox deny through link"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-# From the second review: a link found through a second link, a trailing /* or a plain folder over a
-# link, a variable path in other letter case, `*/..`, a folder the walk cannot read, more than 5,000
-# entries to look through, and a NUL in a path (which stopped the whole run) leave them not verified too.
-mkdir -p "$sh/two" "$sh/other" "$sh/sub" "$sh/noread/in" "$sh/big"; ln -s ../other "$sh/two/a"; ln -s ../.ssh "$sh/other/k"
-ln -s ../sub "$sh/links/s2"; ln -s ../../.ssh "$sh/noread/in/k"
-(cd "$sh/big" && seq 1 5001 | xargs touch)
-chmod 111 "$sh/noread/in"
-for allow in '"~/two/*/k"' '"~/two/$X"' '"~/links/*"' '"~/links"' '"~/.SSH/$X"' '"~/links/*/../.ssh"' '"~/.ssh/*/../../id"' '"~/big/$X"' '"~/a\\u0000b"'; do
-  sset '' "Read(/$sh/.azure/)"
-  sed -i.bak "s|\"filesystem\":{|\"filesystem\":{\"allowRead\":[$allow],|" "$sh/conf/settings.json"; out="$(srun)"
-  grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
-    && ! grep -qF "Traceback" <<<"$out" \
-    && ok "--sandbox on: allowRead $allow leaves the key folders not verified" \
-    || { bad "--sandbox allowRead $allow"; grep -iE 'sandbox|deny|Error' <<<"$out" | sed 's/^/        /'; }
-done
-if [ "$(id -u)" != 0 ]; then   # root reads a folder whatever its mode
-  sset '' "Read(/$sh/.azure/)"
-  sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/noread/$X"],|' "$sh/conf/settings.json"; out="$(srun)"
-  grep -qF "is not verified: a path in" <<<"$out" \
-    && ok "--sandbox on: a folder under a variable path that cannot be listed is not verified, not counted as holding no link" \
-    || { bad "--sandbox unreadable folder"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-fi
-chmod 755 "$sh/noread/in"
-rm -rf "$sh/links" "$sh/two" "$sh/other" "$sh/sub" "$sh/noread" "$sh/big"
+mkdir -p "$sh/.ssh" "$sh/links" "$sh/other"; ln -s .ssh "$sh/keys"; ln -s ../.ssh "$sh/links/k"
+ln -s ../.ssh "$sh/links/direct"; ln -s ../other "$sh/links/a"; ln -s ../other "$sh/links/b"; ln -s ../.ssh "$sh/other/k"
+D4='"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure"]'
+# <filesystem JSON> <ok|keys|unsure> <what it shows>
+scase() {
+  printf '{"sandbox":{"enabled":true,"filesystem":{%s}}}' "$1" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"
+  out="$(srun)"
+  local n=0 got=
+  grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" && { n=$((n+1)); got=ok; }
+  grep -qF "do not deny reading all of" <<<"$out" && { n=$((n+1)); got=keys; }
+  grep -qF "is not verified: a path in" <<<"$out" && { n=$((n+1)); got=unsure; }
+  if [ "$n" = 1 ] && [ "$got" = "$2" ] && ! grep -qF "Traceback" <<<"$out"; then ok "--sandbox on: $3 ($2)"
+  else bad "--sandbox on: $3: want $2, got ${got:-none} ($n key lines)"; grep -iE 'deny|Error' <<<"$out" | sed 's/^/        /'; fi
+}
+scase "$D4"',"allowRead":["~/.config/../.ssh/id_ed25519"]' keys "an allowRead path whose .. lands in ~/.ssh re-opens it"
+scase '"denyRead":["~/x/./../.ssh","~/.aws","~/.config/gcloud","../.azure"]' ok "a relative denyRead path resolves under the settings' own folder, as ~/.claude for user settings"
+scase "$D4"',"allowRead":["$HOME/.ssh/id_ed25519"]' unsure "an allowRead path starting with \$HOME"
+scase "$D4"',"allowRead":["~/keys/id_ed25519"]' unsure "an allowRead path through a symbolic link to ~/.ssh"
+scase "$D4"',"allowRead":["~/links/k/../.aws"]' unsure "an allowRead path whose .. follows a symbolic link"
+scase '"denyRead":["~/links/k/../../.ssh","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a denial whose .. follows a symbolic link"
+scase "$D4"',"allowRead":["~/.SSH/id_ed25519"]' unsure "an allowRead name in other letter case"
+scase "$D4"',"allowRead":["~/.SSH/$X"]' unsure "an allowRead pattern whose literal part is in other letter case"
+scase "$D4"',"allowRead":["~/links/*/../.ssh"]' unsure "an allowRead pattern with .. after its wildcard"
+scase "$D4"',"allowRead":["~/.ssh/*/../../id"]' unsure "an allowRead pattern whose literal part is a key folder"
+scase "$D4"',"allowRead":["~/a\u0000b"]' unsure "a path holding a NUL, which stopped the whole run before"
+# The overlap table of Claude Code's sandboxing page: the narrower path applies.
+scase '"denyRead":["~/"],"allowRead":["~/projects"]' ok "denyRead ~/ with allowRead ~/projects"
+scase '"denyRead":["~/"],"allowRead":["~/.config"]' keys "denyRead ~/ with allowRead ~/.config, narrower than the deny over ~/.config/gcloud"
+scase '"allowRead":["~/"],"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure","~/.env"]' ok "allowRead ~/ with exact denials inside it"
+scase '"allowRead":["~/"],"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure","~/**/.env"]' ok "allowRead ~/ with a wildcard denial beside the exact ones"
+scase "$D4"',"allowRead":["~/.ssh"]' keys "the same path in allowRead and denyRead (allowRead takes precedence, sandbox-runtime's README)"
+# The two inline findings on the pull request: an allow pattern whose literal part is ~/links matches
+# the links themselves, and a link into a denied folder re-opens nothing (sandbox-runtime).
+scase "$D4"',"allowRead":["~/.ssh/../links/*/$X"]' ok "an allowRead pattern under ~/links, which holds a link to ~/.ssh"
+scase "$D4"',"allowRead":["~/.ssh/../links/b*/k/id"]' ok "an allowRead pattern through two links that share a target"
+scase '"denyRead":["~/.ssh/*","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a wildcard denyRead is the only one over ~/.ssh"
+scase "$D4"',"allowRead":["~/src/*.ts"]' ok "an allowRead pattern whose literal part is outside every key folder"
+scase "$D4"',"allowRead":["~/.{ssh,aws}/id"]' ok "braces are plain characters in an allowRead path"
+scase '"denyRead":["~/.{ssh,aws}","~/.config/gcloud","~/.azure"]' keys "braces are plain characters in a denyRead path"
+rm -rf "$sh/keys" "$sh/links" "$sh/other"
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at

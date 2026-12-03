@@ -1587,11 +1587,9 @@ def _machine() -> tuple[dict, ...]:
                                      "~/.config/gcloud and ~/.azure",
                           "keys_unsure": "  inside the sandbox, whether the settings read here deny reading ~/.ssh, "
                                          "~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in "
-                                         "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, holds "
-                                         "an environment variable, a glob other than *, a relative path or a symbolic "
-                                         "link that may reach one of them, or names one in other letter case, or a "
-                                         "folder under it cannot be read or holds more than 5,000 entries, and is not "
-                                         "resolved here",
+                                         "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that "
+                                         "may cover one of them holds a wildcard or a $, resolves elsewhere through a "
+                                         "symbolic link, or names it in other letter case",
                           # Keys that undo the rest (the settings reference, read with each line above).
                           "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
                                     "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
@@ -9259,18 +9257,23 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     sandbox.allowUnsandboxedCommands is false (and whether sandbox.excludedCommands
     names commands that run outside it anyway), and whether reading the folders
     where SSH and cloud keys are kept is denied inside the sandbox, in the
-    user's settings.json. Paths as Claude Code 2.1.335 resolves them:
-    sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
-    deny rule takes `~/` and an absolute `//` (a single `/` is under the
-    settings' own folder; one relative to the project is not counted);
-    sandbox.filesystem.allowRead re-opens what it names. Each path is compared
-    after its `.` and `..` segments are resolved; one that an environment
-    variable, a glob other than `*`, a relative path or a symbolic link keeps
-    from being placed, and that may reach a key folder, leaves the folder not
-    verified. sandbox.filesystem.disabled true turns every denial off, and
+    user's settings.json. Paths are read from their text alone, as Claude
+    Code's sandboxing page, its settings reference (Sandbox path prefixes)
+    and sandbox-runtime document them: `~/` is home, `/` and `//` are
+    absolute, `./` or no prefix is under the settings' own folder (~/.claude
+    for user settings); a Read(...) deny rule takes `~/`, an absolute `//`
+    and a single `/` under the settings' folder, and one relative to the
+    project is not counted. Of an allow and a deny that overlap, the
+    narrower path applies, and the same path in both is re-opened. A
+    wildcard (`*`, `?`, `[`) deny is not counted; a path holding a wildcard
+    or a `$` is judged by its literal part before that character; a path
+    the filesystem resolves elsewhere than its text (a symbolic link on the
+    way) and a name in other letter case leave the folder not verified.
+    Nothing under a path is listed: a link inside an allowed folder
+    re-opens nothing the deny names (sandbox-runtime). sandbox.filesystem.disabled true turns every denial off, and
     sandbox.failIfUnavailable not true lets commands run unsandboxed when the
     sandbox cannot start: both said. INFO lines, never a WARN: managed, project and --settings settings
-    are not read here, and a deny of a parent folder is not counted."""
+    are not read here."""
     sealed = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
                    and d["sandbox"].get("allowUnsandboxedCommands") is False), None)
     if sealed:
@@ -9285,105 +9288,73 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         if isinstance(ex, list) and any(isinstance(c, str) and c.strip() for c in ex):
             emit("FC-G01", "info", "excluded", {"path": p})
     home = str(Path.home())
-    # #1107's last criterion (the third review finding on #1441): a path is compared after its `.`
-    # and `..` segments are resolved, so ~/.config/../.ssh/id_ed25519 is inside ~/.ssh. A path
-    # the text alone cannot place (an environment variable, a glob other than `*`, a relative
-    # path), or one whose answer a symbolic link on the way (a `..` after it, or one a glob or a
-    # variable can pass through, at any depth and through linked folders) or the letters' case
-    # could change, leaves that folder "not verified", never denied; so does a folder under an
-    # allowed path that cannot be read, or one that would take more than `cap` entries to look through.
-    odd = re.compile(r"[$?\[{\\]|\*\*")   # a variable, a glob other than `*`, an escape
-    cap = 5000   # directory entries read when looking for symbolic links under a path; past it, "may reach"
+    # #1107's last criterion (the third review finding on #1441), as the sandbox's documentation
+    # reads (the docstring above): no folder is listed and nothing is asked of the sandbox.
+    special = re.compile(r"[*?\[$]")   # sandbox-runtime's wildcards; `$` is not expanded; braces are plain
 
     def sp(x: str) -> list[str]:   # an absolute path's segments; normpath keeps a leading //
         x = "/" + x.lstrip("/")
         return x.rstrip("/").split("/") if x != "/" else [""]
 
-    def place(p: object, rule: bool, base: Path) -> tuple[bool, list[str], str] | None:
-        """(True, segments, the path as written made absolute) for a path placed from its text,
-        `*` kept as a glob; (False, the literal prefix it cannot leave, [] for anywhere, "") for
-        one that cannot be; None for one not counted: a Read(...) rule relative to the project."""
+    def place(p: object, rule: bool, base: Path) -> tuple[bool, str] | None:
+        """(True, the absolute path) for a path with no wildcard or `$`; (False, the literal
+        folder before the first one, "" when that cannot be told) for a pattern; None for a
+        Read(...) rule relative to the project, which is not counted."""
         if not isinstance(p, str):
             return None
         p = p.strip()
         if "\0" in p:   # no path holds one; os calls refuse it
-            return (False, [], "")
+            return (False, "")
+        m = special.search(p)
+        if m and (m.start() == 0 or ".." in p[m.start():].split("/")):
+            return (False, "")   # a leading `$`, or `..` after the wildcard: anywhere
         if p == "~" or p.startswith("~/"):
             p = home + p[1:]
+        elif p.startswith("//"):
+            p = p[1:]
+        elif p.startswith("/"):
+            if rule:
+                p = str(base) + p   # a single / in a Read(...) rule is under the settings' own folder
         elif rule:
-            if p.startswith("//"):
-                p = p[1:]
-            elif p.startswith("/"):
-                p = str(base) + p   # a single / is under the settings' own folder
-            else:
-                return None
-        elif not p.startswith("/"):
-            return (False, [], "")
-        p = p.removesuffix("/**").removesuffix("/*").rstrip("/") or "/"
-        segs = p.split("/")
-        bad = next((i for i, x in enumerate(segs) if odd.search(x)), None)
-        star = next((i for i, x in enumerate(segs) if "*" in x), None)
-        if bad is None and star is not None and ".." in segs[star:]:
-            bad = star   # `*/..` leaves wherever the glob went, which the text does not say
-        if bad is None:
-            return (True, sp(posixpath.normpath(p)), p)
-        if ".." in segs[bad:]:
-            return (False, [], "")
-        return (False, sp(posixpath.normpath("/".join(segs[:bad]) or "/")), "")
+            return None
+        else:
+            p = str(base) + "/" + p   # `./` or no prefix: under the settings' own folder
+        p = p.rstrip("/") or "/"
+        if p.endswith("/**"):   # a trailing /** covers the same folder (the settings reference)
+            p = p[:-3] or "/"
+        m = special.search(p)
+        if m is None:
+            return (True, p)
+        return (False, p[:m.start()].rsplit("/", 1)[0] or "/")
 
-    def real(segs: list[str]) -> list[str]:
-        """The segments with every symbolic link up to the first glob resolved."""
-        g = next((i for i, x in enumerate(segs) if "*" in x), len(segs))
-        return sp(os.path.realpath("/".join(segs[:g]) or "/")) + segs[g:]
+    rh = os.path.realpath(home)
 
-    def over(a: list[str], k: list[str], fold: bool = False) -> bool:   # one is the other or inside it
-        if fold:
-            a, k = [x.casefold() for x in a], [x.casefold() for x in k]
-        return all(fnmatch.fnmatchcase(y, x) for x, y in zip(a, k))
+    def onfs(p: str) -> list[str]:
+        """Where the filesystem resolves `p`, with the real home spelled as $HOME is."""
+        r = os.path.realpath(p)
+        if rh != "/" and (r == rh or r.startswith(rh + "/")):
+            r = home + r[len(rh):]
+        return sp(r)
 
-    def same(a: list[str], k: list[str]) -> bool:
-        return a == k and not any("*" in x for x in a)
+    def rel(a: list[str], k: list[str]) -> str:
+        if a == k:
+            return "equal"
+        if a[:len(k)] == k:
+            return "inside"
+        return "above" if k[:len(a)] == a else ""
 
-    walked: dict[str, list[tuple[list[str], list[str]]] | None] = {}
-
-    def links(prefix: list[str]) -> list[tuple[list[str], list[str]]] | None:
-        """Each symbolic link under the folder `prefix` names, at any depth and through linked
-        folders too: (where it is as a path through `prefix`, where it leads). None when more than
-        `cap` entries would have to be read, or a folder on the way cannot be read."""
-        top = "/".join(prefix) or "/"
-        if top not in walked:
-            found: list[tuple[list[str], list[str]]] | None = []
-            seen, todo, been = 0, [(top, top)], {os.path.realpath(top)}
-            while todo and found is not None:
-                d, shown = todo.pop()
-                try:
-                    with os.scandir(d) as it:
-                        for e in it:
-                            seen += 1
-                            if seen > cap:
-                                found = None
-                                break
-                            at = shown.rstrip("/") + "/" + e.name
-                            if e.is_symlink():
-                                to = os.path.realpath(e.path)
-                                found.append((sp(at), sp(to)))
-                                if os.path.isdir(to) and to not in been:
-                                    been.add(to)
-                                    todo.append((to, at))
-                            elif e.is_dir(follow_symlinks=False):
-                                todo.append((e.path, at))
-                except (FileNotFoundError, NotADirectoryError):
-                    continue
-                except (OSError, ValueError):
-                    found = None
-            walked[top] = found
-        return walked[top]
+    def ways(p: str, k: str) -> set[str]:
+        """How `p` stands to the key folder `k`: by its text, by the filesystem, and with letter
+        case ignored. One value when all three agree."""
+        a, kk = sp(posixpath.normpath(p)), sp(k)
+        return {rel(a, kk), rel(onfs(p), onfs(k)),
+                rel([x.casefold() for x in a], [x.casefold() for x in kk])}
 
     def strs(v: object) -> list:
         return v if isinstance(v, list) else []
 
-    allows: list[tuple[bool, list[str], str]] = []
-    denies: list[tuple[bool, list[str], str]] = []
+    allows: list[tuple[bool, str]] = []
+    denies: list[tuple[bool, str]] = []
     for p, d in files:
         sb, perms = d.get("sandbox"), d.get("permissions")
         fs = sb.get("filesystem") if isinstance(sb, dict) else None
@@ -9406,43 +9377,30 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         emit("FC-G01", "info", "fs_off", {"path": fs_off})
         return
 
-    def through(pattern: list[str] | None, prefix: list[str], rk: list[str]) -> bool:
-        """Whether a symbolic link under `prefix` that `pattern` can match (any, for None) leads
-        into, onto or above the key folder `rk`; True when too much is there to look, or a folder
-        cannot be read."""
-        found = links(prefix)
-        return found is None or any((pattern is None or over(pattern, at)) and over(to, rk) for at, to in found)
-
     states: list[str] = []
     for key in KEY_DIRS:
-        k = sp(home + key[1:])
-        rk = real(k)
-        opened = maybe_open = denied = maybe_denied = False
-        for placed, a, raw in allows:
-            if not placed:
-                maybe_open |= (not a or over(a, k) or over(a, k, fold=True) or over(real(a), rk)
-                               or through(None, a, rk))
-                continue
-            g = next((i for i, x in enumerate(a) if "*" in x), None)
-            rl = over(sp(os.path.realpath(raw)), rk) if g is None else over(real(a), rk)
-            lex = over(a, k)
-            if lex and rl:
-                opened = True
-            elif lex or rl or over(a, k, fold=True) or through(a, a if g is None else a[:g], rk):
-                maybe_open = True   # a symbolic link, or the letters' case, changes the answer
-        for placed, a, raw in denies:
-            if not placed:
-                maybe_denied |= not a or over(a, k) or over(real(a), rk)
-                continue
-            glob = any("*" in x for x in a)
-            rl = same(sp(os.path.realpath(raw)), rk) if not glob else False
-            if same(a, k) and rl:
-                denied = True
-            elif same(a, k) or rl or (glob and over(a, k)):
+        k = home + key[1:]
+        narrowest = None   # the length of the narrowest exact deny over k
+        maybe_denied = maybe_open = opened = False
+        for placed, a in denies:
+            w = ways(a, k) if a else {"above"}   # a pattern's literal part, or anywhere
+            if placed and len(w) == 1 and w <= {"equal", "above"}:
+                narrowest = max(narrowest or 0, len(sp(posixpath.normpath(a))))
+            elif w & {"equal", "above"}:   # a wildcard deny, or one the text and the filesystem disagree on
                 maybe_denied = True
-        if opened or not (denied or maybe_denied):
+        for placed, a in allows:
+            if not placed:   # judged by its literal part: in, on or above the key folder
+                maybe_open |= not a or bool(ways(a, k) & {"equal", "above", "inside"})
+                continue
+            w, n = ways(a, k), len(sp(posixpath.normpath(a)))
+            reopens = {"inside"} | ({"equal", "above"} if narrowest is not None and n >= narrowest else set())
+            if len(w) == 1 and w <= reopens:
+                opened = True
+            elif w & reopens:
+                maybe_open = True
+        if opened or not (narrowest is not None or maybe_denied):
             states.append("open")
-        elif denied and not maybe_open:
+        elif narrowest is not None and not maybe_open:
             states.append("denied")
         else:
             states.append("unsure")
