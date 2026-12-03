@@ -6449,6 +6449,38 @@ def print_behind(root: Path, network: bool = True, host: str | None = None) -> i
     return 0
 
 
+def newer_template_lines(d: dict, network: bool) -> list[str]:
+    """Under "nothing to update" (#1445): whether the template has a release
+    newer than the tag this plinth pins, read with one call. At the pinned
+    tag the project is current for this plinth, not for the template: a
+    newer release is named with how it reaches the project, a read that
+    fails says newer releases were not checked, and the pinned tag being the
+    newest adds nothing. A draft, a pre-release or a tag that is not
+    vX.Y.Z is never named. It writes nothing and changes no exit status."""
+    repo, target = d.get("template_repo"), d.get("target")
+    if not repo or not isinstance(target, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", target):
+        return []
+    release = api(f"repos/{repo}/releases/latest", network)
+    if not isinstance(release, dict):
+        why = "not found" if release is ABSENT else "offline or API error"
+        return [f"newer template: whether {repo} has a release newer than {target} was not checked ({why}); "
+                f"nothing to update means the project is at the tag this plinth pins, not that it has the newest template"]
+    tag = release.get("tag_name")
+    if (release.get("draft") is not False or release.get("prerelease") is not False
+            or not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)):
+        return []
+
+    def key(t: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in t[1:].split("."))
+
+    if key(tag) <= key(target):
+        return []
+    return [f"newer template: {repo} has released {tag}, newer than {target}, the tag this plinth was tested with; "
+            f"this plinth does not move a project past {target}. {tag} reaches this project with a plinth release "
+            "that pins it: once one is out, run claude plugin marketplace update plinth, then "
+            "claude plugin update plinth@plinth, then /reload-plugins, then /plinth:template-update"]
+
+
 def print_update_command(root: Path, network: bool = True, host: str | None = None,
                          repo: str | None = None) -> int:
     """--print-update-command: the drift item's command line alone on
@@ -6505,6 +6537,9 @@ def print_update_command(root: Path, network: bool = True, host: str | None = No
         "behind": lambda: f"{d['recorded']} is behind {d['target']}, but there is no update command: {d['why_not']}",
     }[d["state"]]()
     print(f"no update command: {why}", file=sys.stderr)
+    if d["state"] == "current" and not d.get("why_not"):
+        for line in newer_template_lines(d, network):
+            print(line, file=sys.stderr)
     if d["state"] == "behind" and str(d.get("why_not", "")).startswith("workflow pins disagree"):
         for line in pins_disagree_stop(root, network):
             print(line, file=sys.stderr)

@@ -337,7 +337,10 @@ repositories in the accounts it reached
   ones. A project's `docs/how-to/keep-this-project-current.md` says the
   same, from plinth-template v1.45.0. After each plinth
   release, `/plinth:floor-check` says whether the repository is behind, and `/plinth:template-update` takes the update as a
-  draft pull request. A project on GitHub rendered from template v1.39.0 or
+  draft pull request. A template release reaches projects with the next
+  plinth release that pins it, never before; when there is nothing to
+  update, `/plinth:template-update` names a newer template release if one
+  exists. A project on GitHub rendered from template v1.39.0 or
   later also gets a monthly reminder when it is behind: an issue titled
   "Template update available: …". What to type for it is
   `/plinth:template-update`. A repository made before the merge ruleset gets
