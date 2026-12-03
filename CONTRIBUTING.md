@@ -389,6 +389,26 @@ first: ask the person about each "Not sure yet" item before writing code.
    sessions do not bring their own pull request up to date
    (coolbress/plinth-template#293 has why).
 
+   A caller that merges on a person's word passes the head it showed them:
+   `--expect-head <sha>` (#1405). The script then merges only that head, or
+   one that differs from it by merges of the base branch alone (each such
+   merge's second parent on the base, and its tree what the merge gives with
+   no edit), and stops before any wait otherwise, naming both heads. A
+   comparison it cannot make stops too. The head read after `--update` is
+   compared the same way, so that stop comes after the branch was updated:
+   run it again. A run takes one `--expect-head` and one `--repo`: a second
+   one is a usage error, so an option added after the caller's cannot replace
+   the head the person saw or the repository. What counts as the base branch
+   is the commit the pull request's own repository names as its tip, wherever
+   the commits are fetched from. The comparison's git calls inherit no
+   repository variable, configuration, replace object or attribute. Just
+   before the merge the base is read again: a retarget, or a base that lost a
+   commit the accepted merges brought in, stops. Known limit: GitHub's merge
+   has a head condition and no base condition, so a retarget or rewind after
+   that read is not stopped; after a merge that went to another branch the
+   script prints a WARNING, and it does not see a rewind there.
+   It trusts the environment of whoever starts it, not the pull request.
+
    After the merge it prints, for each issue the pull request closes or names
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue
    it closed, a body with no `## Outcome` (`## Decision` for a record). Tick
