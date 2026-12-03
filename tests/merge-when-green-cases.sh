@@ -972,6 +972,9 @@ eh_run merge "the base moved forward after the comparison" --expect-head "$A"
 eh_setup eh-after; echo release/1 >"$FX/base_after_merge"
 eh_run merge "retargeted between the last read and GitHub's merge: it merges, as GitHub offers no base condition" --expect-head "$A"
 grep -q '^WARNING: expect-head: merged into release/1, not main' "$FX/out"; pre "  and a WARNING names the branch it went to" $?
+eh_setup eh-after-unread; : >"$FX/base_after_merge"
+eh_run merge "the base cannot be read again after the merge: it merged" --expect-head "$A"
+grep -q '^WARNING: expect-head: the branch .* merged into could not be read again' "$FX/out" && ! grep -q retargeted "$FX/out"; pre "  and the WARNING says unread, not retargeted" $?
 
 # A second --expect-head never replaces the first: the head is B, the caller
 # passes the approved A, and an option added after it names B.

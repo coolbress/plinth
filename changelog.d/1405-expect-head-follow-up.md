@@ -8,5 +8,6 @@
   pull request retargeted to another branch, or a base that no longer holds a
   commit the accepted merges brought in, stops. Known limit: GitHub's merge
   has no "into this base at this tip" condition, so a retarget or rewind
-  after that read is not stopped; the script prints a WARNING after such a
-  merge and cannot undo it (#1405).
+  after that read is not stopped; after a merge that went to another branch
+  the script prints a WARNING, it does not see a rewind there, and it cannot
+  undo either (#1405).

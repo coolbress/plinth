@@ -123,8 +123,9 @@
 # brought in (rewound), stops; a base that only moved forward does not.
 # Known limit: GitHub's merge takes a head condition and no "into this base
 # at this tip" condition, so a retarget or rewind between that last read and
-# GitHub's merge is not stopped. After the merge the base is read once more
-# and a mismatch is printed as a WARNING; a merge cannot be undone here.
+# GitHub's merge is not stopped. After the merge the base's name is read once
+# more: another branch is printed as a WARNING, and so is a read that fails; a
+# rewind in that window is not seen. A merge cannot be undone here.
 set -uo pipefail
 
 usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
@@ -196,7 +197,7 @@ plinth=no; [ "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" = coolbress/plinth ] && 
 # caller says a person saw. See the header for what counts as the same.
 # The comparison's git: nothing inherited decides what a merge is (see the
 # header). The fetch keeps the configuration, without the repository variables.
-eh_loc=(-u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE -u GIT_COMMON_DIR -u GIT_ATTR_SOURCE)
+eh_loc=(-u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE -u GIT_COMMON_DIR -u GIT_ATTR_SOURCE -u GIT_GRAFT_FILE -u GIT_SHALLOW_FILE)
 cgit() {
   env "${eh_loc[@]}" -u GIT_CONFIG -u GIT_CONFIG_COUNT -u GIT_CONFIG_PARAMETERS GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_SYSTEM=/dev/null \
     GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 GIT_ATTR_NOSYSTEM=1 GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
@@ -215,7 +216,7 @@ expect_head() {
     || cannot "the tip of $base in $repo could not be read"
   d="$(mktemp -d)" || cannot "no temporary directory"
   cgit init -q --bare --template= "$d/g" 2>/dev/null || cannot "no temporary repository"
-  env "${eh_loc[@]}" GIT_NO_REPLACE_OBJECTS=1 git -C "$d/g" -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --no-tags \
+  env "${eh_loc[@]}" GIT_NO_REPLACE_OBJECTS=1 git --git-dir "$d/g" -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --no-tags \
     "${MERGE_GIT_URL:-https://github.com/$repo.git}" "+refs/heads/$base:refs/base" "+refs/pull/$pr/head:refs/head" 2>/dev/null \
     || cannot "refs/pull/$pr/head and $base could not be fetched"
   cgit -C "$d/g" cat-file -e "$head^{commit}" 2>/dev/null || cannot "the head $head is not among the fetched commits (it moved meanwhile)"
@@ -615,7 +616,8 @@ after_rc=$?
 echo "$after"
 if [ -n "$expect" ]; then
   now="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName 2>/dev/null)" || now=""
-  [ "$now" = "$eh_base" ] || echo "WARNING: expect-head: merged into ${now:-a base branch that could not be read}, not $eh_base, the base $head was compared against: the pull request was retargeted between the last read and the merge. A merge cannot be undone here: tell the person now." >&2
+  if [ -z "$now" ]; then echo "WARNING: expect-head: the branch $head merged into could not be read again; it was compared against $eh_base. Read the pull request's base now." >&2
+  elif [ "$now" != "$eh_base" ]; then echo "WARNING: expect-head: merged into $now, not $eh_base, the base $head was compared against: the pull request was retargeted between the last read and the merge. A merge cannot be undone here: tell the person now." >&2; fi
 fi
 
 # -- the named issues (#490) ---------------------------------------------------

@@ -405,7 +405,8 @@ first: ask the person about each "Not sure yet" item before writing code.
    before the merge the base is read again: a retarget, or a base that lost a
    commit the accepted merges brought in, stops. Known limit: GitHub's merge
    has a head condition and no base condition, so a retarget or rewind after
-   that read is not stopped; the script prints a WARNING after such a merge.
+   that read is not stopped; after a merge that went to another branch the
+   script prints a WARNING, and it does not see a rewind there.
    It trusts the environment of whoever starts it, not the pull request.
 
    After the merge it prints, for each issue the pull request closes or names
