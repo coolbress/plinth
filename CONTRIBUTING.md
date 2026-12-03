@@ -400,7 +400,14 @@ first: ask the person about each "Not sure yet" item before writing code.
    one is a usage error, so an option added after the caller's cannot replace
    the head the person saw or the repository. What counts as the base branch
    is the commit the pull request's own repository names as its tip, wherever
-   the commits are fetched from.
+   the commits are fetched from. The comparison's git calls inherit no
+   repository variable, configuration, replace object or attribute. Just
+   before the merge the base is read again: a retarget, or a base that lost a
+   commit the accepted merges brought in, stops. Known limit: GitHub's merge
+   has a head condition and no base condition, so a retarget or rewind after
+   that read is not stopped; after a merge that went to another branch the
+   script prints a WARNING, and it does not see a rewind there.
+   It trusts the environment of whoever starts it, not the pull request.
 
    After the merge it prints, for each issue the pull request closes or names
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue
