@@ -2619,6 +2619,37 @@ fi
 dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network 2>&1)"
 ! grep -qi "database" <<<"$out" && ! leaks && ok "--credentials, database: without --credentials the item does not run" || bad "--credentials, database: ran without --credentials"
 
+# A secret in plain text in the tracked .mcp.json (FC-B21, #1107), experimental, with --experimental:
+# it reaches everyone who can read the repository, a WARN. Only a file git tracks counts: an
+# untracked one is the person's own. The checkout holds only .mcp.json, so the records stay short.
+# The planted value is assembled here, never written whole, and must never be printed.
+mcpv="FA""KE1107$(printf 'x%.0s' 1 2 3)"; mleaks() { grep -q "FAKE1107" <<<"$out"; }
+mr="$work/mroot"
+mreset() { rm -rf "$mr"; mkdir -p "$mr"; git -C "$mr" init -q; }
+mrun() { # [checker args...]
+  env -i PATH="$PATH" HOME="$cred/home" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
+}
+mreset
+printf '{"mcpServers":{"api":{"type":"http","headers":{"Authorization":"Bearer %s"}},"gh":{"env":{"GH_HOST":"github.com","API_KEY":"${API_KEY}","GH_TOKEN":"${GH_TOKEN:-%s}"}}}}' "$mcpv" "$mcpv" > "$mr/.mcp.json"
+git -C "$mr" add .mcp.json; out="$(mrun --experimental)"
+[ "$(grep -c "^  WARN .*holds a value in plain text" <<<"$out")" = 2 ] && is "$out" FC-B21 warn \
+  && grep -qF ".mcp.json: MCP server api, headers Authorization" <<<"$out" && grep -qF "MCP server gh, env GH_TOKEN" <<<"$out" \
+  && grep -qF "revoke the value at its issuer first" <<<"$out" \
+  && ok "MCP: a plain-text secret in the tracked .mcp.json, or a \${VAR:-default}, is a WARN with --experimental, revoke first" || { bad "mcp tracked"; grep -E "MCP|plain" <<<"$out" | sed 's/^/        /'; }
+! mleaks && ! grep -qE "GH_HOST|API_KEY|^  FAIL .*MCP" <<<"$out" && ok "MCP: no value printed; a \${VAR} reference and a key that names no secret are not named" || bad "mcp leak"
+printf '{"mcpServers":{"gh":{"env":{"API_KEY":"${API_KEY}","GH_TOKEN":"${GH_TOKEN:-}"},"headers":{"Authorization":"Bearer ${T}"}}}}' > "$mr/.mcp.json"
+git -C "$mr" add .mcp.json; out="$(mrun --experimental)"
+is "$out" FC-B21 info && ! is "$out" FC-B21 warn && grep -qF "the tracked .mcp.json holds no secret in plain text" <<<"$out" \
+  && ok "MCP: a tracked .mcp.json of \${VAR} references only is an INFO saying so, never a PASS" || bad "mcp clean"
+printf '{"mcpServers":{"api":{"headers":{"Authorization":"Bearer %s"}}}}' "$mcpv" > "$mr/.mcp.json"
+git -C "$mr" rm -q -f --cached .mcp.json; out="$(mrun --experimental)"
+! grep -q "MCP server" <<<"$out" && ! mleaks && ok "MCP: an untracked .mcp.json is the person's own, no line" || bad "mcp untracked"
+mreset; printf '{"mcpServers":' > "$mr/.mcp.json"; git -C "$mr" add .mcp.json; out="$(mrun --experimental)"
+is "$out" FC-B21 unknown && ! is "$out" FC-B21 warn && ok "MCP: a tracked .mcp.json that is not JSON is a SKIP" || bad "mcp bad json"
+printf '{"mcpServers":{"api":{"headers":{"Authorization":"Bearer %s"}}}}' "$mcpv" > "$mr/.mcp.json"; out="$(mrun)"
+! grep -q "MCP server" <<<"$out" && ! mleaks && ok "MCP: without --experimental (ci / floor-check) it does not run" || bad "mcp without flags"
+
 # The source of each required check is part of the wall: a required
 # `ci / test` with no integration_id is satisfied by a commit status anyone
 # with write access can post. The shipped ruleset pins GitHub Actions (15368);
