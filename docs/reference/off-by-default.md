@@ -21,7 +21,7 @@ default, as [CISA's Secure by Design](https://www.cisa.gov/securebydesign)
 asks, in the order GitHub itself reads
 [community health files](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file).
 Otherwise, a choice a person can judge on day one (the kind of project, who may
-see it, its license, whether a code reviewer is connected) is asked in plain
+see it, its license, whether Codex code review is connected) is asked in plain
 words, related ones sharing a screen, each with what it does, the answer
 recommended for this project and how to change it later, asked in turn as
 [clig.dev](https://clig.dev/#interactivity) and
@@ -38,7 +38,7 @@ repository, is named with its link, as the Codex settings row below is.
 
 | Feature | Archetypes | Turn it on when | Steps | On when the project has | Listed only when the project has |
 | --- | --- | --- | --- | --- | --- |
-| The third-party reviewer (`third-party / review`) | all | a code reviewer such as Codex's is connected to your GitHub account | `docs/how-to/configure-the-third-party-reviewer.md` | `.github/workflows/third-party.yml` | - |
+| The third-party reviewer (`third-party / review`) | all | Codex code review is connected to your GitHub account | `docs/how-to/configure-the-third-party-reviewer.md` | `.github/workflows/third-party.yml` | - |
 | Turn on Codex code review for this repository in your Codex settings, `https://chatgpt.com/codex/settings/code-review` | all | now: until it is on, `third-party / review` waits 20 minutes on each pull request and then fails; it does not block the merge | `docs/how-to/configure-the-third-party-reviewer.md#1-enable-the-reviewer-on-the-repository` | - | `.github/workflows/third-party.yml` |
 | The summons token (`SUMMONS_TOKEN`) | all | the reviewer does not start on its own once a pull request is ready | `docs/how-to/configure-the-third-party-reviewer.md#summoning-the-reviewer` | - | `.github/workflows/third-party.yml` |
 | Requiring the third-party reviewer (`third-party / review` in the ruleset, through `scripts/upgrade-ruleset.sh`) | all | it has reported on a pull request and you want no merge without it; the command needs repository administration | `docs/how-to/configure-the-third-party-reviewer.md#3-make-it-part-of-the-wall-optional` | - | `.github/workflows/third-party.yml` |
