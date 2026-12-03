@@ -2619,6 +2619,32 @@ fi
 dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network 2>&1)"
 ! grep -qi "database" <<<"$out" && ! leaks && ok "--credentials, database: without --credentials the item does not run" || bad "--credentials, database: ran without --credentials"
 
+# --sandbox also reads whether Claude Code's bypass-permissions mode is locked off on this machine
+# (FC-G16, #1107), experimental, a WARN at most. The managed settings file is the case's own, so the
+# machine running them does not decide; the checkout is empty, so the records stay short.
+mr="$work/mroot"; mu="$work/muser"
+mreset() { rm -rf "$mr" "$mu"; mkdir -p "$mr" "$mu"; }
+mrun() { # [checker args...]
+  env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$mu" FLOOR_CHECK_MANAGED_SETTINGS="$mu/managed.json" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
+}
+# settings.local.json beside the user's settings is no lock: Claude Code reads it only for a session started there.
+mreset; printf '{"permissions":{"disableBypassPermissionsMode":"enable"}}' > "$mu/settings.json"
+printf '{"permissions":{"disableBypassPermissionsMode":"disable"}}' > "$mu/settings.local.json"; out="$(mrun --sandbox)"
+is "$out" FC-G16 warn && grep -qF "inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out" <<<"$out" \
+  && ok "--sandbox, bypass lock: another value, or a settings.local.json, is no lock: a WARN whose fix reaches every project" || bad "bypass unlocked"
+! grep -qE "^  (FAIL|PASS) .*bypass" <<<"$out" && ok "--sandbox, bypass lock: never a FAIL or a PASS" || bad "bypass state"
+mreset; printf '{"permissions":{"allow":["Bash(ls)"],"disableBypassPermissionsMode":"disable"}}' > "$mu/settings.json"; out="$(mrun --sandbox)"
+is "$out" FC-G16 info && ! is "$out" FC-G16 warn && grep -qF "disableBypassPermissionsMode is \"disable\" in $mu/settings.json" <<<"$out" \
+  && ok "--sandbox, bypass lock: the user's settings.json locks it, an INFO naming the file" || bad "bypass user lock"
+mreset; printf '{"permissions":{"disableBypassPermissionsMode":"disable"}}' > "$mu/managed.json"; printf '{"permissions":' > "$mu/settings.json"
+out="$(mrun --sandbox)"
+is "$out" FC-G16 info && grep -qF "is \"disable\" in $mu/managed.json" <<<"$out" && ok "--sandbox, bypass lock: a managed settings file locks it, read first" || bad "bypass managed lock"
+mreset; printf '{"permissions":' > "$mu/settings.json"; out="$(mrun --sandbox)"
+is "$out" FC-G16 unknown && ! is "$out" FC-G16 warn && ok "--sandbox, bypass lock: settings that are not JSON are a SKIP, neither locked nor not" || bad "bypass bad json"
+mreset; out="$(mrun)"
+! grep -q "bypass" <<<"$out" && ok "--sandbox, bypass lock: without --sandbox (ci / floor-check) it does not run" || bad "bypass without sandbox"
+
 # The source of each required check is part of the wall: a required
 # `ci / test` with no integration_id is satisfied by a commit status anyone
 # with write access can post. The shipped ruleset pins GitHub Actions (15368);
