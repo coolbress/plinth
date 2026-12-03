@@ -306,8 +306,8 @@ you can type instead:
   a Discord, Slack or Telegram bot. You need a bot token from the platform
   and a Render account; the token goes into Render, never into a chat.
   `--no-render-worker`, the default, stops at the container image.
-- `--third-party-review`: the reviewer's check, for an account with a code
-  reviewer connected ([the reviewer](../how-to/configure-the-third-party-reviewer.md));
+- `--third-party-review`: the reviewer's check, for an account with Codex
+  code review connected ([the reviewer](../how-to/configure-the-third-party-reviewer.md));
   `--no-third-party-review` says no without being asked.
 - `--code-of-conduct=<email or page>`: a code of conduct, the Contributor
   Covenant 3.0, naming where reports go; not written when your account's
@@ -379,7 +379,7 @@ the `next:` line:
   next: cd /home/you/my-app && claude, then type /plinth:guide for the command after this merge, and /plinth:guide map for the whole way on one screen
 ```
 
-A `to do now` block follows when you said a code reviewer is connected, then
+A `to do now` block follows when you said Codex code review is connected, then
 a `starts off` block, listing what the project starts with turned off, when
 each is worth turning on, and where its steps are. The agent does not print
 these lines as they are: it tells you, in your language, that the repository

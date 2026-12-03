@@ -21,7 +21,7 @@ default, as [CISA's Secure by Design](https://www.cisa.gov/securebydesign)
 asks, in the order GitHub itself reads
 [community health files](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file).
 Otherwise, a choice a person can judge on day one (the kind of project, who may
-see it, its license, whether a code reviewer is connected) is asked in plain
+see it, its license, whether Codex code review is connected) is asked in plain
 words, related ones sharing a screen, each with what it does, the answer
 recommended for this project and how to change it later, asked in turn as
 [clig.dev](https://clig.dev/#interactivity) and

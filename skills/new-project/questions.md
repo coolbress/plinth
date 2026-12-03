@@ -443,7 +443,7 @@ person.
 - **Reviewer**, on GitHub only, header `Reviewer`, asked as a fact the
   person knows, not a preference: "Codex code review is an AI
   that comments on each pull request. Is it already connected to your
-  GitHub account?" It is the one reviewer the check is written for: Yes
+  GitHub account? Answer No if you use another reviewer." It is the one reviewer the check is written for: Yes
   wires the check to Codex only, so a person with another reviewer answers
   No. **No, or not sure (Recommended)**:
   `--no-third-party-review`; nothing waits for a review. **Yes**:
