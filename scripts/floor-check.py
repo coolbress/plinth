@@ -6461,14 +6461,24 @@ def newer_template_lines(d: dict, network: bool) -> list[str]:
     if not repo or not isinstance(target, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", target):
         return []
     release = api(f"repos/{repo}/releases/latest", network)
-    if not isinstance(release, dict):
-        why = "not found" if release is ABSENT else "offline or API error"
+
+    def unchecked(why: str) -> list[str]:
         return [f"newer template: whether {repo} has a release newer than {target} was not checked ({why}); "
                 f"nothing to update means the project is at the tag this plinth pins, not that it has the newest template"]
+
+    if not isinstance(release, dict):
+        if not network and not os.environ.get("FLOOR_CHECK_API_DIR"):
+            return unchecked("no network read")
+        return unchecked("not found" if release is ABSENT else "offline or API error")
     tag = release.get("tag_name")
+    # GitHub's latest release is never a draft or a pre-release; one flagged
+    # so is passed over, and an answer without the flags or a vX.Y.Z tag is
+    # not read as "nothing newer".
+    if release.get("draft") is True or release.get("prerelease") is True:
+        return []
     if (release.get("draft") is not False or release.get("prerelease") is not False
             or not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)):
-        return []
+        return unchecked("an unexpected release response")
 
     def key(t: str) -> tuple[int, ...]:
         return tuple(int(x) for x in t[1:].split("."))

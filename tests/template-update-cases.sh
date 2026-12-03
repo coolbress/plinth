@@ -1602,7 +1602,8 @@ newer_case "the pinned tag is the newest release: the answer as before" "$(rel "
 newer_case "an older latest release: the answer as before" "$(rel v1.0.0 false false)" same
 newer_case "a newer pre-release: not named" "$(rel "$next_tag" false true)" same
 newer_case "a newer draft: not named" "$(rel "$next_tag" true false)" same
-newer_case "a newer tag with a suffix (v-rc): not named" "$(rel "$next_tag-rc.1" false false)" same
+newer_case "a newer tag with a suffix (v-rc): not named; an unexpected answer is not checked, never current" "$(rel "$next_tag-rc.1" false false)" unread
+newer_case "an answer without the draft and pre-release flags: not checked, never current" "{\"tag_name\":\"$next_tag\"}" unread
 newer_case "the release read fails: newer releases were not checked, never current" "not json" unread
 newer_case "no release found: newer releases were not checked" - unread
 # How many times --print-update-command asks for the template's releases:
