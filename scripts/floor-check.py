@@ -1570,7 +1570,30 @@ def _machine() -> tuple[dict, ...]:
                           "uvx": "  on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is "
                                  "not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the "
                                  "system proxy configuration",
-                          "other": "  Linux, WSL2 and native Windows: not measured"}),
+                          "other": "  Linux, WSL2 and native Windows: not measured",
+                          # #1107: read only when sandbox.enabled true was, and an INFO at most: FC-G01 cannot
+                          # tell on from off otherwise. The keys' meaning is Claude Code 2.1.335's settings schema.
+                          "escape": "  sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude "
+                                    "Code's default is true): a command can ask to run outside the sandbox (the "
+                                    "dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask",
+                          "sealed": "  sandbox.allowUnsandboxedCommands is false in {path}: a command's ask to run "
+                                    "outside the sandbox is ignored",
+                          "excluded": "  sandbox.excludedCommands in {path} names commands that run outside the sandbox "
+                                      "whatever sandbox.allowUnsandboxedCommands says; the names are not shown",
+                          "keys": "  inside the sandbox, the settings read here do not deny reading all of ~/.ssh, "
+                                  "~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny "
+                                  "rules), where SSH and cloud keys are kept",
+                          "keys_ok": "  inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, "
+                                     "~/.config/gcloud and ~/.azure",
+                          # Keys that undo the rest (the settings reference, read with each line above).
+                          "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
+                                    "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
+                                    "enforced inside the sandbox",
+                          "fallback": "  sandbox.failIfUnavailable is not true in the settings read here (Claude Code's "
+                                      "default is false): if the sandbox cannot start, commands run outside it after a "
+                                      "warning",
+                          "hard": "  sandbox.failIfUnavailable is true in {path}: Claude Code stops at start if the "
+                                  "sandbox cannot start"}),
         machine("FC-G02", "each plugin from the plinth marketplace is at its pin", states=("warn", "unknown", "info"),
                 handoff="person",
                 view_why="--plugins runs it; it reads this machine's installed Claude Code plugins, not the repository",
@@ -9200,10 +9223,13 @@ def check_sandbox() -> None:
     macOS only; they say so."""
     conf = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     on = None
+    read_ = []
     for name in ("settings.json", "settings.local.json"):
         try:
-            if json.loads(read(conf / name)).get("sandbox", {}).get("enabled") is True:
+            d = json.loads(read(conf / name))
+            if d.get("sandbox", {}).get("enabled") is True:
                 on = on or conf / name
+            read_.append((conf / name, d))
         except (OSError, ValueError, AttributeError):
             pass
     # A fact either way, never a PASS: on is not "good" here, since on macOS it
@@ -9214,6 +9240,81 @@ def check_sandbox() -> None:
         emit("FC-G01", "unknown", "unset", {"conf": conf}, reason=HERE)
     for key in ("off", "gh", "uvx", "other"):
         emit("FC-G01", "info", key)
+    if on:   # the user's settings: Claude Code reads a settings.local.json there only for a session in that folder
+        sandbox_details([(p, d) for p, d in read_ if p.name == "settings.json"])
+
+
+KEY_DIRS = ("~/.ssh", "~/.aws", "~/.config/gcloud", "~/.azure")
+
+
+def sandbox_details(files: list[tuple[Path, dict]]) -> None:
+    """#1107, only when sandbox.enabled true was read: whether
+    sandbox.allowUnsandboxedCommands is false (and whether sandbox.excludedCommands
+    names commands that run outside it anyway), and whether reading the folders
+    where SSH and cloud keys are kept is denied inside the sandbox, in the
+    user's settings.json. Paths as Claude Code 2.1.335 resolves them:
+    sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
+    deny rule takes `~/` and an absolute `//` (a single `/` is under the
+    settings' own folder); sandbox.filesystem.allowRead re-opens what it
+    names. sandbox.filesystem.disabled true turns every denial off, and
+    sandbox.failIfUnavailable not true lets commands run unsandboxed when the
+    sandbox cannot start: both said. INFO lines, never a WARN: managed, project and --settings settings
+    are not read here, and a deny of a parent folder is not counted."""
+    sealed = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
+                   and d["sandbox"].get("allowUnsandboxedCommands") is False), None)
+    if sealed:
+        emit("FC-G01", "info", "sealed", {"path": sealed})
+    else:
+        emit("FC-G01", "info", "escape")
+    # Claude Code's settings reference: with allowUnsandboxedCommands false, a command still runs
+    # outside the sandbox when it matches an excludedCommands entry.
+    for p, d in files:
+        sb = d.get("sandbox")
+        ex = sb.get("excludedCommands") if isinstance(sb, dict) else None
+        if isinstance(ex, list) and any(isinstance(c, str) and c.strip() for c in ex):
+            emit("FC-G01", "info", "excluded", {"path": p})
+    home = str(Path.home())
+
+    def norm(p: object, rule: bool) -> str | None:
+        if not isinstance(p, str):
+            return None
+        p = p.strip()
+        if rule:
+            if p.startswith("//"):
+                p = p[1:]
+            elif not p.startswith("~/"):
+                return None
+        p = p.removesuffix("/**").removesuffix("/*").rstrip("/")
+        return "~" + p[len(home):] if p.startswith(home + "/") else p
+
+    def strs(v: object) -> list:
+        return v if isinstance(v, list) else []
+
+    denied, opened = set(), set()
+    for _, d in files:
+        sb, perms = d.get("sandbox"), d.get("permissions")
+        fs = sb.get("filesystem") if isinstance(sb, dict) else None
+        fs = fs if isinstance(fs, dict) else {}
+        deny = perms.get("deny") if isinstance(perms, dict) else None
+        denied |= {norm(p, False) for p in strs(fs.get("denyRead"))}
+        denied |= {norm(r[5:-1], True) for r in strs(deny)
+                   if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")}
+        opened |= {norm(p, False) for p in strs(fs.get("allowRead"))}
+    fs_off = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
+                   and isinstance(d["sandbox"].get("filesystem"), dict)
+                   and d["sandbox"]["filesystem"].get("disabled") is True), None)
+    hard = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
+                 and d["sandbox"].get("failIfUnavailable") is True), None)
+    if hard:
+        emit("FC-G01", "info", "hard", {"path": hard})
+    else:
+        emit("FC-G01", "info", "fallback")
+    if fs_off:
+        emit("FC-G01", "info", "fs_off", {"path": fs_off})
+        return
+    shut = all(k in denied and not any(o and (o == k or o.startswith(k + "/") or k.startswith(o + "/"))
+                                       for o in opened) for k in KEY_DIRS)
+    emit("FC-G01", "info", "keys_ok" if shut else "keys")
 
 
 SHA = re.compile(r"[0-9a-f]{40}")
