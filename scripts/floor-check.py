@@ -1574,10 +1574,12 @@ def _machine() -> tuple[dict, ...]:
                           # #1107: read only when sandbox.enabled true was, and an INFO at most: FC-G01 cannot
                           # tell on from off otherwise. The keys' meaning is Claude Code 2.1.335's settings schema.
                           "escape": "  sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude "
-                                    "Code's default is true): a command can ask to run outside the sandbox; false "
-                                    "makes every command run in it",
-                          "sealed": "  sandbox.allowUnsandboxedCommands is false in {path}: every command runs in the "
-                                    "sandbox",
+                                    "Code's default is true): a command can ask to run outside the sandbox (the "
+                                    "dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask",
+                          "sealed": "  sandbox.allowUnsandboxedCommands is false in {path}: a command's ask to run "
+                                    "outside the sandbox is ignored",
+                          "excluded": "  sandbox.excludedCommands in {path} names commands that run outside the sandbox "
+                                      "whatever sandbox.allowUnsandboxedCommands says; the names are not shown",
                           "keys": "  inside the sandbox, the settings read here do not deny reading all of ~/.ssh, "
                                   "~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny "
                                   "rules), where SSH and cloud keys are kept",
@@ -9238,7 +9240,8 @@ KEY_DIRS = ("~/.ssh", "~/.aws", "~/.config/gcloud", "~/.azure")
 
 def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     """#1107, only when sandbox.enabled true was read: whether
-    sandbox.allowUnsandboxedCommands is false, and whether reading the folders
+    sandbox.allowUnsandboxedCommands is false (and whether sandbox.excludedCommands
+    names commands that run outside it anyway), and whether reading the folders
     where SSH and cloud keys are kept is denied inside the sandbox, in the
     user's settings.json. Paths as Claude Code 2.1.335 resolves them:
     sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
@@ -9252,6 +9255,13 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         emit("FC-G01", "info", "sealed", {"path": sealed})
     else:
         emit("FC-G01", "info", "escape")
+    # Claude Code's settings reference: with allowUnsandboxedCommands false, a command still runs
+    # outside the sandbox when it matches an excludedCommands entry.
+    for p, d in files:
+        sb = d.get("sandbox")
+        ex = sb.get("excludedCommands") if isinstance(sb, dict) else None
+        if isinstance(ex, list) and any(isinstance(c, str) and c.strip() for c in ex):
+            emit("FC-G01", "info", "excluded", {"path": p})
     home = str(Path.home())
 
     def norm(p: object, rule: bool) -> str | None:

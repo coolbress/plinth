@@ -2088,7 +2088,8 @@ sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
   printf '{"sandbox":{"enabled":true%s,"filesystem":{"denyRead":["~/.ssh","%s/.aws/**"]}},"permissions":{"deny":["Read(~/.config/gcloud/**)","%s"]}}' \
     "$1" "$sh" "$2" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"; [ -z "${3:-}" ] || printf '%s' "$3" > "$sh/conf/settings.local.json"; }
 sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"; out="$(srun)"
-grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: every command runs in the sandbox" <<<"$out" \
+grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: a command's ask to run outside the sandbox is ignored" <<<"$out" \
+  && ! grep -qF "excludedCommands" <<<"$out" \
   && grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
   && ok "--sandbox on: false, and the four key folders denied (~/, an absolute /, an absolute // rule), are INFO lines saying so" \
   || { bad "--sandbox sealed"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
@@ -2096,9 +2097,13 @@ sset '' "Read($sh/.azure/)" '{"sandbox":{"allowUnsandboxedCommands":false}}'; ou
 grep -qF "do not deny reading all of" <<<"$out" && grep -qF "allowUnsandboxedCommands is not false" <<<"$out" \
   && ok "--sandbox on: a single-/ Read rule (under ~/.claude), and a false in settings.local.json, do not count" \
   || { bad "--sandbox single slash"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
-sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"
+# excludedCommands run outside the sandbox even with allowUnsandboxedCommands false (the settings reference).
+sset ',"allowUnsandboxedCommands":false,"excludedCommands":["docker *"]' "Read(/$sh/.azure/)"
 sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "do not deny reading all of" <<<"$out" && ok "--sandbox on: allowRead inside a denied key folder re-opens it" \
+grep -qF "do not deny reading all of" <<<"$out" && grep -qF "is false in $sh/conf/settings.json: a command's ask" <<<"$out" \
+  && grep -qF "sandbox.excludedCommands in $sh/conf/settings.json names commands that run outside the sandbox whatever" <<<"$out" \
+  && ! grep -qF "docker *" <<<"$out" \
+  && ok "--sandbox on: allowRead inside a denied key folder re-opens it; excludedCommands are named as running outside, not shown" \
   || { bad "--sandbox allowRead"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 
 # --plugins compares each plugin installed from the plinth marketplace with the
