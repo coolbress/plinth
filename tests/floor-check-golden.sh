@@ -22,12 +22,6 @@
 # are that test's to judge, not this one's.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# One of the machine's heavy slots (scripts/heavy.sh) for the whole run,
-# outside CI; the cases test inside it runs its groups in that one (#1135).
-if [ -z "${PLINTH_HEAVY_HELD:-}" ] && [ -z "${CI:-}" ]; then
-  PLINTH_HEAVY_HELD=1 exec "$root/scripts/heavy.sh" "$root/tests/floor-check-golden.sh" "$@"
-fi
-export PLINTH_HEAVY_HELD=1
 checker="$root/scripts/floor-check.py"
 golden="$root/tests/fixtures/floor-check-golden/cases.txt"
 write=0; [ "${1:-}" = "--write" ] && write=1
