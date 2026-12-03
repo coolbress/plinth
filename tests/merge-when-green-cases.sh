@@ -1077,8 +1077,8 @@ pre "a stall seen over several polls: its first sighting is kept, and it stops o
 
 setup wait-green; printf '[{"name":"ci / install","state":"IN_PROGRESS"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/pending.json"; echo 4 >"$FX/pending_reads"
 PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_ANALYZE_WAIT=0 MERGE_CHECKS_WAIT=30 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
-[ "$rc" = 0 ] && [ -f "$FX/merged" ] && [ "$(grep -c '^pr checks 7 -R o/r --json name,state,link --jq' "$FX/calls")" -ge 3 ]
-pre "a check pending for a few polls, then green: waited for, read again, merged" $?
+s=1; [ "$rc" = 0 ] && [ -f "$FX/merged" ] && [ "$(grep -c '^pr checks 7 -R o/r --json name,state,link --jq' "$FX/calls")" -ge 3 ] && s=0
+pre "a check pending for a few polls, then green: waited for, read again, merged" "$s"
 
 setup stall-running; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"in_progress"}' >"$FX/run-55.json"
 run stop "a pending job whose run is still in progress: not a stall, the bound stops it"
