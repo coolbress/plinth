@@ -13,7 +13,6 @@
     "allow": [
       "Bash(uv sync --locked)",
       "Bash(uv run pytest:*)",
-      "Bash(scripts/heavy.sh uv run pytest:*)",
       "Bash(uv run ruff:*)",
       "Bash(uv run mypy:*)",
       "Bash(uv build)",
@@ -38,6 +37,29 @@
       "Bash(gh run list:*)",
       "Bash(gh api user --jq .login)",
       "Bash(gh api 'repos/{owner}/{repo}' --jq .permissions.admin)"
+    ],
+    "ask": [
+      "Bash(git reset *--hard*)",
+      "Bash(git -C * reset *--hard*)",
+      "Bash(git clean:*)",
+      "Bash(git -C * clean)",
+      "Bash(git -C * clean *)",
+      "Bash(git checkout *-- *)",
+      "Bash(git checkout .)",
+      "Bash(git checkout * .)",
+      "Bash(git -C * checkout *-- *)",
+      "Bash(git -C * checkout .)",
+      "Bash(git -C * checkout * .)",
+      "Bash(git restore:*)",
+      "Bash(git -C * restore)",
+      "Bash(git -C * restore *)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git -C * stash drop*)",
+      "Bash(git -C * stash clear*)",
+      "Bash(git worktree remove:*)",
+      "Bash(git -C * worktree remove*)",
+      "Bash(gh issue create:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",

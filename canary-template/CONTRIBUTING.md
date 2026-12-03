@@ -154,6 +154,13 @@ one narrow ignore in `pyproject.toml`, with its reason.
    `pull_request: edited`, so an edit starts the whole workflow again and
    cancels the run in progress, `ci / test` included, and `label.yml` runs
    on it too.
+8. After a merge, the change's worktree (step 2) and local branch stay. plinth's
+   `scripts/clean-worktrees.sh` removes them, the way `/plinth:guide`'s
+   between-pieces-of-work row says: it first lists what it would remove and
+   keeps, as a plan, and changes nothing; it removes only what that plan
+   listed, on the person's word, and keeps a worktree with work in it (a
+   change, an untracked file, a commit after the pull request, an ignored
+   file other than a cache such as `.venv/` unless the person read its name).
 
 ## Review findings
 

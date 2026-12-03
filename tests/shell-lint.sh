@@ -23,8 +23,8 @@ else
   done
   if shellcheck -x -S warning "${files[@]}"; then echo "  PASS  shellcheck $v"
   else echo "  FAIL  shellcheck $v"; fail=1; fi
-  # scripts/heavy.sh is plinth-template's, byte for byte (tests/template-render.sh),
-  # so it is not edited here. SC2174 says `mkdir -p -m 700` sets the mode of the
+  # scripts/heavy.sh was plinth-template's, byte for byte, until its v1.55.0 stopped
+  # rendering it; it is this repository's own now. SC2174 says `mkdir -p -m 700` sets the mode of the
   # last directory only, which is the one it means: ${TMPDIR:-/tmp} exists.
   if shellcheck -x -S warning -e SC2174 scripts/heavy.sh; then echo "  PASS  shellcheck $v: scripts/heavy.sh, all but SC2174"
   else echo "  FAIL  shellcheck $v: scripts/heavy.sh"; fail=1; fi

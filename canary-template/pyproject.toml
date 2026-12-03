@@ -59,7 +59,10 @@ testpaths = ["tests"]
 # No silent failures: an unregistered `@pytest.mark.foo` is a no-op even when
 # it is a typo, and a misspelt key in this section is ignored. Both are made
 # errors.
-addopts = ["--strict-markers", "--strict-config"]
+# `tests/per_run_temp.py` gives each run a temporary folder of its own; `-p`
+# loads it in every run and in an xdist worker, and `pythonpath` is where it is.
+pythonpath = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-p", "per_run_temp"]
 # A test marked `xfail` that passes is a failure too, so the mark is removed
 # when the bug it waited on is fixed.
 xfail_strict = true
