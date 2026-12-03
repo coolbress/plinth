@@ -2,8 +2,8 @@
 
 `settings.json` in this folder decides which commands run without an
 approval. Every command `AGENTS.md` and `CONTRIBUTING.md` tell the agent to
-run either matches a rule in `permissions.allow` or is in a table below, left
-to ask on purpose. A command missing from the allow list is a decision, not an
+run either matches a rule in `permissions.allow`, is in `permissions.ask`, or
+is in a table below, left to ask on purpose. A command missing from the allow list is a decision, not an
 omission, and this file says which and why. A test in the template this
 repository was rendered from holds the documents and the list against each
 other, so a new command in either document changes this file or the list.
@@ -12,15 +12,69 @@ other, so a new command in either document changes this file or the list.
 
 | Command | Why it asks |
 | --- | --- |
-| `git worktree remove` | It deletes the worktree's ignored files, a local data file included, without a word. `AGENTS.md` asks for `git status --porcelain --ignored` in the worktree first, and a rule would run the removal before anyone read that list. |
 | `uv add` | `CONTRIBUTING.md` has Hypothesis join the `dev` group the first time a property-based test is written, and adding it rewrites `pyproject.toml` and `uv.lock`. The approval is where the person sees the package and any index option before anything is fetched; see the `uv` rules below. |
 | `uv lock` | No document tells the agent to run it on its own: `uv sync --locked` fails when the lockfile disagrees with `pyproject.toml`, and changing the lockfile is the person's call. The approval is also where an index option is seen; see the `uv` rules below. |
 | `git push` | It publishes the branch to the host, where other people can read it, and a project is public by default. The approval is the person seeing what leaves the machine. |
 | `gh pr create` | The same: it publishes a title and a description to the host. |
-| `gh issue create` | The same, for an issue. |
 | `gh release view --repo coolbress/plinth` | It reads another repository, plinth, over the network, and only before saying plinth lacks something; a rule naming a repository would pass reads of that repository with any other option too. |
 | `gh pr merge` | It runs only on the person's word for that pull request, as `AGENTS.md` says; a rule would let a yes for one carry to the next. |
 | `gh pr update-branch` | It pushes a merge commit to the pull request's branch on the host and starts its checks again; only the session merging the open pull requests runs it, one at a time, as `CONTRIBUTING.md` step 7 says. |
+
+## Asks in every mode: `permissions.ask`
+
+A command with no allow rule asks only in a mode that asks: in auto mode the
+classifier decides, with no prompt. A rule in `permissions.ask` shows the
+prompt in every permission mode: default, accept edits, plan, auto and bypass
+permissions (in `dontAsk`, where nobody answers, the command is refused). An
+ask rule wins over any allow rule, a user-level one included. That held for
+the rule alone, after `;` and after `&&`, in `settings.json` and in
+`settings.local.json` (measured on Claude Code 2.1.333 with non-interactive
+sessions, where a prompt is a refusal; plinth-template#391).
+The list holds only commands that are rare in a day's work and costly when
+wrong: a prompt that shows many times a day is approved unread.
+
+| Command | Why it asks |
+| --- | --- |
+| `git reset --hard` | It discards every uncommitted change in the working tree. |
+| `git clean` | With `-f` it deletes untracked files, and with `-x` ignored ones too, a local data file included. Every `git clean` asks, `-n` included. |
+| `git checkout -- <path>`, `git checkout .` | It overwrites the file with the committed one. This is the row that shows most often. Approve it once you have seen what the path holds. |
+| `git restore` | Without `--staged` it overwrites the working tree's copy. Every `git restore` asks, `--staged` included, which discards nothing: a rule cannot tell the two apart, and an ask rule wins over any allow rule. That costs about one prompt a week. |
+| `git stash drop`, `git stash clear` | They delete stashed work, and the stash list is shared by every worktree of the repository. |
+| `git worktree remove` | It deletes the worktree's ignored files, a local data file included, without a word. `AGENTS.md` asks for `git status --porcelain --ignored` in the worktree first; the prompt is where the person sees that list was read. |
+| `gh issue create` | It publishes text to the host, where other people can read it. It is rare in a day's work, so each prompt is read. `gh pr create`, `gh pr edit`, `gh pr comment`, `gh issue edit` and `gh issue comment` are not here: `gh pr create` prompts many times a day, and a prompt that shows that often is approved unread. A pull request's text is read by `ci / pr-title` instead. |
+
+**Which spellings match.** Each git row has its rules twice: as written,
+and after `git -C <dir>` (`git -C <dir> restore <path>`). They are not
+written as `git * <command>`, which would also match a commit message such
+as `git commit -m "chore: clean up"` and prompt on every such commit. The options of the
+command itself may come before or after its arguments: `git reset HEAD~1
+--hard`, `git checkout HEAD -- <path>`. Each part of a command chained with
+`&&` or `;` is matched on its own. `reset --hard`, `clean -fd`,
+`checkout -- <path>`, `checkout .`, `restore <path>`, `stash drop` and
+`stash clear`, each plain and after `git -C <dir>`, prompted in a session
+in default mode and ran with no prompt without the list (measured on Claude
+Code 2.1.333; `git worktree remove` was not run). The rules read the text, not git's
+arguments, so a few commands that discard nothing ask too, such as
+`git restore --staged <path>`, `git clean -n`, and a commit message with
+` clean ` or ` restore ` in it after `git -C <dir>`.
+
+**What it does not catch.** This list catches the common slip; it is not a
+guarantee. No prompt shows for `env git reset --hard`, a path to git
+(`/usr/bin/git restore`), `sh -c '…'` or `bash -c '…'`, a git alias, a
+script or a make target that runs the command, `git -c a=b reset --hard`
+and other options before the command but `-C`, a path checkout with no
+`--` (`git checkout <path>`, `git checkout HEAD <path>`, which overwrites
+the file just the same), `git checkout -f`, `git switch -f` or
+`git switch --discard-changes`, or a `gh api` call that creates an issue. A
+file that only a shell command changed is not in `/rewind`'s checkpoints,
+so what these commands discard stays lost. A hook that reads each command
+could tell more apart; this template does not ship one.
+
+**See that it works.** In a session in this repository, ask the agent to
+run `gh issue create --help`. The prompt must show. If the help text prints with no
+prompt, the list is not in effect in that session: say so to the person,
+and look for a newer `settings.json` the session did not read (it was not
+started in this repository) or a managed setting that overrides it.
 
 ## Named only as what not to do
 
