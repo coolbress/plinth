@@ -1724,6 +1724,19 @@ def _machine() -> tuple[dict, ...]:
                                    "program cannot edit",
                           "good": "permissions.disableBypassPermissionsMode is \"disable\" in {where}",
                           "unread": "{shown} not verified: it could not be read as JSON"}),
+        # #1107: in ~/.claude.json a value moved to ${VAR} moves to a shell profile the same user's programs
+        # read as well, so the line is an INFO in the machine view that says so; a tracked .mcp.json is FC-B21.
+        machine("FC-G17", "no MCP server in ~/.claude.json holds a secret in plain text", states=("unknown", "info"),
+                handoff="person", lifecycle="experimental",
+                view_why="--sandbox runs it; it reads this machine's ~/.claude.json, not the repository",
+                fix="move the value into an environment variable and write ${VAR} in its place",
+                messages={"bad": "{file}: MCP server {server}, {where} {key} holds a value in plain text, not a "
+                                 "${{VAR}} reference; the value is not shown",
+                          "limit": "  moving it to ${{VAR}} keeps it out of a file that is copied or shared; the "
+                                   "variable is set in a shell profile that programs running as you read as well",
+                          "none": "no MCP server in {file} holds a secret in plain text; best effort: a key whose name "
+                                  "does not say token, secret, key, password or auth, arguments and URLs are not read",
+                          "unread": "{file} not verified: it could not be read as JSON"}),
     )
 
 
@@ -9770,6 +9783,26 @@ def check_tracked_mcp(root: Path) -> None:
     emit("FC-B21", "info", "hint" if found else "none")
 
 
+def check_home_mcp() -> None:
+    """FC-G17 (#1107): a plain-text secret in ~/.claude.json (in
+    CLAUDE_CONFIG_DIR when set), each project's servers too, never the value
+    or a project's path. An INFO at most, with its limit."""
+    cd = os.environ.get("CLAUDE_CONFIG_DIR")
+    p = Path(cd) / ".claude.json" if cd else Path.home() / ".claude.json"
+    shown = str(p) if cd else "~/.claude.json"
+    if not p.is_file():
+        return
+    try:
+        d = json.loads(read(p))
+    except (OSError, ValueError):
+        emit("FC-G17", "unknown", "unread", {"file": shown}, reason="~/.claude.json not read")
+        return
+    found = mcp_plaintext(d)
+    for server, where, key in found:
+        emit("FC-G17", "info", "bad", {"file": shown, "server": server, "where": where, "key": key})
+    emit("FC-G17", "info", "limit" if found else "none", {"file": shown})
+
+
 def claude_conf() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
@@ -10065,6 +10098,8 @@ def main() -> int:
         check_sandbox()
         # #1107: Claude Code's own settings, experimental, with --sandbox, which ci / floor-check does not pass.
         check_bypass_lock()
+        # #1107: a secret in plain text in ~/.claude.json, an INFO with its limit.
+        check_home_mcp()
     if a.plugins:
         check_plugins()
     if a.records:
