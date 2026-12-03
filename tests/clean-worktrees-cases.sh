@@ -40,7 +40,35 @@ cat >"$work/bin/lsof" <<'EOF'
 printf 'p%s\nfcwd\nn%s\n' "$$" "/"
 i=1; while IFS= read -r d; do i=$((i+1)); printf 'p%s\nfcwd\nn%s\n' "$((90000+i))" "$d"; done < <(cat "$FX/cwds" 2>/dev/null)
 EOF
-chmod +x "$work/bin/gh" "$work/bin/lsof"
+cat >"$work/bin/glab" <<'EOF'
+#!/usr/bin/env bash
+# Fake glab: `mr list --source-branch=<b>` answers $FX/mr-<b>.json (slashes as _).
+fx="$FX"; jqf=""; b=""; args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+  [ "${args[$i]}" = --jq ] && jqf="${args[$((i+1))]}"
+  case "${args[$i]}" in --source-branch=*) b="${args[$i]#--source-branch=}" ;; esac
+done
+case "$1 $2" in
+  "mr list")
+    f="$fx/mr-$(printf '%s' "$b" | tr / _).json"; [ -f "$f" ] || f="$fx/none.json"
+    if [ -n "$jqf" ]; then jq -r "$jqf" "$f"; else cat "$f"; fi ;;
+  *) echo "fake glab: unexpected: $*" >&2; exit 1 ;;
+esac
+EOF
+# Fake git (#1444): every `fetch` is logged to $FX/fetches and goes to the
+# stub remote $FX/remote.git in place of `origin`, never to the network; with
+# no stub remote it fails as an offline host does. Everything else is git.
+printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v git)" >"$work/bin/git"
+cat >>"$work/bin/git" <<'EOF'
+args=("$@"); is_fetch=""
+for a in "$@"; do [ "$a" = fetch ] && is_fetch=1; done
+[ -n "$is_fetch" ] || exec "$real" "$@"
+printf '%s\n' "$*" >>"$FX/fetches"
+[ -d "$FX/remote.git" ] || { echo "fatal: unable to access 'https://example.invalid/o/r.git/': Could not resolve host" >&2; exit 128; }
+for ((i=0; i<${#args[@]}; i++)); do [ "${args[$i]}" = origin ] && args[i]="$FX/remote.git"; done
+exec "$real" "${args[@]}"
+EOF
+chmod +x "$work/bin/gh" "$work/bin/lsof" "$work/bin/glab" "$work/bin/git"
 export PATH="$work/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
@@ -300,6 +328,72 @@ expect_line "an ignored repository inside: keep, even with --ignored-ok" "$out" 
 echo b >"$R/.claude/worktrees/nested/private/second"
 (cd "$R" && "$script" --yes --plan "${id:-0}") >/dev/null 2>&1
 [ -f "$R/.claude/worktrees/nested/private/second" ] && ok "files in it survive --yes" || bad "a file in an ignored inner repository was removed"
+
+# --- a last head that is not here: fetched once, objects only (#1444) --------
+# host_merge <n> <ref>: the commit the host makes when it brings the head of
+# worktree <n> up to date (a merge of a base that moved), built in a clone of
+# its own and served by the stub remote only under <ref>: this repository
+# never holds it. Prints the commit.
+host_merge() {
+  local b="$FX/build-$1" base
+  git clone -q "$R" "$b" && git -C "$b" checkout -q --detach origin/main && git -C "$b" commit -q --allow-empty -m "base moves" &&
+    base="$(git -C "$b" rev-parse HEAD)" && git -C "$b" checkout -q -b up "origin/feat/$1" &&
+    git -C "$b" merge -q --no-ff -m "Merge main into feat/$1" "$base" &&
+    { [ -d "$FX/remote.git" ] || git init -q --bare "$FX/remote.git"; } &&
+    git -C "$b" push -q "$FX/remote.git" "HEAD:$2" && git -C "$b" rev-parse HEAD
+}
+fetches() { if [ -f "$FX/fetches" ]; then wc -l <"$FX/fetches" | tr -d ' '; else echo 0; fi; }
+state_of() { git -C "$R" for-each-ref --format='%(refname) %(objectname)'; cat "$R/.git/FETCH_HEAD" 2>/dev/null; }
+
+fresh
+h="$(worktree hm)"; m="$(host_merge hm refs/pull/41/head)"; pr feat/hm 41 MERGED "$m"
+h2="$(worktree plain)"; pr feat/plain 42 MERGED "$h2"
+git -C "$R" cat-file -e "$m^{commit}" 2>/dev/null && bad "the host's merge is here before the list: the case tests nothing" || ok "the host's merge is not here before the list"
+printf '0000000000000000000000000000000000000000\t\tnot-for-merge\ta fetch before this run\n' >"$R/.git/FETCH_HEAD"
+before="$(state_of)"; out="$(run)"; id="$(plan_of "$out")"; after="$(state_of)"
+expect_line "a merged pull request whose last head is a host's merge, not here: fetched, would remove" "$out" \
+  "would remove  worktree .claude/worktrees/hm (feat/hm)" "pull request #41 merged"
+[ "$(fetches)" = 1 ] && grep -qF "refs/pull/41/head" "$FX/fetches" && ok "one fetch, of refs/pull/41/head, only for the entry that could not be compared" ||
+  bad "fetches: $(cat "$FX/fetches" 2>/dev/null)"
+grep -qF -- "--no-write-fetch-head" "$FX/fetches" && grep -qF -- "--refmap=" "$FX/fetches" && ok "the fetch writes no FETCH_HEAD and maps to no ref" || bad "fetch options: $(cat "$FX/fetches" 2>/dev/null)"
+[ "$before" = "$after" ] && ok "no ref and no FETCH_HEAD changed (read before and after)" || bad "refs or FETCH_HEAD changed: $before / $after"
+out="$(run)"; [ "$(fetches)" = 1 ] && ok "a second list fetches nothing: the commit is here now" || bad "a second list fetched again: $(cat "$FX/fetches")"
+out="$(run --yes --plan "$id")"
+! has_wt hm && ! has_br feat/hm && ok "--yes --plan removes it, as the list said" || bad "--yes --plan after a fetch: $out"
+
+fresh
+h="$(worktree off)"; pr feat/off 43 MERGED 0123456789abcdef0123456789abcdef01234567
+out="$(run)"; id="$(sed -n 's/^plan \([0-9a-f]*\): .*/\1/p' <<<"$out")"
+expect_line "GitHub, the fetch fails: keep, with the command to run" "$out" "keep          worktree .claude/worktrees/off (feat/off)" \
+  "git fetch origin refs/pull/43/head" "Could not resolve host"
+[ "$(fetches)" = 1 ] && ok "a failed fetch runs once" || bad "fetches after a failure: $(fetches)"
+m="$(host_merge off refs/pull/43/head)"; pr feat/off 43 MERGED "$m"
+out="$(run --yes --plan "$id")"
+has_wt off && expect_line "--yes --plan with a plan that kept it: still kept, though the fetch now works" "$out" "keep          worktree .claude/worktrees/off (feat/off)" "not in plan $id" ||
+  bad "an entry the plan kept was removed: $out"
+
+fresh
+h="$(worktree other)"; m="$(host_merge other refs/pull/44/head)"; pr feat/other 44 MERGED 0123456789abcdef0123456789abcdef01234567
+out="$(run)"
+expect_line "the fetch works but brings another commit: keep, with the command" "$out" "keep          worktree .claude/worktrees/other (feat/other)" \
+  "0123456" "git fetch origin refs/pull/44/head"
+
+fresh
+git -C "$R" remote set-url origin https://gitlab.com/o/r.git
+h="$(worktree glm)"; m="$(host_merge glm refs/merge-requests/7/head)"
+printf '[{"iid":7,"state":"merged","sha":"%s"}]\n' "$m" >"$FX/mr-feat_glm.json"
+h="$(worktree gloff)"; printf '[{"iid":8,"state":"merged","sha":"0123456789abcdef0123456789abcdef01234567"}]\n' >"$FX/mr-feat_gloff.json"
+out="$(run)"
+expect_line "GitLab: the last head fetched from refs/merge-requests/<iid>/head: would remove" "$out" "would remove  worktree .claude/worktrees/glm (feat/glm)"
+expect_line "GitLab, the fetch brings no such commit: keep, with the GitLab command" "$out" "keep          worktree .claude/worktrees/gloff (feat/gloff)" \
+  "git fetch origin refs/merge-requests/8/head"
+mv "$FX/remote.git" "$FX/remote.off"; out="$(run)"
+expect_line "GitLab, the fetch fails: keep, with the GitLab command" "$out" "keep          worktree .claude/worktrees/gloff (feat/gloff)" \
+  "git fetch origin refs/merge-requests/8/head" "Could not resolve host"
+
+# --help names both forms, and says what the list may write (#1444).
+out="$("$script" --help 2>&1)"
+expect_line "--help: the list, what it may fetch, and --yes --plan" "$out" "removes nothing, may fetch a pull request's head (objects only)" "--yes --plan <id>"
 
 # A plan id that is not one: refused.
 out="$(run --yes --plan deadbeef0000)"; rc=$?
