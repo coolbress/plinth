@@ -14,8 +14,9 @@
 # the branch is deleted, so a plain `git fetch` never brings it. When the
 # comparison below cannot be made, the list fetches that ref from origin once
 # for the entry (`refs/pull/<n>/head` on GitHub, `refs/merge-requests/<iid>/head`
-# on GitLab) with --no-write-fetch-head and an empty --refmap: objects only, no
-# ref, no FETCH_HEAD, no working tree. A fetch that fails, or that does not
+# on GitLab) with --no-write-fetch-head, an empty --refmap (so no configured
+# refspec maps it to a ref) and --no-auto-maintenance: objects only, no ref, no
+# FETCH_HEAD, no working tree, no gc. A fetch that fails, or that does not
 # bring the commit, keeps the entry, and its reason names the command to run. A worktree is removable only when all hold:
 #   - its branch's pull request is merged, or closed: then the worktree goes
 #     and the branch stays;
@@ -139,7 +140,7 @@ pr_reason() {
   if [ "$rc" -gt 1 ]; then
     # Not comparable: fetch the pull request's own ref once, objects only.
     if [ "$reader" = gh ]; then ref="refs/pull/$pr_num/head"; else ref="refs/merge-requests/$pr_num/head"; fi
-    if out="$(GIT_TERMINAL_PROMPT=0 git -C "$main" fetch -q --no-tags --no-recurse-submodules --no-write-fetch-head --refmap= origin "$ref" 2>&1)"; then
+    if out="$(GIT_TERMINAL_PROMPT=0 git -C "$main" fetch -q --no-tags --no-recurse-submodules --no-auto-maintenance --no-write-fetch-head --refmap= origin "$ref" 2>&1)"; then
       git -C "$main" merge-base --is-ancestor "$1" "$pr_head" 2>/dev/null; rc=$?
       out="the fetch did not bring it"
     else
@@ -149,7 +150,7 @@ pr_reason() {
   case $rc in
     0) ;;
     1) why="$(short "$1") is not the pull request's last head ($(short "$pr_head")) or an ancestor of it: commits made after pull request #$pr_num" ;;
-    *) why="pull request #$pr_num's last head $(short "$pr_head") is not in this repository and $out, so it cannot be compared; bring it with git fetch origin $ref, then list again" ;;
+    *) why="pull request #$pr_num's last head $(short "$pr_head") is not in this repository and $out, so it cannot be compared; bring it with git fetch origin $ref (from another remote when the pull request is in another repository), then list again" ;;
   esac
 }
 

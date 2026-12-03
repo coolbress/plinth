@@ -56,8 +56,10 @@ case "$1 $2" in
 esac
 EOF
 # Fake git (#1444): every `fetch` is logged to $FX/fetches and goes to the
-# stub remote $FX/remote.git in place of `origin`, never to the network; with
-# no stub remote it fails as an offline host does. Everything else is git.
+# stub remote $FX/remote.git, never to the network: the remote keeps its name
+# and its configuration (refspecs, prune), only origin's URL is rewritten to
+# the stub for that call. With no stub remote it fails as an offline host
+# does. Everything else is git.
 printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v git)" >"$work/bin/git"
 cat >>"$work/bin/git" <<'EOF'
 args=("$@"); is_fetch=""
@@ -65,8 +67,7 @@ for a in "$@"; do [ "$a" = fetch ] && is_fetch=1; done
 [ -n "$is_fetch" ] || exec "$real" "$@"
 printf '%s\n' "$*" >>"$FX/fetches"
 [ -d "$FX/remote.git" ] || { echo "fatal: unable to access 'https://example.invalid/o/r.git/': Could not resolve host" >&2; exit 128; }
-for ((i=0; i<${#args[@]}; i++)); do [ "${args[$i]}" = origin ] && args[i]="$FX/remote.git"; done
-exec "$real" "${args[@]}"
+exec "$real" -c "url.$FX/remote.git.insteadOf=https://github.com/o/r.git" -c "url.$FX/remote.git.insteadOf=https://gitlab.com/o/r.git" "${args[@]}"
 EOF
 chmod +x "$work/bin/gh" "$work/bin/lsof" "$work/bin/glab" "$work/bin/git"
 export PATH="$work/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -348,6 +349,9 @@ state_of() { git -C "$R" for-each-ref --format='%(refname) %(objectname)'; cat "
 fresh
 h="$(worktree hm)"; m="$(host_merge hm refs/pull/41/head)"; pr feat/hm 41 MERGED "$m"
 h2="$(worktree plain)"; pr feat/plain 42 MERGED "$h2"
+# A refspec that maps pull-request refs, and prune: the fetch must still write no ref.
+git -C "$R" config --add remote.origin.fetch '+refs/pull/*/head:refs/remotes/origin/pr/*'; git -C "$R" config fetch.prune true
+git -C "$R" update-ref refs/remotes/origin/stale "$h2"
 git -C "$R" cat-file -e "$m^{commit}" 2>/dev/null && bad "the host's merge is here before the list: the case tests nothing" || ok "the host's merge is not here before the list"
 printf '0000000000000000000000000000000000000000\t\tnot-for-merge\ta fetch before this run\n' >"$R/.git/FETCH_HEAD"
 before="$(state_of)"; out="$(run)"; id="$(plan_of "$out")"; after="$(state_of)"
@@ -355,7 +359,7 @@ expect_line "a merged pull request whose last head is a host's merge, not here: 
   "would remove  worktree .claude/worktrees/hm (feat/hm)" "pull request #41 merged"
 [ "$(fetches)" = 1 ] && grep -qF "refs/pull/41/head" "$FX/fetches" && ok "one fetch, of refs/pull/41/head, only for the entry that could not be compared" ||
   bad "fetches: $(cat "$FX/fetches" 2>/dev/null)"
-grep -qF -- "--no-write-fetch-head" "$FX/fetches" && grep -qF -- "--refmap=" "$FX/fetches" && ok "the fetch writes no FETCH_HEAD and maps to no ref" || bad "fetch options: $(cat "$FX/fetches" 2>/dev/null)"
+grep -qF -- "--no-write-fetch-head" "$FX/fetches" && grep -qF -- "--refmap=" "$FX/fetches" && grep -qF -- "--no-auto-maintenance" "$FX/fetches" && ok "the fetch writes no FETCH_HEAD, maps to no ref, runs no maintenance" || bad "fetch options: $(cat "$FX/fetches" 2>/dev/null)"
 [ "$before" = "$after" ] && ok "no ref and no FETCH_HEAD changed (read before and after)" || bad "refs or FETCH_HEAD changed: $before / $after"
 out="$(run)"; [ "$(fetches)" = 1 ] && ok "a second list fetches nothing: the commit is here now" || bad "a second list fetched again: $(cat "$FX/fetches")"
 out="$(run --yes --plan "$id")"
