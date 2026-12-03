@@ -9302,8 +9302,11 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         Read(...) rule relative to the project, which is not counted."""
         if not isinstance(p, str):
             return None
-        p = p.strip()
-        if "\0" in p:   # no path holds one; os calls refuse it
+        try:
+            p.encode("utf-8")
+        except UnicodeEncodeError:   # a lone surrogate: os calls refuse it, as they refuse a NUL
+            return (False, "")
+        if "\0" in p or p != p.strip():   # whitespace around it: trimmed or not, the text does not say
             return (False, "")
         m = special.search(p)
         if m and (m.start() == 0 or ".." in p[m.start():].split("/")):

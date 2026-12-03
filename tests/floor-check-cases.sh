@@ -2086,7 +2086,7 @@ sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
 sset ',"allowUnsandboxedCommands":false,"failIfUnavailable":true' "Read(/$sh/.azure/)"; out="$(srun)"
 grep -qF "failIfUnavailable is true in $sh/conf/settings.json: Claude Code stops at start" <<<"$out" && grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: a command's ask to run outside the sandbox is ignored" <<<"$out" \
   && ! grep -qF "excludedCommands" <<<"$out" \
-  && grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
+  && grep -qF "inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
   && ok "--sandbox on: false, and the four key folders denied (~/, an absolute /, an absolute // rule), are INFO lines saying so" \
   || { bad "--sandbox sealed"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 sset '' "Read($sh/.azure/)" '{"sandbox":{"allowUnsandboxedCommands":false}}'; out="$(srun)"
@@ -2114,7 +2114,7 @@ grep -qF "do not deny reading all of" <<<"$out" && grep -qF "is false in $sh/con
 # case leaves a key folder not verified. Nothing under a path is listed.
 sset '' "Read(/../.azure/**)"
 sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/x/./../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
-grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+grep -qF "inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
   && ok "--sandbox on: a denial written with . and .. segments, and a single-/ rule climbing out of ~/.claude, count once resolved" \
   || { bad "--sandbox deny resolved"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 mkdir -p "$sh/.ssh" "$sh/links" "$sh/other"; ln -s .ssh "$sh/keys"; ln -s ../.ssh "$sh/links/k"
@@ -2140,8 +2140,11 @@ scase '"denyRead":["~/links/k/../../.ssh","~/.aws","~/.config/gcloud","~/.azure"
 scase "$D4"',"allowRead":["~/.SSH/id_ed25519"]' unsure "an allowRead name in other letter case"
 scase "$D4"',"allowRead":["~/.SSH/$X"]' unsure "an allowRead pattern whose literal part is in other letter case"
 scase "$D4"',"allowRead":["~/links/*/../.ssh"]' unsure "an allowRead pattern with .. after its wildcard"
-scase "$D4"',"allowRead":["~/.ssh/*/../../id"]' unsure "an allowRead pattern whose literal part is a key folder"
+scase "$D4"',"allowRead":["~/.ssh/*/../../id"]' unsure "an allowRead pattern with .. after its wildcard, starting in a key folder"
+scase "$D4"',"allowRead":["~/.ssh/*.pub"]' unsure "an allowRead pattern whose literal part is a key folder"
 scase "$D4"',"allowRead":["~/a\u0000b"]' unsure "a path holding a NUL, which stopped the whole run before"
+scase "$D4"',"allowRead":["~/a\ud800b"]' unsure "a path holding a lone surrogate, which stopped the whole run"
+scase '"denyRead":[" ~/.ssh","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a denyRead path with whitespace around it"
 # The overlap table of Claude Code's sandboxing page: the narrower path applies.
 scase '"denyRead":["~/"],"allowRead":["~/projects"]' ok "denyRead ~/ with allowRead ~/projects"
 scase '"denyRead":["~/"],"allowRead":["~/.config"]' keys "denyRead ~/ with allowRead ~/.config, narrower than the deny over ~/.config/gcloud"
