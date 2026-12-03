@@ -98,7 +98,8 @@
 # stops too, as "cannot compare": unknown is not the same. The head read after
 # --update is compared the same way (the update's merge has the base as its
 # second parent and its tree), and the merge names the head that was compared
-# with --match-head-commit.
+# with --match-head-commit. A second --expect-head is a usage error (exit 2),
+# whatever the two values are: a later one never replaces an earlier one.
 set -uo pipefail
 
 usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
@@ -117,7 +118,11 @@ while [ $# -gt 0 ]; do
     --reviewer-logins) logins="${2:?$usage}"; shift 2 ;;
     --round) only_round=1; shift ;;
     --update) update=1; shift ;;
-    --expect-head) expect="${2:-}"; [[ "$expect" =~ ^[0-9a-f]{40}$ ]] || { echo "--expect-head takes a full 40-hex sha" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
+    --expect-head)
+      # One head per run, whatever the two values are: a later one must never
+      # replace the head a person saw (a caller's extra options come last).
+      [ -z "$expect" ] || { echo "--expect-head given twice: a run is bound to one head" >&2; echo "$usage" >&2; exit 2; }
+      expect="${2:-}"; [[ "$expect" =~ ^[0-9a-f]{40}$ ]] || { echo "--expect-head takes a full 40-hex sha" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
     --row)
       [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
       case "$2" in irreversible|issue|answer|unclassified) ;; *) echo "$usage" >&2; exit 2 ;; esac

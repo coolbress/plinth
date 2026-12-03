@@ -884,6 +884,17 @@ setup eh-badsha
 PATH="$work/bin:$PATH" bash "$script" 7 --repo o/r --expect-head abc1234 >"$FX/out" 2>&1; rc=$?
 [ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && s=0 || s=1; pre "--expect-head with a short sha: usage, exit 2" $s
 bash "$script" --help | grep -q -- '--expect-head <sha>'; pre "--help names --expect-head" $?
+# A second --expect-head never replaces the first: the head is B, the caller
+# passes the approved A, and an option added after it names B.
+eh_setup eh-twice
+( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"
+PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_GIT_URL="$EH" bash "$script" 7 --repo o/r --update --expect-head "$A" --expect-head "$B" >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && grep -q 'given twice' "$FX/out"
+pre "--expect-head twice (the approved head, then the current one): usage, exit 2, nothing read or merged" $?
+eh_setup eh-twice-same
+PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_GIT_URL="$EH" bash "$script" 7 --repo o/r --expect-head "$A" --expect-head "$A" >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && s=0 || s=1
+pre "--expect-head twice with the same sha: usage, exit 2 all the same" $s
 
 echo "-- the checks wait has a bound, and names a job GitHub left hanging (#1264)"
 hung='[{"name":"ci / install","state":"IN_PROGRESS","link":"https://github.com/o/r/actions/runs/55/job/66"},{"name":"third-party / review","state":"SUCCESS"}]'

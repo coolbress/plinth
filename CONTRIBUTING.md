@@ -388,7 +388,9 @@ first: ask the person about each "Not sure yet" item before writing code.
    merge's second parent on the base, and its tree what the merge gives with
    no edit), and stops before any wait otherwise, naming both heads. A
    comparison it cannot make stops too. The head read after `--update` is
-   compared the same way.
+   compared the same way. A run takes one `--expect-head`: a second one is a
+   usage error, so an option added after the caller's cannot replace the head
+   the person saw.
 
    After the merge it prints, for each issue the pull request closes or names
    on a `Part of #N` line, the acceptance criteria still unticked and, for an issue
