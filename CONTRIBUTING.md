@@ -353,6 +353,17 @@ first: ask the person about each "Not sure yet" item before writing code.
    run; it re-runs nothing itself. A check still pending after two hours
    (`MERGE_CHECKS_WAIT`) is not green.
 
+   When GitHub refuses the merge, or a required check is still pending after
+   30 minutes of waiting (`MERGE_CAUSE_WAIT`), it reads the head's check runs
+   and its base and prints a `causes:` line for each known cause it finds,
+   with what clears it (#1407): a cancelled run (`gh run rerun <id>`), a job
+   left in progress with its conclusion set or its run completed
+   (`gh run rerun <run> --job <job>`), and a head behind its base (`--update`).
+   It runs none of them, and the exit status and stops stay as they were. One
+   line says when none is found, or when a read failed.
+   [The merge is refused and everything looks green](docs/how-to/run-a-project.md#the-merge-is-refused-and-everything-looks-green)
+   has why a description edited after a push is one of them.
+
    One check state is not green and still passes: a neutral `CodeQL` on a
    pull request whose author is `dependabot[bot]` and whose head has no
    `Analyze (...)` run (#872). Code scanning's default setup starts no

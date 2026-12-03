@@ -236,6 +236,29 @@ see these: guidance only.
 - **If you forget:** guidance only on the default path; a boundary on the
   agent's own account. `/plinth:floor-check` says which one you have.
 
+#### The merge is refused and everything looks green
+
+`gh pr checks` reads pass, yet GitHub refuses the merge ("base branch policy
+prohibits the merge", or "N of N required status checks are expected"), or a
+check waits far longer than it takes. Three causes have been met:
+
+- **A cancelled run.** Editing a pull request's description starts the checks
+  that read it again. Right after a push, the new run overlaps the push's run,
+  and one of them stays `cancelled`. Re-run it: `gh run rerun <run id>`. Edit
+  the description before the push, or once the merge is no longer waiting.
+- **A job left in progress.** GitHub can leave a job `in_progress` whose
+  conclusion is already set, or whose run has completed; nothing ends it.
+  Re-run that job: `gh run rerun <run id> --job <job id>`.
+- **A base that moved.** The same "expected" message when the head is behind
+  its base: bring the branch up to date (the pull request's "Update branch"
+  button, or `gh pr update-branch <n>`).
+
+The check runs of the head (`gh api repos/<owner>/<name>/commits/<sha>/check-runs`)
+show the first two; the run and job ids are in each one's `details_url`.
+plinth's own `scripts/merge-when-green.sh` reads them when GitHub refuses
+the merge or a required check waits past 30 minutes, and prints a line for
+each cause it finds with the command; it re-runs nothing.
+
 ### 7. When something breaks
 
 - **Where you are:** an error or wrong behaviour.
