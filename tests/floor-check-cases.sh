@@ -2650,6 +2650,35 @@ is "$out" FC-B21 unknown && ! is "$out" FC-B21 warn && ok "MCP: a tracked .mcp.j
 printf '{"mcpServers":{"api":{"headers":{"Authorization":"Bearer %s"}}}}' "$mcpv" > "$mr/.mcp.json"; out="$(mrun)"
 ! grep -q "MCP server" <<<"$out" && ! mleaks && ok "MCP: without --experimental (ci / floor-check) it does not run" || bad "mcp without flags"
 
+# A secret in plain text in ~/.claude.json (FC-G17, #1107), experimental, with --sandbox: an INFO
+# that says its limit, never a WARN (${VAR} moves the value to a shell profile the same user's
+# programs read too). CLAUDE_CONFIG_DIR stands for the home folder; the checkout is empty.
+hu="$work/huser"; hr="$work/hroot"
+hreset() { rm -rf "$hu" "$hr"; mkdir -p "$hu" "$hr"; }
+hrun() { # [checker args...]
+  env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$hr" --no-network "$@" 2>&1
+}
+hreset
+printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"%s","GH_HOST":"github.com","API_KEY":"${API_KEY}"}}},"projects":{"%s":{"mcpServers":{"db":{"env":{"DB_PASSWORD":"${P:-%s}"}}}}}}' \
+  "$mcpv" "$cred/home/someone" "$mcpv" > "$hu/.claude.json"; out="$(hrun --sandbox)"
+[ "$(grep -c "^  INFO .*holds a value in plain text" <<<"$out")" = 2 ] && grep -qF "$hu/.claude.json: MCP server gh, env GITHUB_TOKEN" <<<"$out" \
+  && grep -qF "MCP server db (one project's), env DB_PASSWORD" <<<"$out" && grep -qF "programs running as you read as well" <<<"$out" \
+  && ok "--sandbox, MCP: ~/.claude.json's plain-text secrets, a project's too, are INFO lines with their limit" || { bad "home mcp"; grep -E "MCP|plain" <<<"$out" | sed 's/^/        /'; }
+! mleaks && ! grep -qF someone <<<"$out" && ! grep -qE "GH_HOST|API_KEY|^  (WARN|FAIL|PASS) .*MCP" <<<"$out" \
+  && ok "--sandbox, MCP: no value, no project path, no \${VAR} reference named, never a WARN" || bad "home mcp leak"
+hreset; printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"${GITHUB_TOKEN}"}}}}' > "$hu/.claude.json"; out="$(hrun --sandbox)"
+is "$out" FC-G17 info && grep -qF "no MCP server in $hu/.claude.json holds a secret in plain text" <<<"$out" && ! grep -qF "shell profile" <<<"$out" \
+  && ok "--sandbox, MCP: ~/.claude.json with \${VAR} references only is an INFO saying so" || bad "home mcp clean"
+# Without CLAUDE_CONFIG_DIR the file is $HOME/.claude.json, shown as ~/.claude.json.
+hreset; printf '{"mcpServers":' > "$hu/.claude.json"
+out="$(env -i PATH="$PATH" HOME="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} \
+  python3 "$checker" --root "$hr" --no-network --sandbox 2>&1)"
+is "$out" FC-G17 unknown && grep -qF "~/.claude.json not verified: it could not be read as JSON" <<<"$out" \
+  && ok "--sandbox, MCP: \$HOME/.claude.json that is not JSON is a SKIP naming ~/.claude.json" || bad "home mcp bad json"
+printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"%s"}}}}' "$mcpv" > "$hu/.claude.json"; out="$(hrun)"
+! grep -q "MCP server" <<<"$out" && ! mleaks && ok "--sandbox, MCP: without --sandbox (ci / floor-check) ~/.claude.json is not read" || bad "home mcp without sandbox"
+
 # --sandbox also reads whether Claude Code's settings turn the bypass-permissions mode off on this machine
 # (FC-G16, #1107), experimental, an INFO at most: measured on Claude Code 2.1.335, the key in the user's
 # settings.json starts the mode as the default one, but a program running as the user can edit that
