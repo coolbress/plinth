@@ -2160,7 +2160,7 @@ mkdir -p "$sh/two" "$sh/other" "$sh/sub" "$sh/noread/in" "$sh/big"; ln -s ../oth
 ln -s ../sub "$sh/links/s2"; ln -s ../../.ssh "$sh/noread/in/k"
 (cd "$sh/big" && seq 1 5001 | xargs touch)
 chmod 111 "$sh/noread/in"
-for allow in '"~/two/*/k"' '"~/two/$X"' '"~/links/*"' '"~/links"' '"~/.SSH/$X"' '"~/links/*/../.ssh"' '"~/big/$X"' '"~/a\\u0000b"'; do
+for allow in '"~/two/*/k"' '"~/two/$X"' '"~/links/*"' '"~/links"' '"~/.SSH/$X"' '"~/links/*/../.ssh"' '"~/.ssh/*/../../id"' '"~/big/$X"' '"~/a\\u0000b"'; do
   sset '' "Read(/$sh/.azure/)"
   sed -i.bak "s|\"filesystem\":{|\"filesystem\":{\"allowRead\":[$allow],|" "$sh/conf/settings.json"; out="$(srun)"
   grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
