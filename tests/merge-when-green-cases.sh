@@ -26,6 +26,8 @@ case "$1 $2" in
       *) out "$fx/pr.json" ;;
     esac ;;
   "pr checks")
+    # hook_checks: run once at the first read of the checks, which comes after the first --expect-head comparison.
+    [ ! -f "$fx/hook_checks" ] || { mv "$fx/hook_checks" "$fx/hook_checks.ran"; bash "$fx/hook_checks.ran" >/dev/null 2>&1; }
     # checks_fail_once: the next read of the checks fails, the ones after it do not.
     [ ! -f "$fx/checks_fail_once" ] || { rm "$fx/checks_fail_once"; echo "HTTP 502" >&2; exit 1; }
     case "$*" in
@@ -48,10 +50,16 @@ case "$1 $2" in
     fi
     rc="$(cat "$fx/merge_rc" 2>/dev/null || echo 0)"
     [ "$rc" = 0 ] && printf '%s\n' "$*" >"$fx/merged"
+    # base_after_merge: the pull request was retargeted in the moment before GitHub merged it.
+    [ ! -f "$fx/base_after_merge" ] || { jq --arg b "$(cat "$fx/base_after_merge")" '.baseRefName = $b' "$fx/pr.json" >"$fx/p" && mv "$fx/p" "$fx/pr.json"; }
     [ ! -f "$fx/merge_err" ] || cat "$fx/merge_err" >&2
     exit "$rc" ;;
   api*)
     case "$*" in
+      *"/compare/"*"--jq .status")
+        # Whether the second commit holds the first, read from the --expect-head case's origin.
+        [[ "$*" =~ compare/([0-9a-f]+)\.\.\.([0-9a-f]+) ]]
+        if git -C "$fx-origin.git" merge-base --is-ancestor "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" 2>/dev/null; then echo ahead; else echo diverged; fi ;;
       *"/compare/"*)
         # One behind_by per call from $fx/behind, the last one repeating.
         [ -s "$fx/behind" ] || { echo "HTTP 404" >&2; exit 1; }
@@ -923,6 +931,47 @@ setup repo-twice-same
 PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --repo o/r >"$FX/out" 2>&1; rc=$?
 [ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && s=0 || s=1
 pre "--repo twice with the same name: usage, exit 2 all the same" $s
+
+echo "-- --expect-head: nothing inherited decides what a merge is (#1405, follow-up)"
+eh_conflict() { # main gets its own a.py, and the head becomes the merge git makes with the union driver
+  ( cd "$EW" && git switch -q -c m origin/main && printf 'print("main")\n' >a.py && gitq add a.py && gitq commit -qm main \
+      && git push -q origin HEAD:refs/heads/main && git switch -q feat && gitq -c merge.default=union merge -q --no-edit m ) >/dev/null 2>&1
+  eh_base; B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"
+}
+# The head is a merge of main that also edits a.py; another repository, named by an inherited GIT_DIR, replaces it with the plain merge.
+eh_setup eh-replace; eh_main_moves; R="$work/eh-replace-other.git"
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; M="$(git -C "$EW" rev-parse HEAD)"
+( cd "$EW" && printf 'print("A  B")\n' >a.py && gitq commit -q --amend -am "merge main" ) >/dev/null 2>&1; B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"
+{ git clone -q --bare "$EH" "$R" && git -C "$EW" push -q "$R" "$M:refs/keep/m" "$B:refs/keep/b" && git -C "$R" replace "$B" "$M"; } >/dev/null 2>&1
+GIT_DIR="$R" eh_run stop "an inherited GIT_DIR whose repository replaces the edited merge with a plain one" --expect-head "$A"
+grep -qF 'carries an edit of its own' "$FX/out"; pre "  the edit is still seen" $?
+eh_setup eh-config; eh_conflict; printf '[merge]\n\tdefault = union\n' >"$FX/gitconfig"
+GIT_CONFIG_GLOBAL="$FX/gitconfig" eh_run stop "an inherited configuration with merge.default=union: a conflict resolved in the head is not a plain merge" --expect-head "$A"
+grep -qF 'conflicts, so' "$FX/out"; pre "  the conflict is still seen" $?
+eh_setup eh-attr; ( cd "$EW" && echo 'a.py merge=union' >.gitattributes && gitq add . && gitq commit -qm attributes ) >/dev/null 2>&1
+A="$(git -C "$EW" rev-parse HEAD)"; eh_head "$A"; eh_conflict
+GIT_ATTR_SOURCE=refs/head eh_run stop "a merge=union attribute in the head's tree, with an inherited GIT_ATTR_SOURCE naming it" --expect-head "$A"
+grep -qF 'conflicts, so' "$FX/out"; pre "  the conflict is still seen" $?
+eh_run stop "the same attribute with nothing inherited: attributes in a tree are not read" --expect-head "$A"
+
+echo "-- --expect-head: the base compared against is the base merged into (#1405, follow-up)"
+eh_setup eh-retarget; echo "jq '.baseRefName = \"release/1\"' '$FX/pr.json' >'$FX/p' && mv '$FX/p' '$FX/pr.json'" >"$FX/hook_checks"
+eh_run stop "retargeted to another branch after the comparison" --expect-head "$A"
+grep -qF 'is now release/1, not main' "$FX/out"; pre "  it names both branches" $?
+eh_moved() { # <case> <what base_tip becomes at the first read of the checks>: the head is a merge of main into A
+  eh_setup "$1"; old="$(cat "$FX/base_tip")"; eh_main_moves
+  ( cd "$EW" && gitq merge -q --no-edit origin/main && git switch -q m && echo later >>b.txt && gitq commit -qam later && git push -q origin HEAD:refs/heads/later && git switch -q feat ) >/dev/null 2>&1
+  eh_head "$(git -C "$EW" rev-parse HEAD)"
+  if [ "$2" = rewound ]; then echo "echo $old >'$FX/base_tip'" >"$FX/hook_checks"; else echo "echo $(git -C "$EW" rev-parse m) >'$FX/base_tip'" >"$FX/hook_checks"; fi
+}
+eh_moved eh-rewind rewound
+eh_run stop "the base rewound to before the commit the head's merge brought in" --expect-head "$A"
+grep -qF 'no longer holds' "$FX/out" && grep -qF 'rewound' "$FX/out"; pre "  it names the commit the base lost" $?
+eh_moved eh-forward forward
+eh_run merge "the base moved forward after the comparison" --expect-head "$A"
+eh_setup eh-after; echo release/1 >"$FX/base_after_merge"
+eh_run merge "retargeted between the last read and GitHub's merge: it merges, as GitHub offers no base condition" --expect-head "$A"
+grep -q '^WARNING: expect-head: merged into release/1, not main' "$FX/out"; pre "  and a WARNING names the branch it went to" $?
 
 # A second --expect-head never replaces the first: the head is B, the caller
 # passes the approved A, and an option added after it names B.
