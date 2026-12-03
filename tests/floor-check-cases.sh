@@ -11,9 +11,7 @@ checker="$root/scripts/floor-check.py"
 target_ref="$(sed -nE 's/^template_ref="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
 target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-project.sh")"
 # Outside CI the cases run in parallel groups (#1135): with no
-# PLINTH_CASES_GROUP this process takes one of the machine's heavy slots
-# (scripts/heavy.sh; a caller that holds one sets PLINTH_HEAVY_HELD=1, as
-# tests/floor-check-golden.sh does; no slot is exit 75, not verified), fetches
+# PLINTH_CASES_GROUP this process fetches
 # the pinned template once for every group, and starts one process per
 # `region` line below, the last first, as many at once as the machine has
 # cores (PLINTH_CASES_JOBS sets another number); it prints their output in
@@ -23,9 +21,6 @@ target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-proje
 # in this one process, as before: there the trace below holds every run.
 if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ] && [ -z "${CI:-}" ]; then
   self="$root/tests/floor-check-cases.sh"
-  if [ -z "${PLINTH_HEAVY_HELD:-}" ]; then
-    PLINTH_HEAVY_HELD=1 exec "$root/scripts/heavy.sh" "$self"
-  fi
   regions="$(grep '^region ' "$self" | tr '\n' ' ')"; groups="$(grep -c '^region ' "$self")"
   if [ "$groups" -lt 1 ] || [ "$regions" != "$(seq 1 "$groups" | sed 's/^/region /' | tr '\n' ' ')" ]; then
     echo "  FAIL  the region lines are not region 1 to N in order, each alone at the start of a line: $regions"; echo "-- 0 passed, 1 failed"; exit 1
