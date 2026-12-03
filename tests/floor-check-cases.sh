@@ -2633,18 +2633,18 @@ mrun() { # [checker args...]
 # settings.local.json beside the user's settings is no lock: Claude Code reads it only for a session started there.
 mreset; printf '{"permissions":{"disableBypassPermissionsMode":"enable"}}' > "$mu/settings.json"
 printf '{"permissions":{"disableBypassPermissionsMode":"disable"}}' > "$mu/settings.local.json"; out="$(mrun --sandbox)"
-is "$out" FC-G16 info && grep -qF "mode is not turned off" <<<"$out" \
+is "$out" FC-G16 info && grep -qF "mode is not turned off for every project on this machine" <<<"$out" \
   && grep -qF "inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out" <<<"$out" \
-  && grep -qF "a program running as you can edit that file first, and only managed settings" <<<"$out" \
+  && grep -qF "a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit" <<<"$out" \
   && ok "--sandbox, bypass lock: another value, or a settings.local.json, is not off: an INFO, its fix and its limit" || bad "bypass unlocked"
 ! grep -qE "^  (FAIL|WARN|PASS) .*bypass" <<<"$out" && ok "--sandbox, bypass lock: never a FAIL, a WARN or a PASS" || bad "bypass state"
 mreset; printf '{"permissions":{"allow":["Bash(ls)"],"disableBypassPermissionsMode":"disable"}}' > "$mu/settings.json"; out="$(mrun --sandbox)"
 is "$out" FC-G16 info && grep -qF "disableBypassPermissionsMode is \"disable\" in $mu/settings.json" <<<"$out" \
-  && grep -qF "only managed settings, which an administrator sets, lock it" <<<"$out" \
+  && grep -qF "are a place such a program cannot edit" <<<"$out" \
   && ok "--sandbox, bypass lock: the user's settings.json sets it, an INFO naming the file and its limit" || bad "bypass user lock"
 mreset; printf '{"permissions":{"disableBypassPermissionsMode":"disable"}}' > "$mu/managed.json"; printf '{"permissions":' > "$mu/settings.json"
 out="$(mrun --sandbox)"
-is "$out" FC-G16 info && grep -qF "is \"disable\" in $mu/managed.json" <<<"$out" && ! grep -qF "only managed settings" <<<"$out" && ok "--sandbox, bypass lock: a managed settings file locks it, read first" || bad "bypass managed lock"
+is "$out" FC-G16 info && grep -qF "is \"disable\" in $mu/managed.json" <<<"$out" && ! grep -qF "managed settings, which" <<<"$out" && ! { grep -iE "bypass" <<<"$out" | grep -qi "lock"; } && ok "--sandbox, bypass lock: a managed settings file sets it, read first, with no word of a lock" || bad "bypass managed lock"
 mreset; printf '{"permissions":' > "$mu/settings.json"; out="$(mrun --sandbox)"
 is "$out" FC-G16 unknown && ! grep -qF "not turned off" <<<"$out" && ok "--sandbox, bypass lock: settings that are not JSON are a SKIP, neither locked nor not" || bad "bypass bad json"
 mreset; out="$(mrun)"
