@@ -1589,7 +1589,8 @@ def _machine() -> tuple[dict, ...]:
                                          "~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in "
                                          "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, holds "
                                          "an environment variable, a glob other than *, a relative path or a symbolic "
-                                         "link that may reach one of them, and is not resolved here",
+                                         "link that may reach one of them, or names one in other letter case, and is "
+                                         "not resolved here",
                           # Keys that undo the rest (the settings reference, read with each line above).
                           "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
                                     "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
@@ -9286,18 +9287,20 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     # #1107's last criterion (the third review finding on #1441): a path is compared after its `.`
     # and `..` segments are resolved, so ~/.config/../.ssh/id_ed25519 is inside ~/.ssh. A path
     # the text alone cannot place (an environment variable, a glob other than `*`, a relative
-    # path, or a symbolic link on the way) that may reach a key folder leaves that folder "not
+    # path), or one whose answer a symbolic link on the way (a `..` after it, or one a glob or a
+    # variable can pass through) or the letters' case could change, leaves that folder "not
     # verified", never denied.
     odd = re.compile(r"[$?\[{]|\*\*")
+    cap = 5000   # directory entries read when looking for symbolic links under a path; past it, "may reach"
 
     def sp(x: str) -> list[str]:   # an absolute path's segments; normpath keeps a leading //
         x = "/" + x.lstrip("/")
         return x.rstrip("/").split("/") if x != "/" else [""]
 
-    def place(p: object, rule: bool, base: Path) -> tuple[bool, list[str]] | None:
-        """(True, segments) for a path placed from its text, `*` kept as a glob; (False, the
-        literal prefix it cannot leave, [] for anywhere) for one that cannot be; None for one
-        not counted: a Read(...) rule relative to the project."""
+    def place(p: object, rule: bool, base: Path) -> tuple[bool, list[str], str] | None:
+        """(True, segments, the path as written made absolute) for a path placed from its text,
+        `*` kept as a glob; (False, the literal prefix it cannot leave, [] for anywhere, "") for
+        one that cannot be; None for one not counted: a Read(...) rule relative to the project."""
         if not isinstance(p, str):
             return None
         p = p.strip()
@@ -9311,32 +9314,61 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
             else:
                 return None
         elif not p.startswith("/"):
-            return (False, [])
+            return (False, [], "")
         p = p.removesuffix("/**").removesuffix("/*").rstrip("/") or "/"
         segs = p.split("/")
         bad = next((i for i, x in enumerate(segs) if odd.search(x)), None)
         if bad is None:
-            return (True, sp(posixpath.normpath(p)))
+            return (True, sp(posixpath.normpath(p)), p)
         if ".." in segs[bad:]:
-            return (False, [])
-        return (False, sp(posixpath.normpath("/".join(segs[:bad]) or "/")))
+            return (False, [], "")
+        return (False, sp(posixpath.normpath("/".join(segs[:bad]) or "/")), "")
 
     def real(segs: list[str]) -> list[str]:
         """The segments with every symbolic link up to the first glob resolved."""
         g = next((i for i, x in enumerate(segs) if "*" in x), len(segs))
         return sp(os.path.realpath("/".join(segs[:g]) or "/")) + segs[g:]
 
-    def over(a: list[str], k: list[str]) -> bool:   # one is the other or inside it; a's `*` a glob
+    def over(a: list[str], k: list[str], fold: bool = False) -> bool:   # one is the other or inside it
+        if fold:
+            a, k = [x.casefold() for x in a], [x.casefold() for x in k]
         return all(fnmatch.fnmatchcase(y, x) for x, y in zip(a, k))
 
     def same(a: list[str], k: list[str]) -> bool:
         return a == k and not any("*" in x for x in a)
 
+    walked: dict[tuple[str, int], list[tuple[list[str], list[str]]] | None] = {}
+
+    def links(prefix: list[str], depth: int) -> list[tuple[list[str], list[str]]] | None:
+        """Each symbolic link under the folder `prefix` names, down `depth` levels: (where it is,
+        where it leads). None when more than `cap` entries would have to be read."""
+        top = "/".join(prefix) or "/"
+        if (top, depth) not in walked:
+            found: list[tuple[list[str], list[str]]] | None = []
+            seen, todo = 0, [(top, 0)]
+            while todo and found is not None:
+                d, lvl = todo.pop()
+                try:
+                    with os.scandir(d) as it:
+                        for e in it:
+                            seen += 1
+                            if seen > cap:
+                                found = None
+                                break
+                            if e.is_symlink():
+                                found.append((sp(e.path), sp(os.path.realpath(e.path))))
+                            elif lvl + 1 < depth and e.is_dir(follow_symlinks=False):
+                                todo.append((e.path, lvl + 1))
+                except OSError:
+                    continue
+            walked[(top, depth)] = found
+        return walked[(top, depth)]
+
     def strs(v: object) -> list:
         return v if isinstance(v, list) else []
 
-    allows: list[tuple[bool, list[str]]] = []
-    denies: list[tuple[bool, list[str]]] = []
+    allows: list[tuple[bool, list[str], str]] = []
+    denies: list[tuple[bool, list[str], str]] = []
     for p, d in files:
         sb, perms = d.get("sandbox"), d.get("permissions")
         fs = sb.get("filesystem") if isinstance(sb, dict) else None
@@ -9359,26 +9391,38 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         emit("FC-G01", "info", "fs_off", {"path": fs_off})
         return
 
-    def reach(prefix: list[str], k: list[str]) -> bool:
-        return not prefix or over(prefix, k) or over(real(prefix), real(k))
+    def through(pattern: list[str] | None, prefix: list[str], depth: int, rk: list[str]) -> bool:
+        """Whether a symbolic link under `prefix` that `pattern` can match (any, for None) leads
+        into, onto or above the key folder `rk`; True when too much is there to look."""
+        found = links(prefix, depth)
+        return found is None or any((pattern is None or over(pattern, at)) and over(to, rk) for at, to in found)
 
     states: list[str] = []
     for key in KEY_DIRS:
         k = sp(home + key[1:])
+        rk = real(k)
         opened = maybe_open = denied = maybe_denied = False
-        for placed, a in allows:
+        for placed, a, raw in allows:
             if not placed:
-                maybe_open |= reach(a, k)
-            elif over(a, k) and over(real(a), real(k)):
+                maybe_open |= (not a or over(a, k) or over(real(a), rk)
+                               or through(None, a, 1 << 30, rk))
+                continue
+            g = next((i for i, x in enumerate(a) if "*" in x), None)
+            rl = over(sp(os.path.realpath(raw)), rk) if g is None else over(real(a), rk)
+            lex = over(a, k)
+            if lex and rl:
                 opened = True
-            elif over(a, k) or over(real(a), real(k)):   # a symbolic link changes the answer
-                maybe_open = True
-        for placed, a in denies:
+            elif lex or rl or over(a, k, fold=True) or (g is not None and through(a, a[:g], len(a) - g, rk)):
+                maybe_open = True   # a symbolic link, or the letters' case, changes the answer
+        for placed, a, raw in denies:
             if not placed:
-                maybe_denied |= reach(a, k)
-            elif same(a, k) and same(real(a), real(k)):
+                maybe_denied |= not a or over(a, k) or over(real(a), rk)
+                continue
+            glob = any("*" in x for x in a)
+            rl = same(sp(os.path.realpath(raw)), rk) if not glob else False
+            if same(a, k) and rl:
                 denied = True
-            elif same(a, k) or same(real(a), real(k)) or (over(a, k) and any("*" in x for x in a)):
+            elif same(a, k) or rl or (glob and over(a, k)):
                 maybe_denied = True
         if opened or not (denied or maybe_denied):
             states.append("open")

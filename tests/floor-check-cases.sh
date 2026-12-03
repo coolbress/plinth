@@ -2138,6 +2138,22 @@ grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud a
   && ok "--sandbox on: a glob other than * whose literal part reaches no key folder leaves the denial verified" \
   || { bad "--sandbox brace glob"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 rm -f "$sh/keys"
+# A symbolic link a glob or a variable can pass through, a `..` after a link, and a name that differs
+# only in letter case (one folder on macOS's default volume) leave the key folders not verified too.
+mkdir -p "$sh/links"; ln -s ../.ssh "$sh/links/k"
+for allow in '"~/links/*/id"' '"~/links/$X"' '"~/links/k/../.aws"' '"~/.SSH/id_ed25519"'; do
+  sset '' "Read(/$sh/.azure/)"
+  sed -i.bak "s|\"filesystem\":{|\"filesystem\":{\"allowRead\":[$allow],|" "$sh/conf/settings.json"; out="$(srun)"
+  grep -qF "is not verified: a path in" <<<"$out" && ! grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" \
+    && ok "--sandbox on: allowRead $allow leaves the key folders not verified" \
+    || { bad "--sandbox allowRead $allow"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+done
+sset '' "Read(/$sh/.azure/)"
+sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/links/k/../../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "is not verified: a path in" <<<"$out" \
+  && ok "--sandbox on: a denial whose .. follows a symbolic link is not counted as denying" \
+  || { bad "--sandbox deny through link"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+rm -rf "$sh/links"
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at
