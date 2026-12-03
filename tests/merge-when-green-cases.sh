@@ -113,6 +113,10 @@ case "$1 $2" in
         out "$f" ;;
       "api repos/o/r/rules/branches/main --jq"*) [ -f "$fx/rules.json" ] || exit 1; out "$fx/rules.json" ;;
       "api repos/o/r/rulesets/"*) [ -f "$fx/ruleset.json" ] || exit 1; out "$fx/ruleset.json" ;;
+      "api repos/o/r/git/ref/heads/"*)
+        # The base branch's tip as the repository names it, from $fx/base_tip.
+        [ -s "$fx/base_tip" ] || { echo "HTTP 502" >&2; exit 1; }
+        printf '{"object":{"sha":"%s"}}' "$(cat "$fx/base_tip")" >"$fx/ref.json"; out "$fx/ref.json" ;;
       "api repos/o/r --jq .permissions.admin") [ -f "$fx/repo.json" ] || exit 1; out "$fx/repo.json" ;;
       *) echo "fake gh: unexpected api $*" >&2; exit 1 ;;
     esac ;;
@@ -139,9 +143,11 @@ setup() {
 pass=0; fail=0
 run() { # <merge|stop> <label> [script args...]
   local want="$1" label="$2"; shift 2
-  local got rc
+  local got rc a r=(--repo o/r)
+  # o/r unless the case names a repository itself: a second --repo is a usage error.
+  for a in "$@"; do [ "$a" != --repo ] || r=(); done
   PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_ANALYZE_WAIT=0 MERGE_UPDATE_WAIT=0 MERGE_CHECKS_WAIT=0 MERGE_STALL_WAIT=0 \
-    MERGE_CLOSE_WAIT="${CLOSE_WAIT:-0}" bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?
+    MERGE_CLOSE_WAIT="${CLOSE_WAIT:-0}" bash "$script" 7 ${r[@]+"${r[@]}"} "$@" >"$FX/out" 2>&1; rc=$?
   if [ -f "$FX/merged" ]; then got=merge; else got=stop; fi
   # A merge exits 0; a stop exits non-zero and leaves no merge call behind.
   local ok=no
@@ -810,13 +816,14 @@ eh_setup() { # <case>: sets FX (setup), EH (the origin), EW (a clone on the PR's
   { gitq init -q "$EW" && ( cd "$EW" && echo base >b.txt && gitq add . && gitq commit -qm base && git remote add origin "$EH" \
       && git push -q origin HEAD:refs/heads/main && git switch -qc feat && printf 'print("A B")\n' >a.py && gitq add . \
       && gitq commit -qm feat && git push -q origin HEAD:refs/pull/7/head ); } >/dev/null 2>&1
-  A="$(git -C "$EW" rev-parse HEAD)"; eh_head "$A"
+  A="$(git -C "$EW" rev-parse HEAD)"; eh_head "$A"; eh_base
 }
+eh_base() { git -C "$EH" rev-parse refs/heads/main >"$FX/base_tip"; } # the base's tip, as the fake gh names it
 eh_head() { # <sha>: the pull request's head, in the fixture and on the origin
   git -C "$EW" push -q -f origin "$1:refs/pull/7/head" >/dev/null 2>&1
   jq --arg h "$1" '.headRefOid = $h' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
 }
-eh_main_moves() { ( cd "$EW" && git switch -q -c m origin/main 2>/dev/null || git switch -q m; echo "m$RANDOM" >>b.txt && gitq commit -qam main && git push -q origin HEAD:refs/heads/main && git switch -q feat ) >/dev/null 2>&1; git -C "$EW" fetch -q origin; }
+eh_main_moves() { ( cd "$EW" && git switch -q -c m origin/main 2>/dev/null || git switch -q m; echo "m$RANDOM" >>b.txt && gitq commit -qam main && git push -q origin HEAD:refs/heads/main && git switch -q feat ) >/dev/null 2>&1; git -C "$EW" fetch -q origin; eh_base; }
 eh_run() { # <merge|stop> <label> [args]: run with the origin as MERGE_GIT_URL
   local want="$1" label="$2"; shift 2
   MERGE_GIT_URL="$EH" run "$want" "$label" "$@"
@@ -884,6 +891,38 @@ setup eh-badsha
 PATH="$work/bin:$PATH" bash "$script" 7 --repo o/r --expect-head abc1234 >"$FX/out" 2>&1; rc=$?
 [ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && s=0 || s=1; pre "--expect-head with a short sha: usage, exit 2" $s
 bash "$script" --help | grep -q -- '--expect-head <sha>'; pre "--help names --expect-head" $?
+# The base is the one the pull request's repository names, wherever the commits
+# are fetched from: a place whose main holds a commit the repository's main
+# does not (MERGE_GIT_URL in the environment) cannot make a merge of that
+# commit count as a merge of the base.
+eh_setup eh-foreign; SUB="$work/eh-foreign-substitute.git"
+git clone -q --bare "$EH" "$SUB" >/dev/null 2>&1
+( cd "$EW" && git switch -q -c x origin/main && echo foreign >x.txt && gitq add . && gitq commit -qm "only on the substitute's main" \
+    && git push -q "$SUB" HEAD:refs/heads/main && git switch -q feat && gitq merge -q --no-edit x ) >/dev/null 2>&1
+B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"; git -C "$EW" push -q -f "$SUB" "$B:refs/pull/7/head" >/dev/null 2>&1
+MERGE_GIT_URL="$SUB" run stop "the fetch comes from a place whose main is not the repository's: a merge of its main is not a merge of the base" --expect-head "$A"
+grep -qF "STOP: expect-head: the head is $B, not $A" "$FX/out" && grep -qF "which is not on main" "$FX/out" && ! waited; pre "  it names both heads and the commit that is not on the base" $?
+
+eh_setup eh-base-unread; eh_main_moves
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"; rm -f "$FX/base_tip"
+eh_run stop "the repository's own base tip cannot be read" --expect-head "$A"
+grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+
+eh_setup eh-base-missing; eh_main_moves
+( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
+echo 2222222222222222222222222222222222222222 >"$FX/base_tip"
+eh_run stop "the fetch does not hold the base tip the repository names" --expect-head "$A"
+grep -qF "STOP: expect-head: cannot compare the head" "$FX/out"; pre "  it says it cannot compare" $?
+
+setup repo-twice
+PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --update --repo other/repo >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && grep -q -- '--repo given twice' "$FX/out" && s=0 || s=1
+pre "--repo twice (the caller's, then another): usage, exit 2, nothing read or merged" $s
+setup repo-twice-same
+PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --repo o/r >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -f "$FX/merged" ] && [ ! -s "$FX/calls" ] && s=0 || s=1
+pre "--repo twice with the same name: usage, exit 2 all the same" $s
+
 # A second --expect-head never replaces the first: the head is B, the caller
 # passes the approved A, and an option added after it names B.
 eh_setup eh-twice

@@ -90,16 +90,23 @@
 # only by merges of the base branch: every commit from <sha> to the head has
 # two parents, the first the commit before it, the second on the pull
 # request's base branch, and a tree that is what merging the second into the
-# first gives with no edit (git merge-tree). The commits are fetched into a
-# temporary repository from MERGE_GIT_URL (https://github.com/<repo>.git by
-# default, with gh as the credential helper), `refs/pull/<n>/head` and the base
-# branch. Anything else stops before any wait or update, with a line naming
+# first gives with no edit (git merge-tree). "On the base branch" is judged
+# against the commit the pull request's own repository names as that branch's
+# tip (`gh api repos/<repo>/git/ref/heads/<base>`), the same repository the
+# merge is sent to. The commits are fetched into a temporary repository from
+# https://github.com/<repo>.git, with gh as the credential helper
+# (`refs/pull/<n>/head` and the base branch); MERGE_GIT_URL, which the tests
+# set, names another place to fetch the same commits from and cannot change
+# what counts as the base: a fetch that does not hold the head and that tip is
+# "cannot compare". Anything else stops before any wait or update, with a line naming
 # both heads; a comparison that cannot be made (a fetch or a read that fails)
 # stops too, as "cannot compare": unknown is not the same. The head read after
 # --update is compared the same way (the update's merge has the base as its
 # second parent and its tree), and the merge names the head that was compared
-# with --match-head-commit. A second --expect-head is a usage error (exit 2),
-# whatever the two values are: a later one never replaces an earlier one.
+# with --match-head-commit. A second --expect-head, and a second --repo, is a
+# usage error (exit 2), whatever the two values are: a later one never
+# replaces an earlier one, so options a caller appends cannot change which
+# head or which repository a run merges.
 set -uo pipefail
 
 usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
@@ -113,7 +120,9 @@ pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0; expec
 logins="chatgpt-codex-connector[bot]"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo) repo="${2:?$usage}"; shift 2 ;;
+    --repo)
+      [ -z "$repo" ] || { echo "--repo given twice: a run merges in one repository" >&2; echo "$usage" >&2; exit 2; }
+      repo="${2:?$usage}"; shift 2 ;;
     --no-reviewer) reviewer=none; shift ;;
     --reviewer-logins) logins="${2:?$usage}"; shift 2 ;;
     --round) only_round=1; shift ;;
@@ -168,17 +177,23 @@ plinth=no; [ "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" = coolbress/plinth ] && 
 # Before anything waits or updates: the head read above against the head the
 # caller says a person saw. See the header for what counts as the same.
 expect_head() {
-  local base d x p1 p2 more t want rc i=0
+  local base tip d x p1 p2 more t want rc i=0
   cannot() { [ -z "${d:-}" ] || rm -rf "$d"; stop "expect-head: cannot compare the head $head with $expect: $1; unknown is not the same, so nothing merges"; }
   differs() { rm -rf "$d"; stop "expect-head: the head is $head, not $expect, and not $expect with merges of $base alone: $1" \
     "A head the person did not see does not merge on their word: show them what changed (git diff $expect $head)."; }
   base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)" && [ -n "$base" ] || cannot "its base branch could not be read"
+  # The base is what the pull request's repository says it is, not what the
+  # fetch below brings: the fetch only delivers commits, named by their hashes.
+  tip="$(gh api "repos/$repo/git/ref/heads/$base" --jq .object.sha 2>/dev/null)" && [[ "$tip" =~ ^[0-9a-f]{40}$ ]] \
+    || cannot "the tip of $base in $repo could not be read"
   d="$(mktemp -d)" || cannot "no temporary directory"
   git init -q --bare "$d/g" 2>/dev/null || cannot "no temporary repository"
   git -C "$d/g" -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch -q --no-tags \
     "${MERGE_GIT_URL:-https://github.com/$repo.git}" "+refs/heads/$base:refs/base" "+refs/pull/$pr/head:refs/head" 2>/dev/null \
     || cannot "refs/pull/$pr/head and $base could not be fetched"
   git -C "$d/g" cat-file -e "$head^{commit}" 2>/dev/null || cannot "the head $head is not among the fetched commits (it moved meanwhile)"
+  git -C "$d/g" cat-file -e "$tip^{commit}" 2>/dev/null \
+    || cannot "$tip, the tip of $base that $repo names, is not among the fetched commits (the fetch is behind it, or did not come from $repo)"
   git -C "$d/g" cat-file -e "$expect^{commit}" 2>/dev/null || differs "$expect is not among the pull request's commits any more"
   x="$head"
   while [ "$x" != "$expect" ]; do
@@ -186,7 +201,7 @@ expect_head() {
     t="$(git -C "$d/g" rev-parse "$x^@" 2>/dev/null)" || cannot "the parents of $x could not be read"
     p1=""; p2=""; more=""; read -r p1 p2 more <<<"$(tr '\n' ' ' <<<"$t")"
     [ -n "$p2" ] && [ -z "$more" ] || differs "$x is not a merge of two parents"
-    git -C "$d/g" merge-base --is-ancestor "$p2" refs/base 2>/dev/null; rc=$?
+    git -C "$d/g" merge-base --is-ancestor "$p2" "$tip" 2>/dev/null; rc=$?
     [ "$rc" = 0 ] || { [ "$rc" = 1 ] && differs "$x merges $p2, which is not on $base"; cannot "whether $p2 is on $base could not be read"; }
     want="$(git -C "$d/g" merge-tree --write-tree "$p1" "$p2" 2>/dev/null)"; rc=$?
     [ "$rc" = 0 ] || { [ "$rc" = 1 ] && differs "merging $p2 into $p1 conflicts, so $x resolved it by hand"; cannot "git merge-tree could not merge $p2 into $p1 (git 2.38 or later is needed)"; }
