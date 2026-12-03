@@ -15,7 +15,7 @@ pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; }
 
-reviewer='off: The third-party reviewer (`third-party / review`). Turn it on when a code reviewer such as Codex'"'"'s is connected to your GitHub account: https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md'
+reviewer='off: The third-party reviewer (`third-party / review`). Turn it on when Codex code review is connected to your GitHub account: https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md'
 howto='https://github.com/coolbress/plinth/blob/main/docs/how-to/configure-the-third-party-reviewer.md'
 on_repo="now: Turn on Codex code review for this repository in your Codex settings, \`https://chatgpt.com/codex/settings/code-review\`. Until it is on, \`third-party / review\` waits 20 minutes on each pull request and then fails; it does not block the merge. The steps: $howto#1-enable-the-reviewer-on-the-repository"
 summons="off: The summons token (\`SUMMONS_TOKEN\`). Turn it on when the reviewer does not start on its own once a pull request is ready: $howto#summoning-the-reviewer"

@@ -250,7 +250,7 @@ Where the picker cannot be shown (`claude -p`), the same questions come as
 text, numbered; at the table, you type 0 to create it as shown, or the
 numbers of the rows to change, comma-separated.
 
-A reviewer you say is connected gets the check `third-party / review` on
+If you say Codex code review is connected, the repository gets the check `third-party / review` on
 every pull request. It reports and is not required: a pull request still
 merges without it. The last lines then start with what to do now: turn
 code review on for the new repository in your Codex settings, or each pull
