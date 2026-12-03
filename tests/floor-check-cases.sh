@@ -2049,8 +2049,9 @@ else bad "offline labels"; printf '%s\n' "$out2" | grep -i label | sed 's/^/    
 # it carry the trade-off measured on macOS, scoped to macOS.
 mkdir -p "$work/conf"; printf '{"sandbox":{"enabled":false}}' > "$work/conf/settings.json"
 out="$(CLAUDE_CONFIG_DIR="$work/conf" python3 "$checker" --root "$good" --no-network --sandbox 2>&1)"; rc=$?
-if [ "$rc" = 0 ] && is "$out" FC-G01 unknown && ! grep -qE "(WARN|FAIL).*sandbox" <<<"$out"
-then ok "--sandbox: an unset key is not verified, not reported off, and the floor still passes"; else bad "--sandbox unset"; printf '%s\n' "$out" | grep -E 'sandbox|failed' | sed 's/^/        /'; fi
+if [ "$rc" = 0 ] && is "$out" FC-G01 unknown && ! grep -qE "(WARN|FAIL).*sandbox" <<<"$out" \
+   && ! grep -qF "allowUnsandboxedCommands" <<<"$out" && ! grep -qF "deny reading" <<<"$out"
+then ok "--sandbox: an unset key is not verified, not reported off, the floor still passes, and no sandbox detail is read"; else bad "--sandbox unset"; printf '%s\n' "$out" | grep -E 'sandbox|failed' | sed 's/^/        /'; fi
 under="$(sed -n '/SKIP.*sandbox not verified/,/^--/p' <<<"$out" | grep '^  INFO    ')"
 for want in 'Read(~/.config/gh/\*\*)' 'anthropics/claude-code#95135' 'anthropics/claude-code#67105' 'uvx --from copier copier' 'macOS' 'Linux, WSL2 and native Windows: not measured' '\.env'; do
   is "$under" FC-G01 info || { bad "--sandbox: the lines under the SKIP do not name $want"; printf '%s\n' "$under" | sed 's/^/        /'; }
@@ -2070,6 +2071,35 @@ out="$(CLAUDE_CONFIG_DIR="$work/conf" python3 "$checker" --root "$good" --no-net
 if is "$out" FC-G01 info && ! grep -qE "(PASS|SKIP|WARN).*sandbox" <<<"$out" \
    && is "$out" FC-G01 info && is "$out" FC-G01 info
 then ok "--sandbox: sandbox.enabled true is an INFO, and the measured macOS lines still follow it"; else bad "--sandbox on"; printf '%s\n' "$out" | grep -iE 'sandbox|gh|uvx' | sed 's/^/        /'; fi
+# With sandbox.enabled true read (#1107), its details: whether a command can ask to run outside
+# it (sandbox.allowUnsandboxedCommands, default true), and whether reading the folders of SSH and
+# cloud keys is denied inside it. INFO lines, never a WARN.
+grep -qF "allowUnsandboxedCommands is not false in the settings read here" <<<"$out" \
+  && grep -qF "do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+  && ! grep -qE "^  (WARN|FAIL|PASS) .*(allowUnsandboxed|~/.ssh)" <<<"$out" \
+  && ok "--sandbox on: the default escape and the undenied key folders are INFO lines" || bad "--sandbox on details"
+# Paths as Claude Code 2.1.335 resolves them: denyRead takes ~/ and an absolute /; a Read(...) rule
+# takes ~/ and an absolute // (a single / is under the settings' folder); allowRead re-opens. Only
+# the user's settings.json counts: a settings.local.json beside it is read only in that folder.
+sh="$work/shome"; mkdir -p "$sh/conf" "$work/sroot"
+srun() { env -i PATH="$PATH" HOME="$sh" CLAUDE_CONFIG_DIR="$sh/conf" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
+  ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$work/sroot" --no-network --sandbox 2>&1; }
+sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
+  printf '{"sandbox":{"enabled":true%s,"filesystem":{"denyRead":["~/.ssh","%s/.aws/**"]}},"permissions":{"deny":["Read(~/.config/gcloud/**)","%s"]}}' \
+    "$1" "$sh" "$2" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"; [ -z "${3:-}" ] || printf '%s' "$3" > "$sh/conf/settings.local.json"; }
+sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"; out="$(srun)"
+grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: every command runs in the sandbox" <<<"$out" \
+  && grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
+  && ok "--sandbox on: false, and the four key folders denied (~/, an absolute /, an absolute // rule), are INFO lines saying so" \
+  || { bad "--sandbox sealed"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+sset '' "Read($sh/.azure/)" '{"sandbox":{"allowUnsandboxedCommands":false}}'; out="$(srun)"
+grep -qF "do not deny reading all of" <<<"$out" && grep -qF "allowUnsandboxedCommands is not false" <<<"$out" \
+  && ok "--sandbox on: a single-/ Read rule (under ~/.claude), and a false in settings.local.json, do not count" \
+  || { bad "--sandbox single slash"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"
+sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "do not deny reading all of" <<<"$out" && ok "--sandbox on: allowRead inside a denied key folder re-opens it" \
+  || { bad "--sandbox allowRead"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at
