@@ -2076,6 +2076,7 @@ then ok "--sandbox: sandbox.enabled true is an INFO, and the measured macOS line
 # cloud keys is denied inside it. INFO lines, never a WARN.
 grep -qF "allowUnsandboxedCommands is not false in the settings read here" <<<"$out" \
   && grep -qF "do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+  && grep -qF "sandbox.failIfUnavailable is not true in the settings read here" <<<"$out" \
   && ! grep -qE "^  (WARN|FAIL|PASS) .*(allowUnsandboxed|~/.ssh)" <<<"$out" \
   && ok "--sandbox on: the default escape and the undenied key folders are INFO lines" || bad "--sandbox on details"
 # Paths as Claude Code 2.1.335 resolves them: denyRead takes ~/ and an absolute /; a Read(...) rule
@@ -2087,8 +2088,8 @@ srun() { env -i PATH="$PATH" HOME="$sh" CLAUDE_CONFIG_DIR="$sh/conf" FLOOR_CHECK
 sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
   printf '{"sandbox":{"enabled":true%s,"filesystem":{"denyRead":["~/.ssh","%s/.aws/**"]}},"permissions":{"deny":["Read(~/.config/gcloud/**)","%s"]}}' \
     "$1" "$sh" "$2" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"; [ -z "${3:-}" ] || printf '%s' "$3" > "$sh/conf/settings.local.json"; }
-sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"; out="$(srun)"
-grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: a command's ask to run outside the sandbox is ignored" <<<"$out" \
+sset ',"allowUnsandboxedCommands":false,"failIfUnavailable":true' "Read(/$sh/.azure/)"; out="$(srun)"
+grep -qF "failIfUnavailable is true in $sh/conf/settings.json: Claude Code stops at start" <<<"$out" && grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: a command's ask to run outside the sandbox is ignored" <<<"$out" \
   && ! grep -qF "excludedCommands" <<<"$out" \
   && grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
   && ok "--sandbox on: false, and the four key folders denied (~/, an absolute /, an absolute // rule), are INFO lines saying so" \
@@ -2097,6 +2098,12 @@ sset '' "Read($sh/.azure/)" '{"sandbox":{"allowUnsandboxedCommands":false}}'; ou
 grep -qF "do not deny reading all of" <<<"$out" && grep -qF "allowUnsandboxedCommands is not false" <<<"$out" \
   && ok "--sandbox on: a single-/ Read rule (under ~/.claude), and a false in settings.local.json, do not count" \
   || { bad "--sandbox single slash"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+# sandbox.filesystem.disabled true turns every denial off (the settings reference): not "denied".
+sset ',"allowUnsandboxedCommands":false' "Read(/$sh/.azure/)"
+sed -i.bak 's|"filesystem":{|"filesystem":{"disabled":true,|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "sandbox.filesystem.disabled is true in $sh/conf/settings.json: sandboxed commands read and write the whole filesystem" <<<"$out" \
+  && ! grep -qF "deny reading" <<<"$out" && ok "--sandbox on: filesystem isolation disabled is said, and the four denials are not reported as denying" \
+  || { bad "--sandbox fs disabled"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 # excludedCommands run outside the sandbox even with allowUnsandboxedCommands false (the settings reference).
 sset ',"allowUnsandboxedCommands":false,"excludedCommands":["docker *"]' "Read(/$sh/.azure/)"
 sed -i.bak 's|"filesystem":{|"filesystem":{"allowRead":["~/.ssh/id_ed25519"],|' "$sh/conf/settings.json"; out="$(srun)"

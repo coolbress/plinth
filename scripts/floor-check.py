@@ -1584,7 +1584,16 @@ def _machine() -> tuple[dict, ...]:
                                   "~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny "
                                   "rules), where SSH and cloud keys are kept",
                           "keys_ok": "  inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, "
-                                     "~/.config/gcloud and ~/.azure"}),
+                                     "~/.config/gcloud and ~/.azure",
+                          # Keys that undo the rest (the settings reference, read with each line above).
+                          "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
+                                    "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
+                                    "enforced inside the sandbox",
+                          "fallback": "  sandbox.failIfUnavailable is not true in the settings read here (Claude Code's "
+                                      "default is false): if the sandbox cannot start, commands run outside it after a "
+                                      "warning",
+                          "hard": "  sandbox.failIfUnavailable is true in {path}: Claude Code stops at start if the "
+                                  "sandbox cannot start"}),
         machine("FC-G02", "each plugin from the plinth marketplace is at its pin", states=("warn", "unknown", "info"),
                 handoff="person",
                 view_why="--plugins runs it; it reads this machine's installed Claude Code plugins, not the repository",
@@ -9247,7 +9256,9 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
     deny rule takes `~/` and an absolute `//` (a single `/` is under the
     settings' own folder); sandbox.filesystem.allowRead re-opens what it
-    names. INFO lines, never a WARN: managed, project and --settings settings
+    names. sandbox.filesystem.disabled true turns every denial off, and
+    sandbox.failIfUnavailable not true lets commands run unsandboxed when the
+    sandbox cannot start: both said. INFO lines, never a WARN: managed, project and --settings settings
     are not read here, and a deny of a parent folder is not counted."""
     sealed = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
                    and d["sandbox"].get("allowUnsandboxedCommands") is False), None)
@@ -9289,6 +9300,18 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         denied |= {norm(r[5:-1], True) for r in strs(deny)
                    if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")}
         opened |= {norm(p, False) for p in strs(fs.get("allowRead"))}
+    fs_off = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
+                   and isinstance(d["sandbox"].get("filesystem"), dict)
+                   and d["sandbox"]["filesystem"].get("disabled") is True), None)
+    hard = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
+                 and d["sandbox"].get("failIfUnavailable") is True), None)
+    if hard:
+        emit("FC-G01", "info", "hard", {"path": hard})
+    else:
+        emit("FC-G01", "info", "fallback")
+    if fs_off:
+        emit("FC-G01", "info", "fs_off", {"path": fs_off})
+        return
     shut = all(k in denied and not any(o and (o == k or o.startswith(k + "/") or k.startswith(o + "/"))
                                        for o in opened) for k in KEY_DIRS)
     emit("FC-G01", "info", "keys_ok" if shut else "keys")
