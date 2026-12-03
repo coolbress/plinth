@@ -6,5 +6,5 @@
   before the run starts stops before any wait or update, naming both
   branches; until now the run took whatever base it first read as the one to
   hold to. Without `--expect-base` nothing changes. The option without
-  `--expect-head`, given twice, or with an empty name is a usage error
-  (#1405).
+  `--expect-head`, given twice, or with a name that is empty or starts with a
+  dash is a usage error (#1405).

@@ -115,8 +115,8 @@
 # starts stops there, before any wait or update, naming both branches.
 # Without it the run cannot tell: the base it first reads is the one it holds
 # to. A caller that shows a person a pull request passes both, the head and
-# the base. It goes with --expect-head only, and a second --expect-base or an
-# empty name is a usage error (exit 2).
+# the base. It goes with --expect-head only, and a second --expect-base, an
+# empty name or one that starts with a dash is a usage error (exit 2).
 #
 # What --expect-head trusts: the environment of whoever starts this script
 # (shell variables, git configuration, the login, PATH). What it does not: the
@@ -163,7 +163,9 @@ while [ $# -gt 0 ]; do
     --expect-base)
       # One base per run too, for the same reason.
       [ -z "$expect_base" ] || { echo "--expect-base given twice: a run is bound to one base" >&2; echo "$usage" >&2; exit 2; }
-      expect_base="${2:-}"; [ -n "$expect_base" ] || { echo "--expect-base takes a branch name" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
+      expect_base="${2:-}"
+      # No branch name starts with a dash: the name was left out before another option.
+      case "$expect_base" in ""|-*) false ;; esac || { echo "--expect-base takes a branch name" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
     --row)
       [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
       case "$2" in irreversible|issue|answer|unclassified) ;; *) echo "$usage" >&2; exit 2 ;; esac
@@ -261,6 +263,7 @@ if [ -n "$expect" ]; then
   # reads before and after the merge compare with it, so they hold to that base too.
   [ -z "$expect_base" ] || [ "$eh_base" = "$expect_base" ] \
     || stop "expect-base: the pull request's base branch is $eh_base, not $expect_base, the one the person was shown: it was retargeted. Nothing merges."
+  [ -z "$expect_base" ] || echo "expect-base: $eh_base is the expected base"
   if [ "$head" = "$expect" ]; then echo "expect-head: $head is the expected head"; else expect_head; fi
 fi
 
