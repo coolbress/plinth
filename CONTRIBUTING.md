@@ -407,6 +407,11 @@ first: ask the person about each "Not sure yet" item before writing code.
    has a head condition and no base condition, so a retarget or rewind after
    that read is not stopped; after a merge that went to another branch the
    script prints a WARNING, and it does not see a rewind there.
+   The base it holds to is the one it reads first, so the caller passes the
+   base it showed the person too: with `--expect-base <name>` a pull request
+   whose base is not `<name>` at that first read (retargeted before the run
+   started) stops before any wait or update, naming both branches. It goes
+   with `--expect-head` only, and a second one is a usage error.
    It trusts the environment of whoever starts it, not the pull request.
 
    After the merge it prints, for each issue the pull request closes or names

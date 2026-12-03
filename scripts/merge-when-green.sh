@@ -5,7 +5,7 @@
 #
 #   scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer]
 #                               [--reviewer-logins a,b] [--update]
-#                               [--expect-head <sha>]
+#                               [--expect-head <sha> [--expect-base <name>]]
 #   scripts/merge-when-green.sh <pr> --round [--row <row> "<why>"] [...]
 #
 # Every run first prints the review round line that `third-party / review`
@@ -109,6 +109,15 @@
 # replaces an earlier one, so options a caller appends cannot change which
 # head or which repository a run merges.
 #
+# With --expect-base <name> as well (#1405), the pull request's base branch,
+# as this run first reads it, must be <name>, the base the person was shown:
+# the same name, compared as text. A pull request retargeted before the run
+# starts stops there, before any wait or update, naming both branches.
+# Without it the run cannot tell: the base it first reads is the one it holds
+# to. A caller that shows a person a pull request passes both, the head and
+# the base. It goes with --expect-head only, and a second --expect-base or an
+# empty name is a usage error (exit 2).
+#
 # What --expect-head trusts: the environment of whoever starts this script
 # (shell variables, git configuration, the login, PATH). What it does not: the
 # pull request's content and state (its commits, its base branch). A finding
@@ -128,13 +137,13 @@
 # rewind in that window is not seen. A merge cannot be undone here.
 set -uo pipefail
 
-usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha>] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
+usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha> [--expect-base <name>]] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
 stop() { printf 'STOP: %s\n' "$@" >&2; exit 1; }
 # sq: a value as one shell word, for the retry command printed below.
 # shellcheck source=scripts/lib/shell-word.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/shell-word.sh" || stop "no lib/shell-word.sh beside this script"
 
-pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0; expect=""
+pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0; expect=""; expect_base=""
 # The default of `reviewer-logins` in .github/workflows/pr-review.yml.
 logins="chatgpt-codex-connector[bot]"
 while [ $# -gt 0 ]; do
@@ -151,6 +160,10 @@ while [ $# -gt 0 ]; do
       # replace the head a person saw (a caller's extra options come last).
       [ -z "$expect" ] || { echo "--expect-head given twice: a run is bound to one head" >&2; echo "$usage" >&2; exit 2; }
       expect="${2:-}"; [[ "$expect" =~ ^[0-9a-f]{40}$ ]] || { echo "--expect-head takes a full 40-hex sha" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
+    --expect-base)
+      # One base per run too, for the same reason.
+      [ -z "$expect_base" ] || { echo "--expect-base given twice: a run is bound to one base" >&2; echo "$usage" >&2; exit 2; }
+      expect_base="${2:-}"; [ -n "$expect_base" ] || { echo "--expect-base takes a branch name" >&2; echo "$usage" >&2; exit 2; }; shift 2 ;;
     --row)
       [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
       case "$2" in irreversible|issue|answer|unclassified) ;; *) echo "$usage" >&2; exit 2 ;; esac
@@ -163,6 +176,7 @@ done
 [ -z "$row" ] || [ "$only_round" = 1 ] || { echo "--row goes with --round" >&2; echo "$usage" >&2; exit 2; }
 [ "$update" = 0 ] || [ "$only_round" = 0 ] || { echo "--round only reads; --update pushes" >&2; echo "$usage" >&2; exit 2; }
 [ -z "$expect" ] || [ "$only_round" = 0 ] || { echo "--expect-head goes with a merge, not --round" >&2; echo "$usage" >&2; exit 2; }
+[ -z "$expect_base" ] || [ -n "$expect" ] || { echo "--expect-base goes with --expect-head" >&2; echo "$usage" >&2; exit 2; }
 [ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || stop "cannot tell the repository; pass --repo owner/name"
 
 poll="${MERGE_POLL:-20}"
@@ -243,6 +257,10 @@ expect_head() {
 if [ -n "$expect" ]; then
   eh_base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)" && [ -n "$eh_base" ] \
     || stop "expect-head: cannot compare the head $head with $expect: its base branch could not be read; unknown is not the same, so nothing merges"
+  # --expect-base: that first read against the base the person was shown. The
+  # reads before and after the merge compare with it, so they hold to that base too.
+  [ -z "$expect_base" ] || [ "$eh_base" = "$expect_base" ] \
+    || stop "expect-base: the pull request's base branch is $eh_base, not $expect_base, the one the person was shown: it was retargeted. Nothing merges."
   if [ "$head" = "$expect" ]; then echo "expect-head: $head is the expected head"; else expect_head; fi
 fi
 
