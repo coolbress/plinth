@@ -48382,7 +48382,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {
@@ -59325,6 +59325,185 @@ floor check: root=$WORK/good project=.
   INFO  gh stores 1 account for github.com: me; no other credential found by these rules; best effort, see the guide's list
   WARN  the agent's gh login (me) holds `workflow`: it can push a change to `.github/workflows/`, the checks included
   INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
+  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/cred/home/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
+  INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
+  INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
+  SKIP  remote-tracking refs not counted: no --repo to read the remote's branches
+  SKIP  local branches not judged: no --repo to read the merged requests
+  SKIP  worktrees not judged: no --repo to read the merged requests
+-- 0 failed, 6 not verified (1 cannot be read here)
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: remote-tracking refs not counted: no --repo to read the remote's branches; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: local branches not judged: no --repo to read the merged requests; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: worktrees not judged: no --repo to read the merged requests; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --no-network --credentials
+--- exit 0
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.55.0)
+  INFO    not verified that v1.55.0 still names 11b834fde201c4d5f28eaf5bcff7f8a67ad264eb, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.55.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores 1 account for github.com: me; no other credential found by these rules; best effort, see the guide's list
+  WARN  the agent's gh login (me) holds `workflow`: it can push a change to `.github/workflows/`, the checks included; it also holds `delete_repo`: it can delete a repository it administers; `admin:org`: it can manage an organization, its teams and its members
+  INFO    once the first pull request is merged, give the agent a token without it: docs/how-to/give-the-agent-a-token.md
+  INFO    /plinth:new-project uses `delete_repo` for its rollback and `admin:org` for reading an organization's plan; the work after it does not use `delete_repo` and `admin:org`: `gh auth refresh --remove-scopes delete_repo,admin:org` takes them off the login, `gh auth refresh --scopes delete_repo,admin:org` adds them back
+  INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
+  INFO  no github.com login in $WORK/cred/home/.netrc; no other credential found by these rules; best effort, see the guide's list
+  SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
+  INFO    not read either: a program named by GIT_ASKPASS or core.askPass, a token saved in any other file
+  INFO  no production database URL found in this environment, the repository's .env* files or the env of .claude/settings*.json (the repository's and the user's); best effort: shell profile files, other files and schemes other than postgres:// and postgresql:// are not read
+  SKIP  remote-tracking refs not counted: no --repo to read the remote's branches
+  SKIP  local branches not judged: no --repo to read the merged requests
+  SKIP  worktrees not judged: no --repo to read the merged requests
+-- 0 failed, 6 not verified (1 cannot be read here)
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-ag...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: remote-tracking refs not counted: no --repo to read the remote's branches; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: local branches not judged: no --repo to read the merged requests; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: worktrees not judged: no --repo to read the merged requests; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/good --no-network --credentials
+--- exit 0
+--- stdout
+floor check: root=$WORK/good project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.55.0)
+  INFO    not verified that v1.55.0 still names 11b834fde201c4d5f28eaf5bcff7f8a67ad264eb, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.55.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  SKIP  GIT_CONFIG_NOSYSTEM is set: the gh or git configuration read without it was not read, and the agent can unset it
+  INFO  gh stores 1 account for github.com: me; no other credential found by these rules; best effort, see the guide's list
+  INFO  the agent's gh login (me) holds `delete_repo`: it can delete a repository it administers
+  INFO    /plinth:new-project uses `delete_repo` for its rollback; the work after it does not use `delete_repo`: `gh auth refresh --remove-scopes delete_repo` takes it off the login, `gh auth refresh --scopes delete_repo` adds it back
   INFO  git asks only gh for github.com; no other credential found by these rules; best effort, see the guide's list
   INFO  no github.com login in $WORK/cred/home/.netrc; no other credential found by these rules; best effort, see the guide's list
   SKIP  SSH keys not verified here: GitHub's Settings → SSH and GPG keys, and the repository's Deploy keys, say which keys push; see docs/how-to/give-the-agent-a-token.md [cannot be read here]
@@ -85499,7 +85678,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {
@@ -87264,7 +87443,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {
@@ -110804,7 +110983,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {
@@ -113443,7 +113622,7 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {
@@ -115812,7 +115991,7 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "reader": null,
       "key": "noactive",
       "area": "machine",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "handoff": "person",
       "fix": "give the agent a token without the workflow scope: the setup needs it only until the first pull request is merged",
       "keepable": true,
@@ -120233,7 +120412,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
     },
     {
       "id": "FC-G03",
-      "name": "the agent's login lists no scope that changes the workflows",
+      "name": "the agent's login lists no scope that changes the workflows, deletes a repository or runs an organization",
       "area": "machine"
     },
     {

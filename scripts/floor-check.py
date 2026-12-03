@@ -263,6 +263,33 @@ OSPS_BASELINE = "v2026.08.28"
 DOCS = "skills/floor-check/reference.md"
 
 
+# Classic scopes FC-G03 names beside `workflow` (#1107): what each lets the agent do (GitHub's scope table),
+# and what /plinth:new-project uses it for. The messages are whole text, one per set held, so no value of
+# this machine is spliced into them.
+EXTRA_SCOPES = {"delete_repo": ("it can delete a repository it administers", "its rollback"),
+                "admin:org": ("it can manage an organization, its teams and its members",
+                              "reading an organization's plan")}
+SCOPE_SETS = {"delete": ("delete_repo",), "org": ("admin:org",), "both": ("delete_repo", "admin:org")}
+
+
+def _scope_messages() -> dict[str, str]:
+    out = {}
+    for k, held in SCOPE_SETS.items():
+        what = "; ".join(f"`{s}`: {EXTRA_SCOPES[s][0]}" for s in held)
+        names, csv = " and ".join(f"`{s}`" for s in held), ",".join(held)
+        uses = " and ".join(f"`{s}` for {EXTRA_SCOPES[s][1]}" for s in held)
+        them = "them" if len(held) > 1 else "it"
+        out[f"bad_{k}"] = ("the agent's gh login ({login}) holds `workflow`: it can push a change to "
+                           f"`.github/workflows/`, the checks included; it also holds {what}{{aside}}")
+        out[f"held_{k}"] = f"the agent's gh login ({{login}}) holds {what}{{aside}}"
+        out[f"drop_{k}"] = (f"  /plinth:new-project uses {uses}; the work after it does not use {names}: "
+                            f"`gh auth refresh --remove-scopes {csv}` takes {them} off the login, "
+                            f"`gh auth refresh --scopes {csv}` adds {them} back")
+    return out
+
+
+SCOPE_MESSAGES = _scope_messages()
+
 def check(cid: str, name: str, *, states: tuple[str, ...], handoff: str, fix: str, docs: str,
           messages: dict[str, str], hosts: tuple[str, ...] = HOSTS, archetypes: tuple[str, ...] | None = None,
           needs: tuple[str, ...] = ("files",), lifecycle: str = "stable", aliases: tuple[str, ...] = (),
@@ -1560,7 +1587,11 @@ def _machine() -> tuple[dict, ...]:
                                  "pins {want}; its skills may report \"Path not found\". fix: {fix}",
                           "current": "at the plinth marketplace's pin: {names}",
                           "other": "plugins from another marketplace, outside what plinth compares: {names}"}),
-        machine("FC-G03", "the agent's login lists no scope that changes the workflows",
+        # #1107 (2026-12-03): `delete_repo` and `admin:org` are named in the same line, not an id each: one
+        # fact, the login can do more than the work needs. `admin:repo_hook` is not: GitHub's scope table
+        # says classic `repo` already grants repository hooks.
+        machine("FC-G03", "the agent's login lists no scope that changes the workflows, deletes a repository or "
+                "runs an organization",
                 states=("warn", "unknown", "info"), handoff="person", needs=("machine", "gh"),
                 fix="give the agent a token without the workflow scope: the setup needs it only until the first "
                     "pull request is merged",
@@ -1572,6 +1603,7 @@ def _machine() -> tuple[dict, ...]:
                                   "lists no scopes for it (a fine-grained token lists none){aside}",
                           "bad": "the agent's gh login ({login}) holds `workflow`: it can push a change to "
                                  "`.github/workflows/`, the checks included{aside}",
+                          **SCOPE_MESSAGES,
                           "hint": "  once the first pull request is merged, give the agent a token without it: "
                                   "docs/how-to/give-the-agent-a-token.md",
                           "now": "  the first pull request is merged: give the agent a token without it now: "
@@ -9427,7 +9459,10 @@ def check_workflow_scope(accounts: object, env_tokens: list[str], merged=lambda:
     FAIL, since the setup needs it until the first pull request is merged. A
     fine-grained token lists no scopes, so none listed is not verified.
     `merged` answers first_merged() when asked, only for the WARN: after the
-    first merge the hint says now, and unread keeps the wording before it."""
+    first merge the hint says now, and unread keeps the wording before it.
+    `delete_repo` and `admin:org` (EXTRA_SCOPES, #1107) are named in the same
+    WARN, or in an INFO when `workflow` is not held (new-project uses them),
+    with the command that takes them off."""
     active = [a for a in accounts if isinstance(a, dict) and a.get("active")] if isinstance(accounts, list) else []
     if not active:
         emit("FC-G03", "unknown", "noactive", reason="no active gh login read")
@@ -9445,10 +9480,16 @@ def check_workflow_scope(accounts: object, env_tokens: list[str], merged=lambda:
     if not listed:
         emit("FC-G03", "unknown", "none", {"login": login, "aside": aside}, reason="no scopes listed")
         return
+    held = tuple(s for s in EXTRA_SCOPES if s in listed)
+    k = next((k for k, v in SCOPE_SETS.items() if v == held), None)
     if "workflow" in listed:
-        emit("FC-G03", "warn", "bad", {"login": login, "aside": aside})
+        emit("FC-G03", "warn", f"bad_{k}" if k else "bad", {"login": login, "aside": aside})
         emit("FC-G03", "info", "now" if merged() is True else "hint")
-    else:
+    elif k:   # new-project uses them, so without `workflow` an INFO, not a WARN
+        emit("FC-G03", "info", f"held_{k}", {"login": login, "aside": aside})
+    if k:
+        emit("FC-G03", "info", f"drop_{k}")
+    if "workflow" not in listed and not k:
         emit("FC-G03", "info", "good", {"login": login, "aside": aside})
 
 
