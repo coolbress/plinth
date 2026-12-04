@@ -64,6 +64,15 @@ grep -qF "internal.sh" <<<"$o" && bad "  a plinth script the render never named 
 printf '{"items": [{"kind": "script", "path": "scripts/helper.sh", "retired_in": "plinth v1.0.0", "issue": "#1", "action": "delete it"}]}\n' > "$r/scripts/retired-items.json"
 o="$(python3 "$tool" since "$r" "$before" 2>&1)" && ok "one entry with the path covers both" || bad "one entry with the path covers both" "$o"
 o="$(python3 "$tool" since "$r" no-such-commit 2>&1)"; [ $? -ne 0 ] && ok "a commit git cannot read stops it, not read as nothing left" || bad "a commit git cannot read stops it" "$o"
+# The render's old README unreadable (a partial clone, a lost object): git grep
+# says so only on stderr and exits 1, which alone reads as "never named".
+blob="$(g rev-parse "$before:canary-template/README.md")"; obj="$r/.git/objects/${blob:0:2}/${blob:2}"
+mv "$obj" "$work/hidden-object"
+o="$(python3 "$tool" since "$r" "$before" 2>&1)"; rc=$?
+if [ $rc -ne 0 ] && grep -qF "did not read every file" <<<"$o"; then ok "an old render file git cannot read stops it, not read as never named"
+else bad "an old render file git cannot read stops it" "rc=$rc $o"; fi
+mv "$work/hidden-object" "$obj"
+o="$(python3 "$tool" since "$r" "$before" 2>&1)" && ok "  and with it readable again, it passes" || bad "  and with it readable again, it passes" "$o"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

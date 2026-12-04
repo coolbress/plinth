@@ -93,6 +93,11 @@ def missing(root: Path, old: str, items: list[dict]) -> list[str]:
             continue
         named = subprocess.run(["git", "-C", str(root), "grep", "-q", "-F", "-e", f, old, "--", RENDER],
                                check=False, capture_output=True)
+        # A blob git cannot read is said only on stderr, with exit 0 or 1: a
+        # search that did not read every file is no answer either way.
+        if named.stderr.strip():
+            raise RuntimeError(f"git grep {f} at {old} did not read every file: "
+                               f"{named.stderr.decode(errors='replace').strip()}")
         if named.returncode == 0:
             out.append(f"plinth's {f} is gone and the template's render named it, and {LIST} has no entry naming it")
         elif named.returncode != 1:
