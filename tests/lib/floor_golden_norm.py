@@ -14,12 +14,13 @@ cases test ran with: the fixtures' temporary directories are made in it.
   shorter: from that path on, the cut is written as one placeholder. The cut
   can fall after the path's `tmp.` part, or, when <tmp> is long, before it;
   a line cut before the path begins, or inside a path that is not under
-  <tmp>, is kept as it is.
+  <tmp> (as written or as resolved), is kept as it is.
 - This checkout is $ROOT, and the home folder $HOME.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 
@@ -33,9 +34,10 @@ PLACEHOLDER = "<a temporary path, then cut>"
 
 
 def norm(s: str, root: str, home: str, tmp: str) -> str:
-    start = tmp.rstrip("/") + "/tmp."
+    # <tmp> as written and as resolved (macOS: /tmp is /private/tmp).
+    starts = {t.rstrip("/") + "/tmp." for t in (tmp, os.path.realpath(tmp))}
     s = CUT.sub(r"\1" + PLACEHOLDER + r"\2", s)
-    s = CUT_EARLY.sub(lambda m: m[1] + PLACEHOLDER + m[3] if start.startswith(m[2]) else m[0], s)
+    s = CUT_EARLY.sub(lambda m: m[1] + PLACEHOLDER + m[3] if any(x.startswith(m[2]) for x in starts) else m[0], s)
     s = WORK.sub("$WORK", s)
     return s.replace(root, "$ROOT").replace(home, "$HOME")
 

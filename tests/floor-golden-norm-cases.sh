@@ -48,6 +48,14 @@ check("cut inside the temporary path: the short TMPDIR cuts after tmp., the long
 check("cut inside the temporary path, before or after tmp.: one placeholder, the same line",
       ns == nl and f"through {PLACE}; run " in ns, f"{ns}\n{nl}")
 
+# The same line as resolved: the checker resolves a root, so on macOS a path
+# under /tmp comes out under /private/tmp; <tmp> is given as written.
+resolved = lambda t: "/private" + t if t.startswith("/tmp/") else t
+rs = line(mkt + resolved(LONG.replace("/private/var/folders", "/tmp/folders")) + path)
+ns = norm(rs, root, "/home/nobody", LONG.replace("/private/var/folders", "/tmp/folders"))
+check("cut before tmp. in the resolved form of a TMPDIR given as written (/tmp, /private/tmp): the placeholder",
+      f"through {PLACE}; run " in ns and "tmp." not in rs.rsplit("...", 1)[0], ns)
+
 # The whole message a path: the long TMPDIR cuts inside the folders above it.
 deep = "/tmp.Xy12ab34Cd/pconf/" + "p" * 120 + "/known_marketplaces.json (KeyError)"
 (rs, ns), (rl, nl) = both(lambda t: t + deep)
