@@ -198,6 +198,12 @@ def rows(text):
 check(rows(installed) == names, f"arsenal: 'Installed by default' lists exactly the dependencies: {rows(installed)}")
 check(rows(not_installed) == listed,
       f"arsenal: 'Listed, not installed' lists exactly the catalog's listed entries: {rows(not_installed)}")
+# Every row of the table is read: a row in another shape (no backticks, a link,
+# extra spaces) would escape the check above and the one below (review on #1460).
+body_rows = [l for l in not_installed.splitlines() if l.startswith("|") and not re.match(r"^\| *(Plugin|-+) *\|", l)]
+odd_rows = [l[:40] for l in body_rows if not re.match(r"^\| `[^`]+` \|", l)]
+check(len(body_rows) == len(rows(not_installed)),
+      f"arsenal: every row of 'Listed, not installed' starts | `name` |: {odd_rows}")
 # The tools #1460 took off the list are not named as something to install.
 for n, line in (("last30days", "claude plugin install last30days@plinth"), ("impeccable", "npx impeccable install"),
                 ("claude-security", "claude plugin install claude-security@"), ("sentry", "claude plugin install sentry@")):
