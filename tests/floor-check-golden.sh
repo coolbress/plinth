@@ -85,15 +85,15 @@ chmod +x "$work/bin/python3"
 PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
 echo "  ($(tail -1 "$work/cases.log") in tests/floor-check-cases.sh, judged there)"
 
-"$py" - "$work/records" "$root" "$HOME" "$cases/tmp" > "$work/cases.txt" <<'PY'
+"$py" - "$work/records" "$root" "$HOME" "$cases/tmp" "$(cd "$cases/tmp" && pwd -P)" > "$work/cases.txt" <<'PY'
 import json, sys
 from pathlib import Path
-records, root, home, tmp = sys.argv[1:]
+records, root, home, *tmps = sys.argv[1:]
 # $WORK, $ROOT, $HOME, and a line cut inside a temporary path: tests/lib/floor_golden_norm.py.
 sys.path.insert(0, f"{root}/tests/lib")
 from floor_golden_norm import norm as norm_all
 def norm(s: str) -> str:
-    return norm_all(s, root, home, tmp)
+    return norm_all(s, root, home, *tmps)
 out = []
 for f in sorted(Path(records).glob("*.json")):
     r = json.loads(f.read_text(encoding="utf-8"))

@@ -1,10 +1,12 @@
 """Write a recorded checker run the same on every machine (#1103, #1456).
 
-    python3 floor_golden_norm.py <root> <home> <tmp>  < text  > normalised text
+    python3 floor_golden_norm.py <root> <home> <tmp>...  < text  > normalised text
 
 tests/floor-check-golden.sh imports norm() for the records it compares;
 tests/floor-golden-norm-cases.sh feeds it lines. <tmp> is the TMPDIR the
-cases test ran with: the fixtures' temporary directories are made in it.
+cases test ran with, as written and as resolved (on macOS /tmp is
+/private/tmp): the fixtures' temporary directories are made in it. The
+caller resolves it; nothing here reads the file system.
 
 - A directory mktemp made (tmp.XXXXXXXXXX under $TMPDIR, /tmp or macOS's
   /var/folders/.../T, which it uses whatever $TMPDIR says), with every
@@ -14,13 +16,12 @@ cases test ran with: the fixtures' temporary directories are made in it.
   shorter: from that path on, the cut is written as one placeholder. The cut
   can fall after the path's `tmp.` part, or, when <tmp> is long, before it;
   a line cut before the path begins, or inside a path that is not under
-  <tmp> (as written or as resolved), is kept as it is.
+  any <tmp> given, is kept as it is.
 - This checkout is $ROOT, and the home folder $HOME.
 """
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 
@@ -33,9 +34,8 @@ CUT_EARLY = re.compile(r"^(not yet confirmed: .*?)(/\S*)\.\.\." + _TAIL, re.MULT
 PLACEHOLDER = "<a temporary path, then cut>"
 
 
-def norm(s: str, root: str, home: str, tmp: str) -> str:
-    # <tmp> as written and as resolved (macOS: /tmp is /private/tmp).
-    starts = {t.rstrip("/") + "/tmp." for t in (tmp, os.path.realpath(tmp))}
+def norm(s: str, root: str, home: str, *tmps: str) -> str:
+    starts = {t.rstrip("/") + "/tmp." for t in tmps}
     s = CUT.sub(r"\1" + PLACEHOLDER + r"\2", s)
     s = CUT_EARLY.sub(lambda m: m[1] + PLACEHOLDER + m[3] if any(x.startswith(m[2]) for x in starts) else m[0], s)
     s = WORK.sub("$WORK", s)
@@ -43,4 +43,4 @@ def norm(s: str, root: str, home: str, tmp: str) -> str:
 
 
 if __name__ == "__main__":
-    sys.stdout.write(norm(sys.stdin.read(), *sys.argv[1:4]))
+    sys.stdout.write(norm(sys.stdin.read(), *sys.argv[1:]))
