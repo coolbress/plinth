@@ -66,4 +66,5 @@ key.
 | Name | Kind | Left in | Replaced by | Issue | An installed user runs |
 | --- | --- | --- | --- | --- | --- |
 | `taste-skill` | entry removed | v2.46.0 | `frontend-design` | #1082 | `claude plugin uninstall taste-skill@plinth` |
+| `ponytail` | entry removed | v2.50.0 | – | #1458 | `claude plugin uninstall ponytail@plinth` |
 | `ponytail-skills` | dependency dropped | v2.2.0 | – | #598 | `claude plugin prune` |

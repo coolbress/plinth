@@ -151,14 +151,13 @@ Named exceptions:
   listing and its hooks are measured, but tokens per call are measured only
   for `taste-skill` (the page-design skill before #1082) and `last30days`, and
   run time only for `last30days`'s
-  hook. For the rest, `ponytail`'s "~1k tokens" included, the Cost column is
-  the part measured so far. Impeccable's cost is stated as what it writes into
+  hook. For the rest, the Cost column is the part measured so far. Impeccable's cost is stated as what it writes into
   the repository, not in tokens.
 - **Not pinned by plinth** (criterion 3): Impeccable, listed with its own
   installer, which writes into the repository; `claude-security` and
   `sentry`, listed with the official marketplace's install line, which pins
   `sentry` and serves `claude-security` from its own tree.
-- **Listed, not installed** (criterion 4): `last30days`, `ponytail` and
+- **Listed, not installed** (criterion 4): `last30days` and
   `claude-security` run hooks; Impeccable and `sentry` are outside plinth's
   marketplace, and `sentry` needs a Sentry account; `mattpocock-skills-extra`
   runs none; #520 moved its skills here on these four criteria and their
@@ -237,7 +236,8 @@ Where the other facts in `skills/arsenal/installed.md` and `listed.md` come from
 
 - `taste-skill` not reached for on its own on a rendered repository: one run, #469.
 - `/debug` never offered for the app, and the built-ins placed in the table: #1080.
-- The `ponytail-skills` pin held before v5: #711, #715; it left the default set in #598.
+- The `ponytail-skills` pin held before v5: #711, #715; it left the default set in #598;
+  raised to v4.13.0, the last pre-v5 release, when the full `ponytail` entry was retired: #1458.
 - The six of `mattpocock-skills-extra` beside the default set's skills, none
   twice: measured for #593, again for #704 after five moved back, and for #714.
 - The counts of installed, listed and neither: #520, #593, #704, #714; the
