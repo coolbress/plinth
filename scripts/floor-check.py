@@ -3871,7 +3871,23 @@ def check_retired(root: Path) -> None:
                                            if r is None or r.returncode not in (0, 1)
                                            else "git could not read every tracked file"})
         return
-    pattern = {n: re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-]|\.\w)") for n, _ in wanted}
+    # A file in a merge conflict has no stage-0 entry, and `git grep --cached`
+    # skips it without a word (#1463 review): say those files were not searched;
+    # the others' lines still follow.
+    try:
+        u = git(root, "ls-files", "-u", "-z", capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        u = None
+    if u is None or u.returncode != 0 or u.stderr.strip():
+        emit("FC-A31", "info", "unread", {"why": "git could not list the files in a merge conflict"})
+    else:
+        conflicted = sorted({rec.split(b"\t", 1)[1].decode("utf-8", "surrogateescape")
+                             for rec in u.stdout.split(b"\0") if b"\t" in rec})
+        if conflicted:
+            named_files = ", ".join(shown(f) for f in conflicted[:3]) + (", …" if len(conflicted) > 3 else "")
+            emit("FC-A31", "info", "unread", {"why": f"{len(conflicted)} file{'s' if len(conflicted) != 1 else ''} "
+                                               f"in a merge conflict ({named_files}); git searches one once it is staged"})
+    pattern ={n: re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-]|\.\w)") for n, _ in wanted}
     found: dict[str, list[tuple[str, int]]] = {n: [] for n, _ in wanted}
     for rec in r.stdout.split(b"\n"):
         parts = rec.split(b"\0", 2)
