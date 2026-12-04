@@ -471,7 +471,7 @@ The second first-row finding of one kind on the same pull request is the
 signal: its fix is not one more case. It changes the design to a
 fail-safe default: decide by what is known to be safe, not by a list of what
 is known to be unsafe (Saltzer and Schroeder's fail-safe defaults; OWASP's
-[positive security model](https://wiki.owasp.org/index.php/Positive_security_model)).
+[positive security model](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html#allowlist-vs-denylist)).
 For a recommendation that means:
 
 - recommend a command only in the form the underlying tool itself refuses
