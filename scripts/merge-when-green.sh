@@ -65,6 +65,13 @@
 #     exceptions, with no review;
 #   - any top-level inline comment, on any commit, has no reply: every finding
 #     ends as fixed, answered or moved to an issue, and the reply says which.
+# When GitHub refuses the merge, or a required check is still pending after
+# MERGE_CAUSE_WAIT seconds (30 minutes by default) of the checks wait, it
+# reads the head's check runs and its base, and prints a `causes:` line for
+# each known cause (#1407): a cancelled run, a job left in progress with its
+# conclusion set or its run completed, a head behind its base, each with the
+# command or option that clears it; or that none was found, or which read
+# failed. It re-runs nothing, and changes no stop and no exit status.
 # Then it squash-merges with the description as the body and
 # --match-head-commit, so a commit pushed while it waited stops the merge.
 # After the merge it prints, for each issue the pull request closes or names
@@ -485,6 +492,65 @@ if [ "$plinth" = yes ]; then
   esac
 fi
 
+# -- the known causes (#1407) --------------------------------------------------
+# Why a merge is refused, or a check waits long, while everything looks green:
+# read from the head's check runs and its base, one line per cause found, each
+# with what clears it. Three are known (#799 F53): a cancelled run (a
+# description edited right after a push starts its checks again, and the run
+# it overlaps stays cancelled while `gh pr checks` reads pass), a job GitHub
+# left in progress with its conclusion set or its run completed, and a head
+# behind its base. GET calls only: it re-runs and updates nothing, never stops
+# the run and never changes the exit status. A read that fails says, in one
+# line, which cause was not looked for. Every check run on the head is read
+# (filter=all), not only the newest of each name: the run a description edit
+# cancelled can sit beside a newer one of the same name that passed.
+causes() {
+  local runs rs found=0 unread=0 base n id name st co url run job seen_job="" cancelled="" line
+  if runs="$(gh api --paginate "repos/$repo/commits/$head/check-runs?filter=all&per_page=100" \
+      --jq '.check_runs[] | [.id, .name, .status, (.conclusion // "-"), (.details_url // "")] | @tsv' 2>/dev/null)"; then
+    # A cancelled run: one line per Actions run, its cancelled jobs named.
+    while IFS=$'\t' read -r id name st co url; do
+      [ "$st" = completed ] && [ "$co" = cancelled ] || continue
+      if [[ "$url" =~ /actions/runs/([0-9]+) ]]; then run="${BASH_REMATCH[1]}"; else run="-"; fi
+      cancelled+="$run"$'\t'"$name"$'\n'
+    done <<<"$runs"
+    while IFS=$'\t' read -r run line; do
+      [ -n "$run" ] || continue
+      found=1
+      if [ "$run" = - ]; then echo "causes: a cancelled check on $head that no Actions run holds: $line. Re-run it where it ran."
+      else echo "causes: a cancelled run on $head: $line (run $run). Re-run it: gh run rerun $run --repo $(sq "$repo")"; fi
+    done < <(awk -F'\t' 'NF { if ($1 in names) names[$1] = names[$1] ", " $2; else { order[++k] = $1; names[$1] = $2 } }
+                         END { for (i = 1; i <= k; i++) print order[i] "\t" names[order[i]] }' <<<"$cancelled")
+    # A job left in progress: its conclusion already set, or its run completed.
+    while IFS=$'\t' read -r id name st co url; do
+      [ -n "$id" ] && [ "$st" != completed ] || continue
+      [[ "$url" =~ /actions/runs/([0-9]+)/job/([0-9]+) ]] || continue
+      run="${BASH_REMATCH[1]}"; job="${BASH_REMATCH[2]}"
+      case " $seen_job " in *" $job "*) continue ;; esac; seen_job+=" $job"
+      if [ "$co" != - ]; then line="its conclusion is already $co"
+      elif ! rs="$(gh api "repos/$repo/actions/runs/$run" --jq .status 2>/dev/null)"; then
+        unread=1; echo "causes: whether run $run has completed could not be read, so $name (job $job) was not judged left in progress"; continue
+      elif [ "$rs" = completed ]; then line="its run $run has completed"
+      else continue; fi
+      found=1
+      echo "causes: $name (job $job) is left in progress though $line. Re-run the job: gh run rerun $run --job $job --repo $(sq "$repo")"
+    done <<<"$runs"
+  else
+    unread=1; echo "causes: the check runs of $head could not be read, so a cancelled run or a job left in progress was not looked for"
+  fi
+  # A head behind its base.
+  base="${eh_base:-${base_ref:-}}"
+  [ -n "$base" ] || base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName 2>/dev/null)" || base=""
+  if [ -n "$base" ] && n="$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by 2>/dev/null)" && [[ "$n" =~ ^[0-9]+$ ]]; then
+    [ "$n" = 0 ] || { found=1; echo "causes: $head is $n commit(s) behind $base, which refuses it where the base requires branches to be up to date. Run this again with --update to bring it up to date."; }
+  else
+    unread=1; echo "causes: whether $head is behind ${base:-its base branch} could not be read"
+  fi
+  [ "$found" = 1 ] || [ "$unread" = 1 ] \
+    || echo "causes: none of the three known ones found (a cancelled run, a job left in progress, a head behind its base)"
+  return 0
+}
+
 # -- checks ----------------------------------------------------------------
 # Wait while any check is pending, up to MERGE_CHECKS_WAIT seconds (2 hours by
 # default); what is still pending then is not green, below. GitHub can leave a
@@ -494,8 +560,9 @@ fi
 # that re-runs it. Nothing is re-run here: that needs a login that can write to
 # the repository's Actions, and a person should see a hang that is real. A read
 # that fails ends the wait, and the read below decides.
-checks_wait="${MERGE_CHECKS_WAIT:-7200}"; stall_wait="${MERGE_STALL_WAIT:-300}"
+checks_wait="${MERGE_CHECKS_WAIT:-7200}"; stall_wait="${MERGE_STALL_WAIT:-300}"; cause_wait="${MERGE_CAUSE_WAIT:-1800}"
 t0=$SECONDS; stalled=""   # "<job>\t<first seen completed>" lines, kept between polls
+read_causes=0
 while :; do
   waiting="$(gh pr checks "$pr" -R "$repo" --json name,state,link \
     --jq "$pending_def"' .[] | select(pending) | "\(.name)\t\(.link // "")"' 2>/dev/null)" || break
@@ -514,6 +581,14 @@ while :; do
               "Nothing was re-run here: that needs a login that can write to the repository's Actions."
   done <<<"$waiting"
   stalled="$still"
+  # A required check still pending after MERGE_CAUSE_WAIT seconds (30 minutes
+  # by default): the known causes, read once in a wait (#1407). A read of the
+  # required checks that fails counts as one pending, since the line only reads.
+  if [ "$read_causes" = 0 ] && [ $((SECONDS - t0)) -ge "$cause_wait" ]; then
+    if ! req="$(gh pr checks "$pr" -R "$repo" --required --json name,state --jq "$pending_def"' .[] | select(pending) | .name' 2>/dev/null)" || [ -n "$req" ]; then
+      read_causes=1; causes
+    fi
+  fi
   if [ $((SECONDS - t0)) -ge "$checks_wait" ]; then
     echo "checks: still pending after $((checks_wait / 60)) minute(s), so they are not green:"
     printf '%s\n' "$waiting" | cut -f1 | sed 's/^/  /'
@@ -613,6 +688,7 @@ if [ -n "$expect" ]; then
 fi
 if ! refused="$(gh pr merge "$pr" -R "$repo" --squash --match-head-commit "$head" --body "$body" 2>&1)"; then
   printf '%s\n' "$refused" >&2
+  causes >&2   # what GitHub's words do not say (#1407); it changes no stop below
   # Under the ruleset that reserves the merge to the admin (#568), a login
   # without the admin role is refused however often it retries: gh's own
   # check reads the pull request as blocked, the API answers with the rule
