@@ -201,6 +201,13 @@ skill (#1082). `update` does not remove taste-skill; before Claude Code
 v2.46.0, Claude Code uninstalls taste-skill itself at the next session start
 (#1229). If the uninstall then says `not found in installed plugins`, it is
 already gone.
+An install that added the full `ponytail` plugin from plinth, moving from
+v2.49.0 or earlier, also takes, once and in this order,
+`claude plugin install plinth@plinth` and then
+`claude plugin uninstall ponytail@plinth`: plinth no longer lists it
+(#1458), and the update leaves it disabled until Claude Code uninstalls it
+at the next session start. The same `not found in installed plugins` means
+it is already gone. `/ponytail-audit` stays, as `ponytail-skills`.
 Moving from v1.11.0 or earlier also takes, once and in this order,
 `claude plugin install plinth@plinth` and then `claude plugin prune`, before
 `/reload-plugins`: `mattpocock-skills` moved to plinth's marketplace under the
@@ -268,13 +275,12 @@ Listed but not installed:
 with the standard library, repository-wide (#598);
 [last30days](https://github.com/mvanhorn/last30days-skill) (what people said
 about a topic in the last 30 days; about 90k tokens per call, and a
-`SessionStart` hook), `ponytail`, the full plugin with hooks, and
+`SessionStart` hook), and
 [Impeccable](https://github.com/pbakaus/impeccable), whose installer writes
-hooks, agents and skills into the repository. The first four install from
+hooks, agents and skills into the repository. The first three install from
 plinth's marketplace: `claude plugin install mattpocock-skills-extra@plinth`,
 `claude plugin install ponytail-skills@plinth`,
-`claude plugin install last30days@plinth`,
-`claude plugin install ponytail@plinth`. Run `/plinth:arsenal` for the
+`claude plugin install last30days@plinth`. Run `/plinth:arsenal` for the
 catalog; licenses are in [NOTICE](NOTICE).
 
 Nothing in the plugin enforces anything. Enforcement is the ruleset on GitHub,

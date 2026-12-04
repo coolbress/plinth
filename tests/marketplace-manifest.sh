@@ -34,11 +34,12 @@ check(names == ["mattpocock-skills", "frontend-design"],
       f"dependencies are exactly the default two: {names}")
 check(all(isinstance(d, str) for d in deps), "every dependency resolves in plinth's marketplace, none cross-marketplace")
 # Listed, not installed: in the catalog (so `claude plugin install <name>@plinth`
-# resolves) and not a dependency. last30days and ponytail run hooks, and the
-# default set runs none (#354); tests/install-smoke.sh reads each dependency's
-# hook count once installed. mattpocock-skills-extra holds the skills #520 listed;
-# ponytail-skills left the dependencies in #598.
-listed = ["mattpocock-skills-extra", "ponytail-skills", "last30days", "ponytail"]
+# resolves) and not a dependency. last30days runs a hook, and the default set
+# runs none (#354); tests/install-smoke.sh reads each dependency's hook count
+# once installed. mattpocock-skills-extra holds the skills #520 listed;
+# ponytail-skills left the dependencies in #598. The full ponytail plugin, with
+# its hooks, was retired in #1458: no step of plinth's guidance used it.
+listed = ["mattpocock-skills-extra", "ponytail-skills", "last30days"]
 for n in listed:
     check(n in entries and n not in names, f"{n} is in the catalog and not a dependency")
     check("Not installed by default" in entries.get(n, {}).get("description", ""),
@@ -93,7 +94,8 @@ notice = (root / "NOTICE").read_text()
 check(all(sha in notice for sha in pinned.values()), "NOTICE records every pinned SHA")
 
 # One ponytail skill, listed (#468, #598): the mode, its review and the rest
-# stay in the full plugin, which carries the hooks. The entry keeps its name and
+# stay in the full plugin upstream, which plinth no longer lists (#1458). The
+# entry keeps its name and
 # narrows its skills: `claude plugin update` does not install a renamed
 # dependency, and leaves the old name installed and failing (measured for #468).
 # The entry stays after it left the dependencies, in this release and every
@@ -105,12 +107,17 @@ ponytail_skills = entries.get("ponytail-skills", {"source": {}})
 check("ponytail-audit" not in entries, "no marketplace entry named ponytail-audit: the dependency is narrowed, not renamed")
 check(ponytail_skills.get("strict") is False and ponytail_skills.get("skills") == ["./ponytail-audit"], "ponytail-skills: strict false, the one skill ./ponytail-audit")
 check(ponytail_skills["source"].get("source") == "git-subdir" and ponytail_skills["source"].get("path") == "skills", "ponytail-skills mounts skills/ only; hooks stay outside")
-check(entries["ponytail"]["source"]["sha"] == ponytail_skills["source"].get("sha"), "ponytail and ponytail-skills pin the same commit")
 # Held before v5 on purpose (#711, #715): v5 rewrote /ponytail-audit from an
 # over-engineering audit into a full quality audit that repeats the review step.
-# The description and the arsenal row name the pin they describe, so a pull
-# request that raises it without rewriting both fails here.
-held = (ponytail_skills["source"].get("sha") or "")[:7]
+# The pin is held here, whole: v4.13.0, the last release before v5 (#1458). Any
+# other commit fails, a v5 one included, until this line changes in the same
+# pull request, which then says why. The description and the arsenal row name
+# the pin they describe, so a raise that does not rewrite both fails too.
+ponytail_held = "08e952d7a8057a57ce561ff1330d093fd92eec67"  # ponytail v4.13.0
+check(ponytail_skills["source"].get("sha") == ponytail_held,
+      f"ponytail-skills is pinned to {ponytail_held} (v4.13.0, the last pre-v5 release); "
+      f"the entry holds {ponytail_skills['source'].get('sha')}")
+held = ponytail_held[:7]
 arsenal_row = re.search(r"^\| `ponytail-skills` \|.*$", (root / "skills/arsenal/listed.md").read_text(), re.M)
 for where, text in (("catalog description", ponytail_skills.get("description", "")),
                     ("arsenal row", arsenal_row.group(0) if arsenal_row else "")):
