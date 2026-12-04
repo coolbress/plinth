@@ -687,10 +687,10 @@ jobs:
           [ -n "$why" ] || export COVERAGE_CORE=sysmon
           dbg="$RUNNER_TEMP/coverage-debug.txt"; : > "$dbg"
           rc=0; COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" logged uv run --no-sync coverage run "$@" -m pytest || rc=$?
-          core="$(sed -nE 's/^([0-9.]+: +)? *core: *//p' "$dbg" | head -1)"
+          core="$(sed -nE 's/^( *[0-9]+\.[0-9a-f]+: +)? *core: *//p' "$dbg" | head -1)"
           if [ -z "$core" ]; then   # the project's own debug_file wins over COVERAGE_DEBUG_FILE
             f="$(uv run --no-sync python -c 'import coverage; print(coverage.Coverage().get_option("run:debug_file") or "")' 2>/dev/null || true)"
-            [ -z "$f" ] || [ ! -f "$f" ] || core="$(sed -nE 's/^([0-9.]+: +)? *core: *//p' "$f" | tail -1)"
+            [ -z "$f" ] || [ ! -f "$f" ] || core="$(sed -nE 's/^( *[0-9]+\.[0-9a-f]+: +)? *core: *//p' "$f" | tail -1)"
           fi
           case "$core" in
             SysMonitor) echo "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" ;;

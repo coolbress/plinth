@@ -105,6 +105,17 @@ PY
   [ -z "${SHOW:-}" ] || printf '%s\n' "$out" | grep '^coverage measured'
 }
 
+echo "-- the core line, read with the step's own expression"
+# coverage writes `{pid:5d}.{tid:04x}: ` before each debug line with `pid`:
+# the thread id is hexadecimal, so a run passes or not by chance unless the
+# expression takes its letters (seen once on GitHub's runner).
+expr="$(grep -o "sed -nE '[^']*core[^']*'" "$wf" | head -1 | sed "s/^sed -nE '//; s/'$//")"
+got="$(printf '%s\n' '                     core: SysMonitor' ' 4821.a1f3:                      core: CTracer' '123456.00ff:   core: PyTracer' 'other: x' | sed -nE "$expr" | tr '\n' ' ')"
+[ "$got" = "SysMonitor CTracer PyTracer " ] && ok "the core line is read plain and with a pid and a hexadecimal thread id" \
+  || bad "the step's expression reads the core lines as '$got'" "$expr"
+gl="$(grep -o "sed -nE '[^']*core[^']*'" "$root/gitlab/python-ci.yml" | sort -u)"
+[ "$gl" = "sed -nE '$expr'" ] && ok "GitLab's run_pytest reads the core line with the same expression" || bad "GitLab's expression differs" "$gl"
+
 echo "-- the changed-lines report, before and after (#1438)"
 compare "Python 3.12" 3.12 "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)"
 compare "Python 3.12, branch = true in the project" 3.12 \
