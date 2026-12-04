@@ -1585,6 +1585,11 @@ def _machine() -> tuple[dict, ...]:
                                   "rules), where SSH and cloud keys are kept",
                           "keys_ok": "  inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, "
                                      "~/.config/gcloud and ~/.azure",
+                          "keys_unsure": "  inside the sandbox, whether the settings read here deny reading ~/.ssh, "
+                                         "~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in "
+                                         "sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that "
+                                         "may cover one of them holds a wildcard or a $, resolves elsewhere through a "
+                                         "symbolic link, or names it in other letter case",
                           # Keys that undo the rest (the settings reference, read with each line above).
                           "fs_off": "  sandbox.filesystem.disabled is true in {path}: sandboxed commands read and write "
                                     "the whole filesystem (macOS, Linux and WSL), so no denyRead or Read(...) deny is "
@@ -6449,6 +6454,48 @@ def print_behind(root: Path, network: bool = True, host: str | None = None) -> i
     return 0
 
 
+def newer_template_lines(d: dict, network: bool) -> list[str]:
+    """Under "nothing to update" (#1445): whether the template has a release
+    newer than the tag this plinth pins, read with one call. At the pinned
+    tag the project is current for this plinth, not for the template: a
+    newer release is named with how it reaches the project, a read that
+    fails says newer releases were not checked, and the pinned tag being the
+    newest adds nothing. A draft, a pre-release or a tag that is not
+    vX.Y.Z is never named. It writes nothing and changes no exit status."""
+    repo, target = d.get("template_repo"), d.get("target")
+    if not repo or not isinstance(target, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", target):
+        return []
+    release = api(f"repos/{repo}/releases/latest", network)
+
+    def unchecked(why: str) -> list[str]:
+        return [(f"newer template: whether {repo} has a release newer than {target} was not checked ({why}); "
+                 f"nothing to update means the project is at the tag this plinth pins, not that it has the newest template")]
+
+    if not isinstance(release, dict):
+        if not network and not os.environ.get("FLOOR_CHECK_API_DIR"):
+            return unchecked("no network read")
+        return unchecked("not found" if release is ABSENT else "offline or API error")
+    tag = release.get("tag_name")
+    # GitHub's latest release is never a draft or a pre-release; one flagged
+    # so is passed over, and an answer without the flags or a vX.Y.Z tag is
+    # not read as "nothing newer".
+    if release.get("draft") is True or release.get("prerelease") is True:
+        return []
+    if (release.get("draft") is not False or release.get("prerelease") is not False
+            or not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)):
+        return unchecked("an unexpected release response")
+
+    def key(t: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in t[1:].split("."))
+
+    if key(tag) <= key(target):
+        return []
+    return [(f"newer template: {repo} has released {tag}, newer than {target}, the tag this plinth was tested with; "
+             f"this plinth does not move a project past {target}. {tag} reaches this project with a plinth release "
+             "that pins it: once one is out, run claude plugin marketplace update plinth, then "
+             "claude plugin update plinth@plinth, then /reload-plugins, then /plinth:template-update")]
+
+
 def print_update_command(root: Path, network: bool = True, host: str | None = None,
                          repo: str | None = None) -> int:
     """--print-update-command: the drift item's command line alone on
@@ -6505,6 +6552,9 @@ def print_update_command(root: Path, network: bool = True, host: str | None = No
         "behind": lambda: f"{d['recorded']} is behind {d['target']}, but there is no update command: {d['why_not']}",
     }[d["state"]]()
     print(f"no update command: {why}", file=sys.stderr)
+    if d["state"] == "current" and not d.get("why_not"):
+        for line in newer_template_lines(d, network):
+            print(line, file=sys.stderr)
     if d["state"] == "behind" and str(d.get("why_not", "")).startswith("workflow pins disagree"):
         for line in pins_disagree_stop(root, network):
             print(line, file=sys.stderr)
@@ -9252,14 +9302,23 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     sandbox.allowUnsandboxedCommands is false (and whether sandbox.excludedCommands
     names commands that run outside it anyway), and whether reading the folders
     where SSH and cloud keys are kept is denied inside the sandbox, in the
-    user's settings.json. Paths as Claude Code 2.1.335 resolves them:
-    sandbox.filesystem.denyRead takes `~/` and an absolute `/`; a Read(...)
-    deny rule takes `~/` and an absolute `//` (a single `/` is under the
-    settings' own folder); sandbox.filesystem.allowRead re-opens what it
-    names. sandbox.filesystem.disabled true turns every denial off, and
+    user's settings.json. Paths are read from their text alone, as Claude
+    Code's sandboxing page, its settings reference (Sandbox path prefixes)
+    and sandbox-runtime document them: `~/` is home, `/` and `//` are
+    absolute, `./` or no prefix is under the settings' own folder (~/.claude
+    for user settings); a Read(...) deny rule takes `~/`, an absolute `//`
+    and a single `/` under the settings' folder, and one relative to the
+    project is not counted. Of an allow and a deny that overlap, the
+    narrower path applies, and the same path in both is re-opened. A
+    wildcard (`*`, `?`, `[`) deny is not counted; a path holding a wildcard
+    or a `$` is judged by its literal part before that character; a path
+    the filesystem resolves elsewhere than its text (a symbolic link on the
+    way) and a name in other letter case leave the folder not verified.
+    Nothing under a path is listed: a link inside an allowed folder
+    re-opens nothing the deny names (sandbox-runtime). sandbox.filesystem.disabled true turns every denial off, and
     sandbox.failIfUnavailable not true lets commands run unsandboxed when the
     sandbox cannot start: both said. INFO lines, never a WARN: managed, project and --settings settings
-    are not read here, and a deny of a parent folder is not counted."""
+    are not read here."""
     sealed = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
                    and d["sandbox"].get("allowUnsandboxedCommands") is False), None)
     if sealed:
@@ -9274,32 +9333,85 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
         if isinstance(ex, list) and any(isinstance(c, str) and c.strip() for c in ex):
             emit("FC-G01", "info", "excluded", {"path": p})
     home = str(Path.home())
+    # #1107's last criterion (the third review finding on #1441), as the sandbox's documentation
+    # reads (the docstring above): no folder is listed and nothing is asked of the sandbox.
+    special = re.compile(r"[*?\[$]")   # sandbox-runtime's wildcards; `$` is not expanded; braces are plain
 
-    def norm(p: object, rule: bool) -> str | None:
+    def sp(x: str) -> list[str]:   # an absolute path's segments; normpath keeps a leading //
+        x = "/" + x.lstrip("/")
+        return x.rstrip("/").split("/") if x != "/" else [""]
+
+    def place(p: object, rule: bool, base: Path) -> tuple[bool, str] | None:
+        """(True, the absolute path) for a path with no wildcard or `$`; (False, the literal
+        folder before the first one, "" when that cannot be told) for a pattern; None for a
+        Read(...) rule relative to the project, which is not counted."""
         if not isinstance(p, str):
             return None
-        p = p.strip()
-        if rule:
-            if p.startswith("//"):
-                p = p[1:]
-            elif not p.startswith("~/"):
-                return None
-        p = p.removesuffix("/**").removesuffix("/*").rstrip("/")
-        return "~" + p[len(home):] if p.startswith(home + "/") else p
+        try:
+            p.encode("utf-8")
+        except UnicodeEncodeError:   # a lone surrogate: os calls refuse it, as they refuse a NUL
+            return (False, "")
+        if "\0" in p or p != p.strip():   # whitespace around it: trimmed or not, the text does not say
+            return (False, "")
+        m = special.search(p)
+        if m and (m.start() == 0 or ".." in p[m.start():].split("/")):
+            return (False, "")   # a leading `$`, or `..` after the wildcard: anywhere
+        if p == "~" or p.startswith("~/"):
+            p = home + p[1:]
+        elif p.startswith("//"):
+            p = p[1:]
+        elif p.startswith("/"):
+            if rule:
+                p = str(base) + p   # a single / in a Read(...) rule is under the settings' own folder
+        elif rule:
+            return None
+        else:
+            p = str(base) + "/" + p   # `./` or no prefix: under the settings' own folder
+        p = p.rstrip("/") or "/"
+        if p.endswith("/**"):   # a trailing /** covers the same folder (the settings reference)
+            p = p[:-3] or "/"
+        m = special.search(p)
+        if m is None:
+            return (True, p)
+        return (False, p[:m.start()].rsplit("/", 1)[0] or "/")
+
+    rh = os.path.realpath(home)
+
+    def onfs(p: str) -> list[str]:
+        """Where the filesystem resolves `p`, with the real home spelled as $HOME is."""
+        r = os.path.realpath(p)
+        if rh != "/" and (r == rh or r.startswith(rh + "/")):
+            r = home + r[len(rh):]
+        return sp(r)
+
+    def rel(a: list[str], k: list[str]) -> str:
+        if a == k:
+            return "equal"
+        if a[:len(k)] == k:
+            return "inside"
+        return "above" if k[:len(a)] == a else ""
+
+    def ways(p: str, k: str) -> set[str]:
+        """How `p` stands to the key folder `k`: by its text, by the filesystem, and with letter
+        case ignored. One value when all three agree."""
+        a, kk = sp(posixpath.normpath(p)), sp(k)
+        return {rel(a, kk), rel(onfs(p), onfs(k)),
+                rel([x.casefold() for x in a], [x.casefold() for x in kk])}
 
     def strs(v: object) -> list:
         return v if isinstance(v, list) else []
 
-    denied, opened = set(), set()
-    for _, d in files:
+    allows: list[tuple[bool, str]] = []
+    denies: list[tuple[bool, str]] = []
+    for p, d in files:
         sb, perms = d.get("sandbox"), d.get("permissions")
         fs = sb.get("filesystem") if isinstance(sb, dict) else None
         fs = fs if isinstance(fs, dict) else {}
         deny = perms.get("deny") if isinstance(perms, dict) else None
-        denied |= {norm(p, False) for p in strs(fs.get("denyRead"))}
-        denied |= {norm(r[5:-1], True) for r in strs(deny)
-                   if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")}
-        opened |= {norm(p, False) for p in strs(fs.get("allowRead"))}
+        denies += [x for x in (place(q, False, p.parent) for q in strs(fs.get("denyRead"))) if x]
+        denies += [x for x in (place(r[5:-1], True, p.parent) for r in strs(deny)
+                               if isinstance(r, str) and r.startswith("Read(") and r.endswith(")")) if x]
+        allows += [x for x in (place(q, False, p.parent) for q in strs(fs.get("allowRead"))) if x]
     fs_off = next((p for p, d in files if isinstance(d.get("sandbox"), dict)
                    and isinstance(d["sandbox"].get("filesystem"), dict)
                    and d["sandbox"]["filesystem"].get("disabled") is True), None)
@@ -9312,9 +9424,35 @@ def sandbox_details(files: list[tuple[Path, dict]]) -> None:
     if fs_off:
         emit("FC-G01", "info", "fs_off", {"path": fs_off})
         return
-    shut = all(k in denied and not any(o and (o == k or o.startswith(k + "/") or k.startswith(o + "/"))
-                                       for o in opened) for k in KEY_DIRS)
-    emit("FC-G01", "info", "keys_ok" if shut else "keys")
+
+    states: list[str] = []
+    for key in KEY_DIRS:
+        k = home + key[1:]
+        narrowest = None   # the length of the narrowest exact deny over k
+        maybe_denied = maybe_open = opened = False
+        for placed, a in denies:
+            w = ways(a, k) if a else {"above"}   # a pattern's literal part, or anywhere
+            if placed and len(w) == 1 and w <= {"equal", "above"}:
+                narrowest = max(narrowest or 0, len(sp(posixpath.normpath(a))))
+            elif w & {"equal", "above"}:   # a wildcard deny, or one the text and the filesystem disagree on
+                maybe_denied = True
+        for placed, a in allows:
+            if not placed:   # judged by its literal part: in, on or above the key folder
+                maybe_open |= not a or bool(ways(a, k) & {"equal", "above", "inside"})
+                continue
+            w, n = ways(a, k), len(sp(posixpath.normpath(a)))
+            reopens = {"inside"} | ({"equal", "above"} if narrowest is not None and n >= narrowest else set())
+            if len(w) == 1 and w <= reopens:
+                opened = True
+            elif w & reopens:
+                maybe_open = True
+        if opened or not (narrowest is not None or maybe_denied):
+            states.append("open")
+        elif narrowest is not None and not maybe_open:
+            states.append("denied")
+        else:
+            states.append("unsure")
+    emit("FC-G01", "info", "keys" if "open" in states else "keys_unsure" if "unsure" in states else "keys_ok")
 
 
 SHA = re.compile(r"[0-9a-f]{40}")

@@ -2086,7 +2086,7 @@ sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
 sset ',"allowUnsandboxedCommands":false,"failIfUnavailable":true' "Read(/$sh/.azure/)"; out="$(srun)"
 grep -qF "failIfUnavailable is true in $sh/conf/settings.json: Claude Code stops at start" <<<"$out" && grep -qF "allowUnsandboxedCommands is false in $sh/conf/settings.json: a command's ask to run outside the sandbox is ignored" <<<"$out" \
   && ! grep -qF "excludedCommands" <<<"$out" \
-  && grep -qF "the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
+  && grep -qF "inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" && ! grep -qF "do not deny" <<<"$out" \
   && ok "--sandbox on: false, and the four key folders denied (~/, an absolute /, an absolute // rule), are INFO lines saying so" \
   || { bad "--sandbox sealed"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
 sset '' "Read($sh/.azure/)" '{"sandbox":{"allowUnsandboxedCommands":false}}'; out="$(srun)"
@@ -2107,6 +2107,59 @@ grep -qF "do not deny reading all of" <<<"$out" && grep -qF "is false in $sh/con
   && ! grep -qF "docker *" <<<"$out" \
   && ok "--sandbox on: allowRead inside a denied key folder re-opens it; excludedCommands are named as running outside, not shown" \
   || { bad "--sandbox allowRead"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+# Paths are compared as written once `~`, `.` and `..` are resolved (#1107, from the third review
+# finding on #1441), by what Claude Code's sandbox documents: the narrower of an overlapping allow
+# and deny applies, the same path in both reads as re-opened, a wildcard deny does not count, and a
+# path with a wildcard or a `$`, one the filesystem resolves elsewhere, or a name in other letter
+# case leaves a key folder not verified. Nothing under a path is listed.
+sset '' "Read(/../.azure/**)"
+sed -i.bak 's|"denyRead":\["~/.ssh"|"denyRead":["~/x/./../.ssh"|' "$sh/conf/settings.json"; out="$(srun)"
+grep -qF "inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure" <<<"$out" \
+  && ok "--sandbox on: a denial written with . and .. segments, and a single-/ rule climbing out of ~/.claude, count once resolved" \
+  || { bad "--sandbox deny resolved"; grep -iE 'sandbox|deny' <<<"$out" | sed 's/^/        /'; }
+mkdir -p "$sh/.ssh" "$sh/links" "$sh/other"; ln -s .ssh "$sh/keys"; ln -s ../.ssh "$sh/links/k"
+ln -s ../.ssh "$sh/links/direct"; ln -s ../other "$sh/links/a"; ln -s ../other "$sh/links/b"; ln -s ../.ssh "$sh/other/k"
+D4='"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure"]'
+# <filesystem JSON> <ok|keys|unsure> <what it shows>
+scase() {
+  printf '{"sandbox":{"enabled":true,"filesystem":{%s}}}' "$1" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"
+  out="$(srun)"
+  local n=0 got=
+  grep -qF "inside the sandbox, the settings read here deny reading" <<<"$out" && { n=$((n+1)); got=ok; }
+  grep -qF "do not deny reading all of" <<<"$out" && { n=$((n+1)); got=keys; }
+  grep -qF "is not verified: a path in" <<<"$out" && { n=$((n+1)); got=unsure; }
+  if [ "$n" = 1 ] && [ "$got" = "$2" ] && ! grep -qF "Traceback" <<<"$out"; then ok "--sandbox on: $3 ($2)"
+  else bad "--sandbox on: $3: want $2, got ${got:-none} ($n key lines)"; grep -iE 'deny|Error' <<<"$out" | sed 's/^/        /'; fi
+}
+scase "$D4"',"allowRead":["~/.config/../.ssh/id_ed25519"]' keys "an allowRead path whose .. lands in ~/.ssh re-opens it"
+scase '"denyRead":["~/x/./../.ssh","~/.aws","~/.config/gcloud","../.azure"]' ok "a relative denyRead path resolves under the settings' own folder, as ~/.claude for user settings"
+scase "$D4"',"allowRead":["$HOME/.ssh/id_ed25519"]' unsure "an allowRead path starting with \$HOME"
+scase "$D4"',"allowRead":["~/keys/id_ed25519"]' unsure "an allowRead path through a symbolic link to ~/.ssh"
+scase "$D4"',"allowRead":["~/links/k/../.aws"]' unsure "an allowRead path whose .. follows a symbolic link"
+scase '"denyRead":["~/links/k/../../.ssh","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a denial whose .. follows a symbolic link"
+scase "$D4"',"allowRead":["~/.SSH/id_ed25519"]' unsure "an allowRead name in other letter case"
+scase "$D4"',"allowRead":["~/.SSH/$X"]' unsure "an allowRead pattern whose literal part is in other letter case"
+scase "$D4"',"allowRead":["~/links/*/../.ssh"]' unsure "an allowRead pattern with .. after its wildcard"
+scase "$D4"',"allowRead":["~/.ssh/*/../../id"]' unsure "an allowRead pattern with .. after its wildcard, starting in a key folder"
+scase "$D4"',"allowRead":["~/.ssh/*.pub"]' unsure "an allowRead pattern whose literal part is a key folder"
+scase "$D4"',"allowRead":["~/a\u0000b"]' unsure "a path holding a NUL, which stopped the whole run before"
+scase "$D4"',"allowRead":["~/a\ud800b"]' unsure "a path holding a lone surrogate, which stopped the whole run"
+scase '"denyRead":[" ~/.ssh","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a denyRead path with whitespace around it"
+# The overlap table of Claude Code's sandboxing page: the narrower path applies.
+scase '"denyRead":["~/"],"allowRead":["~/projects"]' ok "denyRead ~/ with allowRead ~/projects"
+scase '"denyRead":["~/"],"allowRead":["~/.config"]' keys "denyRead ~/ with allowRead ~/.config, narrower than the deny over ~/.config/gcloud"
+scase '"allowRead":["~/"],"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure","~/.env"]' ok "allowRead ~/ with exact denials inside it"
+scase '"allowRead":["~/"],"denyRead":["~/.ssh","~/.aws","~/.config/gcloud","~/.azure","~/**/.env"]' ok "allowRead ~/ with a wildcard denial beside the exact ones"
+scase "$D4"',"allowRead":["~/.ssh"]' keys "the same path in allowRead and denyRead (allowRead takes precedence, sandbox-runtime's README)"
+# The two inline findings on the pull request: an allow pattern whose literal part is ~/links matches
+# the links themselves, and a link into a denied folder re-opens nothing (sandbox-runtime).
+scase "$D4"',"allowRead":["~/.ssh/../links/*/$X"]' ok "an allowRead pattern under ~/links, which holds a link to ~/.ssh"
+scase "$D4"',"allowRead":["~/.ssh/../links/b*/k/id"]' ok "an allowRead pattern through two links that share a target"
+scase '"denyRead":["~/.ssh/*","~/.aws","~/.config/gcloud","~/.azure"]' unsure "a wildcard denyRead is the only one over ~/.ssh"
+scase "$D4"',"allowRead":["~/src/*.ts"]' ok "an allowRead pattern whose literal part is outside every key folder"
+scase "$D4"',"allowRead":["~/.{ssh,aws}/id"]' ok "braces are plain characters in an allowRead path"
+scase '"denyRead":["~/.{ssh,aws}","~/.config/gcloud","~/.azure"]' keys "braces are plain characters in a denyRead path"
+rm -rf "$sh/keys" "$sh/links" "$sh/other"
 
 # --plugins compares each plugin installed from the plinth marketplace with the
 # commit its entry pins (#743): `update plinth@plinth` leaves a dependency at
@@ -3785,8 +3838,10 @@ printed="$(FLOOR_CHECK_API_DIR="$work/api-none-at-all" python3 "$checker" --root
 if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "not verified that $target_ref still names $target_sha, the commit plinth was tested with (the tag was not found)" "$work/print-err"
 then ok "the target tag's commit not read: --print-update-command, the line that runs, prints none (fail closed)"
 else bad "--print-update-command, tag unread (rc=$rc, stdout '$printed')"; sed 's/^/        /' "$work/print-err"; fi
-printed="$(python3 "$checker" --root "$good" --print-update-command 2>"$work/print-err")"; rc=$?
-if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "the recorded tag is the target tag" "$work/print-err"; then ok "--print-update-command at the target tag prints no command, says why, exit 1"
+# --no-network: at the target tag the checker reads the template's latest release (#1445); this case stays off the network.
+printed="$(python3 "$checker" --root "$good" --no-network --print-update-command 2>"$work/print-err")"; rc=$?
+if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "the recorded tag is the target tag" "$work/print-err" \
+   && grep -qF "was not checked (no network read)" "$work/print-err"; then ok "--print-update-command at the target tag prints no command, says why, exit 1; offline, newer releases not checked"
 else bad "--print-update-command at the target (rc=$rc, stdout '$printed')"; sed 's/^/        /' "$work/print-err"; fi
 printed="$(python3 "$checker" --root "$loosecopy" --print-update-command 2>"$work/print-err")"; rc=$?
 if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "not pinned to a full commit SHA" "$work/print-err"; then ok "--print-update-command with no established pin prints no command, names the reason, exit 1"

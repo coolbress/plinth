@@ -56550,6 +56550,1410 @@ fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, whic
 not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny rules), where SSH and cloud keys are kept
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny rules), where SSH and cloud keys are kept
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny rules), where SSH and cloud keys are kept
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, whether the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure is not verified: a path in sandbox.filesystem.allowRead or denyRead, or in a Read(...) deny rule, that may cover one of them holds a wildcard or a $, resolves elsewhere through a symbolic link, or names it in other letter case
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here deny reading ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/sroot --no-network --sandbox
+--- exit 1
+--- stdout
+floor check: root=$WORK/sroot project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  FAIL  AGENTS.md missing or empty
+  FAIL  CONTRIBUTING.md missing
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  SKIP  issue forms not local; inheritance not verified (offline or API error)
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  FAIL  no markdown document found at all
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  SKIP  no --repo: wall not checked
+  INFO  sandbox.enabled is true in $WORK/shome/conf/settings.json
+  INFO    off: a `bash -c`, a `$(head -1 .env)`, a `grep -r` that names no file, or a script that opens `.env` itself still reads it; the sandbox is what closes those
+  INFO    on, macOS (measured on Claude Code 2.1.278): `gh` stops working, because the sandbox enforces the floor's deny `Read(~/.config/gh/**)` against `gh` itself; its fix, mask mode, is ignored in a repository's .claude/settings.json and on macOS blocks like deny even from user settings, so no project setting fixes it: anthropics/claude-code#95135 and anthropics/claude-code#67105 track it upstream
+  INFO    on, macOS: /plinth:new-project stops at `uvx --from copier copier`: ~/.cache/uv is not writable, and with UV_CACHE_DIR moved to a writable path uv panics reading the system proxy configuration
+  INFO    Linux, WSL2 and native Windows: not measured
+  INFO    sandbox.allowUnsandboxedCommands is not false in the settings read here (Claude Code's default is true): a command can ask to run outside the sandbox (the dangerouslyDisableSandbox parameter); false makes Claude Code ignore that ask
+  INFO    sandbox.failIfUnavailable is not true in the settings read here (Claude Code's default is false): if the sandbox cannot start, commands run outside it after a warning
+  INFO    inside the sandbox, the settings read here do not deny reading all of ~/.ssh, ~/.aws, ~/.config/gcloud and ~/.azure (sandbox.filesystem.denyRead, or Read(...) deny rules), where SSH and cloud keys are kept
+  INFO  Claude Code's bypass-permissions mode is not turned off for every project on this machine: no settings file read sets permissions.disableBypassPermissionsMode to "disable" ($WORK/shome/conf/settings.json; a managed policy delivered another way is not read); the 2025 s1ngularity malware ran AI CLIs in that mode to hunt for secrets
+  INFO    set permissions.disableBypassPermissionsMode to "disable" in $WORK/shome/conf/settings.json, inside its permissions object if it has one: it applies to every project on this machine; undo by taking the key out
+  INFO    it stops a plain `claude -p --dangerously-skip-permissions` (the session starts in the default mode, without saying so; an interactive start was not measured); a program running as you can edit that file first; managed settings, which an administrator sets, are a place such a program cannot edit
+-- 11 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: AGENTS.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue forms not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no markdown document found at all; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/good --no-network --plugins
 --- exit 0
 --- stdout
@@ -83641,7 +85045,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 === --root $WORK/print-cmd --repo o/r --print-update-command
 --- exit 1
 --- stdout
-=== --root $WORK/good --print-update-command
+=== --root $WORK/good --no-network --print-update-command
 --- exit 1
 --- stdout
 === --root $WORK/loose-pin --print-update-command
