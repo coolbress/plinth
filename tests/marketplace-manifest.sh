@@ -34,12 +34,12 @@ check(names == ["mattpocock-skills", "frontend-design"],
       f"dependencies are exactly the default two: {names}")
 check(all(isinstance(d, str) for d in deps), "every dependency resolves in plinth's marketplace, none cross-marketplace")
 # Listed, not installed: in the catalog (so `claude plugin install <name>@plinth`
-# resolves) and not a dependency. last30days runs a hook, and the default set
-# runs none (#354); tests/install-smoke.sh reads each dependency's hook count
-# once installed. mattpocock-skills-extra holds the skills #520 listed;
-# ponytail-skills left the dependencies in #598. The full ponytail plugin, with
-# its hooks, was retired in #1458: no step of plinth's guidance used it.
-listed = ["mattpocock-skills-extra", "ponytail-skills", "last30days"]
+# resolves) and not a dependency. The default set runs no hook (#354);
+# tests/install-smoke.sh reads each dependency's hook count once installed.
+# mattpocock-skills-extra holds the skills #520 listed; ponytail-skills left the
+# dependencies in #598. The full ponytail plugin (#1458) and last30days (#1460)
+# were retired: no step of plinth's guidance named them.
+listed = ["mattpocock-skills-extra", "ponytail-skills"]
 for n in listed:
     check(n in entries and n not in names, f"{n} is in the catalog and not a dependency")
     check("Not installed by default" in entries.get(n, {}).get("description", ""),
@@ -49,8 +49,8 @@ check("No hooks in the default set." in plinth_says and "hook" not in plinth_say
       "plinth entry: the description says the default set has no hooks, and names none")
 # One tool per slot: frontend-design and taste-skill are never both listed (#68,
 # from #149; #1082 made frontend-design the one).
-# Impeccable is listed in the arsenal with its own installer and is not a marketplace entry;
-# claude-security and sentry are listed with the official marketplace's install line (#1080).
+# Impeccable, claude-security and sentry were listed in the arsenal with their own
+# install lines and never were marketplace entries; #1460 took them off the list.
 check(not ("frontend-design" in entries and "taste-skill" in entries), "frontend-design and taste-skill are never both listed")
 for n in ("taste-skill", "impeccable", "claude-security", "sentry", "i-have-adhd", "playbook", "review"):
     check(n not in entries, f"no marketplace entry named {n}")
@@ -196,11 +196,39 @@ not_installed = (root / "skills/arsenal/listed.md").read_text()
 def rows(text):
     return re.findall(r"^\| `([^`]+)` \|", text, re.M)
 check(rows(installed) == names, f"arsenal: 'Installed by default' lists exactly the dependencies: {rows(installed)}")
-official = ["claude-security", "sentry"]
-check(rows(not_installed) == listed + ["impeccable"] + official,
-      f"arsenal: 'Listed, not installed' lists the catalog entries, impeccable, claude-security and sentry: {rows(not_installed)}")
-check(all(f"claude plugin install {n}@claude-plugins-official" in " ".join(not_installed.split()) for n in official),
-      "arsenal gives the official marketplace's install line of claude-security and sentry")
+check(rows(not_installed) == listed,
+      f"arsenal: 'Listed, not installed' lists exactly the catalog's listed entries: {rows(not_installed)}")
+# Every row of the table is read: a row in another shape (no backticks, a link,
+# extra spaces) would escape the check above and the one below (review on #1460).
+body_rows = [l for l in not_installed.splitlines() if l.startswith("|") and not re.match(r"^\| *(Plugin|-+) *\|", l)]
+odd_rows = [l[:40] for l in body_rows if not re.match(r"^\| `[^`]+` \|", l)]
+check(len(body_rows) == len(rows(not_installed)),
+      f"arsenal: every row of 'Listed, not installed' starts | `name` |: {odd_rows}")
+# The tools #1460 took off the list are not named as something to install.
+for n, line in (("last30days", "claude plugin install last30days@plinth"), ("impeccable", "npx impeccable install"),
+                ("claude-security", "claude plugin install claude-security@"), ("sentry", "claude plugin install sentry@")):
+    check(line not in " ".join(not_installed.split()) and line not in " ".join((root / "README.md").read_text().split()),
+          f"{n}: no install line in the arsenal's list or the README (#1460)")
+# A step names it (#1460): a tool is listed, in the arsenal's table or as a
+# marketplace entry that is not a dependency, only when a step of plinth's
+# guidance names it. "The steps" are the rows of the arsenal's stage table (its
+# `|` lines, not the catalog lines under it), skills/guide, scripts/guide-state.sh
+# and run-a-project.md from "## The loop" to "## What you type" (not its
+# pointer to the list). "Names it" is one of the tool's skills, or for an entry
+# with no skills list its own name, as `/name` or `name` in backticks.
+arsenal_skill = (root / "skills/arsenal/SKILL.md").read_text()
+steps = "\n".join(l for l in arsenal_skill.splitlines() if l.startswith("|"))
+steps += "".join("\n" + f.read_text() for f in sorted((root / "skills/guide").glob("*.md")))
+steps += "\n" + (root / "scripts/guide-state.sh").read_text()
+loop = re.search(r"^## The loop\n.*?(?=^## What you type)", (root / "docs/how-to/run-a-project.md").read_text(), re.M | re.S)
+check(loop is not None, "run-a-project.md: the loop is read, from '## The loop' to '## What you type'")
+steps += "\n" + (loop.group(0) if loop else "")
+def named_by_a_step(tool):
+    e = entries.get(tool, {})
+    words = [s.rsplit("/", 1)[1] for s in e.get("skills", [])] or [tool]
+    return [w for w in words if re.search(r"(?:`|`/|(?<![\w-])/)" + re.escape(w) + r"(?![\w-])", steps)]
+for tool in dict.fromkeys(rows(not_installed) + [n for n in entries if n != "plinth" and n not in names]):
+    check(bool(named_by_a_step(tool)), f"{tool} is listed, so a step of plinth's guidance names it or one of its skills (#1460)")
 check(all(f"claude plugin install {n}@plinth" in " ".join(not_installed.split()) for n in listed),
       "arsenal gives the install line of each catalog entry")
 readme = (root / "README.md").read_text()

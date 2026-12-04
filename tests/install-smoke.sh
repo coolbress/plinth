@@ -125,7 +125,7 @@ if builtin:
     print(f"  INFO  Claude Code's own plugins, not counted: {builtin}")
 missing = [w for w in want if w not in plugins]
 bad = [i for i, p in plugins.items() if not p.get("enabled") or p.get("errors")]
-# A catalog entry that is not a dependency (last30days) arriving
+# A catalog entry that is not a dependency arriving
 # anyway would bring its hook with it, and a dependency an upgrade moved
 # leaves its old copy behind. Only a configuration this run created can say
 # so: a kept one may hold what its owner installed.
