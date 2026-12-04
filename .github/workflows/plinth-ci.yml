@@ -100,8 +100,9 @@ jobs:
   install-2:
     runs-on: ubuntu-latest
     # Measured 2026-12-04, 10 green runs of this layout: median 176 s,
-    # maximum 191 s, before coverage-core-cases (#1438) joined it.
-    timeout-minutes: 11
+    # maximum 191 s. With coverage-core-cases (#1438), 5 green runs the same
+    # day: median 205 s, maximum 219 s, that step 12 to 21 s of it.
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
