@@ -25,11 +25,18 @@
 #       it. Each is named with the default it would take and its help; one
 #       with no default stops the plan, since copier's --defaults would
 #       record null.
-#   template-update.sh --apply <base-sha> [--answer <name> <value>]... [--assisted-by <agent>:<model>]
+#       copier deletes a file the target tag no longer renders even when this
+#       repository changed it, with no conflict and exit 0 (measured, copier
+#       9.19.1, #1451). Such a file, compared as a move compares it (#1016),
+#       is listed apart, with --keep and --drop as in a move.
+#   template-update.sh --apply <base-sha> [--answer <name> <value>]... [--keep <path> | --drop <path>]... [--assisted-by <agent>:<model>]
 #       Each --answer gives a listed question the person's answer, passed to
 #       copier as --data <name>=<value> (GitHub only); a name the plan does
 #       not list is refused (exit 2), checked on a copy first. A question
 #       given no answer keeps its default, and the description says so.
+#       On GitHub it first runs the line on a copy, as the plan does: each
+#       changed file the update deletes is named once with --keep or --drop
+#       before anything is written, as in a move (#1451).
 #       Branches a worktree beside the repository from <base-sha> (it must
 #       still be origin/<default>), requires it clean, runs the command and,
 #       when copier leaves no conflict, commits, pushes the branch and opens
@@ -100,7 +107,7 @@ state_name="plinth-template-update"
 . "$here/lib/shell-word.sh" || { printf 'template-update: no %s\n' "$here/lib/shell-word.sh" >&2; exit 1; }
 q() { sq "$1"; }
 die()  { printf 'template-update: %s\n' "$*" >&2; exit 1; }
-usage() { printf 'usage: %s [--apply <base-sha> [--answer <name> <value>]... [--archetype <a> [--keep <path> | --drop <path>]...] | --archetype <a> | --finish <worktree> [--resolved <path> <how>]... [--over-limit]] [--assisted-by <agent>:<model>]\n' "$0" >&2; exit 2; }
+usage() { printf 'usage: %s [--apply <base-sha> [--answer <name> <value>]... [--archetype <a>] [--keep <path> | --drop <path>]... | --archetype <a> | --finish <worktree> [--resolved <path> <how>]... [--over-limit]] [--assisted-by <agent>:<model>]\n' "$0" >&2; exit 2; }
 
 mode=plan; base_arg=""; wt_arg=""; assisted=""; resolutions=(); over_limit=no; move=""; chosen_files=(); answers=()
 while [ $# -gt 0 ]; do
@@ -139,8 +146,9 @@ dupes="$(for ((i = 0; i < ${#answers[@]}; i += 2)); do echo "${answers[i]}"; don
 [ -z "$dupes" ] || usage
 # Answers go with the plain update's --apply; the move keeps the recorded tag.
 [ ${#answers[@]} = 0 ] || { [ "$mode" = apply ] && [ -z "$move" ]; } || usage
-# What becomes of a changed file the move deletes is said where copier runs.
-[ ${#chosen_files[@]} = 0 ] || { [ "$mode" = apply ] && [ -n "$move" ]; } || usage
+# What becomes of a changed file the update or the move deletes is said
+# where copier runs.
+[ ${#chosen_files[@]} = 0 ] || [ "$mode" = apply ] || usage
 
 # GitHub or GitLab (#1012; #924 stopped on GitLab). Told by origin's URL as
 # configured (gitlab.com, *.gitlab.com, or a gitlab.* host) or by `host:
@@ -794,6 +802,9 @@ finish() { # <worktree>
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     grep -qxF "conflict=$path" "$sf" && continue
+    # A changed file deleted on the person's word is listed with that word
+    # (#1451), not as copier's merge.
+    grep -qxF "drop=$path" "$sf" && continue
     # A renamed glossary is the script's only while its content is the one it
     # moved; a later edit is a person's, listed with theirs (Codex review on #740).
     sed -n 's/^renamed=//p' "$sf" | cut -f1 | grep -qxF -- "$path" && continue
@@ -851,6 +862,12 @@ finish() { # <worktree>
         else echo "- \`$name\`: $value (default kept)"; fi
       done
       echo
+    fi
+    if [ -z "$new" ] && grep -qE '^(keep|drop)=' "$sf"; then
+      echo "Changed by this repository, and the update would delete them (copier reports no conflict for these); each as the person chose:"
+      echo
+      sed -n 's/^keep=\(.*\)/- \1: kept (`--keep`), restored after copier as this repository'"'"'s own file/p
+              s/^drop=\(.*\)/- \1: deleted (`--drop`), on the person'"'"'s word/p' "$sf"
     fi
     if [ -n "$new" ]; then
       local names; names="$(git -C "$wt" -c core.quotePath=false diff --name-status --no-renames "${tree[@]}")"
@@ -1219,16 +1236,24 @@ rehearse_run() { # <cmd>
 # $tmp/old-render, a folder holding nothing else: exactly what the template
 # gave this repository (`recopy` renders without merging; measured, 9.18.2).
 # The same copier as <cmd>, the line. Returns non-zero when it could not be
-# made, copier's output in $tmp/old-render.log.
+# made, copier's output in $tmp/old-render.log. Made once: a render this run
+# already made at <ref> is used again (the files an update deletes, then its
+# conflicts, #1451); one that failed is not.
 render_old() { # <cmd> <ref>
   local prefix words
+  if [ -d "$tmp/old-render" ]; then
+    [ "$(cat "$tmp/old-render.ref" 2>/dev/null)" = "$2" ] && return 0
+    [ -s "$tmp/old-render.log" ] || echo "an earlier render here was not made at $2" > "$tmp/old-render.log"
+    return 1
+  fi
   prefix="${1%% copier update *}"
   [ "$prefix" != "$1" ] && [ -n "$2" ] || { echo "the line is not the copier update this script reads: $1" > "$tmp/old-render.log"; return 1; }
   read -ra words <<<"$prefix"
   mkdir "$tmp/old-render" && git -C "$top" show "$base:.copier-answers.yml" > "$tmp/old-render/.copier-answers.yml" \
     || { echo "could not read .copier-answers.yml at the base" > "$tmp/old-render.log"; return 1; }
   ( cd "$tmp/old-render" && copier_pinned "$here/.." env -u GH_TOKEN -u GITHUB_TOKEN "${words[@]}" copier recopy --defaults --overwrite --quiet \
-      --vcs-ref "$2" . < /dev/null ) > "$tmp/old-render.log" 2>&1
+      --vcs-ref "$2" . < /dev/null ) > "$tmp/old-render.log" 2>&1 || return 1
+  printf '%s\n' "$2" > "$tmp/old-render.ref"
 }
 # Is <path> at the base exactly what the old render holds there?
 as_rendered() { # <path>
@@ -1240,26 +1265,18 @@ as_rendered() { # <path>
     return 1
   fi
 }
-# The move's rehearsal (#1004). Sets $r, $conflicts, $deleted and $owned:
-# the deleted files whose content at the base is not the old archetype's
-# render (#1016).
-rehearse() { # <cmd>
-  local ref p
-  rehearse_run "$1" || {
-    tail -n 1 "$tmp/rehearsal.log" >&2
-    die "copier refused the move in the rehearsal (its last line above); nothing was written"
-  }
-  conflicts="$(conflicts_in "$r" HEAD)"
+# The files the rehearsal in $r deletes, and of them those whose content at
+# the base is not copier's render of the recorded answers at <ref> (#1016,
+# #1451). Sets $deleted and $owned. The render is made only when something
+# is deleted; it failing stops, with <what> for "the old archetype's render".
+owned_deleted() { # <cmd> <ref> <what>
+  local p
   deleted="$(git -C "$r" -c core.quotePath=false ls-files --deleted | sort -u)"
   owned=""
   [ -n "$deleted" ] || return 0
-  # The old archetype's render, at the tag the answers record (a move runs
-  # only at the target tag, the one the line fetches).
-  ref="$(sed -nE 's/.* --vcs-ref ([^ ]+).*/\1/p' <<<"$1")"
-  [ "${1%% copier update *}" != "$1" ] && [ -n "$ref" ] || die "the move's line is not the copier update this script reads: $1"
-  render_old "$1" "$ref" || {
+  render_old "$1" "$2" || {
     tail -n 1 "$tmp/old-render.log" >&2
-    die "copier could not make the old archetype's render to compare the deleted files with (its last line above); nothing was written"
+    die "copier could not make $3 to compare the deleted files with (its last line above); nothing was written"
   }
   # A path the render does not hold, or holds otherwise, is this
   # repository's change: listed, never deleted unasked.
@@ -1267,6 +1284,42 @@ rehearse() { # <cmd>
     [ -n "$p" ] || continue
     as_rendered "$p" || owned="$owned$p"$'\n'
   done <<<"$deleted"
+}
+# The move's rehearsal (#1004). Sets $r, $conflicts, $deleted and $owned.
+rehearse() { # <cmd>
+  local ref
+  rehearse_run "$1" || {
+    tail -n 1 "$tmp/rehearsal.log" >&2
+    die "copier refused the move in the rehearsal (its last line above); nothing was written"
+  }
+  conflicts="$(conflicts_in "$r" HEAD)"
+  # The old archetype's render, at the tag the answers record (a move runs
+  # only at the target tag, the one the line fetches).
+  ref="$(sed -nE 's/.* --vcs-ref ([^ ]+).*/\1/p' <<<"$1")"
+  [ "${1%% copier update *}" != "$1" ] && [ -n "$ref" ] || die "the move's line is not the copier update this script reads: $1"
+  owned_deleted "$1" "$ref" "the old archetype's render"
+}
+# Each changed file the update or the move deletes ($owned), named once with
+# --keep or --drop, and nothing else named (#1016, #1451). Sets $keeps and
+# $drops, or stops before anything is created. <what>: "the move" or "the
+# update".
+name_owned() { # <what>
+  local c f unnamed="" refused=""
+  keeps=""; drops=""
+  for c in ${chosen_files+"${chosen_files[@]}"}; do
+    f="${c#*$'\t'}"
+    if ! grep -qxF -- "$f" <<<"$owned"; then refused="$refused  $f: not a file this repository changed that $1 deletes"$'\n'
+    elif grep -qxF -- "$f" <<<"$keeps$drops"; then refused="$refused  $f: named more than once"$'\n'
+    elif [ "${c%%$'\t'*}" = keep ]; then keeps="$keeps$f"$'\n'
+    else drops="$drops$f"$'\n'; fi
+  done
+  while IFS= read -r f; do
+    [ -n "$f" ] && ! grep -qxF -- "$f" <<<"$keeps$drops" && unnamed="$unnamed  $f"$'\n'
+  done <<<"$owned"
+  [ -n "$refused$unnamed" ] || return 0
+  [ -z "$refused" ] || printf 'template-update: refused:\n%s' "$refused" >&2
+  [ -z "$unnamed" ] || printf 'template-update: changed by this repository, and %s deletes them; copier reports no conflict for these:\n%s' "$1" "$unnamed" >&2
+  die "name each changed file once, as the person chooses: --keep <path> restores it after copier, as this repository's own file; --drop <path> lets $1 delete it. Nothing was created"
 }
 if [ "$mode" = plan ] && [ -n "$move" ]; then
   at_base
@@ -1444,9 +1497,13 @@ if [ "$mode" = plan ]; then
       die "copier failed in the rehearsal on a copy of origin/$default (its last line above); --apply runs the same line. Nothing was written"
     }
     conflicts="$(conflicts_in "$r" HEAD)"
-    changed="$(changed_since "$r" HEAD | grep -vxF -f <(printf '%s\n' "$conflicts" | sed '/^$/d') || true)"
+    # A file copier deletes that this repository changed (#1451): listed
+    # apart, as a move lists it. Its render failing stops the plan.
+    owned_deleted "$cmd" "$from" "the template's render of $from"
+    changed="$(changed_since "$r" HEAD | grep -vxF -f <(printf '%s\n%s\n' "$conflicts" "$owned" | sed '/^$/d') || true)"
     # Compared with the template's render at the recorded tag: a file that
     # differs there is this repository's change, and copier merged into it.
+    # Already made when something is deleted.
     compared=yes; rendered=""; own=""
     render_old "$cmd" "$from" || compared=no
     while IFS= read -r p; do
@@ -1465,6 +1522,10 @@ if [ "$mode" = plan ]; then
       echo "Merges cleanly:"; listed "$rendered"
       echo "Not compared with the template's render of $from, so which of these hold this repository's own changes,"
       echo "and the lines it added in each conflict, are not shown (copier's last line: $(tail -n 1 "$tmp/old-render.log"))."
+    fi
+    if [ -n "$owned" ]; then
+      echo "Changed by this repository, and the update deletes them (copier reports no conflict for these):"
+      listed "$owned"
     fi
     if [ -n "$conflicts" ]; then
       echo "Left in conflict (copier exits 0 all the same; each is resolved after --apply, on the person's word):"
@@ -1535,6 +1596,10 @@ if [ "$mode" = plan ]; then
   echo "Nothing has been written (the fetch moved only origin/$default). To apply it, on the user's word:"
   echo "  $(q "$0") --apply $base"
   [ -z "${asked:-}" ] || echo "  with --answer <name> <value> for each new question above the person answers; one left out keeps its default"
+  if [ -n "${owned:-}" ]; then
+    echo "  with each changed file above named once, as the person chooses: --keep <path> restores it after"
+    echo "  copier, as this repository's own file; --drop <path> lets the update delete it. Without, --apply stops."
+  fi
   exit 0
 fi
 
@@ -1576,22 +1641,7 @@ if [ -n "$move" ]; then
   else
     actions_rec="$(actions_of "$r")"
   fi
-  keeps=""; drops=""; unnamed=""; refused=""
-  for c in ${chosen_files+"${chosen_files[@]}"}; do
-    f="${c#*$'\t'}"
-    if ! grep -qxF -- "$f" <<<"$owned"; then refused="$refused  $f: not a file this repository changed that the move deletes"$'\n'
-    elif grep -qxF -- "$f" <<<"$keeps$drops"; then refused="$refused  $f: named more than once"$'\n'
-    elif [ "${c%%$'\t'*}" = keep ]; then keeps="$keeps$f"$'\n'
-    else drops="$drops$f"$'\n'; fi
-  done
-  while IFS= read -r f; do
-    [ -n "$f" ] && ! grep -qxF -- "$f" <<<"$keeps$drops" && unnamed="$unnamed  $f"$'\n'
-  done <<<"$owned"
-  if [ -n "$refused$unnamed" ]; then
-    [ -z "$refused" ] || printf 'template-update: refused:\n%s' "$refused" >&2
-    [ -z "$unnamed" ] || printf 'template-update: changed by this repository, and the move deletes them; copier reports no conflict for these:\n%s' "$unnamed" >&2
-    die "name each changed file once, as the person chooses: --keep <path> restores it after copier, as this repository's own file; --drop <path> lets the move delete it. Nothing was created"
-  fi
+  name_owned "the move"
 fi
 # The line, read at the base before anything is created: a pin older than
 # the one the target tag was tested with, or not compared with it, stops
@@ -1604,27 +1654,6 @@ if [ -z "$move" ]; then
     die "no update command at the base (above); nothing was created"
   }
 fi
-# The answers given (#1185), checked against the questions the plan lists,
-# from the same run on a copy, before anything is created: a name it does not
-# list is not one this update asks, and is refused.
-answer_words
-if [ ${#answers[@]} -gt 0 ]; then
-  [ "$host" = github ] || { echo "template-update: --answer is built for GitHub only (#1185); nothing was created" >&2; exit 2; }
-  rehearse_run "$gate_cmd" || {
-    tail -n 1 "$tmp/rehearsal.log" >&2
-    die "copier failed on a copy of origin/$default while checking the answers (its last line above); nothing was created"
-  }
-  git -C "$r" show HEAD:.copier-answers.yml > "$tmp/answers-base" 2>/dev/null || : > "$tmp/answers-base"
-  listed_q="$(new_questions "$tmp/answers-base" "$r/.copier-answers.yml" "$gate_cmd" | cut -f1)"
-  unknown=""
-  for ((i = 0; i < ${#answers[@]}; i += 2)); do
-    grep -qxF -- "${answers[i]}" <<<"$listed_q" || unknown="$unknown ${answers[i]}"
-  done
-  if [ -n "$unknown" ]; then
-    echo "template-update: not a new question of this update:$unknown (the plan lists: $(paste -sd' ' - <<<"$listed_q" | sed 's/^$/none/')); nothing was created" >&2
-    exit 2
-  fi
-fi
 [ -e "$wt" ] && die "$wt already exists: finish it ($(q "$0") --finish $(q "$wt")) or discard it (git worktree remove --force $(q "$wt") && git branch -D $branch)"
 git -C "$top" rev-parse -q --verify "refs/heads/$branch" >/dev/null \
   && die "branch $branch already exists: delete it (git branch -D $branch) or finish its worktree"
@@ -1636,6 +1665,38 @@ case "$probe" in
   0) die "branch $branch already exists on origin: an update is under way there" ;;
   *) die "could not ask origin whether $branch exists (git ls-remote exit $probe, above); nothing created" ;;
 esac
+# The plain update's run on a copy (GitHub, as the plan's), after the cheap
+# stops above and before anything is created: the changed files it deletes
+# (#1451), each named once with --keep or --drop as in a move, and the
+# answers given (#1185), checked against the questions the plan lists: a
+# name it does not list is not one this update asks, and is refused.
+answer_words
+[ ${#answers[@]} = 0 ] || [ "$host" = github ] \
+  || { echo "template-update: --answer is built for GitHub only (#1185); nothing was created" >&2; exit 2; }
+if [ -z "$move" ] && [ "$host" = github ]; then
+  rehearse_run "$gate_cmd" || {
+    tail -n 1 "$tmp/rehearsal.log" >&2
+    die "copier failed on a copy of origin/$default, run before anything is created (its last line above); nothing was created"
+  }
+  owned_deleted "$gate_cmd" "$from" "the template's render of $from"
+  name_owned "the update"
+elif [ -z "$move" ]; then
+  # On GitLab the plain update is not run on a copy: no file is listed, so
+  # none can be named.
+  owned=""; name_owned "the update"
+fi
+if [ ${#answers[@]} -gt 0 ]; then
+  git -C "$r" show HEAD:.copier-answers.yml > "$tmp/answers-base" 2>/dev/null || : > "$tmp/answers-base"
+  listed_q="$(new_questions "$tmp/answers-base" "$r/.copier-answers.yml" "$gate_cmd" | cut -f1)"
+  unknown=""
+  for ((i = 0; i < ${#answers[@]}; i += 2)); do
+    grep -qxF -- "${answers[i]}" <<<"$listed_q" || unknown="$unknown ${answers[i]}"
+  done
+  if [ -n "$unknown" ]; then
+    echo "template-update: not a new question of this update:$unknown (the plan lists: $(paste -sd' ' - <<<"$listed_q" | sed 's/^$/none/')); nothing was created" >&2
+    exit 2
+  fi
+fi
 
 git -C "$top" worktree add -q --no-track -b "$branch" "$wt" "$base" || die "git worktree add failed"
 dirty="$(git -C "$wt" status --porcelain --untracked-files=all)"
@@ -1728,20 +1789,27 @@ if [ "$host" = github ] && [ -z "$move" ]; then
   [ -z "$nulls" ] || die "copier recorded null for${nulls}: no default and no answer. Nothing committed or pushed; discard it (git worktree remove --force $(q "$wt") && git branch -D $branch) and run --apply again with --answer <name> <value> for each"
 fi
 
-# The changed files the person chose to keep (#1016), as they are at the
-# base. Each was rehearsed as deleted; one copier did not delete here is a
-# run that differs from the rehearsal, and a stop.
-if [ -n "$move" ]; then
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    { [ ! -e "$wt/$f" ] && [ ! -L "$wt/$f" ]; } \
-      || die "copier did not delete $f here, as the rehearsal did; nothing committed or pushed, $wt left as copier left it"
-  done <<<"$keeps$drops"
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    git -C "$wt" checkout -q "$base" -- "$f" || die "restoring $f failed in $wt; nothing committed or pushed"
-  done <<<"$keeps"
+# A plain update deleting a file the run on a copy did not (an --answer the
+# copy ran without can render a file away): not compared, so a stop (#1451).
+if [ -z "$move" ] && [ "$host" = github ]; then
+  extra="$(git -C "$wt" -c core.quotePath=false ls-files --deleted | sort -u | grep -vxF -f <(printf '%s\n' "$deleted" | sed '/^$/d') || true)"
+  [ -z "$extra" ] || {
+    printf 'template-update: copier deleted here what it did not delete on the copy, so it was not compared with the template'"'"'s render of %s:\n%s\n' "$from" "$(indent <<<"$extra")" >&2
+    die "nothing committed or pushed, $wt left as copier left it. To discard it: git worktree remove --force $(q "$wt") && git branch -D $branch"
+  }
 fi
+# The changed files the person chose to keep (#1016, #1451), as they are at
+# the base. Each was rehearsed as deleted; one copier did not delete here is
+# a run that differs from the rehearsal, and a stop.
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  { [ ! -e "$wt/$f" ] && [ ! -L "$wt/$f" ]; } \
+    || die "copier did not delete $f here, as the rehearsal did; nothing committed or pushed, $wt left as copier left it"
+done <<<"$keeps$drops"
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  git -C "$wt" checkout -q "$base" -- "$f" || die "restoring $f failed in $wt; nothing committed or pushed"
+done <<<"$keeps"
 
 # The glossary's name follows the template (#714). copier never touches the
 # repository's own glossary, a file /domain-modeling wrote, so when the
@@ -1774,11 +1842,11 @@ sf="$(state_file "$wt")"
   [ "$host" = github ] || printf 'gl_host=%s\ngl_api_host=%s\ngl_enc=%s\ngl_id=%s\n' "$gl_host" "$gl_api_host" "$gl_enc" "$gl_id"
   if [ -n "$move" ]; then
     printf 'archetype=%s\nold_archetype=%s\ncompared=yes\n' "$move" "$old_arch"
-    while IFS= read -r p; do [ -n "$p" ] && printf 'keep=%s\n' "$p"; done <<<"$keeps"
-    while IFS= read -r p; do [ -n "$p" ] && printf 'drop=%s\n' "$p"; done <<<"$drops"
     printf '%s\n' "$checks" | sed '/^$/d'
     printf '%s\n' "$actions_rec" | sed '/^$/d'
   fi
+  while IFS= read -r p; do [ -n "$p" ] && printf 'keep=%s\n' "$p"; done <<<"$keeps"
+  while IFS= read -r p; do [ -n "$p" ] && printf 'drop=%s\n' "$p"; done <<<"$drops"
   while IFS= read -r p; do [ -n "$p" ] && printf 'renamed=%s\n' "$p"; done <<<"$renamed"
   while IFS= read -r p; do [ -n "$p" ] && printf 'question=%s\n' "$p"; done <<<"$questions"
   while IFS= read -r p; do [ -n "$p" ] && printf 'moves=%s\n' "$p"; done <<<"$moves"
