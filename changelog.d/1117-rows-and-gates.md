@@ -12,7 +12,9 @@
     phpMyAdmin, Adminer, HeidiSQL, `sqlite3 .dump`);
   - a committed `.env.<mode>` file (`.env.production`, `.env.test`, …) is
     read first, and is a WARN with a value under a name that holds a secret,
-    a value shaped like a known token, or a URL with a password; `.env`,
+    a value shaped like a known token (a default inside a reference
+    counted), or a URL with a password, and is judged clean only when every
+    line reads as `NAME=value` on one line; `.env`,
     `.env*.local` and any other suffix (`.env.bak`) stay a WARN by name;
   - on a repository plinth did not make, a Renovate configuration with no
     `.github/dependabot.yml` is an INFO stating both facts, with no verdict;

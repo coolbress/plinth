@@ -401,6 +401,25 @@ warns "a tracked .env.local is a WARN by its name" "printf 'PORT=1\n' > .env.loc
 warns "a committed .env.production with DB_PASS is a WARN" "printf 'DB_PASS=example-value\n' > .env.production && git add -f .env.production" "FC-A28 warn"
 warns "a committed .env.production with a Slack webhook URL is a WARN" "printf 'NOTIFY=https://hooks.slack.com/services/T/B/x\n' > .env.production && git add -f .env.production" "FC-A28 warn"
 warns "a tracked .env.bak is a WARN by its name, not read as a mode" "printf 'PORT=1\n' > .env.bak && git add -f .env.bak" "FC-A28 warn"
+# A shape the reader cannot read whole is never judged clean (#1453's inline
+# review): each WARNs on main, passed on the gate's first head, and WARNs here.
+envp() { printf '%s\n' "$@" > .env.production && git add -f .env.production; }
+warns "a default inside a reference is read as the value: \${PASSWORD:-hunter2}" 'envp "PASSWORD=\${PASSWORD:-hunter2}"' "FC-A28 warn"
+warns "a default without the colon is read as the value: \${UNSET-hunter2}" 'envp "API_KEY=\${UNSET-hunter2}"' "FC-A28 warn"
+warns "a double-quoted value over several lines is not judged clean" 'envp "API_KEY=\"" "sk-abc123" "\""' "FC-A28 warn"
+warns "a single-quoted value over a blank line is not judged clean" "envp \"API_KEY='\" \"\" \"abc'\"" "FC-A28 warn"
+warns "a value on the line after its name is not judged clean" 'envp "SECRET_KEY=" "abc"' "FC-A28 warn"
+warns "backticks under a plain name are not judged clean" 'envp "DB_HOST=\`cat /run/secret\`"' "FC-A28 warn"
+warns "a \$(...) under a plain name is not judged clean" 'envp "DB_HOST=\$(vault read x)"' "FC-A28 warn"
+warns "a line that is not NAME=value is not judged clean" 'envp "PORT=3000" "sk_live_abc"' "FC-A28 warn"
+if mine; then
+  copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"; ( cd "$copy" && envp 'API_KEY="' "sk-abc123" '"' )
+  out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
+  if grep -qxF '  WARN  tracked dotenv file: .env.production' <<<"$out" && grep -qxF '  INFO    read, and not judged clean: a quoted value that does not close on its line' <<<"$out"
+  then ok "a file not read whole is main's WARN, with the reason it was not judged clean"
+  else bad "a file not read whole: not main's WARN with its reason"; grep -F '.env' <<<"$out" | sed 's/^/        /'; fi
+fi
+says  "export, comments and a closed quote are read: clean" 'envp "# web" "export PORT=3000 # port" "NAME=\"app\"" "TOKEN=\${CI_TOKEN}"' "FC-A28 pass"
 # The repair line is pasted into a shell, and the path is the repository's to choose.
 says  "a path with shell syntax in it is quoted in the repair" "mkdir 'a\$(touch PWN)' && printf 'A=b\n' > 'a\$(touch PWN)/.env' && git add -f ." "FC-A28 info"
 # A file name is any bytes, and macOS refuses to create one that is not UTF-8,

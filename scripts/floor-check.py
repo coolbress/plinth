@@ -461,6 +461,7 @@ def _documents() -> tuple[dict, ...]:
                         "mode": "tracked {file}: read, and no value under a name that holds a secret (a key, token, "
                                 "secret, password or credential, or a URL with a password in it)",
                         "unreadmode": "tracked {file} not verified: git could not give its content",
+                        "unparsed": "  read, and not judged clean: {why}",
                         "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
                                    "real is rotated, not only untracked)",
                         "unread": "tracked dotenv files not verified (git could not list the tracked files of --root)"}),
@@ -3567,8 +3568,16 @@ def check_tracked_dotenv(root: Path) -> None:
             unread += 1
             emit("FC-A28", "unknown", "unreadmode", {"file": f}, reason="content not read")
             continue
-        names = dotenv_secret_names(text)
-        if names:
+        names, why = dotenv_secret_names(text)
+        if why is None and dotenv_size(root, f) > READ_LIMIT:
+            why = "larger than the 1 MiB read"
+        if why is not None:
+            # Not read whole: judged by its name, as before (#1453 review).
+            warned += 1
+            emit("FC-A28", "warn", "bad", {"file": f})
+            emit("FC-A28", "info", "unparsed", {"why": why})
+            emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+        elif names:
             warned += 1
             emit("FC-A28", "warn", "valued", {"file": f, "names": ", ".join(names[:3]) + (" and more" if len(names) > 3 else "")})
             emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
@@ -3583,16 +3592,19 @@ def check_tracked_dotenv(root: Path) -> None:
 
 
 # A name that holds a secret, and a value that is one: not empty, not a
-# reference to another variable (`${X}`, `$X`). A browser-public prefix
-# (NEXT_PUBLIC_, VITE_, ...) is shipped to every visitor by design.
-DOTENV_LINE = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \t]*(.*)$", re.MULTILINE)
+# reference to another variable (`${X}`, `$X`; a default in one, `${X:-v}`, is
+# a value). A browser-public prefix (NEXT_PUBLIC_, VITE_, ...) is shipped to
+# every visitor by design. Every line must read as NAME=value on one line;
+# any other shape is not judged clean (#1453 review).
+DOTENV_LINE = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \t]*(.*)")
 DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE|SIGNING|WEBHOOK"
                                 r"|CERT|(?:^|_)(?:PAT|SK)(?:_|$)", re.IGNORECASE)
 # A value shaped like a known secret, whatever its name.
 DOTENV_SECRET_VALUE = re.compile(r"^(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-|AKIA[0-9A-Z]{12}"
                                  r"|AIza[0-9A-Za-z_-]{20}|-----BEGIN)|hooks\.slack\.com/|discord(?:app)?\.com/api/webhooks/")
-# A whole value that names another variable, which holds no secret itself.
-DOTENV_REFERENCE = re.compile(r"^\$(?:\{[A-Za-z_][A-Za-z0-9_]*(?::?[-=?+][^}]*)?\}|[A-Za-z_][A-Za-z0-9_]*)$")
+# A whole value that names another variable; a default or alternative in it
+# (`-`, `=`, `+`, with or without `:`) is a value of its own, a `?` message is not.
+DOTENV_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?([-=+?])(.*))?\}|\$[A-Za-z_][A-Za-z0-9_]*")
 # The modes frameworks commit on purpose (Vite, Next.js, Create React App,
 # Symfony's .env.dist); any other suffix (.env.bak, .env.old) is a copy of
 # .env and a WARN by its name.
@@ -3601,17 +3613,70 @@ DOTENV_PUBLIC = ("NEXT_PUBLIC_", "VITE_", "PUBLIC_", "REACT_APP_", "EXPO_PUBLIC_
 URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s:@]*:[^/\s@]+@", re.IGNORECASE)
 
 
-def dotenv_secret_names(text: str) -> list[str]:
-    """The names in a dotenv file's text whose value may be a secret."""
-    out = []
-    for name, value in DOTENV_LINE.findall(text):
-        v = value.split(" #", 1)[0].strip().strip("'\"").strip()
-        if not v or DOTENV_REFERENCE.match(v):
+def dotenv_size(root: Path, rel: str) -> int:
+    """The size of a tracked file's blob in git's index; past READ_LIMIT when
+    git cannot say, so a file not read whole is never judged clean."""
+    try:
+        r = git(root, "cat-file", "-s", f":{rel}", capture_output=True, timeout=30, encoding="utf-8")
+        return int(r.stdout.strip()) if r.returncode == 0 else READ_LIMIT + 1
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return READ_LIMIT + 1
+
+
+def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
+    """(name, value) for each line of a dotenv file, and why a line could not
+    be read as NAME=value on one line (None when every line was). A comment
+    line and a blank line are skipped; a value in quotes must close on its
+    line; an unquoted value ends at ` #`; a command substitution is not read."""
+    pairs: list[tuple[str, str]] = []
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
             continue
-        if URL_PASSWORD.search(v) or DOTENV_SECRET_VALUE.search(v) \
-                or (DOTENV_SECRET_NAME.search(name) and not name.upper().startswith(DOTENV_PUBLIC)):
-            out.append(name)
-    return out
+        m = DOTENV_LINE.fullmatch(line)
+        if m is None:
+            return pairs, "a line that is not NAME=value"
+        name, rest = m.groups()
+        if rest[:1] in ("'", '"'):
+            q, i, chars = rest[0], 1, []
+            while i < len(rest) and rest[i] != q:
+                if q == '"' and rest[i] == "\\" and i + 1 < len(rest):
+                    i += 1
+                chars.append(rest[i])
+                i += 1
+            if i >= len(rest):
+                return pairs, "a quoted value that does not close on its line"
+            after = rest[i + 1:].strip()
+            if after and not after.startswith("#"):
+                return pairs, "text after a quoted value"
+            value = "".join(chars)
+        else:
+            value = re.split(r"[ \t]#", rest, maxsplit=1)[0].strip()
+        if "`" in value or "$(" in value:
+            return pairs, "a command substitution"
+        pairs.append((name, value))
+    return pairs, None
+
+
+def dotenv_secret_value(name: str, value: str) -> bool:
+    """Whether one value may be a secret: a reference holds none, but its
+    default or alternative is judged as the value."""
+    if not value:
+        return False
+    m = DOTENV_REFERENCE.fullmatch(value)
+    if m is not None:
+        if m.group(2) in ("-", "=", "+"):
+            return dotenv_secret_value(name, m.group(3))
+        return False
+    return bool(URL_PASSWORD.search(value) or DOTENV_SECRET_VALUE.search(value)
+                or (DOTENV_SECRET_NAME.search(name) and not name.upper().startswith(DOTENV_PUBLIC)))
+
+
+def dotenv_secret_names(text: str) -> tuple[list[str], str | None]:
+    """The names in a dotenv file's text whose value may be a secret, and why
+    the text could not be read whole (None when it was)."""
+    pairs, why = read_dotenv(text)
+    return [n for n, v in pairs if dotenv_secret_value(n, v)], why
 
 
 # ── experimental: hidden characters and git config programs (#1120) ──────
