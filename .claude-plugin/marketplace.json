@@ -94,7 +94,7 @@
     },
     {
       "name": "ponytail-skills",
-      "description": "One ponytail skill, /ponytail-audit, held on purpose at its last pre-v5 version (v4.13.0, pin 08e952d), since v5 turned it into a full quality audit that repeats the review step: a numbered, repository-wide list of over-engineering to delete, simplify, reuse from the repository or replace with the standard library or the platform, each symbol searched for across the tree before it says delete; bugs, security and performance are out of its scope. Applies nothing; no hooks. Not installed by default.",
+      "description": "One ponytail skill, /ponytail-audit, held on purpose at its last pre-v5 version (v4.13.0, pin 08e952d7a8057a57ce561ff1330d093fd92eec67), since v5 turned it into a full quality audit that repeats the review step: a numbered, repository-wide list of over-engineering to delete, simplify, reuse from the repository or replace with the standard library or the platform, each symbol searched for across the tree before it says delete; bugs, security and performance are out of its scope. Applies nothing; no hooks. Not installed by default.",
       "category": "workflow",
       "source": {
         "source": "git-subdir",

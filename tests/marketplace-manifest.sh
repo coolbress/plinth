@@ -117,11 +117,11 @@ ponytail_held = "08e952d7a8057a57ce561ff1330d093fd92eec67"  # ponytail v4.13.0
 check(ponytail_skills["source"].get("sha") == ponytail_held,
       f"ponytail-skills is pinned to {ponytail_held} (v4.13.0, the last pre-v5 release); "
       f"the entry holds {ponytail_skills['source'].get('sha')}")
-held = ponytail_held[:7]
+held = ponytail_held
 arsenal_row = re.search(r"^\| `ponytail-skills` \|.*$", (root / "skills/arsenal/listed.md").read_text(), re.M)
 for where, text in (("catalog description", ponytail_skills.get("description", "")),
                     ("arsenal row", arsenal_row.group(0) if arsenal_row else "")):
-    check(len(held) == 7 and held in text and "pre-v5" in text and "over-engineering" in text,
+    check(held in text and "pre-v5" in text and "over-engineering" in text,
           f"ponytail-skills {where} names the pin it describes ({held}), the pre-v5 hold and the over-engineering audit")
 
 # Anthropic's frontend-design, the one page-design skill by default (#1082):
