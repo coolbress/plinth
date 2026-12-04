@@ -110,12 +110,12 @@ doc() {
 import json, sys
 d = json.load(open(sys.argv[1]))
 d["results"], d["not_evaluated"], d["crashed"], d["repo"] = [], [], None, "o/r"
-def r(i, state, msg, *, key="bad", handoff="person", keepable=True, ci=True, area="wall", reason=None, here=False, reader=None, name=None):
+def r(i, state, msg, *, key="bad", handoff="person", keepable=True, ci=True, area="wall", reason=None, here=False, reader=None, name=None, lifecycle="stable"):
     d["results"].append({"id": i, "state": state, "shown": {"pass": "PASS", "fail": "FAIL", "warn": "WARN", "unknown": "SKIP",
                          "review": "INFO", "info": "INFO", "not_applicable": "N/A"}[state], "message": msg,
                          "reason": reason, "cannot_be_read_here": here, "reader": reader, "key": key, "area": area,
                          "name": name or f"check {i[3:]}", "handoff": handoff, "fix": "x", "keepable": keepable,
-                         "lifecycle": "stable", "view": "report", "ci_visible": ci})
+                         "lifecycle": lifecycle, "view": "report", "ci_visible": ci})
 exec(sys.argv[3])
 n = {s: sum(x["state"] == s for x in d["results"]) for s in ("pass", "fail", "warn", "unknown", "review", "not_applicable", "info")}
 d["summary"] = {**n, "cannot_be_read_here": sum(x["cannot_be_read_here"] for x in d["results"])}
@@ -192,6 +192,45 @@ for k in 1 2 3 4 5 6 7 8; do grep -qF "finding $k" <<<"$out" || grep -qF "check 
 if [ -z "$missing" ]; then ok "nine findings: each is in a row or named in \"more\""; else bad "nine findings: not named:$missing" "$out"; fi
 if grep -qE '^1\. .*it reaches others' <<<"$out"; then ok "a finding that cannot be kept is the first row"
 else bad "a finding that cannot be kept is not the first row" "$out"; fi
+
+# #1117: a line of this machine's or of an experimental check is no action row
+# unless it cannot be kept; it still prints with --area machine and --all, and
+# a stable WARN is never ranked below one.
+doc aside '
+r("FC-G02", "warn", "plugin behind its pin", area="machine", ci=False, name="plugins at their pins")
+r("FC-A30", "warn", "notebook keeps its outputs", area="files", ci=False, lifecycle="experimental", name="no notebook keeps its outputs")
+r("FC-A05", "warn", "a stable warning", area="files")
+'
+out="$(python3 "$report" --no-note "$work/aside.json")"
+if [ "$(grep -cE '^[0-9]+\. ' <<<"$out")" = 1 ] && grep -qE '^1\. .*a stable warning' <<<"$out" \
+   && ! grep -qE '^[0-9]+\. .*(behind its pin|keeps its outputs)' <<<"$out" \
+   && grep -qxF 'Not ranked here: 2 to look at on this machine or from checks still being measured (plugins at their pins; no notebook keeps its outputs); `floor-check machine` and "show everything" print them.' <<<"$out" \
+   && head -1 <<<"$out" | grep -q '^No check failed in what was read; 1 thing to look at\.'
+then ok "a machine WARN and an experimental WARN are no action rows; one line names them and where they print"
+else bad "a machine or experimental WARN took a row, or the line naming them is wrong" "$out"; fi
+shape "a machine and an experimental WARN beside a stable one" "$out"
+if python3 "$report" --area machine "$work/aside.json" | grep -qF 'WARN  plugin behind its pin' \
+   && python3 "$report" --all "$work/aside.json" | grep -qF 'WARN  notebook keeps its outputs'
+then ok "the machine WARN prints with --area machine, the experimental one with --all"
+else bad "a WARN left out of the rows does not print with --area machine or --all"; fi
+doc asidekept '
+r("FC-A29", "warn", "tracked secret file", area="files", ci=False, lifecycle="experimental", keepable=False)
+r("FC-G11", "warn", "production database URL", area="machine", ci=False, keepable=False)
+r("FC-A05", "warn", "a stable warning", area="files")
+'
+out="$(python3 "$report" --no-note "$work/asidekept.json")"
+if grep -qE '^1\. .*a stable warning' <<<"$out" && grep -qE '^[23]\. .*tracked secret file' <<<"$out" \
+   && grep -qE '^[23]\. .*production database URL' <<<"$out" && ! grep -q '^Not ranked here' <<<"$out"
+then ok "an experimental or machine WARN that cannot be kept keeps a row, below the stable WARN"
+else bad "an unkeepable experimental or machine WARN lost its row, or ranks above a stable WARN" "$out"; fi
+doc asideonly '
+r("FC-G02", "warn", "plugin behind its pin", area="machine", ci=False, name="plugins at their pins")
+'
+out="$(python3 "$report" --no-note "$work/asideonly.json")"
+if ! grep -qE '^[0-9]+\. ' <<<"$out" && grep -qxF 'Not ranked here: 1 to look at on this machine or from checks still being measured (plugins at their pins); `floor-check machine` prints them.' <<<"$out"
+then ok "a machine WARN alone: no row, one line pointing at floor-check machine"
+else bad "a machine WARN alone took a row or lost its line" "$out"; fi
+shape "a machine WARN alone" "$out"
 
 doc unread '
 r("FC-E01", "unknown", "wall not checked (offline)", reason="--no-network")
@@ -350,6 +389,8 @@ else bad "the records line in what was not checked"; fi
 # missing label, and the row that offers them keeps every command; the pull
 # request row does not hold them.
 mkdir -p "$work/lapi/repos/o/r" "$work/lempty"
+# A repository the door made: elsewhere the labels are a suggestion (#1117).
+printf '# answers\n' > "$work/lempty/.copier-answers.yml"
 printf '{"default_branch":"main","private":false}' > "$work/lapi/repos/o/r.json"
 printf '[]' > "$work/lapi/repos/o/r/labels?per_page=100.json"
 FLOOR_CHECK_API_DIR="$work/lapi" python3 "$checker" --root "$work/lempty" --repo o/r --format json > "$work/labels.json" 2>/dev/null

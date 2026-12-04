@@ -9,7 +9,11 @@ It prints, in English for the skill to say in the person's language:
   - one verdict line;
   - at most five action rows, those that cannot be undone or reach others
     first, each one of three kinds: do it yourself, one pull request, later;
+    a line of this machine's or of an experimental check is a row only when
+    it cannot be kept, and ranks below every other finding;
   - "N more" naming every other finding;
+  - "Not ranked here" naming the machine's and experimental findings the rows
+    leave out, and where they print;
   - since the last run, when there is one: fixed, still missing, new, by id;
   - one line for what could not be read, saying they are not failures and
     what would read them;
@@ -95,6 +99,8 @@ def findings(results: list[dict]) -> list[dict]:
             f = out.setdefault(r["id"], {"id": r["id"], "name": r["name"], "state": r["state"],
                                          "handoff": r["handoff"], "keepable": r["keepable"],
                                          "ci_visible": r["ci_visible"], "area": r["area"],
+                                         # This machine's, or a check still measured (#1117).
+                                         "aside": r["area"] == "machine" or r.get("lifecycle") == "experimental",
                                          "fix": r["fix"], "parts": [], "lines": []})
             if r["state"] == "fail":
                 f["state"] = "fail"
@@ -110,9 +116,18 @@ def findings(results: list[dict]) -> list[dict]:
 
 
 def rank(f: dict) -> tuple:
-    # Irreversible or reaching others first, then failures, then what CI
-    # does not show (the reads only this run makes), then the run's order.
-    return (f["keepable"], f["state"] != "fail", f["ci_visible"])
+    # A stable finding before one of this machine's or a check still measured
+    # (#1117); then irreversible or reaching others first, then failures, then
+    # what CI does not show (the reads only this run makes), then the run's order.
+    return (f["aside"], f["keepable"], f["state"] != "fail", f["ci_visible"])
+
+
+def ranked(fs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The findings the rows rank, and those left to `floor-check machine` and
+    "show everything" (#1117): this machine's lines and the experimental ones,
+    unless they cannot be kept (an irreversible risk keeps its row)."""
+    left = [f for f in fs if f["aside"] and f["keepable"]]
+    return [f for f in fs if f not in left], left
 
 
 def rows(fs: list[dict]) -> list[dict]:
@@ -311,7 +326,7 @@ def adoptable(doc: dict) -> bool:
 def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) -> list[str]:
     res = doc["results"]
     machine = [r for r in res if r["area"] == "machine"]
-    fs = findings(res)
+    fs, aside = ranked(findings(res))
     rs = rows(fs)
     fails = sum(f["state"] == "fail" for f in fs)
     warns = len(fs) - fails
@@ -334,6 +349,12 @@ def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) 
     if len(rs) > ROWS:
         rest = [f["name"] for row in rs[ROWS:] for f in row["members"]]
         out.append(f"{len(rest)} more: {'; '.join(rest)}.")
+    if aside:
+        where = ("`floor-check machine` prints them" if all(f["area"] == "machine" for f in aside)
+                 else "\"show everything\" prints them" if not any(f["area"] == "machine" for f in aside)
+                 else "`floor-check machine` and \"show everything\" print them")
+        out.append(f"Not ranked here: {len(aside)} to look at on this machine or from checks still being measured "
+                   f"({'; '.join(f['name'] for f in aside)}); {where}.")
     if prev and now and not doc.get("crashed"):
         out.append(since(prev, now, doc))
     # Whether "merge on your word" is guidance or a boundary for the login
