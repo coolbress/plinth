@@ -71,7 +71,9 @@ exec "$py" "\$@"
 SH
 chmod +x "$work/bin/python3"
 
-PATH="$work/bin:$PATH" TMPDIR="$work/tmp" "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
+# In groups in CI too (#1135): the records, not the cases' verdicts, are
+# what this test compares, and a record is the same in a group (#1427).
+PATH="$work/bin:$PATH" TMPDIR="$work/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
 echo "  ($(tail -1 "$work/cases.log") in tests/floor-check-cases.sh, judged there)"
 
 "$py" - "$work/records" "$root" "$HOME" > "$work/cases.txt" <<'PY'
