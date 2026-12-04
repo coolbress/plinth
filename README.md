@@ -208,6 +208,13 @@ v2.49.0 or earlier, also takes, once and in this order,
 (#1458), and the update leaves it disabled until Claude Code uninstalls it
 at the next session start. The same `not found in installed plugins` means
 it is already gone. `/ponytail-audit` stays, as `ponytail-skills`.
+An install that added `last30days` from plinth, moving from v2.49.0 or
+earlier, takes the same two commands with its name,
+`claude plugin install plinth@plinth` and then
+`claude plugin uninstall last30days@plinth`: no step of plinth's guidance
+names it, so plinth no longer lists it (#1460), and Claude Code removes it
+at the next session start as above. It still installs from its own
+repository.
 Moving from v1.11.0 or earlier also takes, once and in this order,
 `claude plugin install plinth@plinth` and then `claude plugin prune`, before
 `/reload-plugins`: `mattpocock-skills` moved to plinth's marketplace under the
@@ -271,16 +278,11 @@ away from generic templates).
 Listed but not installed:
 `mattpocock-skills-extra`, more Matt Pocock skills, such as
 `/ask-matt`, `/grill-with-docs` and `wizard` (#520, #704, #714);
-`ponytail-skills`, one skill, `/ponytail-audit`: what to delete or replace
-with the standard library, repository-wide (#598);
-[last30days](https://github.com/mvanhorn/last30days-skill) (what people said
-about a topic in the last 30 days; about 90k tokens per call, and a
-`SessionStart` hook), and
-[Impeccable](https://github.com/pbakaus/impeccable), whose installer writes
-hooks, agents and skills into the repository. The first three install from
-plinth's marketplace: `claude plugin install mattpocock-skills-extra@plinth`,
-`claude plugin install ponytail-skills@plinth`,
-`claude plugin install last30days@plinth`. Run `/plinth:arsenal` for the
+and `ponytail-skills`, one skill, `/ponytail-audit`: what to delete or replace
+with the standard library, repository-wide (#598). Both install from
+plinth's marketplace: `claude plugin install mattpocock-skills-extra@plinth`
+and `claude plugin install ponytail-skills@plinth`. plinth lists a tool only
+when a step of its guidance names it (#1460). Run `/plinth:arsenal` for the
 catalog; licenses are in [NOTICE](NOTICE).
 
 Nothing in the plugin enforces anything. Enforcement is the ruleset on GitHub,

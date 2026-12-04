@@ -4,9 +4,8 @@ The marketplace in .claude-plugin/marketplace.json lists third-party plugins.
 plinth does not copy their code: each entry points at its upstream repository
 at the commit below, and Claude Code fetches it from there. An entry mounted
 from a subdirectory (git-subdir) arrives without the upstream LICENSE file, so
-each notice is reproduced here in full. Each licence was read on 2026-09-27:
-at the pinned commit for the pinned entries, and at the commit named below for
-Impeccable, which plinth does not pin. mattpocock-skills' was read again on
+each notice is reproduced here in full. Each licence was read on 2026-09-27
+at the pinned commit. mattpocock-skills' was read again on
 2026-10-10 at its pinned commit.
 frontend-design's was read on 2026-11-27 at its pinned commit.
 
@@ -15,11 +14,6 @@ frontend-design
   Apache-2.0  ·  commit 30202c767cfaf325212b3921ab484f83adaec850
   Anthropic. The full licence is the skill folder's own LICENSE.txt, which
   the mounted folder carries.
-
-last30days
-  https://github.com/mvanhorn/last30days-skill
-  MIT  ·  commit 56ba5ace27e4697aedc60aa0b1e1bfdcd592ff20
-  Copyright (c) 2026 Matt Van Horn
 
 ponytail-skills
   https://github.com/DietrichGebert/ponytail  (skills/ponytail-audit only; listed, not installed)
@@ -30,11 +24,6 @@ mattpocock-skills and mattpocock-skills-extra
   https://github.com/mattpocock/skills  (skills/engineering and skills/productivity: 15 skills installed, 6 listed in mattpocock-skills-extra)
   MIT  ·  commit d1478fcb140db0b93c0c8df17bcfd311844749d0
   Copyright (c) 2026 Matt Pocock
-
-Impeccable is listed, not installed or distributed by plinth; its own
-installer (`npx impeccable install`) carries its LICENSE and NOTICE.md.
-  https://github.com/pbakaus/impeccable
-  Apache-2.0  ·  read at commit 9d715cc4f5564a990ca8345abfdd5df6dc9b41c8
 
 The MIT License text, as each MIT project above carries it with its own
 copyright line:

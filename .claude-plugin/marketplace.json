@@ -8,7 +8,8 @@
   },
   "renames": {
     "taste-skill": null,
-    "ponytail": null
+    "ponytail": null,
+    "last30days": null
   },
   "forceRemoveDeletedPlugins": true,
   "plugins": [
@@ -81,16 +82,6 @@
       "skills": [
         "./frontend-design"
       ]
-    },
-    {
-      "name": "last30days",
-      "description": "What people said about a topic in the last 30 days. For discovery, not for decisions. Not installed by default: about 90k tokens per call, and a SessionStart hook that checks its configuration.",
-      "category": "workflow",
-      "source": {
-        "source": "url",
-        "url": "https://github.com/mvanhorn/last30days-skill.git",
-        "sha": "56ba5ace27e4697aedc60aa0b1e1bfdcd592ff20"
-      }
     },
     {
       "name": "ponytail-skills",
