@@ -1236,16 +1236,24 @@ rehearse_run() { # <cmd>
 # $tmp/old-render, a folder holding nothing else: exactly what the template
 # gave this repository (`recopy` renders without merging; measured, 9.18.2).
 # The same copier as <cmd>, the line. Returns non-zero when it could not be
-# made, copier's output in $tmp/old-render.log.
+# made, copier's output in $tmp/old-render.log. Made once: a render this run
+# already made at <ref> is used again (the files an update deletes, then its
+# conflicts, #1451); one that failed is not.
 render_old() { # <cmd> <ref>
   local prefix words
+  if [ -d "$tmp/old-render" ]; then
+    [ "$(cat "$tmp/old-render.ref" 2>/dev/null)" = "$2" ] && return 0
+    [ -s "$tmp/old-render.log" ] || echo "an earlier render here was not made at $2" > "$tmp/old-render.log"
+    return 1
+  fi
   prefix="${1%% copier update *}"
   [ "$prefix" != "$1" ] && [ -n "$2" ] || { echo "the line is not the copier update this script reads: $1" > "$tmp/old-render.log"; return 1; }
   read -ra words <<<"$prefix"
   mkdir "$tmp/old-render" && git -C "$top" show "$base:.copier-answers.yml" > "$tmp/old-render/.copier-answers.yml" \
     || { echo "could not read .copier-answers.yml at the base" > "$tmp/old-render.log"; return 1; }
   ( cd "$tmp/old-render" && copier_pinned "$here/.." env -u GH_TOKEN -u GITHUB_TOKEN "${words[@]}" copier recopy --defaults --overwrite --quiet \
-      --vcs-ref "$2" . < /dev/null ) > "$tmp/old-render.log" 2>&1
+      --vcs-ref "$2" . < /dev/null ) > "$tmp/old-render.log" 2>&1 || return 1
+  printf '%s\n' "$2" > "$tmp/old-render.ref"
 }
 # Is <path> at the base exactly what the old render holds there?
 as_rendered() { # <path>
@@ -1497,7 +1505,7 @@ if [ "$mode" = plan ]; then
     # differs there is this repository's change, and copier merged into it.
     # Already made when something is deleted.
     compared=yes; rendered=""; own=""
-    [ -d "$tmp/old-render" ] || render_old "$cmd" "$from" || compared=no
+    render_old "$cmd" "$from" || compared=no
     while IFS= read -r p; do
       [ -n "$p" ] || continue
       if [ "$compared" = yes ] && git -C "$r" cat-file -e "HEAD:$p" 2>/dev/null && ! as_rendered "$p"
@@ -1781,6 +1789,15 @@ if [ "$host" = github ] && [ -z "$move" ]; then
   [ -z "$nulls" ] || die "copier recorded null for${nulls}: no default and no answer. Nothing committed or pushed; discard it (git worktree remove --force $(q "$wt") && git branch -D $branch) and run --apply again with --answer <name> <value> for each"
 fi
 
+# A plain update deleting a file the run on a copy did not (an --answer the
+# copy ran without can render a file away): not compared, so a stop (#1451).
+if [ -z "$move" ] && [ "$host" = github ]; then
+  extra="$(git -C "$wt" -c core.quotePath=false ls-files --deleted | sort -u | grep -vxF -f <(printf '%s\n' "$deleted" | sed '/^$/d') || true)"
+  [ -z "$extra" ] || {
+    printf 'template-update: copier deleted here what it did not delete on the copy, so it was not compared with the template'"'"'s render of %s:\n%s\n' "$from" "$(indent <<<"$extra")" >&2
+    die "nothing committed or pushed, $wt left as copier left it. To discard it: git worktree remove --force $(q "$wt") && git branch -D $branch"
+  }
+fi
 # The changed files the person chose to keep (#1016, #1451), as they are at
 # the base. Each was rehearsed as deleted; one copier did not delete here is
 # a run that differs from the rehearsal, and a stop.

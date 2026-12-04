@@ -202,6 +202,11 @@ for f in ${MOCK_TOUCH:-}; do printf 'template line\n' >> "$f"; done
 # MOCK_DELETE: files the target tag no longer renders, which copier deletes
 # whatever the project did to them, with no conflict (measured, 9.19.1, #1451).
 for f in ${MOCK_DELETE:-}; do rm -f "$f"; done
+# MOCK_DELETE_IF="<name>=<value> <path>": <path> goes only when copier is given
+# that --data, as a question's answer can render a file away (#1451 review).
+if [ -n "${MOCK_DELETE_IF:-}" ]; then
+  for a in "$@"; do [ "$a" = "${MOCK_DELETE_IF%% *}" ] && rm -f "${MOCK_DELETE_IF#* }"; done
+fi
 # MOCK_BIG: an update over ci / diff-size's default limit of 400, mostly
 # issue forms (#795): 380 lines of form, 40 of source, 500 of docs (excluded).
 if [ "${MOCK_BIG:-}" = three ]; then
@@ -2497,6 +2502,24 @@ then ok "the render failing stops a plain update's plan when it deletes a file"
 else bad "plain recopy failing (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 plain_run plain-recopy MOCK_RECOPY_FAIL=1 -- --apply "$base" --keep scripts/heavy.sh
 plain_stops "and its --apply, before anything is created"
+# A deleted file beside a conflict: the render made for the one is the one the
+# conflict is compared with (review on #1451), not a second that fails.
+gone_plain plain-conflict no
+plain_run plain-conflict MOCK_COPIER=conflict -- --apply "$base"
+if [ "$rc" = 3 ] && ! grep -qF "were not compared" <<<"$out" && grep -qF "CONTRIBUTING.md" <<<"$out"
+then ok "a plain update deleting a file and leaving a conflict still compares the conflict"
+else bad "plain delete and conflict (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+# An answer the copy ran without that renders a file away: a stop, not an
+# uncompared deletion (review on #1451).
+fixture plain-answer
+mkdir -p "$repo/scripts"; printf 'light\n' > "$repo/scripts/light.sh"
+git -C "$repo" add -A && git -C "$repo" commit -q -m light && git -C "$repo" push -q origin main
+base="$(git -C "$BARE" rev-parse main)"
+q_run MOCK_QUESTIONS="$work/questions.txt" MOCK_DELETE_IF="records_language=Korean scripts/light.sh" -- --apply "$base" --answer records_language Korean
+if [ "$rc" = 1 ] && grep -qF "did not delete on the copy" <<<"$out" && grep -qF "scripts/light.sh" <<<"$out" && ! grep -q "pr create" "$work/gh.log" \
+   && ! git -C "$BARE" rev-parse -q --verify "refs/heads/chore/template-$target_ref" >/dev/null
+then ok "a file copier deletes only in the worktree, not on the copy, stops before anything is pushed"
+else bad "deleted only in the worktree (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 
 # A move that adds a required check (#1017): cli to backend starts `image`,
 # which require-check.sh refuses before it has run on main, while the move's

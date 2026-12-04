@@ -15,5 +15,8 @@
   fails while a file is deleted, the plan and `--apply` stop. An update
   that deletes no changed file reads as before; its `--apply` now runs
   copier once more on a copy, and copier failing there stops it before a
-  worktree exists. GitLab is unchanged: its plan does not run the update on
-  a copy.
+  worktree exists. If copier then deletes a file in the worktree that it did
+  not delete on the copy (an `--answer` the copy ran without can do that),
+  `--apply` stops before committing. A file deleted on the person's word is
+  no longer listed as merged cleanly, in a move's description too. GitLab is
+  unchanged: its plan does not run the update on a copy.
