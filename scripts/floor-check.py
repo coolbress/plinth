@@ -3538,9 +3538,10 @@ DOTENV_PLACEHOLDERS = {".env.example", ".env.sample", ".env.template"}
 
 def check_tracked_dotenv(root: Path) -> None:
     """Is a `.env` or `.env.<anything>` in the index? The evidence is git's, not
-    the disk's: an untracked local `.env` is what `.gitignore` is for. Names
-    only; the contents are not read, and this is not a secret scanner (history,
-    other file names and `.envrc` are outside it)."""
+    the disk's: an untracked local `.env` is what `.gitignore` is for. `.env`,
+    a `.local` file and a copy are judged by name; a framework's mode file by
+    its content, clean only when read whole (#1117). This is not a secret
+    scanner (history, other file names and `.envrc` are outside it)."""
     try:
         r = git(root, "ls-files", "-z", capture_output=True, timeout=30,
                 encoding="utf-8", errors="replace")  # a file name is any bytes; never a traceback
@@ -3563,13 +3564,13 @@ def check_tracked_dotenv(root: Path) -> None:
             emit("FC-A28", "warn", "bad", {"file": f})
             emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
             continue
-        text = head_text(root, f)
+        text = dotenv_text(root, f)
         if text is UNREAD:
             unread += 1
             emit("FC-A28", "unknown", "unreadmode", {"file": f}, reason="content not read")
             continue
         names, why = dotenv_secret_names(text)
-        if why is None and dotenv_size(root, f) > READ_LIMIT:
+        if why is None and len(text) >= READ_LIMIT:
             why = "larger than the 1 MiB read"
         if why is not None:
             # Not read whole: judged by its name, as before (#1453 review).
@@ -3600,8 +3601,9 @@ DOTENV_LINE = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \
 DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE|SIGNING|WEBHOOK"
                                 r"|CERT|(?:^|_)(?:PAT|SK)(?:_|$)", re.IGNORECASE)
 # A value shaped like a known secret, whatever its name.
-DOTENV_SECRET_VALUE = re.compile(r"^(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-|AKIA[0-9A-Z]{12}"
-                                 r"|AIza[0-9A-Za-z_-]{20}|-----BEGIN)|hooks\.slack\.com/|discord(?:app)?\.com/api/webhooks/")
+DOTENV_SECRET_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-"
+                                 r"|AKIA[0-9A-Z]{12}|AIza[0-9A-Za-z_-]{20})|-----BEGIN|hooks\.slack\.com/"
+                                 r"|discord(?:app)?\.com/api/webhooks/")
 # A whole value that names another variable; a default or alternative in it
 # (`-`, `=`, `+`, with or without `:`) is a value of its own, a `?` message is not.
 DOTENV_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?([-=+?])(.*))?\}|\$[A-Za-z_][A-Za-z0-9_]*")
@@ -3613,14 +3615,17 @@ DOTENV_PUBLIC = ("NEXT_PUBLIC_", "VITE_", "PUBLIC_", "REACT_APP_", "EXPO_PUBLIC_
 URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s:@]*:[^/\s@]+@", re.IGNORECASE)
 
 
-def dotenv_size(root: Path, rel: str) -> int:
-    """The size of a tracked file's blob in git's index; past READ_LIMIT when
-    git cannot say, so a file not read whole is never judged clean."""
+def dotenv_text(root: Path, rel: str):
+    """A tracked dotenv file's whole text as git's index holds it, comment
+    lines kept (head_text drops them), up to READ_LIMIT characters; UNREAD
+    when git cannot give it."""
     try:
-        r = git(root, "cat-file", "-s", f":{rel}", capture_output=True, timeout=30, encoding="utf-8")
-        return int(r.stdout.strip()) if r.returncode == 0 else READ_LIMIT + 1
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return READ_LIMIT + 1
+        r = git(root, "cat-file", "blob", f":{rel}", capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return UNREAD
+    if r.returncode != 0:
+        return UNREAD
+    return r.stdout[:READ_LIMIT + 1].decode("utf-8", errors="replace")
 
 
 def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
@@ -3629,7 +3634,7 @@ def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
     line and a blank line are skipped; a value in quotes must close on its
     line; an unquoted value ends at ` #`; a command substitution is not read."""
     pairs: list[tuple[str, str]] = []
-    for raw in text.split("\n"):
+    for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -3646,6 +3651,9 @@ def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
                 i += 1
             if i >= len(rest):
                 return pairs, "a quoted value that does not close on its line"
+            if rest[i - 1] == "\\":
+                # Read as closed here, as escaped by dotenv's own parser (#1453 review).
+                return pairs, "a backslash before a closing quote"
             after = rest[i + 1:].strip()
             if after and not after.startswith("#"):
                 return pairs, "text after a quoted value"
@@ -3676,7 +3684,13 @@ def dotenv_secret_names(text: str) -> tuple[list[str], str | None]:
     """The names in a dotenv file's text whose value may be a secret, and why
     the text could not be read whole (None when it was)."""
     pairs, why = read_dotenv(text)
-    return [n for n, v in pairs if dotenv_secret_value(n, v)], why
+    names = [n for n, v in pairs if dotenv_secret_value(n, v)]
+    # A token's shape or a URL's password anywhere, a comment line or an
+    # inline comment included: a key commented out is still in the file.
+    if not names and why is None and any(DOTENV_SECRET_VALUE.search(ln) or URL_PASSWORD.search(ln)
+                                         for ln in text.splitlines()):
+        why = "a token's shape or a URL with a password outside a value it judges (a comment, say)"
+    return names, why
 
 
 # ── experimental: hidden characters and git config programs (#1120) ──────

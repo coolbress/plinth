@@ -412,6 +412,14 @@ warns "a value on the line after its name is not judged clean" 'envp "SECRET_KEY
 warns "backticks under a plain name are not judged clean" 'envp "DB_HOST=\`cat /run/secret\`"' "FC-A28 warn"
 warns "a \$(...) under a plain name is not judged clean" 'envp "DB_HOST=\$(vault read x)"' "FC-A28 warn"
 warns "a line that is not NAME=value is not judged clean" 'envp "PORT=3000" "sk_live_abc"' "FC-A28 warn"
+# The second fresh-context review: what the reader skipped or read closed.
+warns "a key commented out is not judged clean" 'envp "# API_KEY=sk_live_51Hx0ld" "API_KEY=\${STRIPE_KEY}"' "FC-A28 warn"
+warns "a key in an inline comment is not judged clean" 'envp "PORT=3000 # old key sk_live_51Hx0ld"' "FC-A28 warn"
+warns "a token after # with no space is not judged clean" 'envp "PORT=3000#ghp_abcdefghijklmnopqrstuvwxyz0123456789"' "FC-A28 warn"
+warns "a single quote after a backslash is not read as closed" "envp \"APP_NAME='x\\\\'\" \"PORT=3000'\"" "FC-A28 warn"
+warns "a double quote after a backslash is not read as closed" 'envp "APP_NAME=\"x\\\\\\\\\"" "PORT=3000\""' "FC-A28 warn"
+warns "a line starting with ; is not judged clean" 'envp "PORT=3000" ";hunter2"' "FC-A28 warn"
+warns "a quoted default inside a reference is read" 'envp "NOTIFY=\${X:-\"ghp_abcdefghijklmnopqrstuvwxyz0123456789\"}"' "FC-A28 warn"
 if mine; then
   copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"; ( cd "$copy" && envp 'API_KEY="' "sk-abc123" '"' )
   out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
