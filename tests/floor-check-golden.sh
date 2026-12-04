@@ -31,7 +31,16 @@ py="$(command -v python3)" || { echo "  FAIL  no python3"; exit 1; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/floor-golden.XXXXXX")" || { echo "floor-check-golden: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$work"' EXIT
 work="$(cd "$work" && pwd -P)"
-mkdir -p "$work/bin" "$work/records" "$work/tmp" "$work/iso"   # iso: the recorder's per-run copies, removed with $work
+# The cases' own temporary folders (#1456): a `not yet confirmed:` line is cut
+# at 300 characters, so where it is cut, and whether, follows the length of
+# their path. Wherever mktemp follows TMPDIR (Linux, GNU coreutils) they are
+# made in a folder as long as the runner's, /tmp/floor-golden.XXXXXX/tmp, as
+# written and not resolved, whatever this machine's TMPDIR is. macOS's own
+# mktemp uses /var/folders/.../T, the same length on every Mac.
+cases="$(mktemp -d /tmp/floor-golden.XXXXXX)" || { echo "floor-check-golden: could not make a folder in /tmp" >&2; exit 1; }
+trap 'rm -rf "$work" "$cases"' EXIT
+mkdir -p "$cases/tmp"
+mkdir -p "$work/bin" "$work/records" "$work/iso"   # iso: the recorder's per-run copies, removed with $work
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/        /'; return 0; }
@@ -73,26 +82,18 @@ chmod +x "$work/bin/python3"
 
 # In groups in CI too (#1135): the records, not the cases' verdicts, are
 # what this test compares, and a record is the same in a group (#1427).
-PATH="$work/bin:$PATH" TMPDIR="$work/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
+PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
 echo "  ($(tail -1 "$work/cases.log") in tests/floor-check-cases.sh, judged there)"
 
-"$py" - "$work/records" "$root" "$HOME" > "$work/cases.txt" <<'PY'
-import json, re, sys
+"$py" - "$work/records" "$root" "$HOME" "$cases/tmp" "$(cd "$cases/tmp" && pwd -P)" > "$work/cases.txt" <<'PY'
+import json, sys
 from pathlib import Path
-records, root, home = sys.argv[1:]
-# A directory mktemp made (tmp.XXXXXXXXXX under $TMPDIR, /tmp or macOS's
-# /var/folders/.../T, which it uses whatever $TMPDIR says), with every
-# directory above it, written as it was passed or as resolved.
-work = re.compile(r"(?:/[^/\s'\"=:]+)*/tmp\.[A-Za-z0-9]{6,}")
-# A not yet confirmed line cut at 300 characters inside a temporary path is cut
-# at another place on another machine, whose path is longer or shorter: from
-# that path on, the cut is written as one placeholder.
-cut = re.compile(r"^(not yet confirmed: .*?)/\S*tmp\..*?\.\.\.(; run /plinth:floor-check where it can read this: \S+)$",
-                 re.MULTILINE)
+records, root, home, *tmps = sys.argv[1:]
+# $WORK, $ROOT, $HOME, and a line cut inside a temporary path: tests/lib/floor_golden_norm.py.
+sys.path.insert(0, f"{root}/tests/lib")
+from floor_golden_norm import norm as norm_all
 def norm(s: str) -> str:
-    s = cut.sub(r"\1<a temporary path, then cut>\2", s)
-    s = work.sub("$WORK", s)
-    return s.replace(root, "$ROOT").replace(home, "$HOME")
+    return norm_all(s, root, home, *tmps)
 out = []
 for f in sorted(Path(records).glob("*.json")):
     r = json.loads(f.read_text(encoding="utf-8"))
