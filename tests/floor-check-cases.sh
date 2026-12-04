@@ -396,6 +396,11 @@ warns "a committed .env.development with an API key is a WARN" \
 warns "a committed .env.test with a password in a URL is a WARN" \
   "printf 'DATABASE_URL=postgres://u:hunter2@db/app\n' > .env.test && git add -f .env.test" "FC-A28 warn"
 warns "a tracked .env.local is a WARN by its name" "printf 'PORT=1\n' > .env.local && git add -f .env.local" "FC-A28 warn"
+# The fresh-context review's inputs: a name the first pattern missed, a value
+# shaped like a secret, and a copy of .env that is no framework's mode.
+warns "a committed .env.production with DB_PASS is a WARN" "printf 'DB_PASS=example-value\n' > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a committed .env.production with a Slack webhook URL is a WARN" "printf 'NOTIFY=https://hooks.slack.com/services/T/B/x\n' > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a tracked .env.bak is a WARN by its name, not read as a mode" "printf 'PORT=1\n' > .env.bak && git add -f .env.bak" "FC-A28 warn"
 # The repair line is pasted into a shell, and the path is the repository's to choose.
 says  "a path with shell syntax in it is quoted in the repair" "mkdir 'a\$(touch PWN)' && printf 'A=b\n' > 'a\$(touch PWN)/.env' && git add -f ." "FC-A28 info"
 # A file name is any bytes, and macOS refuses to create one that is not UTF-8,
@@ -695,6 +700,8 @@ done
 exp "FC-A29: a pg_dump file is a WARN" "printf -- '--\n-- PostgreSQL database dump\n--\n' > dump.sql && git add -f dump.sql" "FC-A29 warn"
 exp "FC-A29: a mysqldump file is a WARN" "printf -- '-- MySQL dump 10.13\n' > backup.sql && git add -f backup.sql" "FC-A29 warn"
 exp "FC-A29: a sqlite3 .dump file is a WARN" "printf 'PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n' > data.sql && git add -f data.sql" "FC-A29 warn"
+exp "FC-A29: a pg_dumpall file is a WARN" "printf -- '--\n-- PostgreSQL database cluster dump\n--\n' > all.sql && git add -f all.sql" "FC-A29 warn"
+exp "FC-A29: a phpMyAdmin export is a WARN" "printf -- '-- phpMyAdmin SQL Dump\n' > users.sql && git add -f users.sql" "FC-A29 warn"
 exp "FC-A29: a .pem holding a private key is a WARN" "printf 'x PRIVATE KEY x\n' > key.pem && git add -f key.pem" "FC-A29 warn"
 exp "FC-A29: a .pem certificate (no private key) is not reported" "printf 'x CERTIFICATE x\n' > ca.pem && git add -f ca.pem" "FC-A29 pass"
 exp "FC-A29: a name in capitals is read too" "echo x > SERVER.KEY && git add -f SERVER.KEY" "FC-A29 warn"
@@ -3507,6 +3514,11 @@ if ! is "$out" FC-C01 fail && ! is "$out" FC-C02 fail && is "$out" FC-C01 unknow
    && grep -qF 'several projects below the root, in app/, svc/; run again with --project=<one of them>' <<<"$out" \
    && [ "$rc" = 0 ] && grep -q -- '-- 0 failed, 5 not verified' <<<"$out"
 then ok "two candidates: not read, not counted as FAILs, both paths listed, and no choice made for the user"
+else bad "two candidates below the root (rc=$rc)"; printf '%s\n' "$out" | grep -E 'FAIL|INFO|SKIP|failed' | sed 's/^/        /'; fi
+# Named with --project . (what ci / floor-check passes), the root is the project: its two FAILs stand.
+out="$(python3 "$checker" --root "$ptwo" --project . --no-network 2>&1)"; rc=$?
+if is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! is "$out" FC-C01 unknown && [ "$rc" = 1 ]
+then ok "two candidates, the root named with --project .: pyproject.toml and uv.lock missing are FAILs"
 else bad "two candidates below the root (rc=$rc)"; printf '%s\n' "$out" | grep -E 'FAIL|INFO|failed' | sed 's/^/        /'; fi
 
 # The search is the first thing in the run to list the root's entries, so a

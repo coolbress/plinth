@@ -29,7 +29,7 @@ shape() {
   local what="$1" out="$2" rows last
   rows="$(grep -cE '^[0-9]+\. ' <<<"$out")"
   last="$(tail -1 <<<"$out")"
-  if head -1 <<<"$out" | grep -qE '(to fix|to look at|nothing needs a look|stopped early).*Nothing was changed\.$' \
+  if head -1 <<<"$out" | grep -qE '(to fix|to look at|nothing needs a look|nothing ranked here needs a look|stopped early).*Nothing was changed\.$' \
      && [ "$rows" -le 5 ] && ! grep -qE 'FC-[A-Z][0-9]' <<<"$out" \
      && [ "${last: -1}" = "?" ] && [ "$(grep -c '?$' <<<"$out")" = 1 ]
   then ok "$what: a verdict first, $rows action rows, no check id, one question last"
@@ -227,7 +227,8 @@ doc asideonly '
 r("FC-G02", "warn", "plugin behind its pin", area="machine", ci=False, name="plugins at their pins")
 '
 out="$(python3 "$report" --no-note "$work/asideonly.json")"
-if ! grep -qE '^[0-9]+\. ' <<<"$out" && grep -qxF 'Not ranked here: 1 to look at on this machine or from checks still being measured (plugins at their pins); `floor-check machine` prints them.' <<<"$out"
+if ! grep -qE '^[0-9]+\. ' <<<"$out" && grep -qxF 'Not ranked here: 1 to look at on this machine or from checks still being measured (plugins at their pins); `floor-check machine` prints them.' <<<"$out" \
+   && head -1 <<<"$out" | grep -qxF 'No check failed in what was read, and nothing ranked here needs a look. Nothing was changed.'
 then ok "a machine WARN alone: no row, one line pointing at floor-check machine"
 else bad "a machine WARN alone took a row or lost its line" "$out"; fi
 shape "a machine WARN alone" "$out"

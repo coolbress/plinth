@@ -338,6 +338,8 @@ def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) 
                    + (f" and {warns} to look at" if warns else "") + ". Nothing was changed.")
     elif warns:
         out.append(f"No check failed in what was read; {warns} thing{'s' if warns != 1 else ''} to look at. Nothing was changed.")
+    elif aside:
+        out.append("No check failed in what was read, and nothing ranked here needs a look. Nothing was changed.")
     else:
         out.append("No check failed in what was read, and nothing needs a look. Nothing was changed.")
     branch = next((r["message"].split("the wall is checked on ", 1)[-1].split(",", 1)[0].strip()

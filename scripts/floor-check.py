@@ -3557,7 +3557,7 @@ def check_tracked_dotenv(root: Path) -> None:
         # `.env` and a `.local` file are a machine's own by every framework's
         # convention: a secret by name. A mode file (`.env.production`) is
         # committed on purpose by Vite, Next.js and others: read first (#1117).
-        if n == ".env" or n.endswith(".local"):
+        if n == ".env" or n.endswith(".local") or n[len(".env."):].lower() not in DOTENV_MODES:
             warned += 1
             emit("FC-A28", "warn", "bad", {"file": f})
             emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
@@ -3586,8 +3586,17 @@ def check_tracked_dotenv(root: Path) -> None:
 # reference to another variable (`${X}`, `$X`). A browser-public prefix
 # (NEXT_PUBLIC_, VITE_, ...) is shipped to every visitor by design.
 DOTENV_LINE = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \t]*(.*)$", re.MULTILINE)
-DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE",
-                                re.IGNORECASE)
+DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE|SIGNING|WEBHOOK"
+                                r"|CERT|(?:^|_)(?:PAT|SK)(?:_|$)", re.IGNORECASE)
+# A value shaped like a known secret, whatever its name.
+DOTENV_SECRET_VALUE = re.compile(r"^(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-|AKIA[0-9A-Z]{12}"
+                                 r"|AIza[0-9A-Za-z_-]{20}|-----BEGIN)|hooks\.slack\.com/|discord(?:app)?\.com/api/webhooks/")
+# A whole value that names another variable, which holds no secret itself.
+DOTENV_REFERENCE = re.compile(r"^\$(?:\{[A-Za-z_][A-Za-z0-9_]*(?::?[-=?+][^}]*)?\}|[A-Za-z_][A-Za-z0-9_]*)$")
+# The modes frameworks commit on purpose (Vite, Next.js, Create React App,
+# Symfony's .env.dist); any other suffix (.env.bak, .env.old) is a copy of
+# .env and a WARN by its name.
+DOTENV_MODES = {"development", "dev", "test", "testing", "production", "prod", "staging", "preview", "ci", "e2e", "dist"}
 DOTENV_PUBLIC = ("NEXT_PUBLIC_", "VITE_", "PUBLIC_", "REACT_APP_", "EXPO_PUBLIC_", "NUXT_PUBLIC_", "GATSBY_")
 URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s:@]*:[^/\s@]+@", re.IGNORECASE)
 
@@ -3597,9 +3606,10 @@ def dotenv_secret_names(text: str) -> list[str]:
     out = []
     for name, value in DOTENV_LINE.findall(text):
         v = value.split(" #", 1)[0].strip().strip("'\"").strip()
-        if not v or v.startswith("$"):
+        if not v or DOTENV_REFERENCE.match(v):
             continue
-        if URL_PASSWORD.search(v) or (DOTENV_SECRET_NAME.search(name) and not name.upper().startswith(DOTENV_PUBLIC)):
+        if URL_PASSWORD.search(v) or DOTENV_SECRET_VALUE.search(v) \
+                or (DOTENV_SECRET_NAME.search(name) and not name.upper().startswith(DOTENV_PUBLIC)):
             out.append(name)
     return out
 
@@ -3823,8 +3833,9 @@ PYPIRC_SECRET = re.compile(r"^[ \t]*password[ \t]*[=:][ \t]*(?!\$\{)[^\s]", re.M
 READ_LIMIT = 1 << 20   # a file read by content is read up to 1 MiB
 NOTEBOOK_LIMIT = 64 << 20   # a notebook is read whole, up to 64 MiB
 # What pg_dump, mysqldump, mariadb-dump and sqlite3's .dump write first.
-SQL_DUMP = re.compile(r"^-- (?:PostgreSQL database dump|MySQL dump|MariaDB dump)|^PRAGMA foreign_keys=OFF;\s*BEGIN TRANSACTION;",
-                      re.MULTILINE)
+SQL_DUMP = re.compile(r"^-- (?:PostgreSQL database (?:cluster )?dump|MySQL dump|MariaDB dump|phpMyAdmin SQL Dump|Adminer \S+ "
+                      r"(?:MySQL|PostgreSQL)|HeidiSQL)|^PRAGMA foreign_keys=OFF;\s*BEGIN TRANSACTION;"
+                      r"|^/\*!40101 SET @OLD_CHARACTER_SET_CLIENT", re.MULTILINE)
 DATABASE_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQL a project keeps on purpose: its schema and its migrations.
 SQL_KEPT = re.compile(r"(?:^|/)(?:migrations?|migrate|db/migrate|schema)(?:/|$)|(?:^|/)schema\.sql$", re.IGNORECASE)
@@ -7014,7 +7025,7 @@ def check_unpackaged_project(project: Path, root: Path) -> None:
         check_render_blueprint(project / "render.yaml")
 
 
-def check_project(project: Path, root: Path, archetype: str | None, host: str = "github") -> None:
+def check_project(project: Path, root: Path, archetype: str | None, host: str = "github", named: bool = False) -> None:
     # Run at the root of a repository whose project is one directory down (a
     # monorepo, a backend/ folder, plinth's own canary/), this reported two
     # files missing that do exist, and nothing said that --project is the
@@ -7039,7 +7050,7 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
     dirs = ", ".join(f"{d}/" for d in below)
     if one:
         emit("FC-C01", "fail", "found", {"one": one, "flag": flag})
-    elif below:
+    elif below and not named:
         emit("FC-C01", "unknown", "below", {"dirs": dirs}, reason="several projects below the root, none named")
     else:
         verdict("FC-C01", present)
@@ -7053,7 +7064,7 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
             emit("FC-C02", "fail", "found", {"one": one, "flag": flag})
         else:
             emit("FC-C02", "fail", "below", {"one": one})
-    elif below:
+    elif below and not named:
         emit("FC-C02", "unknown", "several", {"dirs": dirs}, reason="several projects below the root, none named")
     else:
         verdict("FC-C02", (project / "uv.lock").is_file())
@@ -10409,7 +10420,7 @@ def main() -> int:
                                    for f in tracked_files(root) or ("x.py",))
                        and not lint_configuration(project, root))
     else:
-        check_project(project, root, archetype, host)
+        check_project(project, root, archetype, host, a.project is not None)
     if archetype in CONDITIONAL_ARCHETYPES:
         (check_gitlab_image_job if host == "gitlab" else check_image_job)(root)
 

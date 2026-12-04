@@ -8,11 +8,12 @@
 - Gates for lines that were wrong where they printed (#1117):
   - a tracked database file (`*.db`, `*.sqlite`, `*.sqlite3`) or SQL file is
     an INFO by its name; a SQL file is a WARN only when a dump tool's header
-    is in it (`pg_dump`, `mysqldump`, `mariadb-dump`, `sqlite3 .dump`);
+    is in it (`pg_dump`, `pg_dumpall`, `mysqldump`, `mariadb-dump`,
+    phpMyAdmin, Adminer, HeidiSQL, `sqlite3 .dump`);
   - a committed `.env.<mode>` file (`.env.production`, `.env.test`, …) is
-    read first, and is a WARN only with a value under a name that holds a
-    secret, or a URL with a password; `.env` and `.env*.local` stay a WARN
-    by name;
+    read first, and is a WARN with a value under a name that holds a secret,
+    a value shaped like a known token, or a URL with a password; `.env`,
+    `.env*.local` and any other suffix (`.env.bak`) stay a WARN by name;
   - on a repository plinth did not make, a Renovate configuration with no
     `.github/dependabot.yml` is an INFO stating both facts, with no verdict;
     on one the door made it is still a FAIL (plinth and what it makes use
