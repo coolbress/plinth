@@ -234,6 +234,11 @@ jobs:
       - name: ci / test measures lines with sys.monitoring and the changed-lines report stays the same
         run: ./tests/coverage-core-cases.sh
 
+      # The golden's normalising step, fed lines (#1456): the same under a
+      # short and a long TMPDIR.
+      - name: floor-check-golden writes a line cut inside a temporary path the same under any TMPDIR
+        run: ./tests/floor-golden-norm-cases.sh
+
   install-3:
     runs-on: ubuntu-latest
     # Measured 2026-12-04, 10 green runs of this layout: median 416 s,
