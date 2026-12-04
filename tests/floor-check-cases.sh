@@ -420,6 +420,14 @@ warns "a single quote after a backslash is not read as closed" "envp \"APP_NAME=
 warns "a double quote after a backslash is not read as closed" 'envp "APP_NAME=\"x\\\\\\\\\"" "PORT=3000\""' "FC-A28 warn"
 warns "a line starting with ; is not judged clean" 'envp "PORT=3000" ";hunter2"' "FC-A28 warn"
 warns "a quoted default inside a reference is read" 'envp "NOTIFY=\${X:-\"ghp_abcdefghijklmnopqrstuvwxyz0123456789\"}"' "FC-A28 warn"
+# The third fresh-context review.
+warns "a plain password commented out is not judged clean" 'envp "# DB_PASSWORD=Hunter2-prod-pw" "DB_PASSWORD=\${DB_PASSWORD}"' "FC-A28 warn"
+warns "a file past 1 MiB in bytes, under it in characters, is not judged clean" \
+  'command python3 -c "import sys; sys.stdout.write(\"# \" + \"\\uac00\" * 400000 + \"\\nAPI_KEY=hunter2\\n\")" > .env.production && git add -f .env.production' "FC-A28 warn"
+warns "a form feed inside a line is not read as a line break" "printf 'API_KEY=\\fPORT=hunter2\\n' > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a _PW name holds a secret" 'envp "SMTP_PW=Hunter2-prod-pw"' "FC-A28 warn"
+warns "OpenAI and Anthropic key shapes are secrets under any name" 'envp "OPENAI=sk-proj-abc" "ANTHROPIC=sk-ant-api03-abc"' "FC-A28 warn"
+says  "a comment that names a setting is read: clean" 'envp "# PORT=3000 is the default" "PORT=8080"' "FC-A28 pass"
 if mine; then
   copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"; ( cd "$copy" && envp 'API_KEY="' "sk-abc123" '"' )
   out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"

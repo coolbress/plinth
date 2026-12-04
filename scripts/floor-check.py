@@ -3570,7 +3570,7 @@ def check_tracked_dotenv(root: Path) -> None:
             emit("FC-A28", "unknown", "unreadmode", {"file": f}, reason="content not read")
             continue
         names, why = dotenv_secret_names(text)
-        if why is None and len(text) >= READ_LIMIT:
+        if why is None and len(text.encode("utf-8", errors="surrogateescape")) > READ_LIMIT:
             why = "larger than the 1 MiB read"
         if why is not None:
             # Not read whole: judged by its name, as before (#1453 review).
@@ -3599,10 +3599,11 @@ def check_tracked_dotenv(root: Path) -> None:
 # any other shape is not judged clean (#1453 review).
 DOTENV_LINE = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \t]*(.*)")
 DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE|SIGNING|WEBHOOK"
-                                r"|CERT|(?:^|_)(?:PAT|SK)(?:_|$)", re.IGNORECASE)
+                                r"|CERT|(?:^|_)(?:PAT|SK|PW)(?:_|$)", re.IGNORECASE)
 # A value shaped like a known secret, whatever its name.
 DOTENV_SECRET_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-"
-                                 r"|AKIA[0-9A-Z]{12}|AIza[0-9A-Za-z_-]{20})|-----BEGIN|hooks\.slack\.com/"
+                                 r"|AKIA[0-9A-Z]{12}|AIza[0-9A-Za-z_-]{20}|sk-(?:proj|ant|svcacct)-|npm_[A-Za-z0-9]{30})"
+                                 r"|-----BEGIN|hooks\.slack\.com/"
                                  r"|discord(?:app)?\.com/api/webhooks/")
 # A whole value that names another variable; a default or alternative in it
 # (`-`, `=`, `+`, with or without `:`) is a value of its own, a `?` message is not.
@@ -3625,7 +3626,11 @@ def dotenv_text(root: Path, rel: str):
         return UNREAD
     if r.returncode != 0:
         return UNREAD
-    return r.stdout[:READ_LIMIT + 1].decode("utf-8", errors="replace")
+    # Cut in bytes, one past the limit: the caller's byte count then says the file was larger.
+    return r.stdout[:READ_LIMIT + 1].decode("utf-8", errors="surrogateescape")
+
+
+DOTENV_ODD_BREAK = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
 def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
@@ -3634,9 +3639,18 @@ def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
     line and a blank line are skipped; a value in quotes must close on its
     line; an unquoted value ends at ` #`; a command substitution is not read."""
     pairs: list[tuple[str, str]] = []
-    for raw in text.splitlines():
+    if DOTENV_ODD_BREAK.search(text):
+        # Python splits lines there and dotenv does not (#1453 review).
+        return pairs, "a line break other than a newline or carriage return"
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         line = raw.strip()
-        if not line or line.startswith("#"):
+        if line.startswith("#"):
+            # A value commented out is still in the file (#1453 review).
+            c = DOTENV_LINE.fullmatch(line.lstrip("#").strip())
+            if c and dotenv_secret_value(c.group(1), c.group(2).split(" #", 1)[0].strip().strip("'\"")):
+                return pairs, "a commented-out value under a name that holds a secret"
+            continue
+        if not line:
             continue
         m = DOTENV_LINE.fullmatch(line)
         if m is None:
