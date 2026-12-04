@@ -324,6 +324,11 @@ jobs:
       - name: GitLab pipeline matches python-ci; four of its jobs run on fixtures
         run: ./tests/gitlab-ci-cases.sh
 
+      # Real coverage and diff-cover at the workflow's pins (#1438): the
+      # changed-lines report is the same with lines only and sys.monitoring.
+      - name: ci / test measures lines with sys.monitoring and the changed-lines report stays the same
+        run: ./tests/coverage-core-cases.sh
+
       - name: ci / migrations and ci / deploy-check fail and pass where they must, on Postgres
         run: ./tests/web-checks-cases.sh
 

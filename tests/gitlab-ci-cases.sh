@@ -1086,7 +1086,7 @@ if [ "$rc" = 0 ] && grep -qx "uv run pytest" "$tmp/uv.log" && ! grep -q coverage
 else bad "a branch pipeline (exit $rc)" "$out"$'\n'"$(cat "$tmp/uv.log")"; fi
 expect "a branch pipeline: the changed-lines line still reads does not apply" 0 "pass: changed lines ran under the tests, does not apply (not a merge request)"
 tjob CI_MERGE_REQUEST_IID=7
-if grep -q "uv run --no-sync coverage run --branch --source=. -m pytest" "$tmp/uv.log"; then ok "a merge request runs pytest under coverage, as before"
+if grep -q "uv run --no-sync coverage run --source=. -m pytest" "$tmp/uv.log"; then ok "a merge request runs pytest under coverage, as before"
 else bad "a merge request did not run pytest under coverage (exit $rc)" "$out"$'\n'"$(cat "$tmp/uv.log")"; fi
 tjob PLINTH_TEST_TIMEOUT_MINUTES=1 CI_JOB_STARTED_AT="$(ago 45)" STUB_SLEEP=60
 expect "pytest past what is left of the limit: Verdict says the time limit stopped it" 1 \

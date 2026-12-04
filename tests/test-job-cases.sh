@@ -133,7 +133,7 @@ run changed PR= COV=skipped PYTEST=success
 grep -qx "pass: changed lines ran under the tests, does not apply (not a pull request)" "$rt/changed.verdict" \
   && ok "a push: the changed-lines line still reads does not apply" || bad "a push: the changed-lines line changed" "$(cat "$rt/changed.verdict" 2>&1)"
 fresh; started 5; KEEP=1 run pytest LIMIT=10 COV=success
-if [ "$rc" = 0 ] && grep -q "uv run --no-sync coverage run --branch --source=. -m pytest" "$rt/uv.log"; then ok "a pull request runs pytest under coverage, as before"
+if [ "$rc" = 0 ] && grep -q "uv run --no-sync coverage run --source=. -m pytest" "$rt/uv.log"; then ok "a pull request runs pytest under coverage, as before"
 else bad "a pull request did not run pytest under coverage (exit $rc)" "$out"$'\n'"$(cat "$rt/uv.log")"; fi
 
 echo "-- the time limit"

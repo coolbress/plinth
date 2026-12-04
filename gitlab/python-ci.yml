@@ -313,14 +313,46 @@ test:
       names = ("run:source", "run:source_pkgs", "run:source_dirs")
       sys.exit(0 if any(c.get_option(n) for n in names) else 10)
       PY
-        if [ "$rc" = 0 ]; then
-          echo "coverage's configuration names its source: measured as configured"
-          limited pytest.time-limit uv run --no-sync coverage run --branch -m pytest
-          return
+        if [ "$rc" = 0 ]; then echo "coverage's configuration names its source: measured as configured"; set --
+        else
+          if [ "$rc" = 10 ]; then echo "coverage's configuration names no source: --source=$src"
+          else echo "could not read coverage's configuration (exit $rc): --source=$src"; fi
+          set -- --source="$src"
         fi
-        if [ "$rc" = 10 ]; then echo "coverage's configuration names no source: --source=$src"
-        else echo "could not read coverage's configuration (exit $rc): --source=$src"; fi
-        limited pytest.time-limit uv run --no-sync coverage run --branch --source="$src" -m pytest
+        # Lines only, with sys.monitoring from Python 3.12, as python-ci.yml's
+        # pytest step does (#1438), which says why.
+        local why core w dbg="$PLINTH_TMP/coverage-debug.txt"
+        why="$(uv run --no-sync python - 2>/dev/null <<'PY' || echo "its configuration could not be read"
+      import sys
+      import coverage
+      if sys.version_info < (3, 12):
+          print("Python %d.%d has no sys.monitoring" % sys.version_info[:2])
+      elif plugins := coverage.Coverage().get_option("run:plugins"):
+          print("the project's coverage plugins (%s) need the C tracer" % ", ".join(plugins))
+      PY
+        )"
+        : > "$dbg"; rc=0
+        if [ -n "$why" ]; then COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" limited pytest.time-limit uv run --no-sync coverage run "$@" -m pytest || rc=$?
+        else COVERAGE_CORE=sysmon COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" limited pytest.time-limit uv run --no-sync coverage run "$@" -m pytest || rc=$?; fi
+        core="$(sed -n 's/^ *core: *//p' "$dbg" | head -1)"
+        case "$core" in
+          SysMonitor) echo "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" ;;
+          "") echo "coverage did not say which core measured: its sys debug output has no core line" ;;
+          *) if [ -n "$why" ]; then echo "coverage measured lines with its $core, not sys.monitoring: $why"
+             else
+               w="$(uv run --no-sync python - 2>/dev/null <<'PY' || true
+      import coverage
+      c = coverage.Coverage()
+      if c.get_option("run:branch"):
+          print("the project's coverage configuration sets branch = true, which sys.monitoring measures only from Python 3.14")
+      elif c.get_option("run:dynamic_context"):
+          print("the project's coverage configuration sets dynamic_context, which sys.monitoring does not support yet")
+      PY
+               )"
+               echo "coverage measured lines with its $core, not sys.monitoring: ${w:-coverage chose it (its no-sysmon warning above says why)}; the run is slower and the report the same"
+             fi ;;
+        esac
+        return "$rc"
       }
       # A JUnit report for the merge request's Test summary (#1101), through
       # PYTEST_ADDOPTS so the commands above stay as they are; the job's

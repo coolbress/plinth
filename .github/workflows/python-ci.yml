@@ -655,13 +655,51 @@ jobs:
           names = ("run:source", "run:source_pkgs", "run:source_dirs")
           sys.exit(0 if any(c.get_option(n) for n in names) else 10)
           PY
-          if [ "$rc" = 0 ]; then
-            echo "coverage's configuration names its source: measured as configured"
-            logged uv run --no-sync coverage run --branch -m pytest; exit
+          if [ "$rc" = 0 ]; then echo "coverage's configuration names its source: measured as configured"; set --
+          else
+            if [ "$rc" = 10 ]; then echo "coverage's configuration names no source: --source=$src"
+            else echo "could not read coverage's configuration (exit $rc): --source=$src"; fi
+            set -- --source="$src"
           fi
-          if [ "$rc" = 10 ]; then echo "coverage's configuration names no source: --source=$src"
-          else echo "could not read coverage's configuration (exit $rc): --source=$src"; fi
-          logged uv run --no-sync coverage run --branch --source="$src" -m pytest
+          # Lines only, no --branch (#1438): diff-cover reads a line's hits, not
+          # its branches. From Python 3.12 with sys.monitoring, which costs
+          # close to a plain run, unless the project's coverage plugins need
+          # the C tracer (sys.monitoring turns them off). A project whose own
+          # configuration needs the C tracer (branch = true below 3.14, dynamic
+          # contexts) gets it from coverage, with a no-sysmon warning: slower,
+          # the same report. The core that measured is read from coverage's own
+          # `sys` debug output, written during the run.
+          why="$(uv run --no-sync python - 2>/dev/null <<'PY' || echo "its configuration could not be read"
+          import sys
+          import coverage
+          if sys.version_info < (3, 12):
+              print("Python %d.%d has no sys.monitoring" % sys.version_info[:2])
+          elif plugins := coverage.Coverage().get_option("run:plugins"):
+              print("the project's coverage plugins (%s) need the C tracer" % ", ".join(plugins))
+          PY
+          )"
+          [ -n "$why" ] || export COVERAGE_CORE=sysmon
+          dbg="$RUNNER_TEMP/coverage-debug.txt"; : > "$dbg"
+          rc=0; COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" logged uv run --no-sync coverage run "$@" -m pytest || rc=$?
+          core="$(sed -n 's/^ *core: *//p' "$dbg" | head -1)"
+          case "$core" in
+            SysMonitor) echo "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" ;;
+            "") echo "coverage did not say which core measured: its sys debug output has no core line" ;;
+            *) if [ -n "$why" ]; then echo "coverage measured lines with its $core, not sys.monitoring: $why"
+               else
+                 w="$(uv run --no-sync python - 2>/dev/null <<'PY' || true
+          import coverage
+          c = coverage.Coverage()
+          if c.get_option("run:branch"):
+              print("the project's coverage configuration sets branch = true, which sys.monitoring measures only from Python 3.14")
+          elif c.get_option("run:dynamic_context"):
+              print("the project's coverage configuration sets dynamic_context, which sys.monitoring does not support yet")
+          PY
+                 )"
+                 echo "coverage measured lines with its $core, not sys.monitoring: ${w:-coverage chose it (its no-sysmon warning above says why)}; the run is slower and the report the same"
+               fi ;;
+          esac
+          exit "$rc"
 
       # Which of the lines a pull request changes ran under the tests (#503).
       # Reported, never failing (#503's Decisions, 2026-10-12): the verdict
