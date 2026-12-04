@@ -127,7 +127,8 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - A move from another marketplace into plinth's under the same name needs `claude plugin install plinth@plinth` then `claude plugin prune`, named in the release note. 2026-10-10, #477
 - A raised marketplace pin is a pull request whose release note names `claude plugin update <name>@plinth`: `update plinth` does not fetch it. 2026-10-30, #714
 - The default set leans to "listed, not installed"; a tool earns a default place by serving a loop step, on four criteria. 2026-10-19, #520
-- Dependencies that run a hook stay out of the default set (last30days moved to the catalog). 2026-09-30, #354
+- Dependencies that run a hook stay out of the default set. 2026-09-30, #354
+- plinth lists a tool only when a step of its guidance names it (the arsenal's stage table, `skills/guide`, `scripts/guide-state.sh`, `docs/how-to/run-a-project.md`); `last30days` is retired from the marketplace, and `impeccable`, `claude-security` and the `sentry` plugin leave the listed table. Reverses the listing of `last30days` (#354), of Impeccable (#68) and of `claude-security` and `sentry` (#1080); `claude-security` is decided again after one measured run. 2026-12-04, #1460
 - ponytail-skills is not a dependency; its entry stays listed. 2026-10-19, #598
 - mattpocock-skills installs a narrowed set; the listed skills install as `mattpocock-skills-extra@plinth`. 2026-10-19, #593
 - The page-design default is Anthropic's `frontend-design`, pinned to a commit of claude-plugins-official, in place of taste-skill: in #713's blind trial (2026-10-31, three briefs, three runs a cell) it graded the same as or higher than taste-skill on every brief at about 63% of its cost a run, and taste-skill's pin cannot be raised (upstream added Node scripts). Replaces #713's decision to keep taste-skill. 2026-11-26, #1082

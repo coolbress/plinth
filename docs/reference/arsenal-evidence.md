@@ -109,11 +109,10 @@ No tool answers this one yet, and no recorded run shows the cost of the gap:
 
 ## How a tool gets on the list
 
-Four criteria (#475) for the plugins and skills plinth installs or lists:
-what a tool has to show to be added or kept. The exceptions below are the
-known gaps, not a certificate that every other tool was checked against every
-criterion; `last30days` and Impeccable, for instance, are listed for rows
-`research` and `frontend-design` also answer. The other rows name
+Four criteria (#475) for the plugins and skills plinth installs or lists,
+and a fifth for one it lists (#1460): what a tool has to show to be added or
+kept. The exceptions below are the known gaps, not a certificate that every
+other tool was checked against every criterion. The other rows name
 what plinth does not select: Claude Code's built-ins (`/clear`, `/run`,
 `/security-review`, `/resume`, `/recap`, `/insights`, `/doctor`), the
 generated repository's text and its `verify` skill (shipped by
@@ -134,6 +133,13 @@ apply to them.
 4. **Its place is chosen.** The default set holds a tool that serves a step
    every project walks and costs no hook; everything else is listed, not
    installed. A tool outside the plugin system is only ever listed.
+5. **A step names it** (#1460). A tool is listed only when a step of plinth's
+   guidance names it: a row of the arsenal's stage table
+   (`skills/arsenal/SKILL.md`), `skills/guide`, `scripts/guide-state.sh` or
+   `docs/how-to/run-a-project.md`. A tool no step names is not listed,
+   however good; a person installs it from its own source.
+   `tests/marketplace-manifest.sh` holds the listed table and the
+   marketplace's listed entries to this.
 
 Named exceptions:
 
@@ -149,17 +155,10 @@ Named exceptions:
   because `/implement` calls it by name (above).
 - **Cost measured only in part** (criterion 2): every entry's share of the
   listing and its hooks are measured, but tokens per call are measured only
-  for `taste-skill` (the page-design skill before #1082) and `last30days`, and
-  run time only for `last30days`'s
-  hook. For the rest, the Cost column is the part measured so far. Impeccable's cost is stated as what it writes into
-  the repository, not in tokens.
-- **Not pinned by plinth** (criterion 3): Impeccable, listed with its own
-  installer, which writes into the repository; `claude-security` and
-  `sentry`, listed with the official marketplace's install line, which pins
-  `sentry` and serves `claude-security` from its own tree.
-- **Listed, not installed** (criterion 4): `last30days` and
-  `claude-security` run hooks; Impeccable and `sentry` are outside plinth's
-  marketplace, and `sentry` needs a Sentry account; `mattpocock-skills-extra`
+  for `taste-skill` (the page-design skill before #1082) and for
+  `last30days` while it was listed. For the rest, the Cost column is the part
+  measured so far.
+- **Listed, not installed** (criterion 4): `mattpocock-skills-extra`
   runs none; #520 moved its skills here on these four criteria and their
   measured cost, since no run compared a set with them and one without, and
   `/ask-matt` routes to them (#593); #702 moved five of them back into the
@@ -242,9 +241,19 @@ Where the other facts in `skills/arsenal/installed.md` and `listed.md` come from
   twice: measured for #593, again for #704 after five moved back, and for #714.
 - The counts of installed, listed and neither: #520, #593, #704, #714; the
   skills in neither: #475, #477, #714.
-- `claude-security` and `sentry`, read on their repositories on 2026-11-24: #1080.
+- `claude-security` and `sentry`, read on their repositories on 2026-11-24: #1080;
+  no longer listed since #1460.
 
 ## What left the arsenal's rows
+
+- `last30days`, `impeccable`, `claude-security` and `sentry` (the plugin)
+  left the listed table in #1460 (2026-12-04), and `last30days` left the
+  marketplace as a retired entry: no step of plinth's guidance named any of
+  them (criterion 5). It is not a judgement of the tools; each installs from
+  its own source. `claude-security` is decided again after one measured run
+  on a test repository (#1460's Decisions). Sentry the service stays where
+  `docs/how-to/set-four-things-by-hand.md` gives it as an example error
+  tracker.
 
 - `wizard` left the first-merge row, the two "after the first merge" safety
   rows above and the selection note in #1086 (2026-11-26). No recorded run

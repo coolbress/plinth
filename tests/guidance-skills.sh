@@ -383,8 +383,9 @@ case("must fail: a not-used tool that needs installing",
      not_used_problems(not_used + "\n- `/ponytail-audit` (listed). Breaks: it is not installed.\n", rows), "without its class")
 case("must fail: a listed skill called built in",
      not_used_problems(not_used + "\n- `/ask-matt` (built in). Breaks: it routes elsewhere.\n", rows), "plinth installs or lists")
-case("must fail: a listed plugin with no marketplace skills called built in",
-     not_used_problems(not_used + "\n- `/last30days` (built in). Breaks: x.\n", rows), "plinth installs or lists")
+# A listed plugin's own name, not one of its skills (last30days until #1460).
+case("must fail: a listed plugin's name called built in",
+     not_used_problems(not_used + "\n- `/ponytail-skills` (built in). Breaks: x.\n", rows), "plinth installs or lists")
 case("must fail: a tool named in another shape than an entry",
      not_used_problems(not_used + "\n1. `/rename`, which renames the session.\n", rows), "outside an entry")
 case("must fail: a skill called installed by plinth that the default install does not carry",
