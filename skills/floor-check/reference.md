@@ -667,7 +667,8 @@ it is not noise.
   `CHANGES`, `HISTORY`, `NEWS` or `RELEASE-NOTES`, alone or with a text
   extension, or a file under `changelog.d/`, `changelog/` or `changes/`), a
   Markdown quote line (`>`) and a retired path's own file are left out; a
-  binary is read as text. A file git could not read is said, not read as
+  binary is read as text. A file git could not read, and a file in a
+  merge conflict (not searched until it is staged), is said, not read as
   none. A call that does not use the listed
   name (`cd scripts && ./heavy.sh`) is not found. Each is an INFO with the release that retired it and what to do, on
   any repository, plinth's or not; it never changes the exit status or

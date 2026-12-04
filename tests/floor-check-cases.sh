@@ -521,6 +521,22 @@ PY
   rep="$( (cd "$work/case" && for i in 1 2 3 4 5 6 7; do echo "PLINTH_HEAVY_SLOTS=$i"; done > run.env && git add run.env && python3 "$checker" --root . --no-network --format json 2>/dev/null | python3 "$root/scripts/floor-report.py" --root .) 2>&1)"
   if grep -qF 'still here, not counted: 7 mentions;' <<<"$rep"; then ok "FC-A31: the short report counts the lines past the five shown"
   else bad "FC-A31: the short report's count"; grep -F 'Retired' <<<"$rep" | sed 's/^/        /'; fi
+  # A file in a merge conflict, both sides still naming the script: git grep
+  # --cached skips it without a word (#1463 review), so it is said; another
+  # file's line still shows.
+  out="$(a31 'gc() { git -c user.email=t@t -c user.name=t "$@"; }; printf "Run scripts/heavy.sh\nbase\n" > conflict.md && printf "PLINTH_HEAVY_DIR=x\n" > run.env && git add -f conflict.md run.env && gc commit -qm base && git checkout -qb other && printf "Run scripts/heavy.sh\nother\n" > conflict.md && gc commit -qam other && git checkout -q - && printf "Run scripts/heavy.sh\nours\n" > conflict.md && gc commit -qam ours && { gc merge -q other >/dev/null 2>&1 || true; }')"
+  if grep -qxF '  INFO  retired items not looked for: 1 file in a merge conflict (conflict.md); git searches one once it is staged' <<<"$out" \
+     && grep -qF 'run.env:1 names PLINTH_HEAVY_DIR' <<<"$out"
+  then ok "FC-A31: a file in a merge conflict is said as not searched, and the other files are still read"
+  else bad "FC-A31: a file in a merge conflict"; grep -F 'retired' <<<"$out" | sed 's/^/        /'; fi
+  # The same conflicted copy read by a checker whose list is empty (no FC-A31
+  # line at all): every other line and the exit status are the same (#1465).
+  rm -rf "$work/a31empty"; mkdir -p "$work/a31empty"; cp -R "$root/scripts" "$work/a31empty/"
+  printf '{"items": []}\n' > "$work/a31empty/scripts/retired-items.json"
+  bare="$(python3 "$work/a31empty/scripts/floor-check.py" --root "$work/case" --no-network 2>&1; echo "rc=$?")"
+  if [ "$(grep -vF 'retired' <<<"$out")" = "$bare" ] && ! grep -qF 'retired' <<<"$bare"; then
+    ok "FC-A31: with a file in a merge conflict, every other line and the exit status are the same"
+  else bad "FC-A31: a merge conflict changed other lines"; diff <(printf '%s\n' "$bare") <(grep -vF 'retired' <<<"$out") | sed 's/^/        /'; fi
   out="$(a31 "$plant_heavy"' && printf "PLINTH_HEAVY_WAIT=1 scripts/heavy.sh\n" >> scripts/heavy.sh && git add scripts/heavy.sh')"
   if [ "$(grep -cF 'retired in ' <<<"$out")" = 1 ]; then ok "FC-A31: a retired file's own lines are not named again"
   else bad "FC-A31: a retired file's own lines were named"; grep -F 'retired in ' <<<"$out" | sed 's/^/        /'; fi
