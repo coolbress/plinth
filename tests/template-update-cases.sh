@@ -1571,6 +1571,68 @@ run
 if [ "$rc" = 1 ] && grep -q "nothing to update" <<<"$out"; then ok "at the target tag the plan says there is nothing to update"
 else bad "current (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 
+# ── nothing to update, and a newer template release (#1445) ────────────
+# The plan reads plinth-template's latest release once, on this path only:
+# a newer tag is named with how it reaches the project; the pinned tag the
+# newest says nothing more; a read that fails says newer releases were not
+# checked, never "current". Exit 1 and nothing written, as before.
+latest="$FLOOR_CHECK_API_DIR/repos/coolbress/plinth-template/releases/latest.json"; mkdir -p "${latest%/*}"
+next_tag="$(awk -F. '{printf "%s.%d.0", $1, $2 + 1}' <<<"$target_ref")"
+newer_case() { # <label> <latest.json content, or "-" for none> <expect: newer|same|unread>
+  if [ "$2" = - ]; then rm -f "$latest"; else printf '%s\n' "$2" >"$latest"; fi
+  local head_before; head_before="$(git -C "$BARE" rev-parse main)"
+  reset_logs; run; rm -f "$latest"
+  local good=yes
+  [ "$rc" = 1 ] && grep -q "nothing to update" <<<"$out" && [ "$(git -C "$BARE" rev-parse main)" = "$head_before" ] \
+    && [ -z "$(git -C "$repo" status --porcelain)" ] || good=no
+  case "$3" in
+    newer) grep -qF "coolbress/plinth-template has released $next_tag, newer than $target_ref" <<<"$out" \
+             && grep -qF "claude plugin marketplace update plinth" <<<"$out" && grep -qF "claude plugin update plinth@plinth" <<<"$out" \
+             && grep -qF "/reload-plugins" <<<"$out" && grep -qF "then /plinth:template-update" <<<"$out" \
+             && grep -qF "a plinth release that pins it" <<<"$out" || good=no ;;
+    same) ! grep -q "^newer template" <<<"$out" || good=no ;;
+    unread) grep -qF "newer template: whether coolbress/plinth-template has a release newer than $target_ref was not checked" <<<"$out" \
+              && ! grep -qF "has released" <<<"$out" || good=no ;;
+  esac
+  if [ "$good" = yes ]; then ok "$1"; else bad "$1 (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+}
+rel() { printf '{"tag_name":"%s","draft":%s,"prerelease":%s}' "$1" "$2" "$3"; }
+newer_case "a newer template release: named, with how it reaches the project and the four commands" "$(rel "$next_tag" false false)" newer
+newer_case "the pinned tag is the newest release: the answer as before" "$(rel "$target_ref" false false)" same
+newer_case "an older latest release: the answer as before" "$(rel v1.0.0 false false)" same
+newer_case "a newer pre-release: not named" "$(rel "$next_tag" false true)" same
+newer_case "a newer draft: not named" "$(rel "$next_tag" true false)" same
+newer_case "a newer tag with a suffix (v-rc): not named; an unexpected answer is not checked, never current" "$(rel "$next_tag-rc.1" false false)" unread
+newer_case "an answer without the draft and pre-release flags: not checked, never current" "{\"tag_name\":\"$next_tag\"}" unread
+newer_case "the release read fails: newer releases were not checked, never current" "not json" unread
+newer_case "no release found: newer releases were not checked" - unread
+# How many times --print-update-command asks for the template's releases:
+# the checker loaded as a module, its api() counted (any releases path).
+release_reads() { # <checkout>
+  python3 - "$checker" "$1" <<'PY' 2>>"$work/release-reads.err"
+import importlib.util, sys, contextlib, io
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("fc", sys.argv[1]); fc = importlib.util.module_from_spec(spec)
+sys.modules["fc"] = fc; spec.loader.exec_module(fc)
+seen, real = [], fc.api
+def counted(path, *a, **k):
+    seen.append(path); return real(path, *a, **k)
+fc.api = counted
+fc.audited = "o/r"   # as --repo o/r sets it
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    fc.print_update_command(Path(sys.argv[2]), True, None, "o/r")
+print(sum(1 for p in seen if "/releases" in p))
+PY
+}
+printf '%s\n' "$(rel "$next_tag" false false)" >"$latest"
+reads_current="$(release_reads "$repo")"
+git -C "$repo" show HEAD~1:.copier-answers.yml >"$work/answers-behind.yml"
+cp "$repo/.copier-answers.yml" "$work/answers-current.yml"; cp "$work/answers-behind.yml" "$repo/.copier-answers.yml"
+reads_behind="$(release_reads "$repo")"
+cp "$work/answers-current.yml" "$repo/.copier-answers.yml"; rm -f "$latest"
+if [ "$reads_current" = 1 ] && [ "$reads_behind" = 0 ]; then ok "the release read is one call, made only when there is nothing to update"
+else bad "release reads: $reads_current when current (want 1), $reads_behind with an update to make (want 0)"; sed 's/^/        /' "$work/release-reads.err" 2>/dev/null; fi
+
 # ── the owner's shared templates (#726) ─────────────────────────────────
 # The update carries what o/.github publishes, as the door's render did: an
 # owner sharing issue forms gets `owner_has_issue_forms=true`, so the update

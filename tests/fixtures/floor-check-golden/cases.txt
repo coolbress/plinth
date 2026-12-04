@@ -85045,7 +85045,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 === --root $WORK/print-cmd --repo o/r --print-update-command
 --- exit 1
 --- stdout
-=== --root $WORK/good --print-update-command
+=== --root $WORK/good --no-network --print-update-command
 --- exit 1
 --- stdout
 === --root $WORK/loose-pin --print-update-command

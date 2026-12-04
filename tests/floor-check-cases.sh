@@ -3838,8 +3838,10 @@ printed="$(FLOOR_CHECK_API_DIR="$work/api-none-at-all" python3 "$checker" --root
 if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "not verified that $target_ref still names $target_sha, the commit plinth was tested with (the tag was not found)" "$work/print-err"
 then ok "the target tag's commit not read: --print-update-command, the line that runs, prints none (fail closed)"
 else bad "--print-update-command, tag unread (rc=$rc, stdout '$printed')"; sed 's/^/        /' "$work/print-err"; fi
-printed="$(python3 "$checker" --root "$good" --print-update-command 2>"$work/print-err")"; rc=$?
-if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "the recorded tag is the target tag" "$work/print-err"; then ok "--print-update-command at the target tag prints no command, says why, exit 1"
+# --no-network: at the target tag the checker reads the template's latest release (#1445); this case stays off the network.
+printed="$(python3 "$checker" --root "$good" --no-network --print-update-command 2>"$work/print-err")"; rc=$?
+if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "the recorded tag is the target tag" "$work/print-err" \
+   && grep -qF "was not checked (no network read)" "$work/print-err"; then ok "--print-update-command at the target tag prints no command, says why, exit 1; offline, newer releases not checked"
 else bad "--print-update-command at the target (rc=$rc, stdout '$printed')"; sed 's/^/        /' "$work/print-err"; fi
 printed="$(python3 "$checker" --root "$loosecopy" --print-update-command 2>"$work/print-err")"; rc=$?
 if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "not pinned to a full commit SHA" "$work/print-err"; then ok "--print-update-command with no established pin prints no command, names the reason, exit 1"
