@@ -236,6 +236,30 @@ see these: guidance only.
 - **If you forget:** guidance only on the default path; a boundary on the
   agent's own account. `/plinth:floor-check` says which one you have.
 
+#### The merge is refused and everything looks green
+
+`gh pr checks` reads pass, yet GitHub refuses the merge ("base branch policy
+prohibits the merge", or "N of N required status checks are expected"), or a
+check waits far longer than it takes. Three causes have been met:
+
+- **A cancelled run.** Editing a pull request's description starts the checks
+  that read it again. Right after a push, the new run overlaps the push's run,
+  and one of them stays `cancelled`. Re-run it: `gh run rerun <run id>`. Edit
+  the description before the push, or once the merge is no longer waiting.
+- **A job left in progress.** GitHub can leave a job `in_progress` whose
+  conclusion is already set, or whose run has completed; nothing ends it.
+  Re-run that job: `gh run rerun <run id> --job <job id>`.
+- **A base that moved.** The same "expected" message when the head is behind
+  its base and the base requires branches to be up to date: bring the branch
+  up to date (the pull request's "Update branch" button, or
+  `gh pr update-branch <n>`).
+
+The check runs of the head (`gh api repos/<owner>/<name>/commits/<sha>/check-runs`)
+show the first two; the run and job ids are in each one's `details_url`.
+plinth's own `scripts/merge-when-green.sh` reads them when GitHub refuses
+the merge or a required check waits past 30 minutes, and prints a line for
+each cause it finds with the command; it re-runs nothing.
+
 ### 7. When something breaks
 
 - **Where you are:** an error or wrong behaviour.
@@ -337,7 +361,10 @@ repositories in the accounts it reached
   ones. A project's `docs/how-to/keep-this-project-current.md` says the
   same, from plinth-template v1.45.0. After each plinth
   release, `/plinth:floor-check` says whether the repository is behind, and `/plinth:template-update` takes the update as a
-  draft pull request. A project on GitHub rendered from template v1.39.0 or
+  draft pull request. A template release reaches projects with the next
+  plinth release that pins it, never before; when there is nothing to
+  update, `/plinth:template-update` names a newer template release if one
+  exists. A project on GitHub rendered from template v1.39.0 or
   later also gets a monthly reminder when it is behind: an issue titled
   "Template update available: …". What to type for it is
   `/plinth:template-update`. A repository made before the merge ruleset gets
@@ -362,8 +389,12 @@ repositories in the accounts it reached
   `/plinth:guide map 9`: step 9's row gives the command for plinth's
   `scripts/clean-worktrees.sh` with the plugin's folder filled in, for the
   agent to run. (The agent's shell has no `CLAUDE_PLUGIN_ROOT`, so a command
-  that names it finds no script.) The list it prints changes nothing. It
-  prints `would remove` or `keep` for each worktree and local branch, with
+  that names it finds no script.) The list it prints removes nothing. The
+  one thing it may write is a pull request's last head that is not on this
+  computer: when the host made it ("Update branch", or a rebase) and the
+  branch is gone, it fetches that pull request's ref from origin once, as
+  objects only, with no branch or other ref made. If that fetch fails, the
+  worktree is kept and the line names the command to run. It prints `would remove` or `keep` for each worktree and local branch, with
   the reason, and ends with a plan id. A worktree goes only when its pull
   request is merged (closed: the worktree goes, the branch stays), it holds
   no commit after the pull request, no changed or untracked file, no running

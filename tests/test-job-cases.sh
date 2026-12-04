@@ -154,7 +154,7 @@ case "$(printf '%s\n' "$out" | grep "::error::")" in
   *) bad "the stop line does not say to measure before raising the limit" "$out" ;;
 esac
 verdict failure
-line="$(printf '%s\n' "$summary" | grep "pytest on .python-version")"
+line="$(printf '%s\n' "$summary" | grep "^- fail: pytest on .python-version")"
 case "$line" in
   "- fail: pytest on .python-version, stopped at the time limit"*"1-minute"*"test-timeout-minutes"*"less 12 s"*"not a failing test"*"uv run pytest --durations=20"*"raise test-timeout-minutes"*"moves between runs of the same commit"*) ok "Verdict says the time limit stopped pytest, with the minutes, the input and the measuring step" ;;
   *) bad "Verdict's pytest line" "$summary" ;;
@@ -182,6 +182,93 @@ case "$line" in
   "- fail: pytest on 3.13 3.14, stopped at the time limit"*"test-timeout-minutes"*) ok "Verdict says the time limit stopped the extra versions" ;;
   *) bad "Verdict's extra-versions line" "$summary" ;;
 esac
+
+echo "-- the time each run used, and a warning past one half (#1437)"
+# The stub sleeps STUB_SLEEP seconds; the job "started" a known time ago.
+# With a 1-minute limit the margin is 12 s, so pytest may use 48 s; one half is 24 s.
+timed() { # <label>: runs the stub pytest steps, then Verdict; sets $out (Verdict's), $summary, $warns
+  local cov="$1" sleep1="$2" versions="${3:-}" sleep2="${4:-0}"
+  fresh; started 0
+  local p; KEEP=1 run pytest LIMIT=1 COV="$cov" STUB_SLEEP="$sleep1"
+  [ "$rc" = 0 ] && p=success || p=failure
+  local e=skipped
+  if [ -n "$versions" ]; then KEEP=1 run extra LIMIT=1 VERSIONS="$versions" STUB_SLEEP="$sleep2"; [ "$rc" = 0 ] && e=success || e=failure; fi
+  echo "pass: changed lines ran under the tests, does not apply (not a pull request)" > "$rt/changed.verdict"
+  KEEP=1 run Verdict SYNC=success PYTEST="$p" EXTRA="$e" VERSIONS="$versions" WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+  warns="$(printf '%s\n' "$out" | grep -c '^::warning::' || true)"
+}
+timed skipped 2
+if printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-9]+ s$' \
+   && printf '%s\n' "$summary" | grep -qE -- '^- time: [0-9]+ s in all, [0-9]+% of the 48 s pytest may use \(the 1-minute limit less 12 s\)$' \
+   && [ "$warns" = 0 ]; then ok "below one half, a push: one line per run and the total share, no annotation"
+else bad "below one half, a push (warnings $warns)" "$summary"$'\n'"$out"; fi
+timed success 2
+printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-9]+ s, under coverage$' \
+  && ok "a pull request: the run under coverage is named" || bad "a pull request's time line" "$summary"
+timed failure 2
+printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-9]+ s$' \
+  && ok "coverage not installed on a pull request: the run is not called under coverage" || bad "coverage not installed: time line" "$summary"
+timed skipped 1 "3.13" 1
+if printf '%s\n' "$summary" | grep -qE -- '^- time: pytest on \.python-version, [0-9]+ s$' \
+   && printf '%s\n' "$summary" | grep -qE -- "^- time: pytest on python 3\\.13, [0-9]+ s, uv's setup of that Python and its environment included$" \
+   && [ "$(printf '%s\n' "$summary" | grep -c -- '^- time: ')" = 3 ]; then ok "two versions: one line each, and one total"
+else bad "two versions' time lines" "$summary"; fi
+timed skipped 26
+w="$(printf '%s\n' "$out" | grep '^::warning::' || true)"; w="${w//%25/%}"
+case "$w" in
+  "::warning::time: pytest used "*"% of the 48 s it may use"*"more than one half"*"pytest on .python-version "*" s"*"uv run pytest --durations=20"*"an extra version runs the suite once more"*"under coverage"*)
+    [ "$warns" = 1 ] && [ "$rc" = 0 ] && printf '%s\n' "$summary" | grep -qF -- "- ${w#::warning::}" \
+      && ok "above one half: one warning annotation with the seconds and the next step, the same line in the summary, the step passes" \
+      || bad "above one half (warnings $warns, exit $rc)" "$summary"$'\n'"$out" ;;
+  *) bad "above one half: the warning" "$out" ;;
+esac
+printf '%s\n' "$summary" | grep -q '^- fail' && bad "the warning turned into a fail line" "$summary" || ok "the warning never fails the check"
+# Nine not-yet-confirmed lines and the time warning: still nine annotations, then the count.
+fresh; started 0
+KEEP=1 run pytest LIMIT=1 COV=skipped STUB_SLEEP=26
+for i in 1 2 3 4 5 6 7 8 9; do echo "not yet confirmed: line $i. Why: x. What confirms it: y." ; done > "$rt/changed.verdict"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+n_ann="$(printf '%s\n' "$out" | grep -c '^::warning::' || true)"
+[ "$n_ann" = 10 ] && printf '%s\n' "$out" | grep -q '^::warning::time: pytest used' && printf '%s\n' "$out" | grep -q '^::warning::1 more ' \
+  && ok "with nine other warnings the time warning is among the step's nine, the tenth says how many more" \
+  || bad "annotation count with the time warning ($n_ann)" "$out"
+# One second past one half reads above 50%: the share is rounded up.
+fresh; started 0; printf '.python-version\t25\t\n' > "$rt/test.times"
+echo "pass: changed lines ran under the tests, does not apply (not a pull request)" > "$rt/changed.verdict"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+printf '%s\n' "$out" | grep -q '^::warning::time: pytest used 53%25 of the 48 s' && ok "past one half the share reads above 50% (25 of 48 s: 53%)" || bad "rounding past one half" "$out"
+fresh; started 0; printf '.python-version\t24\t\n' > "$rt/test.times"
+echo "pass: changed lines ran under the tests, does not apply (not a pull request)" > "$rt/changed.verdict"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success
+! printf '%s\n' "$out" | grep -q '^::warning::' && printf '%s\n' "$summary" | grep -q -- '- time: 24 s in all, 50% of the 48 s' && ok "exactly one half: no annotation" || bad "exactly one half" "$out"
+# A limit that is not whole minutes: no arithmetic error, Verdict as before.
+fresh; printf '.python-version\t5\t\n' > "$rt/test.times"
+KEEP=1 run Verdict SYNC=success PYTEST=success EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=2.5 LIMIT_OUTCOME=failure
+[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q 'syntax error' && printf '%s\n' "$summary" | grep -q "fail: test-timeout-minutes, '2.5'" \
+  && ok "a limit of 2.5: no arithmetic error, no time share, the input's fail line as before" || bad "a limit of 2.5" "$out"
+# At the limit: the error and Verdict's next: line give the seconds and say what to read before a re-run.
+fresh
+started $(( 60 - 12 - 3 ))
+KEEP=1 run pytest LIMIT=1 COV=skipped STUB_SLEEP=60
+err="$(printf '%s\n' "$out" | grep '^::error::' || true)"
+case "$err" in
+  *"pytest on .python-version "*" s"*"read these seconds and the time lines of earlier runs"*"before a re-run"*) ok "at the limit: the step's error gives the seconds and says to read them and earlier runs before a re-run" ;;
+  *) bad "at the limit: the step's error" "$out" ;;
+esac
+verdict failure
+nxt="$(printf '%s\n' "$out" | sed -n 's/^next: //p')"
+case "$nxt" in
+  *"uv run pytest --durations=20"*"pytest on .python-version "*" s"*"earlier runs"*"before a re-run"*"says nothing about the growth"*) ok "at the limit: Verdict's next: line gives the seconds and says to read them and earlier runs first" ;;
+  *) bad "at the limit: Verdict's next: line" "$out" ;;
+esac
+printf '%s\n' "$out" | grep -q '^::warning::time:' && bad "at the limit a time warning was added beside the error" "$out" || ok "at the limit: the error, no separate time warning"
+e="$(printf '%s\n' "$out" | grep '^::error title=ci / test::' || true)"
+[ -n "$e" ] && [ "${#e}" -le 340 ] && ok "at the limit: the job's one error annotation stays short (${#e} characters)" || bad "at the limit: the error annotation" "$out"
+# No pytest ran (uv sync failed): no time lines, and Verdict still says what failed.
+fresh
+KEEP=1 run Verdict SYNC=failure PYTEST=skipped EXTRA=skipped VERSIONS= WEB=false PG=skipped LIMIT=10 LIMIT_OUTCOME=success
+[ "$rc" = 0 ] && printf '%s\n' "$summary" | grep -qx -- "- fail: uv sync --locked" && ! printf '%s\n' "$summary" | grep -q -- '^- time:' \
+  && ok "no pytest ran: no time line, and the Verdict is as before" || bad "no pytest ran (exit $rc)" "$summary"$'\n'"$out"
 
 echo
 echo "  $pass passed, $fail failed"

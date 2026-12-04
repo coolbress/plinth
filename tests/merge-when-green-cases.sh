@@ -31,6 +31,8 @@ case "$1 $2" in
     # checks_fail_once: the next read of the checks fails, the ones after it do not.
     [ ! -f "$fx/checks_fail_once" ] || { rm "$fx/checks_fail_once"; echo "HTTP 502" >&2; exit 1; }
     case "$*" in
+      # required.json: what --required reports, when the case says (#1407); otherwise every check is required.
+      *"--required"*) if [ -f "$fx/required.json" ]; then out "$fx/required.json"; else out "$fx/checks.json"; fi ;;
       *)
         # checks_late: how many more reads see no checks yet on the new head.
         n="$(cat "$fx/checks_late" 2>/dev/null || echo 0)"
@@ -78,6 +80,9 @@ case "$1 $2" in
           [ ! -f "$fx/checks_late_n" ] || cp "$fx/checks_late_n" "$fx/checks_late"
         fi
         echo '{"message":"Updating pull request branch.","url":"https://github.com/o/r/pull/7"}' ;;
+      *"/commits/"*"/check-runs"*)
+        # The head's check runs (#1407), from $fx/check-runs.json; none there is a read that fails.
+        [ -f "$fx/check-runs.json" ] || { echo "HTTP 502" >&2; exit 1; }; out "$fx/check-runs.json" ;;
       *"/commits/"*)
         # The first parent of the head the update made: the head before it, unless $fx/parent says otherwise.
         p="$(cat "$fx/parent" 2>/dev/null || cat "$fx/old_head")"
@@ -1072,8 +1077,8 @@ pre "a stall seen over several polls: its first sighting is kept, and it stops o
 
 setup wait-green; printf '[{"name":"ci / install","state":"IN_PROGRESS"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/pending.json"; echo 4 >"$FX/pending_reads"
 PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_ANALYZE_WAIT=0 MERGE_CHECKS_WAIT=30 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
-[ "$rc" = 0 ] && [ -f "$FX/merged" ] && [ "$(grep -c '^pr checks 7 -R o/r --json name,state,link --jq' "$FX/calls")" -ge 3 ]
-pre "a check pending for a few polls, then green: waited for, read again, merged" $?
+s=1; [ "$rc" = 0 ] && [ -f "$FX/merged" ] && [ "$(grep -c '^pr checks 7 -R o/r --json name,state,link --jq' "$FX/calls")" -ge 3 ] && s=0
+pre "a check pending for a few polls, then green: waited for, read again, merged" "$s"
 
 setup stall-running; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"in_progress"}' >"$FX/run-55.json"
 run stop "a pending job whose run is still in progress: not a stall, the bound stops it"
@@ -1083,6 +1088,102 @@ pre "  it says what is still pending, and not green" $?
 setup stall-unread; printf '%s' "$hung" >"$FX/checks.json"
 run stop "the run cannot be read: not a stall, the bound stops it"
 ! grep -q 'run rerun' "$FX/out"; pre "  and no re-run line" $?
+
+echo "-- a refused merge, or a long wait, names a cancelled run, a job left in progress or a base that moved (#1407)"
+cr() { printf '{"check_runs":[%s]}' "$(IFS=,; echo "$*")" >"$FX/check-runs.json"; }
+crun() { # <id> <name> <status> <conclusion|null> <run>
+  local c="$4"; [ "$c" = null ] || c="\"$c\""
+  printf '{"id":%s,"name":"%s","status":"%s","conclusion":%s,"details_url":"https://github.com/o/r/actions/runs/%s/job/%s"}' "$1" "$2" "$3" "$c" "$5" "$1"
+}
+ok_run="$(crun 40 install completed success 30)"
+# refused_pr <case>: green checks, and GitHub refuses the merge as it did with a cancelled run (#799 F53).
+refused_pr() { setup "$1"; echo 1 >"$FX/merge_rc"; printf '%s\n' "$blocked" >"$FX/merge_err"; echo 0 >"$FX/behind"; }
+cause() { if [ "$2" = 0 ]; then pass=$((pass+1)); echo "  PASS  $1"; else fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$FX/out"; fi; }
+# The stop words callers read appear in no cause line, and nothing is re-run.
+clean() { ! grep '^causes:' "$FX/out" | grep -qE 'inline comments with no reply|FAILURE|merge conflict' && ! grep -qE '^run |/rerun' "$FX/calls"; }
+ncause() { grep -c '^causes:' "$FX/out"; }
+
+refused_pr cause-cancelled; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"
+run stop "a cancelled run alone"
+grep -qxF 'causes: a cancelled run on '"$H"': lint (run 31). Re-run it: gh run rerun 31 --repo o/r' "$FX/out" && [ "$(ncause)" = 1 ] \
+  && grep -qF "$blocked" "$FX/out" && grep -qxF 'STOP: gh pr merge refused' "$FX/out" && clean && grep -qF 'check-runs?filter=all' "$FX/calls"
+cause "  one line names it with gh run rerun <id>; every check run is read, not only the newest of a name; the refusal and the stop are as before; nothing re-run" $?
+
+refused_pr cause-concluded; cr "$ok_run" "$(crun 42 test in_progress success 32)"
+run stop "a job in_progress whose conclusion is set, alone"
+grep -qxF 'causes: test (job 42) is left in progress though its conclusion is already success. Re-run the job: gh run rerun 32 --job 42 --repo o/r' "$FX/out" \
+  && [ "$(ncause)" = 1 ] && clean
+cause "  one line with gh run rerun <run> --job <job>" $?
+
+refused_pr cause-runcompleted; cr "$ok_run" "$(crun 43 test in_progress null 33)"; printf '{"status":"completed"}' >"$FX/run-33.json"
+run stop "a job in_progress whose run is completed, alone"
+grep -qxF 'causes: test (job 43) is left in progress though its run 33 has completed. Re-run the job: gh run rerun 33 --job 43 --repo o/r' "$FX/out" \
+  && [ "$(ncause)" = 1 ] && clean
+cause "  one line with gh run rerun <run> --job <job>" $?
+
+refused_pr cause-running; cr "$ok_run" "$(crun 44 test in_progress null 34)"; printf '{"status":"in_progress"}' >"$FX/run-34.json"
+run stop "a job in progress in a run in progress is not a cause"
+grep -qxF 'causes: none of the three known ones found (a cancelled run, a job left in progress, a head behind its base)' "$FX/out" && [ "$(ncause)" = 1 ]
+cause "  the none line alone" $?
+
+refused_pr cause-rununread; cr "$ok_run" "$(crun 46 test in_progress null 36)"
+run stop "a job in progress whose run cannot be read"
+grep -qxF 'causes: whether run 36 has completed could not be read, so test (job 46) was not judged left in progress' "$FX/out" && [ "$(ncause)" = 1 ]
+cause "  one line says it was not judged, and no none line" $?
+
+refused_pr cause-behind; cr "$ok_run"; echo 2 >"$FX/behind"
+run stop "a head behind its base, alone"
+grep -qxF "causes: $H is 2 commit(s) behind main, which refuses it where the base requires branches to be up to date. Run this again with --update to bring it up to date." "$FX/out" && [ "$(ncause)" = 1 ] && clean
+cause "  one line saying --update brings it up to date" $?
+
+refused_pr cause-two; cr "$ok_run" "$(crun 41 lint completed cancelled 31)" "$(crun 45 docs completed cancelled 31)"; echo 3 >"$FX/behind"
+run stop "a cancelled run and a head behind its base, together"
+grep -qxF 'causes: a cancelled run on '"$H"': lint, docs (run 31). Re-run it: gh run rerun 31 --repo o/r' "$FX/out" \
+  && grep -qF "is 3 commit(s) behind main" "$FX/out" && [ "$(ncause)" = 2 ] && clean
+cause "  one line each, the two jobs of one run on one line" $?
+
+refused_pr cause-none; cr "$ok_run"
+run stop "none of the three"
+grep -qxF 'causes: none of the three known ones found (a cancelled run, a job left in progress, a head behind its base)' "$FX/out" \
+  && [ "$(ncause)" = 1 ] && grep -qF "$blocked" "$FX/out" && grep -qxF 'STOP: gh pr merge refused' "$FX/out"
+cause "  one line says so, and the refusal is printed as today" $?
+
+refused_pr cause-unread
+run stop "the check runs cannot be read"
+grep -qxF "causes: the check runs of $H could not be read, so a cancelled run or a job left in progress was not looked for" "$FX/out" \
+  && [ "$(ncause)" = 1 ] && grep -qxF 'STOP: gh pr merge refused' "$FX/out"
+cause "  one line says that cause was not read, and no none line" $?
+
+refused_pr cause-admin; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"
+printf '{"permissions":{"admin":false}}' >"$FX/repo.json"
+printf '[{"type":"update","ruleset_source_type":"Repository","ruleset_id":2}]' >"$FX/rules.json"; printf '{"id":2,"current_user_can_bypass":"never"}' >"$FX/ruleset.json"
+run stop "refused under the merge ruleset: the causes are read too, and the person-merges stop is unchanged"
+grep -qF 'gh run rerun 31 --repo o/r' "$FX/out" && grep -q 'Do not retry. The person merges' "$FX/out" && clean
+cause "  both are printed" $?
+
+setup cause-merged; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"; echo 0 >"$FX/behind"
+run merge "a merge that goes through reads no causes"
+! grep -q '^causes:' "$FX/out" && ! grep -q 'check-runs' "$FX/calls"; cause "  no cause line, no check-runs read" $?
+
+pending_cancel() { setup "$1"; printf '[{"name":"ci / install","state":"IN_PROGRESS"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/checks.json"
+  cr "$(crun 41 lint completed cancelled 31)"; echo 0 >"$FX/behind"; }
+pending_cancel cause-wait
+PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 MERGE_CAUSE_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ ! -f "$FX/merged" ] && grep -qF 'causes: a cancelled run on' "$FX/out" && grep -qF 'still pending after' "$FX/out" && clean \
+  && grep -qF 'pr checks 7 -R o/r --required' "$FX/calls"
+cause "a required check pending past MERGE_CAUSE_WAIT: the causes are printed, the wait ends as before" $?
+
+pending_cancel cause-wait-once
+PATH="$work/bin:$PATH" MERGE_POLL=1 MERGE_CHECKS_WAIT=3 MERGE_CAUSE_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 1 ] && [ "$(grep -c 'causes: a cancelled run on' "$FX/out")" = 1 ]; cause "  read once in a wait, not at every poll" $?
+
+pending_cancel cause-wait-short
+PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 1 ] && ! grep -q '^causes:' "$FX/out"; cause "a wait shorter than the limit (30 minutes unless set) reads no causes" $?
+
+pending_cancel cause-wait-optional; printf '[]' >"$FX/required.json"
+PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 MERGE_CAUSE_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
+[ "$rc" = 1 ] && ! grep -q '^causes:' "$FX/out"; cause "only a check that is not required is pending: no causes read" $?
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
