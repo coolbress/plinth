@@ -386,8 +386,12 @@ repositories in the accounts it reached
   `/plinth:guide map 9`: step 9's row gives the command for plinth's
   `scripts/clean-worktrees.sh` with the plugin's folder filled in, for the
   agent to run. (The agent's shell has no `CLAUDE_PLUGIN_ROOT`, so a command
-  that names it finds no script.) The list it prints changes nothing. It
-  prints `would remove` or `keep` for each worktree and local branch, with
+  that names it finds no script.) The list it prints removes nothing. The
+  one thing it may write is a pull request's last head that is not on this
+  computer: when the host made it ("Update branch", or a rebase) and the
+  branch is gone, it fetches that pull request's ref from origin once, as
+  objects only, with no branch or other ref made. If that fetch fails, the
+  worktree is kept and the line names the command to run. It prints `would remove` or `keep` for each worktree and local branch, with
   the reason, and ends with a plan id. A worktree goes only when its pull
   request is merged (closed: the worktree goes, the branch stays), it holds
   no commit after the pull request, no changed or untracked file, no running

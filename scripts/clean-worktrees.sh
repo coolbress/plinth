@@ -3,12 +3,21 @@
 # closed, and remove only what a person saw listed (#1406). Run in any folder
 # of the repository:
 #
-#   clean-worktrees.sh [--ignored-ok]      list; changes nothing; ends with a plan id
+#   clean-worktrees.sh [--ignored-ok]      list; removes nothing, may fetch a pull request's head (objects only); ends with a plan id
 #   clean-worktrees.sh --yes --plan <id>   remove what that plan listed, nothing else
 #
 # The list prints one line per worktree and per branch, `would remove` or
 # `keep`, each with its reason, and keeps that list under the repository's git
-# folder as the plan. A worktree is removable only when all hold:
+# folder as the plan. What the list may write besides the plan: the objects of
+# a pull request's last head that is not here (#1444). A head the host made
+# (its "Update branch", a rebase) lives only under the pull request's ref once
+# the branch is deleted, so a plain `git fetch` never brings it. When the
+# comparison below cannot be made, the list fetches that ref from origin once
+# for the entry (`refs/pull/<n>/head` on GitHub, `refs/merge-requests/<iid>/head`
+# on GitLab) with --no-write-fetch-head, an empty --refmap (so no configured
+# refspec maps it to a ref) and --no-auto-maintenance: objects only, no ref, no
+# FETCH_HEAD, no working tree, no gc. A fetch that fails, or that does not
+# bring the commit, keeps the entry, and its reason names the command to run. A worktree is removable only when all hold:
 #   - its branch's pull request is merged, or closed: then the worktree goes
 #     and the branch stays;
 #   - its HEAD is that pull request's last head, or an ancestor of it;
@@ -21,7 +30,8 @@
 # A branch no worktree has checked out is removable when its pull request is
 # merged and its tip is that pull request's last head or an ancestor of it.
 # Every read that fails is `keep`, with the reason: a pull request read, a
-# commit that is not here, a status, the processes. The main checkout, a
+# commit that is not here and that the fetch above does not bring, a status,
+# the processes. The main checkout, a
 # detached worktree and a branch any worktree has checked out (a branch being
 # rebased or bisected there included) are never listed. A branch two
 # worktrees share stays when one of them goes.
@@ -43,7 +53,7 @@ set -uo pipefail
 # of these does not hold a worktree back (.DS_Store: Finder writes it again).
 CACHES=".venv venv node_modules __pycache__ .pytest_cache .mypy_cache .ruff_cache .hypothesis .tox .nox .coverage htmlcov .next .DS_Store"
 
-usage() { sed -n '5,6p' "$0" | sed 's/^# *//' >&2; exit 2; }
+usage() { sed -n '6,7p' "$0" | sed 's/^# *//' >&2; exit 2; }
 yes=""; plan=""; ignored_ok=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -125,10 +135,22 @@ pr_reason() {
     none) why="no pull request has this branch as its head"; return ;;
     open) why="pull request #$pr_num open"; return ;;
   esac
-  git -C "$main" merge-base --is-ancestor "$1" "$pr_head" 2>/dev/null; case $? in
+  local rc ref out
+  git -C "$main" merge-base --is-ancestor "$1" "$pr_head" 2>/dev/null; rc=$?
+  if [ "$rc" -gt 1 ]; then
+    # Not comparable: fetch the pull request's own ref once, objects only.
+    if [ "$reader" = gh ]; then ref="refs/pull/$pr_num/head"; else ref="refs/merge-requests/$pr_num/head"; fi
+    if out="$(GIT_TERMINAL_PROMPT=0 git -C "$main" fetch -q --no-tags --no-recurse-submodules --no-auto-maintenance --no-write-fetch-head --refmap= origin "$ref" 2>&1)"; then
+      git -C "$main" merge-base --is-ancestor "$1" "$pr_head" 2>/dev/null; rc=$?
+      out="the fetch did not bring it"
+    else
+      out="fetching it failed: $(head -n1 <<<"$out")"
+    fi
+  fi
+  case $rc in
     0) ;;
     1) why="$(short "$1") is not the pull request's last head ($(short "$pr_head")) or an ancestor of it: commits made after pull request #$pr_num" ;;
-    *) why="pull request #$pr_num's last head $(short "$pr_head") is not in this repository (git fetch may bring it), so it cannot be compared" ;;
+    *) why="pull request #$pr_num's last head $(short "$pr_head") is not in this repository and $out, so it cannot be compared; bring it with git fetch origin $ref (from another remote when the pull request is in another repository), then list again" ;;
   esac
 }
 
