@@ -672,16 +672,26 @@ jobs:
           why="$(uv run --no-sync python - 2>/dev/null <<'PY' || echo "its configuration could not be read"
           import sys
           import coverage
+          c = coverage.Coverage()
+          light = sorted(set(c.get_option("run:concurrency") or []) & {"greenlet", "gevent", "eventlet"})
           if sys.version_info < (3, 12):
               print("Python %d.%d has no sys.monitoring" % sys.version_info[:2])
-          elif plugins := coverage.Coverage().get_option("run:plugins"):
+          elif c.get_option("run:core"):
+              print("the project's coverage configuration chooses core = %s" % c.get_option("run:core"))
+          elif plugins := c.get_option("run:plugins"):
               print("the project's coverage plugins (%s) need the C tracer" % ", ".join(plugins))
+          elif light:
+              print("the project's coverage configuration sets concurrency = %s, which sys.monitoring refuses" % ", ".join(light))
           PY
           )"
           [ -n "$why" ] || export COVERAGE_CORE=sysmon
           dbg="$RUNNER_TEMP/coverage-debug.txt"; : > "$dbg"
           rc=0; COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" logged uv run --no-sync coverage run "$@" -m pytest || rc=$?
-          core="$(sed -n 's/^ *core: *//p' "$dbg" | head -1)"
+          core="$(sed -nE 's/^([0-9.]+: +)? *core: *//p' "$dbg" | head -1)"
+          if [ -z "$core" ]; then   # the project's own debug_file wins over COVERAGE_DEBUG_FILE
+            f="$(uv run --no-sync python -c 'import coverage; print(coverage.Coverage().get_option("run:debug_file") or "")' 2>/dev/null || true)"
+            [ -z "$f" ] || [ ! -f "$f" ] || core="$(sed -nE 's/^([0-9.]+: +)? *core: *//p' "$f" | tail -1)"
+          fi
           case "$core" in
             SysMonitor) echo "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" ;;
             "") echo "coverage did not say which core measured: its sys debug output has no core line" ;;

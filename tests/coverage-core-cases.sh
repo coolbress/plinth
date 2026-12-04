@@ -8,9 +8,12 @@
 # The fixture's pull request adds a covered line, an uncovered line and a
 # branch only one side of which a test takes. Cases: Python 3.12 (sysmon),
 # 3.12 with `branch = true` and with `dynamic_context` (coverage falls back
-# to its C tracer, and the log says so), pytest-cov's per-test contexts
-# (sys.monitoring still measures), and
-# Python 3.11 (no sys.monitoring, no COVERAGE_CORE). Needs the network for
+# to its C tracer, and the log says so), `concurrency = greenlet` (which
+# sys.monitoring refuses outright, so it is not asked for), a `core` the
+# project chose, a project's own debug options and debug_file, and
+# Python 3.11 (no sys.monitoring, no COVERAGE_CORE). pytest-cov's --cov in a
+# project's addopts owns the tracer: coverage records nothing, with either
+# core, which the changed-lines step already reports as not yet confirmed. Needs the network for
 # the interpreters and packages the first time.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -79,12 +82,13 @@ report() { # <dir> <json>: coverage.xml, then diff-cover's JSON against the base
 compare() {
   local label="$1" py="$2" want="$3" d="$tmp/p$((pass + fail))"
   fixture "$d" "$py" "${4:-}" "${5:-}" >/dev/null 2>&1 || { bad "$label: the fixture did not install"; return; }
+  rm -f "$tmp/before.json" "$tmp/after.json"
   (cd "$d" && uv run --no-sync coverage run --branch --source=src -m pytest -q >/dev/null 2>&1); report "$d" "$tmp/before.json"
   rm -f "$d/.coverage"
   local rt="$d.rt"; mkdir -p "$rt"; date +%s > "$rt/test.started"
   out="$(cd "$d" && env RUNNER_TEMP="$rt" COV=success LIMIT=10 TEST_MARGIN_SECONDS=120 bash --noprofile --norc -eo pipefail "$tmp/step.sh" 2>&1)"; local rc=$?
   report "$d" "$tmp/after.json"
-  if [ "$rc" != 0 ] || [ ! -s "$tmp/before.json" ]; then bad "$label: the step exited $rc" "$out"; return; fi
+  if [ "$rc" != 0 ] || [ ! -s "$tmp/before.json" ] || [ ! -s "$tmp/after.json" ]; then bad "$label: the step exited $rc, or a report is missing" "$out"; return; fi
   if ! python3 - "$tmp/before.json" "$tmp/after.json" <<'PY'; then bad "$label: diff-cover's report changed" "$(cat "$tmp/before.json"; echo; cat "$tmp/after.json")"; return; fi
 import json, sys
 a, b = (json.load(open(f)) for f in sys.argv[1:3])
@@ -109,10 +113,15 @@ compare "Python 3.12, branch = true in the project" 3.12 \
 compare "Python 3.12, dynamic_context in the project" 3.12 \
   "coverage measured lines with its CTracer, not sys.monitoring: the project's coverage configuration sets dynamic_context, which sys.monitoring does not support yet; the run is slower and the report the same" \
   $'\n[tool.coverage.run]\ndynamic_context = "test_function"\n'
-# pytest-cov's --cov-context=test switches contexts on the running coverage;
-# coverage's dynamic_context is unset, so sys.monitoring measures (#1438).
-compare "Python 3.12, pytest-cov's per-test contexts" 3.12 "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" \
-  $'addopts = "--cov-context=test"\n' "pytest-cov==7.0.0"
+compare "Python 3.12, concurrency = greenlet in the project" 3.12 \
+  "coverage measured lines with its CTracer, not sys.monitoring: the project's coverage configuration sets concurrency = greenlet, which sys.monitoring refuses" \
+  $'\n[tool.coverage.run]\nconcurrency = ["greenlet", "thread"]\n' "greenlet"
+compare "Python 3.12, core = ctrace chosen by the project" 3.12 \
+  "coverage measured lines with its CTracer, not sys.monitoring: the project's coverage configuration chooses core = ctrace" \
+  $'\n[tool.coverage.run]\ncore = "ctrace"\n'
+compare "Python 3.12, a debug option and a debug_file of the project's own" 3.12 \
+  "coverage measured lines with sys.monitoring (COVERAGE_CORE=sysmon)" \
+  $'\n[tool.coverage.run]\ndebug = ["pid"]\ndebug_file = "own-debug.txt"\n'
 compare "Python 3.11" 3.11 "coverage measured lines with its CTracer, not sys.monitoring: Python 3.11 has no sys.monitoring"
 
 echo
