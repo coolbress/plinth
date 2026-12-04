@@ -1,0 +1,27 @@
+{
+  "about": "What plinth and plinth-template retired that a repository can still carry. Read by scripts/floor-check.py (FC-A31) and held to each release by scripts/retired-items.py; the format is docs/reference/retired-items.md.",
+  "items": [
+    {
+      "kind": "script",
+      "path": "scripts/heavy.sh",
+      "names": ["scripts/heavy.sh"],
+      "retired_in": "plinth-template v1.55.0",
+      "issue": "#1429",
+      "action": "delete it and run the tests as `uv run pytest`; nothing the template renders calls it"
+    },
+    {
+      "kind": "setting",
+      "names": ["PLINTH_HEAVY_SLOTS", "PLINTH_HEAVY_WAIT", "PLINTH_HEAVY_DIR"],
+      "retired_in": "plinth-template v1.55.0",
+      "issue": "#1429",
+      "action": "remove the setting; only scripts/heavy.sh read it"
+    },
+    {
+      "kind": "command",
+      "names": ["/plinth:records-check"],
+      "retired_in": "plinth v2.48.0",
+      "issue": "#1108",
+      "action": "run `/plinth:floor-check records` instead"
+    }
+  ]
+}

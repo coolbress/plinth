@@ -202,6 +202,11 @@ jobs:
       - name: The floor-check report is short, names every finding, and says what changed since the last run
         run: ./tests/floor-report-cases.sh
 
+      # The list of what plinth and the template retired (#1450): its format,
+      # and what left since a commit with no entry.
+      - name: The retired-items list reads, and names what left since a release
+        run: ./tests/retired-items-cases.sh
+
       # What the registry declares: one name per area letter, ids never
       # renamed, and the keepable, baseline and view lists (#1103).
       - name: Floor checker's registry holds its areas, ids, keepable, baseline and view

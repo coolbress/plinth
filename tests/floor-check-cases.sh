@@ -453,6 +453,78 @@ out="$(PATH="$work/gitshim:$PATH" python3 "$checker" --root "$good" --no-network
 if is "$out" FC-A28 pass && ! grep -q Traceback <<<"$out"; then ok "a file name that is not UTF-8 does not abort the check"
 else bad "a non-UTF-8 file name"; printf '%s\n' "$out" | grep -E 'dotenv|Error|Traceback' | sed 's/^/        /'; fi
 quiet "an untracked local .env is not the defect" "printf 'A=b\n' > .env" "dotenv"
+# FC-A31 (#1450): what plinth or the template retired, from
+# scripts/retired-items.json, still carried. An INFO each; nothing else moves.
+if mine; then
+  a31() { # <shell to change a fresh copy>: the checker's text, then `rc=<exit status>`
+    copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"; ( cd "$copy" && eval "$1" )
+    python3 "$checker" --root "$copy" --no-network 2>&1; echo "rc=$?"
+  }
+  # The line the list's own entry gives, so the case holds if its words change.
+  heavy_tail="$(python3 - "$root/scripts/retired-items.json" <<'PY'
+import json, sys
+e = next(e for e in json.load(open(sys.argv[1]))["items"] if e.get("path") == "scripts/heavy.sh")
+print("retired in %s (%s); %s" % (e["retired_in"], e["issue"], e["action"]))
+PY
+)"
+  plant_heavy='mkdir -p scripts && printf "#!/bin/sh\n" > scripts/heavy.sh && git add scripts/heavy.sh'
+  # Without: a script of the same size that nothing retired, so every count is the same.
+  without="$(a31 'mkdir -p scripts && printf "#!/bin/sh\n" > scripts/other.sh && git add scripts/other.sh')"
+  if ! grep -qF 'retired in ' <<<"$without"; then ok "FC-A31: with no retired item, no line"
+  else bad "FC-A31: with no retired item, no line"; grep -F 'retired in ' <<<"$without" | sed 's/^/        /'; fi
+  with="$(a31 "$plant_heavy")"
+  if grep -qxF "  INFO  scripts/heavy.sh is still here: $heavy_tail" <<<"$with"; then ok "FC-A31: a retired path is one INFO naming it, the release and the action"
+  else bad "FC-A31: a retired path is one INFO naming it"; grep -F 'heavy' <<<"$with" | sed 's/^/        /'; fi
+  [ "$(grep -cF 'retired in ' <<<"$with")" = 1 ] && ok "FC-A31: and only one line" || bad "FC-A31: and only one line"
+  if [ "$(grep -vF 'retired in ' <<<"$with")" = "$without" ]; then
+    ok "FC-A31: every other line, the counts and the exit status are the same as without it"
+  else bad "FC-A31: other lines changed"; diff <(printf '%s\n' "$without") <(grep -vF 'retired in ' <<<"$with") | sed 's/^/        /'; fi
+  # The run's own copy, read before and after: the index, the working tree's files and their bytes.
+  snap() { ( cd "$work/case" && git status --porcelain=v1 -uall && find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 cksum ); }
+  before="$(snap)"; python3 "$checker" --root "$work/case" --no-network >/dev/null 2>&1
+  if [ -f "$work/case/scripts/heavy.sh" ] && [ "$(snap)" = "$before" ]; then ok "FC-A31: nothing is deleted or written"
+  else bad "FC-A31: something was deleted or written"; diff <(printf '%s\n' "$before") <(snap) | sed 's/^/        /'; fi
+  rep="$(cd "$work/case" && python3 "$checker" --root . --no-network --format json 2>/dev/null | python3 "$root/scripts/floor-report.py" --root . 2>&1)"
+  if grep -qF 'Retired by plinth or its template and still here, not counted: 1 mention;' <<<"$rep" && ! grep -qE '^[0-9]+\. .*heavy' <<<"$rep"
+  then ok "FC-A31: the short report says it in one line, not as a row or in the offered pull request"
+  else bad "FC-A31: the short report's line"; printf '%s\n' "$rep" | sed 's/^/        /'; fi
+  out="$(a31 'printf "\nRun scripts/heavy.sh uv run pytest\n" >> AGENTS.md && git add AGENTS.md')"
+  n="$(grep -n 'Run scripts/heavy.sh' "$work/case/AGENTS.md" | cut -d: -f1)"
+  if grep -qxF "  INFO  AGENTS.md:$n names scripts/heavy.sh: $heavy_tail" <<<"$out"; then ok "FC-A31: a tracked file that calls a retired script is named with its line"
+  else bad "FC-A31: a tracked file that calls a retired script"; grep -F 'heavy' <<<"$out" | sed 's/^/        /'; fi
+  out="$(a31 'printf "\n- scripts/heavy.sh removed\n" >> CHANGELOG.md && mkdir -p changelog.d && printf "scripts/heavy.sh\n" > changelog.d/x.md && printf "\n> scripts/heavy.sh was here\n" >> README.md && printf "scripts/heavy.sh\n" > notes.txt && git add CHANGELOG.md changelog.d README.md')"
+  if ! grep -qF 'retired in ' <<<"$out"; then ok "FC-A31: a changelog, a quote line and an untracked file are not reported"
+  else bad "FC-A31: a changelog, a quote line or an untracked file was reported"; grep -F 'retired in ' <<<"$out" | sed 's/^/        /'; fi
+  out="$(a31 'for i in 1 2 3 4 5 6 7; do echo "PLINTH_HEAVY_SLOTS=$i"; done > run.env && git add run.env')"
+  if [ "$(grep -cF 'names PLINTH_HEAVY_SLOTS' <<<"$out")" = 5 ] && grep -qxF '  INFO    and 2 more lines naming PLINTH_HEAVY_SLOTS' <<<"$out"
+  then ok "FC-A31: five lines a name, and the rest counted"
+  else bad "FC-A31: five lines a name"; grep -F 'PLINTH_HEAVY' <<<"$out" | sed 's/^/        /'; fi
+  out="$(a31 'printf "cp scripts/heavy.sh.bak x\n" > Makefile && printf "scripts/heavy.sh\n" > HISTORY.md && mkdir -p docs/changelog && printf "scripts/heavy.sh\n" > docs/changelog/v1.md && git add Makefile HISTORY.md docs')"
+  if ! grep -qF 'retired in ' <<<"$out"; then ok "FC-A31: a longer name (heavy.sh.bak), HISTORY.md and a changelog folder are not reported"
+  else bad "FC-A31: heavy.sh.bak, HISTORY.md or a changelog folder was reported"; grep -F 'retired in ' <<<"$out" | sed 's/^/        /'; fi
+  # git that cannot search: said, never read as no retired name.
+  mkdir -p "$work/a31shim"; printf '#!/bin/sh\nfor a; do [ "$a" = grep ] && { echo "fatal: no" >&2; exit 128; }; done\nexec %s "$@"\n' "$(command -v git)" > "$work/a31shim/git"; chmod +x "$work/a31shim/git"
+  copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
+  out="$(PATH="$work/a31shim:$PATH" python3 "$checker" --root "$copy" --no-network 2>&1)"
+  if grep -qxF '  INFO  retired items not looked for: git could not search the tracked files' <<<"$out"; then ok "FC-A31: a search git cannot run is said, not read as none"
+  else bad "FC-A31: a failed search was silent"; grep -F 'retired' <<<"$out" | sed 's/^/        /'; fi
+  printf '#!/bin/sh\nfor a; do [ "$a" = grep ] && { %s "$@"; rc=$?; echo "error: '"'"'b.sh'"'"': unable to read 0123" >&2; exit $rc; }; done\nexec %s "$@"\n' "$(command -v git)" "$(command -v git)" > "$work/a31shim/git"
+  copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
+  out="$(PATH="$work/a31shim:$PATH" python3 "$checker" --root "$copy" --no-network 2>&1)"
+  if grep -qxF '  INFO  retired items not looked for: git could not read every tracked file' <<<"$out"; then ok "FC-A31: a file git could not read is said, though the search ended"
+  else bad "FC-A31: a file git could not read was silent"; grep -F 'retired' <<<"$out" | sed 's/^/        /'; fi
+  out="$(a31 'printf "import subprocess\nsubprocess.run([\"scripts/heavy.sh\"])\n" > history.py && printf "echo \$PLINTH_HEAVY_DIR\n" > newsletter.sh && printf "*.sh binary\n" > .gitattributes && printf "PLINTH_HEAVY_WAIT=1\n" > run.sh && git add history.py newsletter.sh .gitattributes run.sh')"
+  if grep -qF 'history.py:2 names scripts/heavy.sh' <<<"$out" && grep -qF 'newsletter.sh:1 names PLINTH_HEAVY_DIR' <<<"$out" && grep -qF 'run.sh:1 names PLINTH_HEAVY_WAIT' <<<"$out"
+  then ok "FC-A31: history.py and newsletter.sh are read, and a binary attribute does not hide a file"
+  else bad "FC-A31: history.py, newsletter.sh or a binary-attributed file was not read"; grep -F 'retired in' <<<"$out" | sed 's/^/        /'; fi
+  copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
+  rep="$( (cd "$work/case" && for i in 1 2 3 4 5 6 7; do echo "PLINTH_HEAVY_SLOTS=$i"; done > run.env && git add run.env && python3 "$checker" --root . --no-network --format json 2>/dev/null | python3 "$root/scripts/floor-report.py" --root .) 2>&1)"
+  if grep -qF 'still here, not counted: 7 mentions;' <<<"$rep"; then ok "FC-A31: the short report counts the lines past the five shown"
+  else bad "FC-A31: the short report's count"; grep -F 'Retired' <<<"$rep" | sed 's/^/        /'; fi
+  out="$(a31 "$plant_heavy"' && printf "PLINTH_HEAVY_WAIT=1 scripts/heavy.sh\n" >> scripts/heavy.sh && git add scripts/heavy.sh')"
+  if [ "$(grep -cF 'retired in ' <<<"$out")" = 1 ]; then ok "FC-A31: a retired file's own lines are not named again"
+  else bad "FC-A31: a retired file's own lines were named"; grep -F 'retired in ' <<<"$out" | sed 's/^/        /'; fi
+fi
 quiet "tracked placeholders are allowed" "printf 'A=\n' | tee .env.sample > .env.template && git add -f .env.example .env.sample .env.template" "dotenv"
 quiet "a tracked directory named .env is not a dotenv file" "mkdir .env && printf 'x\n' > .env/pyvenv.cfg && git add -f .env/pyvenv.cfg" "dotenv"
 says  "outside a git work tree the dotenv check is not verified, not passed" "rm -rf .git" "FC-A28 unknown"

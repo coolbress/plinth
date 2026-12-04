@@ -658,6 +658,22 @@ it is not noise.
   is in a merge conflict, is one git cannot give from its index, or is not JSON with a list of cells (nbformat 3's `worksheets` included)
   is not verified. An output can hold data, a token or a path.
   `jupyter nbconvert --clear-output --inplace` clears them.
+- **A retired item still carried (FC-A31).** What plinth or plinth-template
+  retired, from `scripts/retired-items.json`
+  ([the list](../../docs/reference/retired-items.md)): an entry's path, when
+  the file is in the working tree; an entry's names, when a tracked file
+  names one as a whole word (as git's index holds it), with the file and
+  line, five a name and the rest counted. A changelog (`CHANGELOG`,
+  `CHANGES`, `HISTORY`, `NEWS` or `RELEASE-NOTES`, alone or with a text
+  extension, or a file under `changelog.d/`, `changelog/` or `changes/`), a
+  Markdown quote line (`>`) and a retired path's own file are left out; a
+  binary is read as text. A file git could not read is said, not read as
+  none. A call that does not use the listed
+  name (`cd scripts && ./heavy.sh`) is not found. Each is an INFO with the release that retired it and what to do, on
+  any repository, plinth's or not; it never changes the exit status or
+  another line, is not counted, and deletes nothing. The short report says
+  how many mentions, and that removing one is the person's; a search git cannot
+  run is said, never read as none.
 - **An OSI-approved licence (FC-C29, with `--repo`).** The SPDX id GitHub
   reports for the repository's licence, against
   `scripts/osi-approved-licenses.txt`. That list is SPDX's `isOsiApproved`
