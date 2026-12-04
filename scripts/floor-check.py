@@ -407,9 +407,11 @@ def _documents() -> tuple[dict, ...]:
               fix="fix one template so GitHub offers it: the per-file lines above say what each lacks",
               messages={"good": "at least one template GitHub can offer ({where})",
                         "bad": "no usable issue template ({where}): every file found is missing what GitHub needs to offer it"}),
-        check("FC-A18", "Dependabot configured", states=TWO_WAY, handoff="agent", docs=STATIC, hosts=("github",),
+        check("FC-A18", "Dependabot configured", states=("pass", "fail", "info"), handoff="agent", docs=STATIC,
+              hosts=("github",),
               fix="add .github/dependabot.yml for the project's ecosystems and its GitHub Actions",
-              messages={"good": ".github/dependabot.yml present", "bad": ".github/dependabot.yml missing: pins age silently"}),
+              messages={"good": ".github/dependabot.yml present", "bad": ".github/dependabot.yml missing: pins age silently",
+                        "renovate": "no .github/dependabot.yml; a Renovate configuration is here ({file})"}),
         check("FC-A19", "Dependabot does not run on GitLab", states=("info",), handoff="person", docs=GITLAB_DOCS,
               hosts=("gitlab",), fix="",
               messages={"info": "Dependabot does not run on GitLab: nothing raises the plinth include or uv.lock's "
@@ -452,7 +454,14 @@ def _documents() -> tuple[dict, ...]:
               not_keepable="a tracked secret reaches everyone who can read the repository, and stays in its history",
               fix="untrack the file and ignore it in .gitignore; rotate a value that was ever real",
               messages={"good": "no dotenv file is tracked ({count} tracked files read; names only, not contents or history)",
+                        "goodread": "no tracked dotenv file holds a secret by these rules ({count} tracked files read; "
+                                    "{modes} committed mode {files} read by content; not history)",
                         "bad": "tracked dotenv file: {file}",
+                        "valued": "tracked dotenv file: {file}, with a value under {names}; the value is not shown",
+                        "mode": "tracked {file}: read, and no value under a name that holds a secret (a key, token, "
+                                "secret, password or credential, or a URL with a password in it)",
+                        "unreadmode": "tracked {file} not verified: git could not give its content",
+                        "unparsed": "  read, and not judged clean: {why}",
                         "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
                                    "real is rotated, not only untracked)",
                         "unread": "tracked dotenv files not verified (git could not list the tracked files of --root)"}),
@@ -465,6 +474,8 @@ def _documents() -> tuple[dict, ...]:
               messages={"good": "no secret-bearing file is tracked ({count} tracked files read by name; .npmrc and "
                                 ".pypirc by content; test data under {dirs} left out)",
                         "bad": "tracked {file}: {rule}; the value is not shown",
+                        "named": "tracked {file}: {rule} by its name; what it holds is not judged, so it is not "
+                                 "called a secret",
                         "untrack": "  git rm --cached -- {quoted}   (ignore it in .gitignore; a value that was ever "
                                    "real is rotated, not only untracked)",
                         "unread": "secret-bearing files not verified: {why}"}),
@@ -576,17 +587,20 @@ def _project() -> tuple[dict, ...]:
     """Area C: the project --project points at, by its archetype."""
     two = ("pass", "fail")
     return (
-        check("FC-C01", "pyproject.toml present", states=("pass", "fail", "info"), handoff="agent", docs=PROJECT_DOCS,
+        check("FC-C01", "pyproject.toml present", states=("pass", "fail", "unknown"), handoff="agent", docs=PROJECT_DOCS,
               fix="add a pyproject.toml, or run again with --project=<the directory that has one>",
               baseline=("OSPS-QA-02.01",),
               messages={"good": "pyproject.toml present", "bad": "pyproject.toml missing",
                         "found": "pyproject.toml missing here; found {one}/pyproject.toml: run again with {flag}",
-                        "below": "  pyproject.toml below the root in {dirs}: run again with --project=<one of them>"}),
-        check("FC-C02", "uv.lock committed", states=two, handoff="agent", docs=PROJECT_DOCS,
+                        "below": "pyproject.toml not read here: several projects below the root, in {dirs}; run "
+                                 "again with --project=<one of them>"}),
+        check("FC-C02", "uv.lock committed", states=("pass", "fail", "unknown"), handoff="agent", docs=PROJECT_DOCS,
               fix="run `uv lock` and commit uv.lock",
               messages={"good": "uv.lock committed", "bad": "uv.lock missing: CI runs `uv sync --locked`",
                         "found": "uv.lock missing here; found {one}/uv.lock: run again with {flag}",
-                        "below": "{one}/uv.lock missing: CI runs `uv sync --locked`"}),
+                        "below": "{one}/uv.lock missing: CI runs `uv sync --locked`",
+                        "several": "uv.lock not read here: several projects below the root, in {dirs}; run again "
+                                   "with --project=<one of them>"}),
         check("FC-C03", "the archetype is known", states=("unknown", "info"), handoff="person", docs=PROJECT_DOCS,
               fix="pass --archetype, or keep .copier-answers.yml",
               messages={"none": "no archetype (no .copier-answers.yml, no --archetype); conditional items skipped",
@@ -814,9 +828,12 @@ def _ci() -> tuple[dict, ...]:
                                "change without a pull request",
                         "other": "the ci job {where} calls {value}, not {workflow}",
                         "hint": "  {command}",
+                        "nolang": "the ci job's call to {workflow} does not apply: its lint, typecheck, test and "
+                                  "build jobs start with `uv sync --locked`, which fails without a pyproject.toml, and "
+                                  "no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)",
                         "js": "the ci job's call to {workflow} does not apply: that workflow runs Python's lint, "
                               "typecheck, test and build, which have nothing to run on here"}),
-        check("FC-D03", "the ci job keeps max-diff-lines at or below plinth's default", states=("warn", "unknown"),
+        check("FC-D03", "the ci job keeps max-diff-lines at or below plinth's default", states=("warn", "unknown", "info"),
               handoff="agent", docs=CI_DOCS, hosts=gh, fix="remove max-diff-lines from the ci job's with:, or lower it",
               messages={"line": "the ci job {where} has a with: line this checker does not read: {line}; "
                                 "max-diff-lines and deps-fail-on-severity not verified",
@@ -826,15 +843,19 @@ def _ci() -> tuple[dict, ...]:
                         "off": "the ci job {where} passes max-diff-lines: {value}: ci / diff-size measures and never "
                                "fails (plinth's default is {default})",
                         "above": "the ci job {where} passes max-diff-lines: {value}, above plinth's default of "
-                                 "{default}: a larger diff passes ci / diff-size"}),
+                                 "{default}: a larger diff passes ci / diff-size",
+                        "notdoor": "  plinth did not make this repository (no .copier-answers.yml), so this is a suggestion, "
+                                   "not counted"}),
         check("FC-D04", "the ci job keeps deps-fail-on-severity at plinth's default or stricter",
-              states=("warn", "unknown"), handoff="agent", docs=CI_DOCS, hosts=gh,
+              states=("warn", "unknown", "info"), handoff="agent", docs=CI_DOCS, hosts=gh,
               fix="remove deps-fail-on-severity from the ci job's with:, or set it to high or lower",
               messages={"value": "the ci job {where} passes {name}: its value is not read (an expression, or a form "
                                  "this checker does not read)",
                         "critical": "the ci job {where} passes deps-fail-on-severity: {value}: a high-severity "
                                     "advisory passes ci / deps (plinth's default is {default})",
-                        "severity": "the ci job {where} passes deps-fail-on-severity: {value}: not read as a severity"}),
+                        "severity": "the ci job {where} passes deps-fail-on-severity: {value}: not read as a severity",
+                        "notdoor": "  plinth did not make this repository (no .copier-answers.yml), so this is a suggestion, "
+                                   "not counted"}),
         check("FC-D05", "a web project's ci job passes web: true", states=("pass", "fail", "info"), handoff="agent",
               docs=CI_DOCS, hosts=gh, archetypes=("web",), fix="add `web: true` under the ci job's with:",
               messages={"good": "the ci job {where} passes web: true, so ci / migrations and ci / deploy-check run",
@@ -971,7 +992,9 @@ def _wall() -> tuple[dict, ...]:
                         "good": "every label the door creates is present ({count})",
                         "bad": "labels the door creates that are missing: {missing}",
                         "gh": "  gh label create {name} --repo {repo} --color {colour}",
-                        "glab": "  glab label create --name {name} --color '#{colour}' --repo {repo}"}),
+                        "glab": "  glab label create --name {name} --color '#{colour}' --repo {repo}",
+                        "notdoor": "  plinth did not make this repository (no .copier-answers.yml), so this is a suggestion, "
+                                   "not counted"}),
         check("FC-E06", "the repository is read for the wall", states=("fail", "unknown", "info"), handoff="person",
               docs=WALL_DOCS, hosts=gh, needs=net, fix="pass --repo owner/name, online, with a login that can read it",
               messages={"norepo": "no --repo: wall not checked",
@@ -987,14 +1010,16 @@ def _wall() -> tuple[dict, ...]:
                                    "If main is where the work happens, main is unprotected",
                         "hint": "  gh api repos/{repo} -X PATCH -f default_branch=main   (then run this again)"}),
         check("FC-E08", "squash commits carry the pull request title and description",
-              states=("pass", "fail", "unknown", "review"), handoff="admin", docs=WALL_DOCS, hosts=gh, needs=net,
+              states=("pass", "fail", "unknown", "review", "info"), handoff="admin", docs=WALL_DOCS, hosts=gh, needs=net,
               fix="set the squash commit title to PR_TITLE and its message to PR_BODY",
               messages={"review": "squash commit settings not visible with this token; /plinth:floor-check reads them "
                                   "with a login that administers the repository",
                         "unread": "squash commit settings not visible with this token (a push-access token sees them)",
                         "good": "squash commits carry the pull request title and description",
                         "bad": "squash commit settings drifted: title={title}, message={msg} (expected PR_TITLE, "
-                               "PR_BODY)"}),
+                               "PR_BODY)",
+                        "notdoor": "  plinth did not make this repository (no .copier-answers.yml), so this is a suggestion, "
+                                   "not counted"}),
         # #1232: re-read the setting the door turns on, experimental.
         check("FC-E36", "a merged request's source branch is deleted", states=("pass", "warn", "unknown", "info"),
               handoff="admin", docs=WALL_DOCS, needs=net, lifecycle="experimental", ci_visible=False,
@@ -1111,6 +1136,8 @@ def _wall() -> tuple[dict, ...]:
               fix="require the dropped checks again, as the fix line says",
               messages={"na": "{branch}: requiring {checks} does not apply: python-ci.yml runs those checks, and a "
                               "JavaScript or TypeScript repository does not call it",
+                        "nolang": "{branch}: requiring {checks} does not apply: python-ci.yml runs those checks, "
+                                  "and no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)",
                         "held": "{branch}: required check {check} not required yet: this checkout records the "
                                 "{archetype} archetype, which runs it, and {branch} records {old}, which does not (an "
                                 "archetype move). Once it is merged and {check} has run on {branch}, a person "
@@ -1186,6 +1213,7 @@ def _wall() -> tuple[dict, ...]:
                         "unread": "CodeQL default setup languages not verified (the token cannot read "
                                   "code-scanning/default-setup)",
                         "good": "CodeQL default setup analyses {langs}",
+                        "nolang": "CodeQL default setup analyses {langs}; not compared: no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)",
                         "bad": "CodeQL default setup analyses {langs}, not {code}",
                         "hint": "  gh api -X PATCH repos/{repo}/code-scanning/default-setup -f 'languages[]=actions' "
                                 "-f 'languages[]={lang}'"}),
@@ -2197,6 +2225,22 @@ def emit(cid: str, state: str, msg_key: str, values: dict | None = None, *,
             t.write(f"{cid} {'kept' if k else state}\t{line.splitlines()[0]}\n")
 
 
+# Whether plinth's door made the repository read (its .copier-answers.yml): set
+# by main. Where it did not, plinth's own conventions are a suggestion (#1117).
+DOOR_MADE = True
+# Neither Python nor JavaScript in the repository read (#1117): set by main.
+# python-ci.yml cannot run there, so the lines that send it there do not apply.
+NO_LANGUAGE = False
+
+
+def suggest(cid: str, key: str, values: dict, state: str = "warn") -> None:
+    """A finding about one of plinth's own conventions: <state> on a
+    repository the door made, an INFO saying it is a suggestion elsewhere."""
+    emit(cid, state if DOOR_MADE else "info", key, values)
+    if not DOOR_MADE:
+        emit(cid, "info", "notdoor")
+
+
 def verdict(cid: str, cond: bool, values: dict | None = None, bad: str = "fail") -> bool:
     """A two-way check: `good` when cond holds, else `bad` (fail, or warn)."""
     emit(cid, "pass" if cond else bad, "good" if cond else "bad", values)
@@ -2687,6 +2731,22 @@ def inherited_file(owner: str | None, path: str, network: bool):
 # ── repository-level floor ────────────────────────────────────────────────
 
 
+# A build or test command in CONTRIBUTING.md, for the two languages the checker
+# recognises a repository by: Python (uv, pytest, tox, nox, hatch, unittest) and
+# JavaScript or TypeScript (npm, yarn, pnpm, bun, node's runner, jest, vitest,
+# mocha); `make test` and a test script's path for either (#1117).
+TEST_COMMANDS = re.compile(
+    r"uv run pytest|uv sync|pytest|\btox\b|\bnox\b|hatch test|python3? -m unittest"
+    r"|\b(?:npm|yarn|pnpm|bun)(?: run)? test\b|node --test|\b(?:npx |pnpm exec |yarn )?(?:jest|vitest|mocha)\b"
+    r"|make test|tests?/\S+\.(sh|py)", re.IGNORECASE)
+# Where Renovate reads its configuration, in its documentation's order
+# (docs.renovatebot.com/configuration-options), package.json's `renovate` key aside.
+RENOVATE_FILES = ("renovate.json", "renovate.jsonc", "renovate.json5", ".github/renovate.json",
+                  ".github/renovate.jsonc", ".github/renovate.json5", ".gitlab/renovate.json",
+                  ".gitlab/renovate.jsonc", ".gitlab/renovate.json5", ".renovaterc", ".renovaterc.json",
+                  ".renovaterc.jsonc", ".renovaterc.json5")
+
+
 def check_files(root: Path, owner: str | None, network: bool, host: str = "github") -> None:
     for cid, name in (("FC-A01", "LICENSE"), ("FC-A02", "README.md"), ("FC-A03", "CHANGELOG.md"), ("FC-A04", "AGENTS.md")):
         p = root / name
@@ -2697,8 +2757,7 @@ def check_files(root: Path, owner: str | None, network: bool, host: str = "githu
     c = root / "CONTRIBUTING.md"
     if verdict("FC-A05", c.is_file()):
         text = read(c)
-        verdict("FC-A06", re.search(r"uv run pytest|uv sync|pytest|npm test|make test|tests?/\S+\.(sh|py)", text,
-                                    re.IGNORECASE) is not None)
+        verdict("FC-A06", TEST_COMMANDS.search(text) is not None)
         verdict("FC-A07", re.search(r"pull request|\bPR\b|fork|merge", text, re.IGNORECASE) is not None)
         body = [ln for ln in text.splitlines() if ln.strip()]
         verdict("FC-A08", len(body) >= 10, {"lines": len(body)})
@@ -2765,7 +2824,20 @@ def check_files(root: Path, owner: str | None, network: bool, host: str = "githu
             if files or not unread:
                 check_issue_forms(files, "inherited")
 
-    verdict("FC-A18", (root / ".github" / "dependabot.yml").is_file())
+    renovate = next((n for n in RENOVATE_FILES if (root / n).is_file()), None)
+    if renovate is None and (root / "package.json").is_file():
+        try:
+            renovate = "package.json" if "renovate" in json.loads(read(root / "package.json")) else None
+        except (ValueError, TypeError):
+            renovate = None
+    # plinth and what it makes use Dependabot, not Renovate (#861, #1220,
+    # plinth-template#192 and #266, #1086): plinth says its own choice and is
+    # silent on others'. A repository it did not make that keeps Renovate gets
+    # the facts, no verdict (#1117); one the door made keeps the FAIL.
+    if not (root / ".github" / "dependabot.yml").is_file() and renovate and not DOOR_MADE:
+        emit("FC-A18", "info", "renovate", {"file": renovate})
+    else:
+        verdict("FC-A18", (root / ".github" / "dependabot.yml").is_file())
 
     check_gitattributes(root)
     check_agent_settings(root)
@@ -3466,9 +3538,10 @@ DOTENV_PLACEHOLDERS = {".env.example", ".env.sample", ".env.template"}
 
 def check_tracked_dotenv(root: Path) -> None:
     """Is a `.env` or `.env.<anything>` in the index? The evidence is git's, not
-    the disk's: an untracked local `.env` is what `.gitignore` is for. Names
-    only; the contents are not read, and this is not a secret scanner (history,
-    other file names and `.envrc` are outside it)."""
+    the disk's: an untracked local `.env` is what `.gitignore` is for. `.env`,
+    a `.local` file and a copy are judged by name; a framework's mode file by
+    its content, clean only when read whole (#1117). This is not a secret
+    scanner (history, other file names and `.envrc` are outside it)."""
     try:
         r = git(root, "ls-files", "-z", capture_output=True, timeout=30,
                 encoding="utf-8", errors="replace")  # a file name is any bytes; never a traceback
@@ -3480,11 +3553,158 @@ def check_tracked_dotenv(root: Path) -> None:
     tracked = [f for f in r.stdout.split("\0") if f]
     found = sorted(f for f in tracked if (n := f.rsplit("/", 1)[-1]) not in DOTENV_PLACEHOLDERS
                    and (n == ".env" or n.startswith(".env.")))
-    if not found:
-        emit("FC-A28", "pass", "good", {"count": len(tracked)})
+    warned = unread = 0
     for f in found:
-        emit("FC-A28", "warn", "bad", {"file": f})
-        emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+        n = f.rsplit("/", 1)[-1]
+        # `.env` and a `.local` file are a machine's own by every framework's
+        # convention: a secret by name. A mode file (`.env.production`) is
+        # committed on purpose by Vite, Next.js and others: read first (#1117).
+        if n == ".env" or n.endswith(".local") or n[len(".env."):].lower() not in DOTENV_MODES:
+            warned += 1
+            emit("FC-A28", "warn", "bad", {"file": f})
+            emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+            continue
+        text = dotenv_text(root, f)
+        if text is UNREAD:
+            unread += 1
+            emit("FC-A28", "unknown", "unreadmode", {"file": f}, reason="content not read")
+            continue
+        names, why = dotenv_secret_names(text)
+        if why is None and len(text.encode("utf-8", errors="surrogateescape")) > READ_LIMIT:
+            why = "larger than the 1 MiB read"
+        if why is not None:
+            # Not read whole: judged by its name, as before (#1453 review).
+            warned += 1
+            emit("FC-A28", "warn", "bad", {"file": f})
+            emit("FC-A28", "info", "unparsed", {"why": why})
+            emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+        elif names:
+            warned += 1
+            emit("FC-A28", "warn", "valued", {"file": f, "names": ", ".join(names[:3]) + (" and more" if len(names) > 3 else "")})
+            emit("FC-A28", "info", "untrack", {"quoted": shlex.quote(f)})
+        else:
+            emit("FC-A28", "info", "mode", {"file": f})
+    if not warned and not unread:
+        if found:
+            emit("FC-A28", "pass", "goodread", {"count": len(tracked), "modes": len(found),
+                                                "files": "file" if len(found) == 1 else "files"})
+        else:
+            emit("FC-A28", "pass", "good", {"count": len(tracked)})
+
+
+# A name that holds a secret, and a value that is one: not empty, not a
+# reference to another variable (`${X}`, `$X`; a default in one, `${X:-v}`, is
+# a value). A browser-public prefix (NEXT_PUBLIC_, VITE_, ...) is shipped to
+# every visitor by design. Every line must read as NAME=value on one line;
+# any other shape is not judged clean (#1453 review).
+DOTENV_LINE = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*=[ \t]*(.*)")
+DOTENV_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|PRIVATE|AUTH|DSN|SALT|COOKIE|SIGNING|WEBHOOK"
+                                r"|CERT|(?:^|_)(?:PAT|SK|PW)(?:_|$)", re.IGNORECASE)
+# A value shaped like a known secret, whatever its name.
+DOTENV_SECRET_VALUE = re.compile(r"(?<![A-Za-z0-9])(?:sk_live_|rk_live_|ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|xox[abpors]-"
+                                 r"|AKIA[0-9A-Z]{12}|AIza[0-9A-Za-z_-]{20}|sk-(?:proj|ant|svcacct)-|npm_[A-Za-z0-9]{30})"
+                                 r"|-----BEGIN|hooks\.slack\.com/"
+                                 r"|discord(?:app)?\.com/api/webhooks/")
+# A whole value that names another variable; a default or alternative in it
+# (`-`, `=`, `+`, with or without `:`) is a value of its own, a `?` message is not.
+DOTENV_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?([-=+?])(.*))?\}|\$[A-Za-z_][A-Za-z0-9_]*")
+# The modes frameworks commit on purpose (Vite, Next.js, Create React App,
+# Symfony's .env.dist); any other suffix (.env.bak, .env.old) is a copy of
+# .env and a WARN by its name.
+DOTENV_MODES = {"development", "dev", "test", "testing", "production", "prod", "staging", "preview", "ci", "e2e", "dist"}
+DOTENV_PUBLIC = ("NEXT_PUBLIC_", "VITE_", "PUBLIC_", "REACT_APP_", "EXPO_PUBLIC_", "NUXT_PUBLIC_", "GATSBY_")
+URL_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s:@]*:[^/\s@]+@", re.IGNORECASE)
+
+
+def dotenv_text(root: Path, rel: str):
+    """A tracked dotenv file's whole text as git's index holds it, comment
+    lines kept (head_text drops them), up to READ_LIMIT characters; UNREAD
+    when git cannot give it."""
+    try:
+        r = git(root, "cat-file", "blob", f":{rel}", capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return UNREAD
+    if r.returncode != 0:
+        return UNREAD
+    # Cut in bytes, one past the limit: the caller's byte count then says the file was larger.
+    return r.stdout[:READ_LIMIT + 1].decode("utf-8", errors="surrogateescape")
+
+
+DOTENV_ODD_BREAK = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def read_dotenv(text: str) -> tuple[list[tuple[str, str]], str | None]:
+    """(name, value) for each line of a dotenv file, and why a line could not
+    be read as NAME=value on one line (None when every line was). A comment
+    line and a blank line are skipped; a value in quotes must close on its
+    line; an unquoted value ends at ` #`; a command substitution is not read."""
+    pairs: list[tuple[str, str]] = []
+    if DOTENV_ODD_BREAK.search(text):
+        # Python splits lines there and dotenv does not (#1453 review).
+        return pairs, "a line break other than a newline or carriage return"
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw.strip()
+        if line.startswith("#"):
+            # A value commented out is still in the file (#1453 review).
+            c = DOTENV_LINE.fullmatch(line.lstrip("#").strip())
+            if c and dotenv_secret_value(c.group(1), c.group(2).split(" #", 1)[0].strip().strip("'\"")):
+                return pairs, "a commented-out value under a name that holds a secret"
+            continue
+        if not line:
+            continue
+        m = DOTENV_LINE.fullmatch(line)
+        if m is None:
+            return pairs, "a line that is not NAME=value"
+        name, rest = m.groups()
+        if rest[:1] in ("'", '"'):
+            q, i, chars = rest[0], 1, []
+            while i < len(rest) and rest[i] != q:
+                if q == '"' and rest[i] == "\\" and i + 1 < len(rest):
+                    i += 1
+                chars.append(rest[i])
+                i += 1
+            if i >= len(rest):
+                return pairs, "a quoted value that does not close on its line"
+            if rest[i - 1] == "\\":
+                # Read as closed here, as escaped by dotenv's own parser (#1453 review).
+                return pairs, "a backslash before a closing quote"
+            after = rest[i + 1:].strip()
+            if after and not after.startswith("#"):
+                return pairs, "text after a quoted value"
+            value = "".join(chars)
+        else:
+            value = re.split(r"[ \t]#", rest, maxsplit=1)[0].strip()
+        if "`" in value or "$(" in value:
+            return pairs, "a command substitution"
+        pairs.append((name, value))
+    return pairs, None
+
+
+def dotenv_secret_value(name: str, value: str) -> bool:
+    """Whether one value may be a secret: a reference holds none, but its
+    default or alternative is judged as the value."""
+    if not value:
+        return False
+    m = DOTENV_REFERENCE.fullmatch(value)
+    if m is not None:
+        if m.group(2) in ("-", "=", "+"):
+            return dotenv_secret_value(name, m.group(3))
+        return False
+    return bool(URL_PASSWORD.search(value) or DOTENV_SECRET_VALUE.search(value)
+                or (DOTENV_SECRET_NAME.search(name) and not name.upper().startswith(DOTENV_PUBLIC)))
+
+
+def dotenv_secret_names(text: str) -> tuple[list[str], str | None]:
+    """The names in a dotenv file's text whose value may be a secret, and why
+    the text could not be read whole (None when it was)."""
+    pairs, why = read_dotenv(text)
+    names = [n for n, v in pairs if dotenv_secret_value(n, v)]
+    # A token's shape or a URL's password anywhere, a comment line or an
+    # inline comment included: a key commented out is still in the file.
+    if not names and why is None and any(DOTENV_SECRET_VALUE.search(ln) or URL_PASSWORD.search(ln)
+                                         for ln in text.splitlines()):
+        why = "a token's shape or a URL with a password outside a value it judges (a comment, say)"
+    return names, why
 
 
 # ── experimental: hidden characters and git config programs (#1120) ──────
@@ -3705,6 +3925,11 @@ NPMRC_SECRET = re.compile(r"(?:^|[:\s])_(?:authToken|auth|password)[ \t]*=[ \t]*
 PYPIRC_SECRET = re.compile(r"^[ \t]*password[ \t]*[=:][ \t]*(?!\$\{)[^\s]", re.MULTILINE | re.IGNORECASE)
 READ_LIMIT = 1 << 20   # a file read by content is read up to 1 MiB
 NOTEBOOK_LIMIT = 64 << 20   # a notebook is read whole, up to 64 MiB
+# What pg_dump, mysqldump, mariadb-dump and sqlite3's .dump write first.
+SQL_DUMP = re.compile(r"^-- (?:PostgreSQL database (?:cluster )?dump|MySQL dump|MariaDB dump|phpMyAdmin SQL Dump|Adminer \S+ "
+                      r"(?:MySQL|PostgreSQL)|HeidiSQL)|^PRAGMA foreign_keys=OFF;\s*BEGIN TRANSACTION;"
+                      r"|^/\*!40101 SET @OLD_CHARACTER_SET_CLIENT", re.MULTILINE)
+DATABASE_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQL a project keeps on purpose: its schema and its migrations.
 SQL_KEPT = re.compile(r"(?:^|/)(?:migrations?|migrate|db/migrate|schema)(?:/|$)|(?:^|/)schema\.sql$", re.IGNORECASE)
 
@@ -3957,6 +4182,20 @@ def check_secret_files(root: Path) -> None:
                                                  if fnmatch.fnmatchcase(low, pat) and not low.endswith(".pub")), None)
         if rule and low.endswith(".sql") and SQL_KEPT.search(f):
             rule = None   # a schema or a migration is kept on purpose
+        # A database file or SQL is a WARN only when its content says it is a
+        # dump: by name it is as often a dbt model, an sqlc query or a seed (#1117).
+        if rule and low.endswith(".sql"):
+            text = head_text(root, f)
+            if not isinstance(text, str):
+                unread.append(f)
+                continue
+            if not SQL_DUMP.search(text):
+                emit("FC-A29", "info", "named", {"file": f, "rule": "SQL"})
+                continue
+            rule = "a SQL dump (a dump tool's header in it)"
+        elif rule and low.endswith(DATABASE_SUFFIXES):
+            emit("FC-A29", "info", "named", {"file": f, "rule": "a database file"})
+            continue
         if rule and low.endswith(".pem"):
             text = head_text(root, f)   # a certificate is public; a private key is not
             rule = rule if text is UNREAD or "PRIVATE KEY" in text else None
@@ -4631,12 +4870,11 @@ def check_inputs(inputs: dict[str, str | None], where: str) -> None:
             if not math.isfinite(n) or n != int(n):
                 emit("FC-D03", "unknown", "number", {"where": where, "value": value}, reason="not a whole number")
                 continue
-            if n <= 0:
-                emit("FC-D03", "warn", "off", {"where": where, "value": value, "default": DEFAULT_MAX_DIFF_LINES})
-            elif n > DEFAULT_MAX_DIFF_LINES:
-                emit("FC-D03", "warn", "above", {"where": where, "value": value, "default": DEFAULT_MAX_DIFF_LINES})
+            if n <= 0 or n > DEFAULT_MAX_DIFF_LINES:
+                suggest("FC-D03", "off" if n <= 0 else "above",
+                        {"where": where, "value": value, "default": DEFAULT_MAX_DIFF_LINES})
         elif value == "critical":
-            emit("FC-D04", "warn", "critical", {"where": where, "value": value, "default": DEFAULT_SEVERITY})
+            suggest("FC-D04", "critical", {"where": where, "value": value, "default": DEFAULT_SEVERITY})
         elif value not in {"high", "moderate", "low"}:
             emit("FC-D04", "unknown", "severity", {"where": where, "value": value}, reason="not a severity")
 
@@ -6925,14 +7163,14 @@ def check_unpackaged_project(project: Path, root: Path) -> None:
         check_render_blueprint(project / "render.yaml")
 
 
-def check_project(project: Path, root: Path, archetype: str | None, host: str = "github") -> None:
+def check_project(project: Path, root: Path, archetype: str | None, host: str = "github", named: bool = False) -> None:
     # Run at the root of a repository whose project is one directory down (a
     # monorepo, a backend/ folder, plinth's own canary/), this reported two
     # files missing that do exist, and nothing said that --project is the
     # answer (#221). With exactly one candidate below --root both lines name
-    # it and the flag; with several they stay as they were and a list follows.
-    # Which project is meant is the reader's to say: nothing is guessed,
-    # nothing is re-run, and the list is an INFO so the counts do not move.
+    # it and the flag; with several both are not read, with the list.
+    # Which project is meant is the reader's to say: nothing is guessed and
+    # nothing is re-run.
     present = (project / "pyproject.toml").is_file()
     # Only when this run is checking the root itself. A caller that named a
     # --project chose it; telling them to go and check a different one sends
@@ -6945,12 +7183,15 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
     # name that opens with `-` is one argparse reads as the next flag rather
     # than as this one's value.
     flag = f"--project={shlex.quote(one)}" if one else ""
+    # Several: which one is meant is the reader's to say, and no file of any
+    # of them is missing until it is named, so neither item is a FAIL (#1117).
+    dirs = ", ".join(f"{d}/" for d in below)
     if one:
         emit("FC-C01", "fail", "found", {"one": one, "flag": flag})
+    elif below and not named:
+        emit("FC-C01", "unknown", "below", {"dirs": dirs}, reason="several projects below the root, none named")
     else:
         verdict("FC-C01", present)
-        if below:
-            emit("FC-C01", "info", "below", {"dirs": ", ".join(f"{d}/" for d in below)})
     # Once a project has been found below the root, both items speak about it.
     # The root holds no pyproject.toml, so a uv.lock sitting there is not that
     # project's lockfile: reporting it as one passed an item for a file that
@@ -6961,6 +7202,8 @@ def check_project(project: Path, root: Path, archetype: str | None, host: str = 
             emit("FC-C02", "fail", "found", {"one": one, "flag": flag})
         else:
             emit("FC-C02", "fail", "below", {"one": one})
+    elif below and not named:
+        emit("FC-C02", "unknown", "several", {"dirs": dirs}, reason="several projects below the root, none named")
     else:
         verdict("FC-C02", (project / "uv.lock").is_file())
 
@@ -7677,7 +7920,7 @@ def check_gitlab_wall(root: Path, repo: str, network: bool) -> None:
         if not missing:
             emit("FC-E05", "pass", "good", {"count": len(rows)})
         else:
-            emit("FC-E05", "warn", "bad", {"missing": ", ".join(r[0] for r in missing)})
+            suggest("FC-E05", "bad", {"missing": ", ".join(r[0] for r in missing)})
             for r in missing:
                 emit("FC-E05", "info", "glab", {"name": shlex.quote(r[0]), "colour": r[1], "repo": repo})
 
@@ -7756,7 +7999,7 @@ def check_labels(repo: str, network: bool) -> None:
     if not missing:
         emit("FC-E05", "pass", "good", {"count": len(want)})
         return
-    emit("FC-E05", "warn", "bad", {"missing": ", ".join(missing)})
+    suggest("FC-E05", "bad", {"missing": ", ".join(missing)})
     for n in missing:
         emit("FC-E05", "info", "gh", {"name": n, "repo": repo, "colour": colour[n]})
 
@@ -8709,7 +8952,10 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     # is deliberately `master` or `trunk` is not broken, it just is not what the
     # door builds. Naming it is the whole job; deciding for them is not (#106,
     # the same reasoning that keeps a missing label a WARN in #84).
-    if branch is not None and branch != "main":
+    # Only when a main branch exists (#1117): a `master` or `trunk` repository
+    # with no main has its work on the default branch, and the fix would rename
+    # it. A failed read keeps the WARN: no answer is not "no main".
+    if branch is not None and branch != "main" and api(f"repos/{repo}/branches/main", network) is not ABSENT:
         emit("FC-E07", "warn", "notmain", {"branch": branch})
         emit("FC-E07", "info", "hint", {"repo": repo})
     # The squash commit is the pull request (title and description), not a
@@ -8724,7 +8970,10 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     elif title is None and msg is None:
         emit("FC-E08", "unknown", "unread", reason="squash commit settings not read")
     else:
-        verdict("FC-E08", title == "PR_TITLE" and msg == "PR_BODY", {"title": title, "msg": msg})
+        if title == "PR_TITLE" and msg == "PR_BODY":
+            emit("FC-E08", "pass", "good", {"title": title, "msg": msg})
+        else:
+            suggest("FC-E08", "bad", {"title": title, "msg": msg}, "fail")
     # FC-E36 (#1232): from the same response, no new request. Not in CI's
     # run (the Actions token), so ci / floor-check's output does not change.
     if not actions_token:
@@ -8799,7 +9048,8 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
     strict = any(r.get("parameters", {}).get("strict_required_status_checks_policy") is True
                  for r in rules if r.get("type") == "required_status_checks")
     if not_applying:
-        emit("FC-E19", "not_applicable", "na", {"branch": branch, "checks": ", ".join(not_applying)})
+        emit("FC-E19", "not_applicable", "nolang" if NO_LANGUAGE else "na",
+             {"branch": branch, "checks": ", ".join(not_applying)})
     if checks:
         verdict("FC-E18", strict, {"branch": branch})
     # Every active required-checks rule counts: GitHub enforces each of them,
@@ -8937,7 +9187,9 @@ def check_wall(repo: str, expected: list[str], merge_methods: set[str], policy: 
             else:
                 lang, code = "javascript-typescript", "the JavaScript or TypeScript code"
                 accepted = {lang, "javascript", "typescript"}
-            if any(a in langs for a in accepted):
+            if NO_LANGUAGE:
+                emit("FC-E23", "info", "nolang", {"langs": langs})
+            elif any(a in langs for a in accepted):
                 emit("FC-E23", "pass", "good", {"langs": langs})
             else:
                 emit("FC-E23", "warn", "bad", {"langs": langs, "code": code})
@@ -10285,6 +10537,9 @@ def main() -> int:
         print(f"floor check: root={root} project={project.relative_to(root) if project != root else '.'}"
               + (" host=gitlab" if host == "gitlab" else ""))
     check_adoption(root)
+    global DOOR_MADE, NO_LANGUAGE
+    DOOR_MADE = (project / ".copier-answers.yml").is_file()   # the rule FC-E36 reads by
+    NO_LANGUAGE = False
     javascript = host == "github" and javascript_project(project, root)
     if javascript:
         emit("FC-C04", "info", "info")
@@ -10298,8 +10553,12 @@ def main() -> int:
         archetype = None
     elif a.project is None and unpackaged_project(project, root, archetype):
         check_unpackaged_project(project, root)
+        NO_LANGUAGE = (host == "github" and not (project / "package.json").exists()
+                       and not any(f.endswith((".py", ".pyi", ".ipynb")) or f.rsplit("/", 1)[-1] == "package.json"
+                                   for f in tracked_files(root) or ("x.py",))
+                       and not lint_configuration(project, root))
     else:
-        check_project(project, root, archetype, host)
+        check_project(project, root, archetype, host, a.project is not None)
     if archetype in CONDITIONAL_ARCHETYPES:
         (check_gitlab_image_job if host == "gitlab" else check_image_job)(root)
 
@@ -10311,8 +10570,8 @@ def main() -> int:
             emit("FC-E01", "unknown", "norepo" if not a.repo else "offline",
                  reason="no --repo" if not a.repo else "--no-network")
     else:
-        if javascript:
-            emit("FC-D02", "not_applicable", "js", {"workflow": CALLER_WORKFLOW})
+        if javascript or NO_LANGUAGE:
+            emit("FC-D02", "not_applicable", "nolang" if NO_LANGUAGE else "js", {"workflow": CALLER_WORKFLOW})
         else:
             check_caller(root, a.repo, network, a.caller_from_checkout, archetype)
         check_plinth_pins_agree(root)
@@ -10346,7 +10605,7 @@ def main() -> int:
             expected = [c.strip() for c in a.expect_checks.split(",") if c.strip()]
         # A `ci / <job>` name is reported by the ci job's call to python-ci.yml,
         # which a JavaScript or TypeScript repository does not make (#681).
-        not_applying = [c for c in expected if c.startswith("ci / ")] if javascript else None
+        not_applying = [c for c in expected if c.startswith("ci / ")] if javascript or NO_LANGUAGE else None
         if not_applying:
             expected = [c for c in expected if c not in not_applying]
         if a.ruleset:

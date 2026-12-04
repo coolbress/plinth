@@ -114,6 +114,12 @@ before and after it merges. Show those lists whole; they are what the yes is
 to. When a list says it was not compared, pass that on. copier failing on
 the copy stops the plan with its last line: show it and stop.
 
+copier deletes a file the project changed, with no conflict, when the
+target tag no longer renders it. The plan lists each apart ("Changed by this
+repository, and the update deletes them"): show the person what they changed
+and ask whether to keep it (`--keep <path>`) or let it go (`--drop <path>`).
+Never choose for them.
+
 Its `New questions` list names each question the target tag asks that this
 project never answered and that applies to it, with the default it would
 take and its help. A question with no default stops the plan (exit 1) with
@@ -143,6 +149,8 @@ For example `--assisted-by Claude:claude-fable-5-1`. Add `--answer <name>
 default, the value as they gave it (`--answer records_language Japanese`);
 one left out keeps its default, and the description says "default kept".
 A name the plan did not list is refused (exit 2), having created nothing.
+Add their `--keep` or `--drop` for each such file; until each is named
+once, `--apply` stops, having created nothing.
 The line ends the pull
 request description. The script refuses if the default branch moved since
 the plan; then show the plan again and ask again. It stops as the plan does,
