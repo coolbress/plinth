@@ -414,6 +414,14 @@ sys.exit(1 if miss else 0)
 PY
 )" || stop "since $prev_tag, an installed user's plugins change, and the release does not say how (docs/reference/dependency-entries.md, Retired entries):" "$moved"
 fi
+# Retired items (#1450): a file the template's render no longer has, or a
+# plinth script it named that is gone, since the release before, needs an
+# entry in scripts/retired-items.json, which /plinth:floor-check reads to tell
+# a project what it still carries. docs/reference/retired-items.md.
+if [ -n "${prev_commit:-}" ]; then
+  gone="$(python3 "$root/scripts/retired-items.py" since "$root" "$prev_commit")" \
+    || stop "since $prev_tag, something a project can still carry was retired, and scripts/retired-items.json does not list it (docs/reference/retired-items.md):" "$gone"
+fi
 # The branch first: a leftover release/vX.Y.Z from an abandoned attempt stops
 # here, before any file changes. On origin too: a local `switch -c` would
 # succeed and the push would fail non-fast-forward after the files changed.

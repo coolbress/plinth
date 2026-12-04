@@ -39,6 +39,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -372,6 +373,20 @@ def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) 
     if kept:
         out.append("Kept by you in .plinth-adoption.yml, not counted: "
                    + "; ".join(f"{r['name']} ({r['kept']['reason']})" for r in kept) + ".")
+    # What plinth or the template retired and this repository still carries
+    # (#1450): an INFO each, said here as one line, not counted. A mention
+    # is a path, or a line naming a name (a line naming two is two); a name's
+    # lines past the five shown are counted on its "more" line.
+    a31 = [r for r in res if r["id"] == "FC-A31"]
+    places = sum(1 for r in a31 if r["key"] in ("path", "named")) + sum(
+        int(m.group(1)) for r in a31 if r["key"] == "more" and (m := re.search(r"and (\d+) more", r["message"])))
+    if places:
+        out.append(f"Retired by plinth or its template and still here, not counted: {places} "
+                   f"mention{'s' if places != 1 else ''}; \"show everything\" names them, with what to do. "
+                   "Removing one is yours to decide.")
+    for r in a31:
+        if r["key"] == "unread":
+            out.append(first_line(r)[0].upper() + first_line(r)[1:] + "; not a failure.")
     unknowns = [r for r in res if r["state"] in ("unknown", "review") and r["area"] != "machine" and not json_only(r)]
     if unknowns:
         names = []

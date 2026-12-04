@@ -90,7 +90,9 @@ cp "$root"/scripts/make-release.sh "$root"/scripts/new-project.sh "$root"/script
 mkdir -p "$repo/docs/reference"
 printf -- '- A decision being built. 2026-11-25, #1 (decided; not built yet: #1)\n' > "$repo/docs/reference/decisions-in-force.md"
 cp "$root"/scripts/lib/template-reads.sh "$repo/scripts/lib/"
-cp "$root"/scripts/retired-entries.py "$repo/scripts/"
+cp "$root"/scripts/retired-entries.py "$root"/scripts/retired-items.py "$repo/scripts/"
+# The retired-items list (#1450): no item, whatever the real list holds today.
+printf '{"items": []}\n' > "$repo/scripts/retired-items.json"
 mkdir -p "$repo/docs/reference"; cp "$root"/docs/reference/dependency-entries.md "$repo/docs/reference/"
 # Nothing under Unreleased and two known fragments, whatever the real files
 # hold today (#1136): one lists Fixed before Added, and a name later in the
@@ -444,6 +446,34 @@ tag_aged $(( 8 * day ))
 run "v$next" "$work/why.md";       check "with nothing removed, dropped or added since the release before, nothing is asked" ok $?
 is "  and says nothing of it"      not says "entries and dependencies since"
 undo_bump; untag
+
+echo "-- retired items (#1450): a file the template's render or a script it named left, with no entry"
+# The release before has a render with a script it names, and plinth has that
+# script; this commit removes both.
+items_before="$(g rev-parse HEAD)"
+mkdir -p "$repo/canary-template/scripts"
+printf 'run scripts/old-helper.sh\n' > "$repo/canary-template/README.md"
+printf '#!/bin/sh\n' > "$repo/canary-template/scripts/old-helper.sh"
+cp "$repo/canary-template/scripts/old-helper.sh" "$repo/scripts/old-helper.sh"
+g add -A; g commit -q -m "the release before: a render with old-helper.sh"; g push -q origin main
+tag_aged $(( 8 * day ))
+g rm -q canary-template/scripts/old-helper.sh scripts/old-helper.sh; g commit -q -m "retire old-helper.sh"; g push -q origin main
+run "v$next" "$work/why.md";       check "a rendered file and a script the render named, gone with no entry, are refused" no $?
+is "  and nothing changed"         untouched
+is "  and the rendered file is named" says "the template's render no longer has scripts/old-helper.sh"
+is "  and so is plinth's script"   says "plinth's scripts/old-helper.sh is gone and the template's render named it"
+printf '{"items": [{"kind": "script", "path": "scripts/old-helper.sh", "names": ["scripts/old-helper.sh"], "retired_in": "plinth v9.9.9", "issue": "#1", "action": "delete it"}]}\n' > "$repo/scripts/retired-items.json"
+g commit -q -am "list old-helper.sh"; g push -q origin main
+run "v$next" "$work/why.md";       check "with an entry for it, it bumps" ok $?
+is "  and says nothing of it"      not says "retired-items.json does not list it"
+undo_bump
+untag; g reset -q --hard "$items_before"; g push -q -f origin main
+printf '{"items": [{"kind": "label", "names": ["x"]}]}\n' > "$repo/scripts/retired-items.json"
+g commit -q -am "a list that does not read"; g push -q origin main
+tag_aged $(( 8 * day ))
+run "v$next" "$work/why.md";       check "a list that does not read stops the release" no $?
+is "  and says why"                says "kind is not one of"
+untag; g reset -q --hard "$items_before"; g push -q -f origin main
 
 echo "-- bump"
 run "v${current%%.*}.0.0" "$work/why.md"; check "a version not above the current one is refused" no $?

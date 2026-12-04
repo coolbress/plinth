@@ -486,6 +486,15 @@ def _documents() -> tuple[dict, ...]:
                         "bad": "{file}: {cells} {keep} their outputs, which can hold data, tokens or paths",
                         "clear": "  jupyter nbconvert --clear-output --inplace {quoted}",
                         "unread": "{file}: notebook outputs not verified ({why})"}),
+        # What plinth and the template retired (#1450): an INFO per item still
+        # carried, never counted; nothing is deleted. No line when none is.
+        check("FC-A31", "no item plinth or the template retired is still carried", states=("info",),
+              handoff="person", docs=STATIC, needs=("files", "git"),
+              fix="do what the line says; the check deletes nothing",
+              messages={"path": "{item} is still here: retired in {release} ({issue}); {action}",
+                        "named": "{file}:{line} names {name}: retired in {release} ({issue}); {action}",
+                        "more": "  and {count} more {lines} naming {name}",
+                        "unread": "retired items not looked for: {why}"}),
     )
 
 
@@ -2781,6 +2790,7 @@ def check_files(root: Path, owner: str | None, network: bool, host: str = "githu
         check_agent_settings(root, host)
         check_doc_links(root)
         check_tracked_dotenv(root)
+        check_retired(root)
         check_template_drift(root, network, host, owner)
         return
 
@@ -2843,6 +2853,7 @@ def check_files(root: Path, owner: str | None, network: bool, host: str = "githu
     check_agent_settings(root)
     check_doc_links(root)
     check_tracked_dotenv(root)
+    check_retired(root)
     check_action_pins(root)
     check_template_drift(root, network, host, owner)
 
@@ -3795,6 +3806,94 @@ def blob_text(raw: bytes) -> str:
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", errors="replace")
     return raw.decode("utf-8", errors="replace")
+
+
+RETIRED_LIST = Path(__file__).resolve().parent / "retired-items.json"
+# A changelog by its name: the name alone, or with a text extension, so that
+# history.py or newsletter.sh is still read (#1450 review).
+RETIRED_RECORD = re.compile(r"(?:CHANGELOG|CHANGES|HISTORY|NEWS|RELEASE[-_]NOTES)(?:\.(?:md|markdown|mdx|rst|txt|adoc))?",
+                            re.IGNORECASE)
+RETIRED_SHOWN = 5   # lines named per retired name; the rest are counted
+
+
+def retired_skipped(path: str) -> bool:
+    """A file whose mention of a retired name is a record, not a call: a
+    changelog (CHANGELOG, CHANGES, HISTORY, NEWS or RELEASE-NOTES, alone or
+    with a text extension, or under a changelog.d/, changelog/ or changes/
+    folder), or this list itself."""
+    name = path.rsplit("/", 1)[-1]
+    parts = path.lower().split("/")[:-1]
+    return (RETIRED_RECORD.fullmatch(name) is not None
+            or any(d in ("changelog.d", "changelog", "changes") for d in parts) or path.endswith("retired-items.json"))
+
+
+def check_retired(root: Path) -> None:
+    """FC-A31 (#1450): what plinth and plinth-template retired, from
+    scripts/retired-items.json, that this repository still carries. An entry's
+    path: the file is in the working tree. An entry's names: a tracked file
+    names one, as git's index holds it, as a whole word (not `heavy.sh.bak`);
+    the file and line are given. Left out: a changelog, a Markdown quote line
+    (`>`), a file that is itself a retired path (its own line says so). A
+    search git cannot run, or one with a file it could not read, is said,
+    never read as none. Only INFO:
+    the exit status and every other line stay as they are, and nothing is
+    deleted or written."""
+    try:
+        items = json.loads(RETIRED_LIST.read_text(encoding="utf-8"))["items"]
+        assert isinstance(items, list) and all(isinstance(e, dict) for e in items)
+    except (OSError, ValueError, KeyError, TypeError, AssertionError):
+        emit("FC-A31", "info", "unread", {"why": f"{RETIRED_LIST.name} does not read"})
+        return
+    for e in items:
+        p = e.get("path")
+        if p and ((root / p).is_file() or (root / p).is_symlink()):
+            emit("FC-A31", "info", "path", {"item": p, "release": e["retired_in"], "issue": e["issue"],
+                                             "action": e["action"]})
+    wanted = [(n, e) for e in items for n in e.get("names", ())]
+    if not wanted:
+        return
+    own = {e["path"] for e in items if e.get("path")}
+    # git's own search over the index, not each blob read here (#1450 review):
+    # a fixed-string match per name, every file read as text (a `binary`
+    # attribute does not hide one), no filter or textconv program run. Exit 1 is "no line names one"; any other failure
+    # is said, never read as none.
+    args = ["grep", "--cached", "--no-color", "--no-textconv", "-z", "-n", "--text", "-F"]
+    for n, _ in wanted:
+        args += ["-e", n]
+    try:
+        r = git(root, *args, "--", ".", capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        r = None
+    # A blob git cannot read (a partial clone's missing one) is said on stderr
+    # while the exit stays 0 or 1 (#1450 review): any stderr is a search not whole.
+    if r is None or r.returncode not in (0, 1) or r.stderr.strip():
+        emit("FC-A31", "info", "unread", {"why": "git could not search the tracked files"
+                                           if r is None or r.returncode not in (0, 1)
+                                           else "git could not read every tracked file"})
+        return
+    pattern = {n: re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-]|\.\w)") for n, _ in wanted}
+    found: dict[str, list[tuple[str, int]]] = {n: [] for n, _ in wanted}
+    for rec in r.stdout.split(b"\n"):
+        parts = rec.split(b"\0", 2)
+        if len(parts) != 3 or not parts[1].isdigit():
+            continue
+        f = parts[0].decode("utf-8", "surrogateescape")
+        if f in own or retired_skipped(f):
+            continue
+        line = parts[2].decode("utf-8", "replace")
+        if f.lower().endswith((".md", ".markdown", ".mdx")) and line.lstrip().startswith(">"):
+            continue
+        for n, rx in pattern.items():
+            if rx.search(line):
+                found[n].append((f, int(parts[1])))
+    for n, e in wanted:
+        hits = found[n]
+        for f, no in hits[:RETIRED_SHOWN]:
+            emit("FC-A31", "info", "named", {"file": shown(f), "line": no, "name": n, "release": e["retired_in"],
+                                              "issue": e["issue"], "action": e["action"]})
+        rest = len(hits) - RETIRED_SHOWN
+        if rest > 0:
+            emit("FC-A31", "info", "more", {"count": rest, "lines": "line" if rest == 1 else "lines", "name": n})
 
 
 def check_hidden_characters(root: Path) -> None:
