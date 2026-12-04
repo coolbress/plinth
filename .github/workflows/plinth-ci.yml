@@ -25,26 +25,32 @@ jobs:
   # still run in order, and a step that needs one before it (uv, zsh, the
   # template checkout, the floor install last) stays in the same job.
   #
-  # The groups are balanced on step times. Over 7 green runs after #1135 a
-  # group took 3.7 to 6.7 minutes, setup included, and `ci / install` ended
-  # 5.1 to 6.8 minutes (median 6.2) after the first group started:
-  #   install-1  the plugin's contracts and the eval suite
-  #   install-2  the checks' cases, the floor-check report, registry and write
+  # The groups are balanced on step times, re-measured 2026-12-04 over 42
+  # green runs from 2026-12-03 and 2026-12-04 (#1135): four tests take
+  # minutes and the rest seconds, so each of the four has a group of its own
+  # and the short ones share one. Each group's median and maximum, setup
+  # included, are beside its limit:
+  #   install-1  the eval suite's cases
+  #   install-2  every test that takes seconds: the plugin's contracts, the
+  #              checks' cases, the floor-check report, registry and write
   #              gate, the pins, what the docs and skills say against their sources
-  #   install-3  the floor checker's verdicts and the door
-  #   install-4  the guide and the template update
+  #   install-3  the floor checker's verdicts, one case after another
+  #   install-4  the guide
   #   install-5  python-ci on fixtures, the template render and the README install
-  #   install-6  the floor checker's golden output alone, the longest step (#1364)
+  #   install-6  the floor checker's golden output, its cases in groups
+  #   install-7  the door's failure path and the template update
   # A test moves between groups freely; a new group is added to the install
   # job's `needs` too, or the verdict fails (tests/install-verdict-cases.sh).
   #
-  # Each group's limit of 12 leaves a third of itself after its slowest green
-  # run (6.7 minutes, so up to 8 would still do), so a slow runner does not
-  # cancel a green job, and stays far under the old 35, so a step that hangs
-  # is still cancelled. Measure again before moving it either way.
+  # A group's limit is about twice its median, so its usual run uses half of
+  # it and a slow runner does not cancel a green job, and it stays far under
+  # the old 35, so a step that hangs is still cancelled. A limit that its
+  # group's median passes half of is a sign to move a test, not to raise it;
+  # measure again before moving it either way.
   install-1:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Median 474 s, maximum 606 s: the eval suite's cases alone (480 s of it).
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +86,50 @@ jobs:
 
       - name: Every test file is wired
         run: ./tests/all-tests-are-wired.sh
+
+      # A stubbed `claude`: no model is called and no login is needed.
+      - name: The eval suite refuses your own config, keeps GitHub out, stops at its ceiling, and its grader fails what it must
+        run: ./tests/eval-suite-cases.sh
+
+      - name: The plugin eval probe tells held from gone from unclear, and deletes what plugin eval keeps
+        run: ./tests/eval-suite-probe-cases.sh
+
+  install-2:
+    runs-on: ubuntu-latest
+    # Median 108 s, maximum 151 s (one run's test-job-cases took 69 s).
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One checkout of plinth-template at the commit scripts/new-project.sh
+      # pins, read by every step below that compares plinth with the template
+      # (#953). A network error fails here, named as the fetch, not as a test;
+      # the tests read files and render from it, and fail on a checkout that
+      # is not at the pin.
+      - name: Check out plinth-template at the commit the door pins
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/plinth-template"
+          ./tests/lib/template-checkout.sh "$d"
+          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
+
+      # uv for the tests below that run it, the release python-ci.yml pins.
+      - name: Install uv (official release, SHA256 verified)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UV_VERSION: "0.13.7"
+          UV_SHA256: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83"
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/uv"; mkdir -p "$d"
+          f="uv-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} -o "$d/$f" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/$f"
+          echo "${UV_SHA256}  $d/$f" | sha256sum -c -
+          tar -xzf "$d/$f" -C "$d" --strip-components=1 "${f%.tar.gz}/uv" "${f%.tar.gz}/uvx"
+          echo "$d" >> "$GITHUB_PATH"
 
       - name: A failed mktemp stops a script and removes nothing it did not make
         run: ./tests/mktemp-failure-cases.sh
@@ -125,34 +175,6 @@ jobs:
 
       - name: The guidance names only skills the default install carries
         run: ./tests/guidance-skills.sh
-
-      # A stubbed `claude`: no model is called and no login is needed.
-      - name: The eval suite refuses your own config, keeps GitHub out, stops at its ceiling, and its grader fails what it must
-        run: ./tests/eval-suite-cases.sh
-
-      - name: The plugin eval probe tells held from gone from unclear, and deletes what plugin eval keeps
-        run: ./tests/eval-suite-probe-cases.sh
-
-  install-2:
-    runs-on: ubuntu-latest
-    # 12 again (#1364): the golden moved to install-6, its own group.
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # One checkout of plinth-template at the commit scripts/new-project.sh
-      # pins, read by every step below that compares plinth with the template
-      # (#953). A network error fails here, named as the fetch, not as a test;
-      # the tests read files and render from it, and fail on a checkout that
-      # is not at the pin.
-      - name: Check out plinth-template at the commit the door pins
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/plinth-template"
-          ./tests/lib/template-checkout.sh "$d"
-          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
 
       - name: ci / test's time limit, and coverage only on a pull request
         run: ./tests/test-job-cases.sh
@@ -204,7 +226,9 @@ jobs:
 
   install-3:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Median 408 s, maximum 496 s: floor-check-cases alone took 404 s and 491 s,
+    # one case after another in one process (its trace holds every run).
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -225,9 +249,6 @@ jobs:
       - name: Floor checker verdicts on fixtures
         run: ./tests/floor-check-cases.sh
 
-      - name: The door creates nothing before preflight passes and deletes on any failure after
-        run: ./tests/new-project-failpath.sh
-
       - name: The door reads the folder it starts in from local state only, and its skill offers the right path first
         run: ./tests/new-project-where.sh
 
@@ -239,7 +260,8 @@ jobs:
 
   install-4:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Median 292 s, maximum 432 s: guide-cases took 266 s and 347 s.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -269,9 +291,6 @@ jobs:
       - name: The template's AGENTS.md, the arsenal, run-a-project and the guide name the same next step
         run: ./tests/guidance-agree.sh
 
-      - name: The template update runs the checker's command in a worktree and opens nothing over a conflict
-        run: ./tests/template-update-cases.sh
-
       # zsh is not assumed on the runner image; without it the next test fails, it does not skip.
       - name: Install zsh
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
@@ -281,7 +300,8 @@ jobs:
 
   install-5:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Median 310 s, maximum 385 s, as before (#1135).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -358,19 +378,22 @@ jobs:
 
   install-6:
     runs-on: ubuntu-latest
-    # The golden alone (#1364): floor-check-golden.sh runs the whole floor-check
-    # cases test again and records each checker run, so it grows with every
-    # case. In install-2 it took 900 to 1033 s of that job's 1200 on main's
-    # last four green runs (2026-12-01) and was cut off on #1363; on its own,
-    # with its recorder's extra runs made at the same time as the case's own,
-    # see the pull request for #1364 for the times. The limit is for a hang.
+    # The golden alone (#1364): floor-check-golden.sh runs the whole
+    # floor-check cases test again and records each checker run. In CI it ran
+    # the cases one after another: 676 s median, 884 s maximum. Its cases now
+    # run in groups here too (PLINTH_CASES_PARALLEL), as on a person's machine
+    # (#1427): see the pull request for #1135 for the times.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The cases test reads the pinned template, as in install-2 (#953).
+      # One checkout of plinth-template at the commit scripts/new-project.sh
+      # pins, read by every step below that compares plinth with the template
+      # (#953). A network error fails here, named as the fetch, not as a test;
+      # the tests read files and render from it, and fail on a checkout that
+      # is not at the pin.
       - name: Check out plinth-template at the commit the door pins
         run: |
           set -euo pipefail
@@ -383,13 +406,41 @@ jobs:
       - name: Floor checker output unchanged, its ids registered
         run: ./tests/floor-check-golden.sh
 
+  install-7:
+    runs-on: ubuntu-latest
+    # Median 349 s, maximum 405 s: new-project-failpath 186 s and
+    # template-update-cases 160 s, each a few minutes, from install-3 and install-4.
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One checkout of plinth-template at the commit scripts/new-project.sh
+      # pins, read by every step below that compares plinth with the template
+      # (#953). A network error fails here, named as the fetch, not as a test;
+      # the tests read files and render from it, and fail on a checkout that
+      # is not at the pin.
+      - name: Check out plinth-template at the commit the door pins
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/plinth-template"
+          ./tests/lib/template-checkout.sh "$d"
+          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
+
+      - name: The door creates nothing before preflight passes and deletes on any failure after
+        run: ./tests/new-project-failpath.sh
+
+      - name: The template update runs the checker's command in a worktree and opens nothing over a conflict
+        run: ./tests/template-update-cases.sh
+
   # `ci / install`, the required check: green only when every install-<n> job
   # is. `if: always()` makes it run, and fail, when a group fails or is
   # cancelled; without it the job would be skipped, and a skipped required
   # check counts as passed. It never skips. The verdict names each failed
   # group's failed step and the test it runs (tests/lib/install-verdict.sh).
   install:
-    needs: [install-1, install-2, install-3, install-4, install-5, install-6]
+    needs: [install-1, install-2, install-3, install-4, install-5, install-6, install-7]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
