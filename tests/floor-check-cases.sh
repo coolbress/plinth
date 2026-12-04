@@ -365,12 +365,85 @@ quiet() { # <description> <shell to change the copy> <ERE no WARN, FAIL or SKIP 
 wf() { printf 'jobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n'; printf '      %s\n' "$@"; }  # a workflow with these step lines
 sha40="$(printf '%040d' 0)"; sha64="$(printf '%064d' 0)"
 
+# The test commands of both languages the checker recognises a repository by (#1117).
+for c in 'yarn test' 'pnpm test' 'bun test' 'npm run test' 'npx vitest' 'node --test' 'tox' 'nox -s tests' 'python -m unittest'; do
+  says "CONTRIBUTING with \`$c\` says how to test" "sed -i.bak -E 's/uv run pytest|uv sync|pytest|npm test|make test|tests?\/[^ ]+\.(sh|py)//g' CONTRIBUTING.md && printf 'Run \`$c\`.\n' >> CONTRIBUTING.md" "FC-A06 pass"
+done
+says "CONTRIBUTING with \`go test ./...\` alone is not read as a test command (Go is not a language the checker recognises)" \
+  "sed -i.bak -E 's/uv run pytest|uv sync|pytest|npm test|make test|tests?\/[^ ]+\.(sh|py)//g' CONTRIBUTING.md && printf 'Run \`go test ./...\`.\n' >> CONTRIBUTING.md" "FC-A06 fail"
+# Renovate (#1117; #861, #1220, plinth-template#192 and #266, #1086): plinth and
+# what it makes use Dependabot. On a repository the door made a Renovate
+# configuration changes nothing; elsewhere the line is the facts, an INFO with
+# no verdict.
+for f in renovate.json .github/renovate.json5 .renovaterc .gitlab/renovate.jsonc; do
+  plant "a repository the door made with Renovate in $f and no Dependabot: still a FAIL" "rm .github/dependabot.yml && mkdir -p .github .gitlab && printf '{}\n' > $f" "FC-A18 fail"
+  says "a repository plinth did not make, with Renovate in $f and no Dependabot: an INFO" "rm .github/dependabot.yml .copier-answers.yml && mkdir -p .github .gitlab && printf '{}\n' > $f" "FC-A18 info"
+done
+says "a repository plinth did not make, with a renovate key in package.json: an INFO" "rm .github/dependabot.yml .copier-answers.yml && printf '{\"renovate\":{}}\n' > package.json" "FC-A18 info"
+plant "neither Dependabot nor Renovate is still a FAIL" "rm .github/dependabot.yml" "FC-A18 fail"
+plant "a repository plinth did not make, with neither: still a FAIL" "rm .github/dependabot.yml .copier-answers.yml" "FC-A18 fail"
+
 # Dotenv: the evidence is the index, not the disk. An untracked local `.env` is
 # what `.gitignore` is for; a tracked one is in every clone.
 says  "the good fixture says no dotenv file is tracked" ":" "FC-A28 pass"
 warns "a tracked .env is named" "printf 'AUDIT_DUMMY=not-a-secret\n' > .env && git add -f .env" "FC-A28 warn"
 says  "a tracked .env carries its repair" "printf 'A=b\n' > .env && git add -f .env" "FC-A28 info"
-warns "a tracked dotenv in a subdirectory is named by its path" "mkdir -p deploy && printf 'A=b\n' > deploy/.env.production && git add -f deploy/.env.production" "FC-A28 warn"
+warns "a tracked dotenv in a subdirectory is named by its path" "mkdir -p deploy && printf 'A=b\n' > deploy/.env && git add -f deploy/.env" "FC-A28 warn"
+# A framework's mode file is committed on purpose: read before it is called a secret (#1117).
+says  "a committed .env.production with no secret-looking value is read, not warned" \
+  "printf '# public\nPORT=3000\nNEXT_PUBLIC_API_KEY=pk_1\nSECRET_KEY=\nTOKEN=\${CI_TOKEN}\n' > .env.production && git add -f .env.production" "FC-A28 pass"
+says  "a committed .env.production with no secret-looking value says it was read" \
+  "printf 'PORT=3000\n' > .env.production && git add -f .env.production" "FC-A28 info"
+# Fake values, built at run time from a prefix and a low-entropy filler,
+# so no literal here looks like a credential to a scanner (#1281).
+fx=xxxxxxxxxxxx
+v_stripe="sk""_live_$fx"; v_gh="ghp""_$fx"; v_oai="sk-""proj-$fx"; v_ant="sk-""ant-$fx"
+v_slack="https://hooks.slack"".com/services/T/B/$fx"
+warns "a committed .env.development with an API key is a WARN" \
+  "printf 'PORT=3000\nSTRIPE_API_KEY=%s\n' \"\$v_stripe\" > .env.development && git add -f .env.development" "FC-A28 warn"
+warns "a committed .env.test with a password in a URL is a WARN" \
+  "printf 'DATABASE_URL=postgres://u:%s@db/app\n' \"\$fx\" > .env.test && git add -f .env.test" "FC-A28 warn"
+warns "a tracked .env.local is a WARN by its name" "printf 'PORT=1\n' > .env.local && git add -f .env.local" "FC-A28 warn"
+# The fresh-context review's inputs: a name the first pattern missed, a value
+# shaped like a secret, and a copy of .env that is no framework's mode.
+warns "a committed .env.production with DB_PASS is a WARN" "printf 'DB_PASS=%s\n' \"\$fx\" > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a committed .env.production with a Slack webhook URL is a WARN" "printf 'NOTIFY=%s\n' \"\$v_slack\" > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a tracked .env.bak is a WARN by its name, not read as a mode" "printf 'PORT=1\n' > .env.bak && git add -f .env.bak" "FC-A28 warn"
+# A shape the reader cannot read whole is never judged clean (#1453's inline
+# review): each WARNs on main, passed on the gate's first head, and WARNs here.
+envp() { printf '%s\n' "$@" > .env.production && git add -f .env.production; }
+warns "a default inside a reference is read as the value: \${PASSWORD:-xxxx}" 'envp "PASSWORD=\${PASSWORD:-$fx}"' "FC-A28 warn"
+warns "a default without the colon is read as the value: \${UNSET-xxxx}" 'envp "API_KEY=\${UNSET-$fx}"' "FC-A28 warn"
+warns "a double-quoted value over several lines is not judged clean" 'envp "API_KEY=\"" "$fx" "\""' "FC-A28 warn"
+warns "a single-quoted value over a blank line is not judged clean" "envp \"API_KEY='\" \"\" \"abc'\"" "FC-A28 warn"
+warns "a value on the line after its name is not judged clean" 'envp "SECRET_KEY=" "abc"' "FC-A28 warn"
+warns "backticks under a plain name are not judged clean" 'envp "DB_HOST=\`cat /run/secret\`"' "FC-A28 warn"
+warns "a \$(...) under a plain name is not judged clean" 'envp "DB_HOST=\$(vault read x)"' "FC-A28 warn"
+warns "a line that is not NAME=value is not judged clean" 'envp "PORT=3000" "$v_stripe"' "FC-A28 warn"
+# The second fresh-context review: what the reader skipped or read closed.
+warns "a key commented out is not judged clean" 'envp "# API_KEY=$v_stripe" "API_KEY=\${STRIPE_KEY}"' "FC-A28 warn"
+warns "a key in an inline comment is not judged clean" 'envp "PORT=3000 # old $v_stripe"' "FC-A28 warn"
+warns "a token after # with no space is not judged clean" 'envp "PORT=3000#$v_gh"' "FC-A28 warn"
+warns "a single quote after a backslash is not read as closed" "envp \"APP_NAME='x\\\\'\" \"PORT=3000'\"" "FC-A28 warn"
+warns "a double quote after a backslash is not read as closed" 'envp "APP_NAME=\"x\\\\\\\\\"" "PORT=3000\""' "FC-A28 warn"
+warns "a line starting with ; is not judged clean" 'envp "PORT=3000" ";$fx"' "FC-A28 warn"
+warns "a quoted default inside a reference is read" 'envp "NOTIFY=\${X:-\"$v_gh\"}"' "FC-A28 warn"
+# The third fresh-context review.
+warns "a plain password commented out is not judged clean" 'envp "# DB_PASSWORD=$fx" "DB_PASSWORD=\${DB_PASSWORD}"' "FC-A28 warn"
+warns "a file past 1 MiB in bytes, under it in characters, is not judged clean" \
+  'command python3 -c "import sys; sys.stdout.write(\"# \" + \"\\uac00\" * 400000 + \"\\nAPI_KEY=\" + \"x\" * 12 + \"\\n\")" > .env.production && git add -f .env.production' "FC-A28 warn"
+warns "a form feed inside a line is not read as a line break" "printf 'API_KEY=\\fPORT=%s\\n' \"\$fx\" > .env.production && git add -f .env.production" "FC-A28 warn"
+warns "a _PW name holds a secret" 'envp "SMTP_PW=$fx"' "FC-A28 warn"
+warns "OpenAI and Anthropic key shapes are secrets under any name" 'envp "OPENAI=$v_oai" "ANTHROPIC=$v_ant"' "FC-A28 warn"
+says  "a comment that names a setting is read: clean" 'envp "# PORT=3000 is the default" "PORT=8080"' "FC-A28 pass"
+if mine; then
+  copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"; ( cd "$copy" && envp 'API_KEY="' "$fx" '"' )
+  out="$(python3 "$checker" --root "$copy" --no-network 2>&1)"
+  if grep -qxF '  WARN  tracked dotenv file: .env.production' <<<"$out" && grep -qxF '  INFO    read, and not judged clean: a quoted value that does not close on its line' <<<"$out"
+  then ok "a file not read whole is main's WARN, with the reason it was not judged clean"
+  else bad "a file not read whole: not main's WARN with its reason"; grep -F '.env' <<<"$out" | sed 's/^/        /'; fi
+fi
+says  "export, comments and a closed quote are read: clean" 'envp "# web" "export PORT=3000 # port" "NAME=\"app\"" "TOKEN=\${CI_TOKEN}"' "FC-A28 pass"
 # The repair line is pasted into a shell, and the path is the repository's to choose.
 says  "a path with shell syntax in it is quoted in the repair" "mkdir 'a\$(touch PWN)' && printf 'A=b\n' > 'a\$(touch PWN)/.env' && git add -f ." "FC-A28 info"
 # A file name is any bytes, and macOS refuses to create one that is not UTF-8,
@@ -658,9 +731,20 @@ else bad "FC-B19 or FC-B20 printed without --experimental"; fi
 exp "FC-A29: the good fixture tracks no secret-bearing file" ":" "FC-A29 pass"
 exp "FC-A29: a tracked private key is a WARN" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 warn"
 exp "FC-A29: it carries the untrack line" "mkdir -p deploy && echo x > deploy/server.key && git add -f deploy/server.key" "FC-A29 info"
-for f in id_rsa keys.p12 keys.pfx credentials.json main.tfstate dump.sql app.sqlite app.db .claude/settings.local.json; do
+for f in id_rsa keys.p12 keys.pfx credentials.json main.tfstate .claude/settings.local.json; do
   exp "FC-A29: a tracked $f is a WARN" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 warn"
 done
+# A database file or SQL by its name alone is no WARN (#1117): a dbt model, an
+# sqlc query or a seed is named so too. A dump tool's header is a WARN.
+for f in queries.sql models/orders.sql seed.sql app.sqlite app.sqlite3 app.db; do
+  exp "FC-A29: a tracked $f by its name alone is no WARN" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 pass"
+  exp "FC-A29: a tracked $f by its name alone is said as an INFO" "mkdir -p \"\$(dirname $f)\" && echo x > $f && git add -f $f" "FC-A29 info"
+done
+exp "FC-A29: a pg_dump file is a WARN" "printf -- '--\n-- PostgreSQL database dump\n--\n' > dump.sql && git add -f dump.sql" "FC-A29 warn"
+exp "FC-A29: a mysqldump file is a WARN" "printf -- '-- MySQL dump 10.13\n' > backup.sql && git add -f backup.sql" "FC-A29 warn"
+exp "FC-A29: a sqlite3 .dump file is a WARN" "printf 'PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n' > data.sql && git add -f data.sql" "FC-A29 warn"
+exp "FC-A29: a pg_dumpall file is a WARN" "printf -- '--\n-- PostgreSQL database cluster dump\n--\n' > all.sql && git add -f all.sql" "FC-A29 warn"
+exp "FC-A29: a phpMyAdmin export is a WARN" "printf -- '-- phpMyAdmin SQL Dump\n' > users.sql && git add -f users.sql" "FC-A29 warn"
 exp "FC-A29: a .pem holding a private key is a WARN" "printf 'x PRIVATE KEY x\n' > key.pem && git add -f key.pem" "FC-A29 warn"
 exp "FC-A29: a .pem certificate (no private key) is not reported" "printf 'x CERTIFICATE x\n' > ca.pem && git add -f ca.pem" "FC-A29 pass"
 exp "FC-A29: a name in capitals is read too" "echo x > SERVER.KEY && git add -f SERVER.KEY" "FC-A29 warn"
@@ -871,12 +955,20 @@ wall() { # <description> <expected substring in output> [shell that edits the fi
 wall "intact wall passes" "-- 0 failed"
 wall "squash commits are the pull request title and description" "FC-E08 pass"
 wall "drifted squash settings are caught" "FC-E08 fail" "printf '{\"default_branch\":\"main\",\"squash_merge_commit_title\":\"COMMIT_OR_PR_TITLE\",\"squash_merge_commit_message\":\"COMMIT_MESSAGES\"}' > \"$api/repos/o/r.json\""
+# On a repository plinth did not make, the squash settings are a suggestion (#1117).
+printf '{"default_branch":"main","squash_merge_commit_title":"COMMIT_OR_PR_TITLE","squash_merge_commit_message":"COMMIT_MESSAGES"}' > "$api/repos/o/r.json"
+mv "$good/.copier-answers.yml" "$work/answers.keep"
+out_sq="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+mv "$work/answers.keep" "$good/.copier-answers.yml"; printf '%s' "$good_meta" > "$api/repos/o/r.json"
+if ! is "$out_sq" FC-E08 fail && is "$out_sq" FC-E08 info && grep -qF 'so this is a suggestion' <<<"$out_sq"
+then ok "drifted squash settings on a repository plinth did not make are a suggestion, not a FAIL"
+else bad "drifted squash settings on a repository plinth did not make"; printf '%s\n' "$out_sq" | grep -i squash | sed 's/^/        /'; fi
 wall "invisible squash settings are SKIP, not a pass" "FC-E08 unknown" "printf '{\"default_branch\":\"main\"}' > \"$api/repos/o/r.json\""
 # A repository the door damaged before #105: the default branch is the throwaway
 # probe, the whole wall stands on that branch, and `main` has no rules at all.
 # Following the default branch reports it as a wall standing -- the checker
 # telling someone `main` is guarded while anyone can force-push it (#107).
-damaged="mv \"$api/repos/o/r/rules/branches/main.json\" \"$api/repos/o/r/rules/branches/__push-probe.json\"; printf '{\"default_branch\":\"__push-probe\",\"squash_merge_commit_title\":\"PR_TITLE\",\"squash_merge_commit_message\":\"PR_BODY\"}' > \"$api/repos/o/r.json\""
+damaged="mkdir -p \"$api/repos/o/r/branches\"; printf '{\"name\":\"main\"}' > \"$api/repos/o/r/branches/main.json\"; mv \"$api/repos/o/r/rules/branches/main.json\" \"$api/repos/o/r/rules/branches/__push-probe.json\"; printf '{\"default_branch\":\"__push-probe\",\"squash_merge_commit_title\":\"PR_TITLE\",\"squash_merge_commit_message\":\"PR_BODY\"}' > \"$api/repos/o/r.json\""
 wall "a default branch that is not main is reported, not passed over" "FC-E07 warn" "$damaged"
 wall "the finding says main is the branch left unprotected" "FC-E07 warn" "$damaged"
 wall "the fix carries the one command that repairs it" "FC-E07 info" "$damaged"
@@ -891,6 +983,13 @@ else bad "a wrong default branch changed the exit code (rc=$rc_db) or produced a
 # Said once and plainly, not only as the prefix on each rule line.
 if is "$out_db" FC-E07 info; then ok "the branch the wall was checked on is stated once, not only as a prefix"
 else bad "the output never states which branch the wall was checked on"; fi
+# A `master` or `trunk` repository with no main branch works on its default
+# branch: the fix would rename it, so no WARN (#1117). The branch read stays said.
+rm -f "$api/repos/o/r/branches/main.json"
+out_nm="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$good" --no-network --repo o/r --expect-checks "ci / a, ci / b" 2>&1)"
+if ! is "$out_nm" FC-E07 warn && grep -qF 'the wall is checked on __push-probe' <<<"$out_nm"
+then ok "a default branch that is not main, with no main branch at all, is no WARN"
+else bad "a repository with no main branch was still told to make main its default"; printf '%s\n' "$out_nm" | grep -F 'default branch' | sed 's/^/        /'; fi
 printf '%s' "$good_rules" > "$api/repos/o/r/rules/branches/main.json"
 printf '%s' "$good_meta" > "$api/repos/o/r.json"
 rm -f "$api/repos/o/r/rules/branches/__push-probe.json"
@@ -2000,6 +2099,13 @@ then ok "each missing label carries the one command that creates it"
 else bad "no fix line"; printf '%s\n' "$out" | grep -i "label create" | sed 's/^/        /'; fi
 if ! grep -q "FAIL.*label" <<<"$out"; then ok "a missing label is never a FAIL"
 else bad "a missing label produced a FAIL"; fi
+# On a repository plinth did not make, the door's labels are a suggestion (#1117).
+nodoor="$work/nodoor"; rm -rf "$nodoor"; cp -R "$good" "$nodoor"; rm "$nodoor/.copier-answers.yml"
+out_nd="$(PATH="$work/bin:$PATH" python3 "$checker" --root "$nodoor" --repo o/r --ruleset "$root/ruleset.json" --expect-checks "ci / a, ci / b" 2>&1)"
+if ! is "$out_nd" FC-E05 warn && grep -qE "INFO  labels the door creates that are missing: (spec, wayfinder:task|wayfinder:task, spec)$" <<<"$out_nd" \
+   && grep -qF 'plinth did not make this repository (no .copier-answers.yml), so this is a suggestion' <<<"$out_nd"
+then ok "missing labels on a repository plinth did not make are a suggestion, not a WARN"
+else bad "missing labels on a repository plinth did not make"; printf '%s\n' "$out_nd" | grep -i label | sed 's/^/        /'; fi
 # Every read answered (wall, bypass actors, labels): nothing is counted. A count
 # that includes a passed item is the defect in the other direction.
 if grep -qx -- "-- 0 failed, 0 not verified" <<<"$out" && ! grep -q '^  SKIP ' <<<"$out"; then ok "a run whose every read was answered counts 0 not verified, and says so"
@@ -3446,8 +3552,16 @@ else bad "no candidate below the root"; printf '%s\n' "$out" | grep -E 'FAIL|INF
 
 ptwo="$work/proj-two"; rm -rf "$ptwo"; cp -R "$sub" "$ptwo"; mkdir -p "$ptwo/svc"; cp "$ptwo/app/pyproject.toml" "$ptwo/svc/pyproject.toml"
 out="$(python3 "$checker" --root "$ptwo" --no-network 2>&1)"; rc=$?
-if is "$out" FC-C01 fail && is "$out" FC-C01 info && [ "$rc" = 1 ] && grep -q -- '-- 2 failed, 3 not verified' <<<"$out"
-then ok "two candidates: today's line, both paths listed, and no choice made for the user"
+# Neither is a FAIL: no file of either is missing until one is named (#1117).
+if ! is "$out" FC-C01 fail && ! is "$out" FC-C02 fail && is "$out" FC-C01 unknown && is "$out" FC-C02 unknown \
+   && grep -qF 'several projects below the root, in app/, svc/; run again with --project=<one of them>' <<<"$out" \
+   && [ "$rc" = 0 ] && grep -q -- '-- 0 failed, 5 not verified' <<<"$out"
+then ok "two candidates: not read, not counted as FAILs, both paths listed, and no choice made for the user"
+else bad "two candidates below the root (rc=$rc)"; printf '%s\n' "$out" | grep -E 'FAIL|INFO|SKIP|failed' | sed 's/^/        /'; fi
+# Named with --project . (what ci / floor-check passes), the root is the project: its two FAILs stand.
+out="$(python3 "$checker" --root "$ptwo" --project . --no-network 2>&1)"; rc=$?
+if is "$out" FC-C01 fail && is "$out" FC-C02 fail && ! is "$out" FC-C01 unknown && [ "$rc" = 1 ]
+then ok "two candidates, the root named with --project .: pyproject.toml and uv.lock missing are FAILs"
 else bad "two candidates below the root (rc=$rc)"; printf '%s\n' "$out" | grep -E 'FAIL|INFO|failed' | sed 's/^/        /'; fi
 
 # The search is the first thing in the run to list the root's entries, so a
@@ -4608,6 +4722,14 @@ out="$(python3 "$checker" --root "$copy" --archetype cli --no-network 2>&1)"; rc
 if [ "$rc" = "$base_rc" ] && [ "$(grep -cE '^  WARN  .*(max-diff-lines|deps-fail-on-severity)' <<<"$out")" = 2 ]; then
   ok "both loosened: two WARNs, the exit code unchanged ($rc)"
 else bad "both loosened: expected two WARNs and exit $base_rc, got exit $rc"; printf '%s\n' "$out" | grep -iE 'max-diff|severity' | sed 's/^/        /'; fi
+# On a repository plinth did not make (no .copier-answers.yml) both are a
+# suggestion, an INFO that says so, as FC-E36 is (#1117).
+rm "$copy/.copier-answers.yml"
+out="$(python3 "$checker" --root "$copy" --archetype cli --no-network 2>&1)"
+if ! is "$out" FC-D03 warn && ! is "$out" FC-D04 warn && is "$out" FC-D03 info && is "$out" FC-D04 info \
+   && [ "$(grep -cF 'plinth did not make this repository (no .copier-answers.yml), so this is a suggestion' <<<"$out")" = 2 ]
+then ok "both loosened on a repository plinth did not make: two INFO suggestions, no WARN"
+else bad "both loosened on a repository plinth did not make are not two suggestions"; printf '%s\n' "$out" | grep -iE 'max-diff|severity|suggestion' | sed 's/^/        /'; fi
 # The web archetype's caller passes `web: true` (#614). Without it the two
 # web-only checks pass as "does not apply" while the ruleset requires them,
 # so only a literal true passes and anything else is a FAIL.
@@ -5150,6 +5272,24 @@ rm "$cfg/tox.ini"; git -C "$cfg" add -A
 js_run "$cfg" --no-network
 grep -qxF "  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before" <<<"$out" \
   && states "$out" | grep -qE '^FC-D02 (pass|fail|unknown)$' && ok "no test or lint configuration: said, and the ci job still judged" || bad "no test or lint configuration"
+# Neither Python nor JavaScript (#1117): python-ci.yml's lint, typecheck, test
+# and build start with `uv sync --locked`, which fails without a pyproject.toml,
+# so the lines that send the repository there do not apply.
+golang="$work/golang"; rm -rf "$golang"; cp -R "$js" "$golang"; rm -f "$golang/package.json" "$golang/package-lock.json"
+printf 'module example.com/app\n\ngo 1.23\n' > "$golang/go.mod"; printf 'package main\n\nfunc main() {}\n' > "$golang/main.go"
+git -C "$golang" add -A
+js_run "$golang" --no-network
+is "$out" FC-D02 not_applicable && grep -qF "the ci job's call to coolbress/plinth/.github/workflows/python-ci.yml does not apply: its lint, typecheck, test and build jobs start with \`uv sync --locked\`, which fails without a pyproject.toml, and no Python or JavaScript was found in this repository" <<<"$out" \
+  && ok "neither Python nor JavaScript: the ci job's call to python-ci.yml does not apply, with the reason" || { bad "neither Python nor JavaScript: the ci job line"; grep -E 'ci job' <<<"$out" | sed 's/^/        /'; }
+js_wall "$golang"
+is "$out" FC-E19 not_applicable && grep -qF 'python-ci.yml runs those checks, and no Python or JavaScript was found in this repository' <<<"$out" \
+  && ok "neither Python nor JavaScript, wall: the Python-only required checks do not apply, with the reason" || { bad "neither Python nor JavaScript, wall: the required checks line"; grep -E 'required' <<<"$out" | sed 's/^/        /'; }
+is "$out" FC-E23 info && ! is "$out" FC-E23 warn && grep -qF 'CodeQL default setup analyses' <<<"$out" \
+  && ok "neither Python nor JavaScript, wall: CodeQL's languages are said, not compared" || { bad "neither Python nor JavaScript, wall: CodeQL"; grep -E 'CodeQL' <<<"$out" | sed 's/^/        /'; }
+# One tracked .py file is Python: the lines are judged as before.
+printf 'print(1)\n' > "$golang/tool.py"; git -C "$golang" add -A
+js_run "$golang" --no-network
+states "$out" | grep -qE '^FC-D02 (pass|fail|unknown)$' && ok "a tracked .py file beside the Go: the ci job is judged as before" || bad "a tracked .py file beside the Go: the ci job"
 # A script named outside the repository is not read.
 printf 'uvx ruff check .\n' > "$work/outside-lint.sh"
 printf 'jobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash ../outside-lint.sh\n' > "$cfg/.github/workflows/plinth-ci.yml"; git -C "$cfg" add -A
@@ -6143,8 +6283,12 @@ is "$out" FC-R17 warn && is "$out" FC-R17 info && grep -q 'repo-name: a private 
   && ! grep -q 'o/hidden' <<<"$out" && ok "--records: a private repository of this owner is FC-R17, its name never printed" || bad "records repo-name"
 rep="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all --format json 2>/dev/null \
   | python3 "$root/scripts/floor-report.py" --root "$rroot" --no-note 2>&1)"
-grep -q '^1\. Do it yourself: history: ' <<<"$rep" \
-  && ok "the short report puts the revision first, before the pull request's rows: a public leak cannot be undone" || bad "records history row order"
+# An experimental line ranks below every stable finding, even one that cannot
+# be kept (#1117, decided 2026-12-04): here five stable rows come first, and the
+# public revision is named in "N more"; promoted to stable it goes back up.
+! grep -qE '^1\. .*history: ' <<<"$rep" && grep -qE '^[0-9]+ more: .*no home path in a live revision' <<<"$rep" \
+  && [ "$(grep -cE '^[0-9]\. ' <<<"$rep")" = 5 ] \
+  && ok "the short report ranks the public revision, an experimental line, below the five stable rows" || { bad "records history row order"; printf '%s\n' "$rep" | sed 's/^/        /'; }
 ! grep -q 'alice' <<<"$out" && ok "--records: a home path is named by form, never the name" || bad "records home path name"
 is "$out" FC-R12 unknown && grep -q 'x/y: 1 reference not verified' <<<"$out" \
   && ok "--records: another repository's reference is not verified, never a pass" || bad "records other repository"
