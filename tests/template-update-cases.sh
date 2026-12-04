@@ -199,6 +199,9 @@ if [ -n "${MOCK_QUESTIONS:-}" ]; then
 fi
 # MOCK_TOUCH: more files the template changes, each merged cleanly (#1184).
 for f in ${MOCK_TOUCH:-}; do printf 'template line\n' >> "$f"; done
+# MOCK_DELETE: files the target tag no longer renders, which copier deletes
+# whatever the project did to them, with no conflict (measured, 9.19.1, #1451).
+for f in ${MOCK_DELETE:-}; do rm -f "$f"; done
 # MOCK_BIG: an update over ci / diff-size's default limit of 400, mostly
 # issue forms (#795): 380 lines of form, 40 of source, 500 of docs (excluded).
 if [ "${MOCK_BIG:-}" = three ]; then
@@ -1544,12 +1547,14 @@ then ok "a resolution stated while the file was still in conflict is not kept: t
 else bad ".rej finish (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; cat "$work/gh.log.body" 2>/dev/null | sed 's/^/        /'; fi
 
 # ── copier fails ────────────────────────────────────────────────────────
+# On the copy --apply runs first (#1451), so before a worktree or branch exists.
 fixture broken; reset_logs
 base="$(git -C "$BARE" rev-parse main)"
 out="$(cd "$repo" && MOCK_COPIER=fail PATH="$work/bin:$PATH" GH_LOG="$work/gh.log" UVX_LOG="$work/uvx.log" "$script" --apply "$base" 2>&1)"; rc=$?
 if [ "$rc" = 1 ] && grep -q "something broke" <<<"$out" && ! grep -q "pr create" "$work/gh.log" \
-   && grep -q "git worktree remove --force" <<<"$out" && grep -q "git branch -D" <<<"$out"
-then ok "copier failing stops with its own words, opens nothing, and names how to discard the worktree"
+   && grep -q "nothing was created" <<<"$out" && [ ! -e "$(wt_of broken)" ] \
+   && ! git -C "$repo" rev-parse -q --verify "refs/heads/chore/template-$target_ref" >/dev/null
+then ok "copier failing stops with its own words, opens nothing, and creates no worktree or branch"
 else bad "copier failure (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 
 # ── a dirty worktree stops before copier ────────────────────────────────
@@ -1558,8 +1563,10 @@ else bad "copier failure (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; 
 fixture dirty; reset_logs
 printf '#!/bin/sh\necho stray > stray.txt\n' > "$repo/.git/hooks/post-checkout"; chmod +x "$repo/.git/hooks/post-checkout"
 base="$(git -C "$BARE" rev-parse main)"
+rm -f "$work/uvx.log.cwd."*
 run --apply "$base"
-if [ "$rc" != 0 ] && [ ! -e "$work/uvx.log" ] && grep -q "stray.txt" <<<"$out"
+# copier runs first on a copy outside the repository (#1451), never here.
+if [ "$rc" != 0 ] && ! cat "$work/uvx.log.cwd."* 2>/dev/null | grep -qF "$(wt_of dirty)" && grep -q "stray.txt" <<<"$out"
 then ok "a worktree that is not clean stops before copier runs, naming what is dirty"
 else bad "dirty worktree (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 
@@ -2380,9 +2387,9 @@ run --apply "$base" --archetype cli --keep src/demo/train.py --drop MODEL_CARD.m
 stops_clean "--keep for a file the move deletes unchanged stops"
 run --apply "$base" --archetype cli --keep src/demo/train.py --drop src/demo/train.py --drop MODEL_CARD.md
 stops_clean "a file both kept and dropped stops"
-for args in "--keep src/demo/train.py" "--archetype cli --drop MODEL_CARD.md" "--apply $base --keep src/demo/train.py"; do
+for args in "--keep src/demo/train.py" "--archetype cli --drop MODEL_CARD.md" "--finish $wt --keep src/demo/train.py"; do
   run $args
-  [ "$rc" = 2 ] && ok "$args outside --apply --archetype: a usage error" || bad "$args: exit $rc, expected 2"
+  [ "$rc" = 2 ] && ok "$args outside --apply: a usage error" || bad "$args: exit $rc, expected 2"
 done
 run --apply "$base" --archetype cli --keep src/demo/train.py --drop MODEL_CARD.md --assisted-by "Claude:claude-test-1"
 names="$(git -C "$wt" show --name-status --format= HEAD 2>/dev/null)"
@@ -2402,6 +2409,94 @@ out="$(cd "$repo" && MOCK_RECOPY_FAIL=1 PATH="$work/bin:$PATH" GH_LOG="$work/gh.
 if [ "$rc" = 1 ] && grep -qF "the old archetype's render" <<<"$out" && ! grep -q "^Deletes:" <<<"$out"
 then ok "the old render failing stops the plan: no Deletes list that could not be compared"
 else bad "recopy failing (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+
+# The same on a plain update (#1451): copier deletes a file the target tag no
+# longer renders even where the project changed it. scripts/heavy.sh is
+# changed here, scripts/light.sh is as the template rendered it; both go.
+gone_plain() { # <name> <changed: yes|no>
+  fixture "$1"
+  mkdir -p "$repo/scripts" "$work/$1-old/scripts" "$work/$1-old/.github/ISSUE_TEMPLATE"
+  printf 'heavy\n' > "$repo/scripts/heavy.sh"; printf 'light\n' > "$repo/scripts/light.sh"
+  cp "$repo/scripts/"*.sh "$work/$1-old/scripts/"
+  printf '# Agents\n' > "$work/$1-old/AGENTS.md"; printf '# Contributing\n' > "$work/$1-old/CONTRIBUTING.md"
+  printf 'name: task\n# local\n' > "$work/$1-old/.github/ISSUE_TEMPLATE/task.yml"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "rendered scripts"
+  if [ "$2" = yes ]; then printf 'own line\n' >> "$repo/scripts/heavy.sh"; git -C "$repo" commit -q -am "the project's own line"; fi
+  git -C "$repo" push -q origin main
+  base="$(git -C "$BARE" rev-parse main)"; wt="$(wt_of "$1")"
+}
+plain_run() { # <name> [env...] -- <args...>
+  local n="$1" e=(); shift
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do e+=("$1"); shift; done; shift
+  reset_logs
+  out="$(cd "$repo" && env MOCK_DELETE="scripts/heavy.sh scripts/light.sh" MOCK_OLD_RENDER="$work/$n-old" ${e[@]+"${e[@]}"} \
+    PATH="$work/bin:$PATH" GH_LOG="$work/gh.log" UVX_LOG="$work/uvx.log" "$script" "$@" 2>&1)"; rc=$?
+}
+plain_stops() { # <what>
+  if [ "$rc" = 1 ] && [ ! -e "$wt" ] && ! git -C "$repo" rev-parse -q --verify "refs/heads/chore/template-$target_ref" >/dev/null \
+     && ! grep -q "pr create" "$work/gh.log"
+  then ok "$1"; else bad "$1 (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+}
+gone_plain plain-gone yes
+plain_run plain-gone --
+apart="$(block "Changed by this repository, and the update deletes them")"
+clean="$(block "Merges cleanly, where this repository has the template's render of v1.0.0:")"
+own="$(block "Merges cleanly into this repository's own changes")"
+if [ "$rc" = 0 ] && [ "$apart" = "  scripts/heavy.sh" ] && grep -qxF "  scripts/light.sh" <<<"$clean" \
+   && ! grep -qF "heavy.sh" <<<"$clean$own" \
+   && grep -qF -- "--keep <path> restores it after" <<<"$out" && grep -qF -- "--drop <path> lets the update delete it" <<<"$out"
+then ok "a plain update's plan lists the changed file it deletes apart, with --keep and --drop; the unchanged one as before (#1451)"
+else bad "plain plan, changed deleted file (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+plain_run plain-gone -- --apply "$base"
+plain_stops "a plain --apply with the changed deleted file unnamed stops before a worktree or branch exists"
+grep -qF "scripts/heavy.sh" <<<"$out" && grep -qF "the update deletes them" <<<"$out" \
+  && ok "and names the file and the choice" || bad "the plain stop names the file"
+plain_run plain-gone -- --apply "$base" --drop scripts/heavy.sh --keep scripts/light.sh
+plain_stops "--keep for a file the update deletes unchanged stops"
+grep -qF "scripts/light.sh: not a file this repository changed that the update deletes" <<<"$out" \
+  && ok "and says why" || bad "the refusal says why"
+plain_run plain-gone -- --apply "$base" --keep scripts/heavy.sh --drop scripts/heavy.sh
+plain_stops "a file both kept and dropped stops"
+plain_run plain-gone -- --apply "$base" --keep scripts/heavy.sh
+names="$(git -C "$wt" show --name-status --format= HEAD 2>/dev/null)"
+body="$(cat "$work/gh.log.body" 2>/dev/null)"
+merged="$(sed -n '/^Merged cleanly/,/^Left in conflict/p' <<<"$body")"
+if [ "$rc" = 0 ] && grep -q "pr create" "$work/gh.log" && ! grep -q "	scripts/heavy.sh$" <<<"$names" && grep -qx "D	scripts/light.sh" <<<"$names" \
+   && [ "$(git -C "$wt" show HEAD:scripts/heavy.sh 2>/dev/null)" = "$(printf 'heavy\nown line')" ] \
+   && grep -qF -- "- scripts/heavy.sh: kept (\`--keep\`), restored after copier as this repository's own file" <<<"$body" \
+   && ! grep -qF "heavy.sh" <<<"$merged" && grep -qxF -- "- scripts/light.sh" <<<"$merged"
+then ok "--keep on a plain update restores the file after copier, and the description says so"
+else bad "plain keep (rc=$rc)"; printf '%s\n%s\n' "$out" "$body" | sed 's/^/        /'; fi
+gone_plain plain-drop yes
+plain_run plain-drop -- --apply "$base" --drop scripts/heavy.sh
+names="$(git -C "$wt" show --name-status --format= HEAD 2>/dev/null)"
+body="$(cat "$work/gh.log.body" 2>/dev/null)"
+merged="$(sed -n '/^Merged cleanly/,/^Left in conflict/p' <<<"$body")"
+if [ "$rc" = 0 ] && grep -qx "D	scripts/heavy.sh" <<<"$names" && grep -qx "D	scripts/light.sh" <<<"$names" \
+   && grep -qF -- "- scripts/heavy.sh: deleted (\`--drop\`), on the person's word" <<<"$body" && ! grep -qF "heavy.sh" <<<"$merged"
+then ok "--drop on a plain update lets copier delete it, and the description says so, not as copier's merge"
+else bad "plain drop (rc=$rc)"; printf '%s\n%s\n' "$out" "$body" | sed 's/^/        /'; fi
+# No changed file among those deleted: plan, --apply and description as before.
+gone_plain plain-asis no
+plain_run plain-asis --
+if [ "$rc" = 0 ] && ! grep -qF "Changed by this repository" <<<"$out" && ! grep -qF -- "--keep" <<<"$out" \
+   && grep -qxF "  scripts/heavy.sh" <<<"$(block "Merges cleanly, where this repository has the template's render of v1.0.0:")"
+then ok "a plain update deleting only files as rendered: the plan as before"
+else bad "plain, nothing changed (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+plain_run plain-asis -- --apply "$base"
+body="$(cat "$work/gh.log.body" 2>/dev/null)"
+if [ "$rc" = 0 ] && grep -q "pr create" "$work/gh.log" && ! grep -qF "Changed by this repository" <<<"$body" \
+   && grep -qxF -- "- scripts/heavy.sh" <<<"$(sed -n '/^Merged cleanly/,/^Left in conflict/p' <<<"$body")"
+then ok "and --apply opens it with no name asked, the description as before"
+else bad "plain apply, nothing changed (rc=$rc)"; printf '%s\n%s\n' "$out" "$body" | sed 's/^/        /'; fi
+# The render failing, with a file deleted: the plan and --apply stop.
+gone_plain plain-recopy yes
+plain_run plain-recopy MOCK_RECOPY_FAIL=1 --
+if [ "$rc" = 1 ] && grep -qF "the template's render of v1.0.0 to compare the deleted files with" <<<"$out" && ! grep -q "^Merges cleanly" <<<"$out"
+then ok "the render failing stops a plain update's plan when it deletes a file"
+else bad "plain recopy failing (rc=$rc)"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+plain_run plain-recopy MOCK_RECOPY_FAIL=1 -- --apply "$base" --keep scripts/heavy.sh
+plain_stops "and its --apply, before anything is created"
 
 # A move that adds a required check (#1017): cli to backend starts `image`,
 # which require-check.sh refuses before it has run on main, while the move's
