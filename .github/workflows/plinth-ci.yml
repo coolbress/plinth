@@ -100,8 +100,9 @@ jobs:
   install-2:
     runs-on: ubuntu-latest
     # Measured 2026-12-04, 10 green runs of this layout: median 176 s,
-    # maximum 191 s.
-    timeout-minutes: 6
+    # maximum 191 s. With coverage-core-cases (#1438), 5 green runs the same
+    # day: median 205 s, maximum 219 s, that step 12 to 21 s of it.
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,6 +228,16 @@ jobs:
 
       - name: A uv pin behind upstream opens one issue, and closes it with an ending once raised
         run: ./tests/uv-pin-reminder-cases.sh
+
+      # Real coverage and diff-cover at the workflow's pins (#1438): the
+      # changed-lines report is the same with lines only and sys.monitoring.
+      - name: ci / test measures lines with sys.monitoring and the changed-lines report stays the same
+        run: ./tests/coverage-core-cases.sh
+
+      # The golden's normalising step, fed lines (#1456): the same under a
+      # short and a long TMPDIR.
+      - name: floor-check-golden writes a line cut inside a temporary path the same under any TMPDIR
+        run: ./tests/floor-golden-norm-cases.sh
 
   install-3:
     runs-on: ubuntu-latest
