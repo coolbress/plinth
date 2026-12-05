@@ -24,8 +24,9 @@
 #   - it has no modified or untracked file;
 #   - no process has its working directory inside it (lsof, or /proc on
 #     Linux; a process of another user that /proc hides is not seen);
-#   - it holds no ignored file other than a cache or an environment a command
-#     rebuilds (CACHES below, matched exactly by name), unless --ignored-ok is
+#   - it holds no ignored file other than a cache, an environment or a build
+#     output a command rebuilds (CACHES below, matched exactly by name; `dist`
+#     is what `uv build` or a JavaScript build writes), unless --ignored-ok is
 #     given after the person read the names the line shows.
 # A branch no worktree has checked out is removable when its pull request is
 # merged and its tip is that pull request's last head or an ancestor of it.
@@ -50,8 +51,10 @@
 set -uo pipefail
 
 # Caches and environments a command rebuilds: an ignored path whose name is one
-# of these does not hold a worktree back (.DS_Store: Finder writes it again).
-CACHES=".venv venv node_modules __pycache__ .pytest_cache .mypy_cache .ruff_cache .hypothesis .tox .nox .coverage htmlcov .next .DS_Store"
+# of these does not hold a worktree back (.DS_Store: Finder writes it again;
+# dist: `uv build`, or a JavaScript build, writes it again, #1472). Only an
+# ignored one: a tracked or untracked dist holds the worktree back as before.
+CACHES=".venv venv node_modules __pycache__ .pytest_cache .mypy_cache .ruff_cache .hypothesis .tox .nox .coverage htmlcov .next dist .DS_Store"
 
 usage() { sed -n '6,7p' "$0" | sed 's/^# *//' >&2; exit 2; }
 yes=""; plan=""; ignored_ok=""

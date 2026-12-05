@@ -403,6 +403,35 @@ expect_line "--help: the list, what it may fetch, and --yes --plan" "$out" "remo
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
 
+# --- dist/, what `uv build` writes before a pull request (#1472, #799 F59) ---
+fresh
+printf 'dist/\n' >>"$R/.gitignore"; git -C "$R" commit -q -am "ignore dist"
+h="$(worktree built)"; pr feat/built 20 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/built/dist"; touch "$R/.claude/worktrees/built/dist/p-0.1.0-py3-none-any.whl" "$R/.claude/worktrees/built/dist/p-0.1.0.tar.gz"
+h="$(worktree builtnotes)"; pr feat/builtnotes 21 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/builtnotes/dist"; touch "$R/.claude/worktrees/builtnotes/dist/p.whl"; echo n >"$R/.claude/worktrees/builtnotes/notes.txt"
+h="$(worktree disttracked)"; mkdir -p "$R/.claude/worktrees/disttracked/dist"; echo t >"$R/.claude/worktrees/disttracked/dist/kept.txt"
+git -C "$R/.claude/worktrees/disttracked" add -f dist/kept.txt && git -C "$R/.claude/worktrees/disttracked" commit -q -m "a tracked dist"
+h="$(git -C "$R/.claude/worktrees/disttracked" rev-parse HEAD)"; pr feat/disttracked 23 MERGED "$h"
+echo changed >"$R/.claude/worktrees/disttracked/dist/kept.txt"
+out="$(run)"
+expect_line "only dist/ ignored: would remove without --ignored-ok, dist/ named" "$out" "would remove  worktree .claude/worktrees/built (feat/built)" "dist/"
+expect_line "dist/ and another ignored file: keep, the other named" "$out" "keep          worktree .claude/worktrees/builtnotes (feat/builtnotes)" "not caches: notes.txt;"
+grep -F "worktree .claude/worktrees/builtnotes" <<<"$out" | grep -qF "dist" &&
+  bad "dist/ was named in the line that keeps it: $out" || ok "  and its line does not name dist/"
+expect_line "a tracked dist modified: keep, as before" "$out" "keep          worktree .claude/worktrees/disttracked (feat/disttracked)" "dist/kept.txt"
+
+out="$(run --yes --plan "$(plan_of "$out")")"
+! has_wt built && has_wt builtnotes && has_wt disttracked && ok "--yes removes the worktree with only dist/ ignored, and keeps the other two" ||
+  bad "--yes with dist/: $out"
+
+# An untracked dist/ that no .gitignore ignores holds the worktree back.
+fresh
+h="$(worktree loose)"; pr feat/loose 24 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/loose/dist"; touch "$R/.claude/worktrees/loose/dist/p.whl"
+out="$(run)"
+expect_line "an untracked dist/ that is not ignored: keep, as before" "$out" "keep          worktree .claude/worktrees/loose (feat/loose)" "dist/"
+
 # The script never runs rm and never forces a removal.
 grep -nE '(^|[^-])\brm\b|--force|\bworktree remove -f' "$script" | grep -v '^[0-9]*: *#' >/dev/null &&
   bad "the script names rm or --force: $(grep -nE '(^|[^-])\brm\b|--force' "$script" | grep -v '^[0-9]*: *#')" || ok "no rm and no --force in the script"
