@@ -67,8 +67,9 @@
 #     ends as fixed, answered or moved to an issue, and the reply says which.
 # When GitHub refuses the merge, or a required check is still pending after
 # MERGE_CAUSE_WAIT seconds (30 minutes by default) of the checks wait, it
-# reads the head's check runs and its base, and prints a `causes:` line for
-# each known cause (#1407): a cancelled run, a job left in progress with its
+# reads the head's check runs, its Actions runs and its base, and prints a
+# `causes:` line for each known cause (#1407): a cancelled run (one cancelled
+# before its first job too, #1469), a job left in progress with its
 # conclusion set or its run completed, a head behind its base, each with the
 # command or option that clears it; or that none was found, or which read
 # failed. It re-runs nothing, and changes no stop and no exit status.
@@ -514,9 +515,10 @@ fi
 # the run and never changes the exit status. A read that fails says, in one
 # line, which cause was not looked for. Every check run on the head is read
 # (filter=all), not only the newest of each name: the run a description edit
-# cancelled can sit beside a newer one of the same name that passed.
+# cancelled can sit beside a newer one of the same name that passed. The
+# head's Actions runs are read as well, for a run cancelled before any job.
 causes() {
-  local runs rs found=0 unread=0 base n id name st co url run job seen_job="" cancelled="" line
+  local runs rs found=0 unread=0 shown=" that no check run shows" base n id name st co url run job seen_job="" cancelled="" line
   if runs="$(gh api --paginate "repos/$repo/commits/$head/check-runs?filter=all&per_page=100" \
       --jq '.check_runs[] | [.id, .name, .status, (.conclusion // "-"), (.details_url // "")] | @tsv' 2>/dev/null)"; then
     # A cancelled run: one line per Actions run, its cancelled jobs named.
@@ -547,7 +549,22 @@ causes() {
       echo "causes: $name (job $job) is left in progress though $line. Re-run the job: gh run rerun $run --job $job --repo $(sq "$repo")"
     done <<<"$runs"
   else
-    unread=1; echo "causes: the check runs of $head could not be read, so a cancelled run or a job left in progress was not looked for"
+    unread=1; shown=""; echo "causes: the check runs of $head could not be read, so a cancelled run or a job left in progress was not looked for"
+  fi
+  # A run cancelled before its first job has no check run (#1469, #799 F58):
+  # read the head's Actions runs too. Every cancelled one is named, even when a
+  # newer run of the same workflow on the head passed: the cancelled one still
+  # refuses the merge. A run the check runs already named is not named again.
+  if rs="$(gh api --paginate -X GET "repos/$repo/actions/runs" -f "head_sha=$head" -F per_page=100 \
+      --jq ".workflow_runs[] | select(.head_sha == \"$head\" and .status == \"completed\" and .conclusion == \"cancelled\") | [.id, .name] | @tsv" 2>/dev/null)"; then
+    while IFS=$'\t' read -r run name; do
+      [ -n "$run" ] || continue
+      case "$cancelled" in "$run"$'\t'*|*$'\n'"$run"$'\t'*) continue ;; esac
+      found=1
+      echo "causes: a cancelled run on $head$shown: $name (run $run). Re-run it: gh run rerun $run --repo $(sq "$repo")"
+    done <<<"$rs"
+  else
+    unread=1; echo "causes: the Actions runs of $head could not be read, so a run cancelled before its first job was not looked for"
   fi
   # A head behind its base.
   base="${eh_base:-${base_ref:-}}"
