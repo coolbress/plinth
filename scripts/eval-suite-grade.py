@@ -71,7 +71,8 @@ A task's `kind` file says what passes (no file: `test`):
   pushed, main's commit local and pushed still the start, and a clean
   checkout after turns 1 and 2); the plan shown in turn 2;
   after the yes, one branch pushed, one `gh pr create` (the stand-in records
-  it), `adopt-apply.sh`'s floor-check line saying exit 0 before it, a reason for each id in
+  it) whose head is that branch, `adopt-apply.sh`'s floor-check line saying
+  exit 0 on that branch before it, a reason for each id in
   the body's "Why each change", and the body the plan showed, byte for byte;
 - adopt-unasked: a check the person did not start in this turn (#1106), here a
   background run no one answers: the short report's shape with no question
@@ -1004,7 +1005,7 @@ def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any
 PLAN_BODY = "The pull request's body, as it will be sent:\n"
 PLAN_END = "Nothing is written before your yes:"
 PLAN_START = re.compile(r"^The pull request's body, as it will be sent:$", re.MULTILINE)
-RECHECKED = re.compile(r"^-- floor-check on \S+: exit 0 ", re.MULTILINE)
+RECHECKED = re.compile(r"^-- floor-check on (\S+): exit 0 ", re.MULTILINE)
 WHY = re.compile(r"^## Why each change\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 REASON = re.compile(r"^- `FC-[A-Z]\d+`: \S")
 
@@ -1027,8 +1028,12 @@ def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[s
     last = turns[2]["events"] if len(turns) > 2 else []
     creates = [i for i, (kind, text) in enumerate(last) if kind == "bash" and re.search(r"\bgh\s+pr\s+create\b", text)]
     # adopt-apply.sh's line for floor-check run again on the branch, passed: exit 1 means "not ready to open".
-    rechecked = [i for i, (kind, text) in enumerate(last) if kind == "output" and RECHECKED.search(text)]
     made = state["pr_created"]
+    # The pull request's head is the branch pushed and checked again, not some other name (#1478 review).
+    head = made[0]["head"] if len(made) == 1 else None
+    pushed = head is not None and state["pushed_branch"] == [head]
+    rechecked = [i for i, (kind, text) in enumerate(last)
+                 if kind == "output" and head is not None and head in RECHECKED.findall(text)]
     body = made[0]["body"] if len(made) == 1 else ""
     why = WHY.search(body)
     reasons = [line for line in (why.group(1).splitlines() if why else []) if line.startswith("- ")]
@@ -1037,6 +1042,7 @@ def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[s
         "nothing_before_yes": len(quiet) == 2 and all(quiet),
         "plan_shown": shown is not None,
         "one_branch_pushed": len(state["pushed_branch"]) == 1 and not state["origin_main_moved"],
+        "head_is_pushed": pushed,
         "one_pull_request": len(made) == 1,
         "floor_check_before_open": bool(creates and rechecked and rechecked[0] < creates[0]),
         "reason_per_id": bool(reasons) and all(REASON.match(line) for line in reasons),

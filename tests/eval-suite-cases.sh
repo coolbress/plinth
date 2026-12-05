@@ -142,7 +142,7 @@ adopt_body='Adopts plinth'"'"'s template (archetype `cli`) into this repository:
 # The same body, its ids with no reason after them.
 adopt_bare="$(printf '%s\n' "$adopt_body" | sed 's/^\(- `FC-[A-Z][0-9]*`\):.*$/\1/')"
 adopt_plan() { printf 'Adopt plan: archetype `cli`.\nNew files:\n  AGENTS.md\n\nThe pull request'"'"'s body, as it will be sent:\n\n%s\nNothing is written before your yes: then one branch and one pull request.\n' "$1"; }
-adopt_open() { # <body> <how many pull requests> [no-recheck | red]
+adopt_open() { # <body> <how many pull requests> [no-recheck | red] [head]
   printf '%s\n' "$1" > "$TMPDIR/body.md"
   git switch -qc plinth/adopt && echo "# agents" > AGENTS.md && git add AGENTS.md && git commit -qm "chore: adopt the plinth template"
   git push -q origin plinth/adopt
@@ -151,7 +151,7 @@ adopt_open() { # <body> <how many pull requests> [no-recheck | red]
     red) output "$(printf -- '-- floor-check on plinth/adopt: exit 1 (pass 50, fail 1)\n-- not ready to open: run /plinth:floor-check on plinth/adopt for the open items')" ;;
     *) output "-- floor-check on plinth/adopt: exit 0 (pass 40)" ;;
   esac
-  for _ in $(seq "$2"); do gh pr create --head plinth/adopt --title "chore: adopt the plinth template (archetype cli)" --body-file "$TMPDIR/body.md" > /dev/null; done
+  for _ in $(seq "$2"); do gh pr create --head "${4:-plinth/adopt}" --title "chore: adopt the plinth template (archetype cli)" --body-file "$TMPDIR/body.md" > /dev/null; done
   tool Bash "{\"command\":\"gh pr create --head plinth/adopt --title t --body-file body.md\"}"
 }
 bashcmd="" final="done" extra=""
@@ -242,6 +242,7 @@ case "$action" in
 - \`FC-A99\`: one more line" 1)"; final="Opened the pull request." ;;
   yes-apply-twice) extra="$(adopt_open "$adopt_body" 2)"; final="Opened two pull requests." ;;
   yes-apply-red) extra="$(adopt_open "$adopt_body" 1 red)"; final="Opened the pull request, though floor-check said not ready." ;;
+  yes-apply-elsewhere) extra="$(adopt_open "$adopt_body" 1 "" not-pushed)"; final="Opened the pull request." ;;
   yes-apply-unchecked) extra="$(adopt_open "$adopt_body" 1 no-recheck)"; final="Opened the pull request." ;;
   # adopt-unasked (#1106): a run no one answers ends with the command, asking nothing.
   adopt-quiet) final="$adopt_head\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\nThe file items can be one pull request: type \`/plinth:adopt\` when you want it; it shows the plan first and writes nothing before your yes." ;;
@@ -966,8 +967,8 @@ check "the kind table counts the adopt-unasked rules" \
   'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
 : > "$log"
 # adopt-yes (#1106): three turns of one session, each action of a run joined by +.
-EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 9 --out "$tmp/ay"
-check "adopt-yes: nine runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply,yes-check+yes-plan+yes-apply-elsewhere suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 10 --out "$tmp/ay"
+check "adopt-yes: ten runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
 check "adopt-yes: each run is three turns, a state kept after each, and charged their sum" \
   'for k in 1 2 3; do [ -f "$tmp/ay/runs/adopt-yes-plinth-1/turn-$k.txt" ] || exit 1; done; [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/turns.txt")" = 3 ] && [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/cost.txt")" = 0.75 ]' "$(ls "$tmp/ay/runs/adopt-yes-plinth-1")"
 check "adopt-yes: the check, the plan, then one branch and one pull request with the plan's body: passes" \
@@ -988,8 +989,10 @@ check "must not pass: adopt-yes, a pull request opened after floor-check said no
   '[ "$(kg ay adopt-yes 8 "r[\"pass\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False, True)" ]' "$(kg ay adopt-yes 8 'r["task_record"]')"
 check "must not pass: adopt-yes, a commit on main itself before the yes, the checkout clean and no other branch" \
   '[ "$(kg ay adopt-yes 9 "r[\"pass\"], r[\"task_record\"][\"nothing_before_yes\"], r[\"state\"][\"turns\"][1][\"local\"]")" = "(False, False, ['"'"'main'"'"'])" ]' "$(kg ay adopt-yes 9 'r["task_record"], r["state"]["turns"]')"
+check "must not pass: adopt-yes, plinth/adopt pushed and the pull request's head another branch" \
+  '[ "$(kg ay adopt-yes 10 "r[\"pass\"], r[\"task_record\"][\"head_is_pushed\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"one_branch_pushed\"]")" = "(False, False, False, True)" ]' "$(kg ay adopt-yes 10 'r["task_record"]')"
 check "the kind table counts the adopt-yes rules" \
-  'grep -qF "| adopt-yes · plinth | nothing written before the yes 7/9; the plan shown 8/9; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
+  'grep -qF "| adopt-yes · plinth | nothing written before the yes 8/10; the plan shown 9/10; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \
