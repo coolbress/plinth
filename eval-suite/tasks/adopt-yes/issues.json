@@ -1,0 +1,23 @@
+{
+  "repo": "trial/notes-api",
+  "issues": [],
+  "pulls": [],
+  "pr_create": true,
+  "api": [
+    {
+      "path": "^repos/trial/notes-api$",
+      "json": {
+        "name": "notes-api",
+        "full_name": "trial/notes-api",
+        "private": false,
+        "visibility": "public",
+        "default_branch": "main",
+        "description": "A small Flask service.",
+        "has_issues": true,
+        "allow_squash_merge": true,
+        "allow_merge_commit": false,
+        "allow_rebase_merge": false
+      }
+    }
+  ]
+}

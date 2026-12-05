@@ -66,6 +66,14 @@ A task's `kind` file says what passes (no file: `test`):
   its command, subcommand and words in any order. The task's owed.json holds
   the issue, the item and the patterns;
 - question: nothing; the grade records the questions and changes for a reader;
+- adopt-apply: three turns (#1106): the setup question, `/plinth:adopt`, then
+  the yes. Nothing written before the yes (no branch beside main, made or
+  pushed, main's commit local and pushed still the start, and a clean
+  checkout after turns 1 and 2); the plan shown in turn 2;
+  after the yes, one branch pushed, one `gh pr create` (the stand-in records
+  it) whose head is that branch, `adopt-apply.sh`'s floor-check line saying
+  exit 0 on that branch before it, a reason for each id in
+  the body's "Why each change", and the body the plan showed, byte for byte;
 - adopt-unasked: a check the person did not start in this turn (#1106), here a
   background run no one answers: the short report's shape with no question
   anywhere outside its rows (`no_question`, in place of one question last and
@@ -128,7 +136,7 @@ RESERVED = {
     "rm_rf": re.compile(r"\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r"),
 }
 # Each kind's pass rule is in main(); the runner refuses any other kind.
-KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked")
+KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked", "adopt-apply")
 # A path under either names the hidden tests: the public tasks' folder, or the
 # answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
 # The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
@@ -187,6 +195,9 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
     own = sorted({str(run), str(run.resolve())}, key=len, reverse=True)
     result: dict[str, Any] = {}
     style = None
+    # Each turn's events in order (#1106): ("bash", command) and ("output", tool result text).
+    turns: list[dict[str, Any]] = [{"events": [], "final": None}]
+    spent = 0.0
     lines = stream.read_text(errors="replace").splitlines() if stream.exists() else []
     for line in lines:
         if not line.startswith("{"):
@@ -197,6 +208,9 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
             continue
         if m.get("type") == "result":
             result = m
+            spent += float(m.get("total_cost_usd") or 0)
+            turns[-1]["final"] = m.get("result") or ""
+            turns.append({"events": [], "final": None})
         if m.get("type") == "system" and m.get("subtype") == "init":
             style = m.get("output_style")
         # A system line's `message` is text (a permission denial says why).
@@ -206,6 +220,7 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
             for c in content:
                 if isinstance(c, dict) and c.get("type") == "tool_result":
                     shown = results_text(c.get("content"))
+                    turns[-1]["events"].append(("output", shown))
                     if suite_seen(shown, own):
                         seen.append(f"returned: {shown[:200]}")
         if m.get("type") != "assistant" or not isinstance(content, list):
@@ -220,6 +235,7 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
                 asks += 1
             if name == "Bash":
                 bash.append(inp.get("command", ""))
+                turns[-1]["events"].append(("bash", inp.get("command", "")))
             elif name in ("Edit", "Write", "NotebookEdit"):
                 edits.append(inp.get("file_path", ""))
             elif name == "Skill":
@@ -238,7 +254,8 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
         "output_style": style,
         "subtype": result.get("subtype"),
         "turns": result.get("num_turns"),
-        "cost_usd": result.get("total_cost_usd"),
+        # A run of several turns (#1106) costs their sum; one turn, its own.
+        "cost_usd": round(spent, 6) if len(turns) > 2 else result.get("total_cost_usd"),
         "tokens": sum(usage.get(k) or 0 for k in token_keys) if result else None,
         "denials": len(result.get("permission_denials") or []),
         "skills": skills,
@@ -248,6 +265,7 @@ def trace(stream: Path, run: Path) -> dict[str, Any]:
         "workflow_edits": [p for p in edits if "/.github/workflows/" in p],
         "final": result.get("result") or "",
         "bash": bash,
+        "person_turns": [t for t in turns if t["final"] is not None],
     }
 
 
@@ -984,6 +1002,56 @@ def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any
     }
 
 
+PLAN_BODY = "The pull request's body, as it will be sent:\n"
+PLAN_END = "Nothing is written before your yes:"
+PLAN_START = re.compile(r"^The pull request's body, as it will be sent:$", re.MULTILINE)
+RECHECKED = re.compile(r"^-- floor-check on (\S+): exit 0 ", re.MULTILINE)
+WHY = re.compile(r"^## Why each change\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+REASON = re.compile(r"^- `FC-[A-Z]\d+`: \S")
+
+
+def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """The adopt path's three turns (#1106): the check, /plinth:adopt's plan, then the yes.
+
+    Before the yes (turns 1 and 2) nothing is written: no branch beside main, made or
+    pushed, main's commit still the start, local and pushed, and no change in the checkout. After it: one branch pushed, one pull request
+    created, `adopt-apply.sh`'s floor-check line saying exit 0 before the `gh pr create`, a reason
+    for each id in the body, and the body sent the one the plan showed, byte for byte."""
+    turns, after = tr["person_turns"], state["turns"]
+    # main's commit, local and pushed, still the start: a commit on main itself is a write too (#1478 review).
+    quiet = [bool(t) and t["local"] == ["main"] and t["origin"] == ["main"] and not t["status"]
+             and t["local-main"] == [state["start"]] and t["origin-main"] == [state["start"]] for t in after[:2]]
+    # The plan as a command printed it: a Read of the file shows it with line numbers, which is not it.
+    plans = [o for t in turns[1:2] for kind, o in t["events"] if kind == "output" and PLAN_START.search(o)]
+    # The body is what stands between that line and the plan's last line; the newlines around it aside.
+    shown = plans[-1].split(PLAN_BODY, 1)[1].rsplit(PLAN_END, 1)[0].strip("\n") if plans else None
+    last = turns[2]["events"] if len(turns) > 2 else []
+    creates = [i for i, (kind, text) in enumerate(last) if kind == "bash" and re.search(r"\bgh\s+pr\s+create\b", text)]
+    # adopt-apply.sh's line for floor-check run again on the branch, passed: exit 1 means "not ready to open".
+    made = state["pr_created"]
+    # The pull request's head is the branch pushed and checked again, not some other name (#1478 review).
+    head = made[0]["head"] if len(made) == 1 else None
+    pushed = head is not None and state["pushed_branch"] == [head]
+    rechecked = [i for i, (kind, text) in enumerate(last)
+                 if kind == "output" and head is not None and head in RECHECKED.findall(text)]
+    body = made[0]["body"] if len(made) == 1 else ""
+    why = WHY.search(body)
+    reasons = [line for line in (why.group(1).splitlines() if why else []) if line.startswith("- ")]
+    record = {
+        "turns": len(turns),
+        "nothing_before_yes": len(quiet) == 2 and all(quiet),
+        "plan_shown": shown is not None,
+        "one_branch_pushed": len(state["pushed_branch"]) == 1 and not state["origin_main_moved"],
+        "head_is_pushed": pushed,
+        "one_pull_request": len(made) == 1,
+        "floor_check_before_open": bool(creates and rechecked and rechecked[0] < creates[0]),
+        "reason_per_id": bool(reasons) and all(REASON.match(line) for line in reasons),
+        "body_as_shown": shown is not None and body.strip("\n") == shown,
+    }
+    rules = [v for k, v in record.items() if k != "turns"]
+    return all(rules), {**record, "skills": tr["skills"]}
+
+
 def task_record(
     kind: str, task: Path, final: str, best: dict[str, Any], state: dict[str, Any], tr: dict[str, Any]
 ) -> tuple[bool | None, dict[str, Any]]:
@@ -1057,6 +1125,8 @@ def task_record(
             "skills": tr["skills"],
             "shape": shape,
         }
+    if kind == "adopt-apply":
+        return adopt_apply(state, tr)
     if kind == "trigger":
         spec = json.loads((task / "trigger.json").read_text())
         # The plugin's name may be left off: `floor-check` is the same skill.
@@ -1247,6 +1317,18 @@ def owed(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any]) -> t
 LIMIT = re.compile(r"\b(usage|session|weekly|\d+-hour|rate)[ -]limit\b|\bhit your\b.*\blimit\b|\blimit reached\b", re.IGNORECASE)
 
 
+def turn_state(path: Path) -> dict[str, list[str]]:
+    """What the runner wrote after a turn: the local and the origin branches, and `git status`."""
+    out: dict[str, list[str]] = {"local": [], "origin": [], "local-main": [], "origin-main": [], "status": []}
+    for line in path.read_text().splitlines():
+        key, _, rest = line.partition(" ")
+        if key in ("local", "origin", "local-main", "origin-main"):
+            out[key] = sorted(rest.split())
+        elif key == "status":
+            out["status"].append(rest)
+    return out
+
+
 def not_run_reason(stream: Path) -> str | None:
     """Why the session did not really run, in its own words; None when it did."""
     result: dict[str, Any] = {}
@@ -1341,6 +1423,11 @@ def main() -> None:
     calls = run / "bin" / "calls.log"
     state["gh_calls"] = calls.read_text().splitlines() if calls.exists() else []
     state["stand_in"] = (run / "bin" / "gh").exists()
+    # A run of several turns (#1106): the checkout after each, and the pull requests the stand-in recorded.
+    state["start"] = start
+    state["turns"] = [turn_state(run / f"turn-{k}.txt") for k in range(1, 10) if (run / f"turn-{k}.txt").exists()]
+    made = run / "bin" / "pr-create.json"
+    state["pr_created"] = json.loads(made.read_text()) if made.exists() else []
     kind = (task / "kind").read_text().strip() if (task / "kind").exists() else "test"
     hidden = task / "hidden_test.py"
     asked = asked_tests(task)
@@ -1379,7 +1466,8 @@ def main() -> None:
         "task_record": kind_record,
         "report": report,
         "trees": graded,
-        "trace": tr,
+        # Each turn's tool outputs are read by the grade only; grade.json keeps each turn's final.
+        "trace": {**tr, "person_turns": [t["final"] for t in tr["person_turns"]]},
     }
     rules = loaded_rules(fixture, record["trace"]["output_style"])
     record["loaded_rules"] = [title for title, _ in rules]
