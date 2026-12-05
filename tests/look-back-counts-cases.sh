@@ -25,8 +25,12 @@ case "$1 $2" in
   "repo view") kind=repo ;;
   "issue list") kind=lookback ;;
   "pr list") kind=merged ;;
-  "release list") kind=releases ;;
-  "api --paginate") [[ "$3" == *issues* ]] && kind=issues || { echo "fake gh: unexpected: $*" >&2; exit 1; } ;;
+  "api --paginate")
+    case "$3" in
+      *issues*) kind=issues ;;
+      *releases*) kind=releases ;;
+      *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
+    esac ;;
   "api repos/"*)
     # The runs, a page at a time: runs-<page>.json, else runs.json for page 1.
     [[ "$2" == *actions/runs*page=* ]] || { echo "fake gh: unexpected: $*" >&2; exit 1; }
@@ -55,7 +59,7 @@ pr() { # <number> <title> <changed lines> <[owner/repo:]branch> <merged seconds 
   [[ "$b" != *:* ]] || { from="${b%%:*}"; b="${b#*:}"; }
   local files; files="$(printf '%s\n' "$@" | jq -R '{path: .}' | jq -sc .)"
   jq -nc --argjson n "$n" --arg t "$t" --argjson c "$c" --arg b "$b" --arg m "$(ago "$m")" --arg o "$(ago $((m + day)))" --argjson f "$files" --arg from "$from" \
-    '{number: $n, title: $t, additions: $c, deletions: 0, headRefName: $b, headRepositoryOwner: {login: ($from | split("/")[0])},
+    '{number: $n, title: $t, additions: $c, deletions: 0, changedFiles: ($f | length), headRefName: $b, headRepositoryOwner: {login: ($from | split("/")[0])},
       headRepository: {name: ($from | split("/")[1])}, mergedAt: $m, createdAt: $o, files: $f}'
 }
 run_it() { FX="$1" PATH="$work/bin:$PATH" "$script" 2>&1; }
@@ -93,10 +97,10 @@ jq -n --arg at "$lb" --arg old "$(ago $((40 * day)))" '[
   pr 9 "docs: from a fork" 4 someone/r:main 7200 README.md
 } | jq -s . >"$d/merged.json"
 jq -n --arg a "$(ago $day)" --arg old "$(ago $((20 * day)))" '[
-  {tagName: "v1.2.1", publishedAt: $a, isDraft: false},
-  {tagName: "v1.3.0", publishedAt: $a, isDraft: false},
-  {tagName: "v1.3.1", publishedAt: $a, isDraft: true},
-  {tagName: "v1.1.1", publishedAt: $old, isDraft: false}]' >"$d/releases.json"
+  {tag_name: "v1.2.1", published_at: $a, draft: false},
+  {tag_name: "v1.3.0", published_at: $a, draft: false},
+  {tag_name: "v1.3.1", published_at: $a, draft: true},
+  {tag_name: "v1.1.1", published_at: $old, draft: false}]' >"$d/releases.json"
 # Run again: fix/round here; main in this repository, which the pull request
 # #9 from a fork's main is not.
 echo '{"workflow_runs":[{"run_attempt":2,"head_branch":"fix/round","head_repository":{"full_name":"o/r"}},{"run_attempt":1,"head_branch":"feat/totals","head_repository":{"full_name":"o/r"}},
@@ -192,6 +196,33 @@ pr 1 "feat: one" 5 feat/one 3600 src/a.py | jq -s . >"$d/merged.json"
 echo '{"workflow_runs":[{"run_attempt":1,"head_branch":"feat/one","head_repository":{"full_name":"o/r"}}]}' >"$d/runs.json"
 run_it "$d" >/dev/null
 [ "$(grep -c 'actions/runs' "$d/calls")" = 1 ] && ok "a page of runs under 100: no second page read" || bad "pages of runs read: $(grep -c 'actions/runs' "$d/calls")"
+
+# ── a pull request of more than 100 files (review of #1476) ───────────────
+# gh lists the first 100 files only: a fix: with no test among them is not
+# judged, and the files line says how many it counted by their first 100.
+d="$(fixture big)"
+{
+  pr 1 "fix: a wide rename" 900 fix/wide 3600 src/a.py src/b.py | jq '.changedFiles = 250'
+  pr 2 "fix: narrow" 3 fix/narrow 3600 src/a.py
+  pr 3 "fix: wide with a test seen" 900 fix/seen 3600 src/a.py tests/test_a.py | jq '.changedFiles = 180'
+} | jq -s . >"$d/merged.json"
+out="$(run_it "$d")"
+expect "a fix: of 250 files, no test in the first 100: not judged; one with a test seen: judged" "$out" \
+  "INFO fix: merges that touched no test file: 1 (#2); #1 not judged: more than 100 files, the first 100 read" \
+  "INFO most-changed source files, by merged pull requests: src/a.py (3), src/b.py (1); 2 pull requests of more than 100 files counted by their first 100"
+d="$(fixture big-only)"
+pr 1 "fix: a wide rename" 900 fix/wide 3600 src/a.py | jq '.changedFiles = 250' | jq -s . >"$d/merged.json"
+out="$(run_it "$d")"
+expect "only a fix: not judged: the line says so, no count of none" "$out" \
+  "INFO fix: merges that touched no test file: #1 not judged: more than 100 files, the first 100 read" \
+  "INFO most-changed source files, by merged pull requests: src/a.py (1); 1 pull request of more than 100 files counted by their first 100"
+
+# ── more than 100 releases (review of #1476) ──────────────────────────────
+d="$(fixture releases)"
+jq -n '[range(150) | {tag_name: "v1.\(.).1", published_at: "2026-01-01T00:00:00Z", draft: false}]' >"$d/releases.json"
+out="$(run_it "$d")"
+expect "150 fix releases: all counted, every page read" "$out" "INFO fix releases: 150 (v1.0.1, v1.1.1, v1.2.1, v1.3.1, v1.4.1, and 145 more)"
+grep -q 'api --paginate repos/o/r/releases' "$d/calls" && ok "  the releases are read with --paginate, not a limit" || bad "  the releases read: $(grep releases "$d/calls")"
 
 # ── a path the last look back names only as part of a longer one ──────────
 d="$(fixture whole-path)"

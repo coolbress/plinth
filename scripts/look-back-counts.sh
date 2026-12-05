@@ -22,7 +22,10 @@
 #     configuration and workflow files count. A file the last look back's
 #     text also names, as a whole path, carries
 #     /improve-codebase-architecture;
-#   - fix: merges that touched no test file;
+#   - fix: merges that touched no test file (one of more than 100 files, of
+#     which gh lists the first 100, is named as not judged when none of
+#     those is a test; the files line says how many it counted by their
+#     first 100);
 #   - open issues opened by others (not the owner, a member or a
 #     collaborator, and not a bot) with no comment, and the oldest one's age.
 #     Every open one counts, not only those since the last look back: an old
@@ -75,14 +78,15 @@ fi
 src_out='\\.(md|rst|txt|lock|lockb|png|jpe?g|gif|svg|ico)$|(^|/)docs/|(^|/)(CHANGELOG|LICENSE|NOTICE)[^/]*$|(^|/)(package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|go\\.sum)$'
 test_file='(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]*$|_test\\.[^/]+$|\\.(test|spec)\\.[^/]+$'
 if merged="$(gh pr list --repo "$repo" --state merged ${search[@]+"${search[@]}"} --limit "$read_limit" \
-    --json number,title,mergedAt,createdAt,additions,deletions,headRefName,headRepository,headRepositoryOwner,files \
+    --json number,title,mergedAt,createdAt,additions,deletions,headRefName,headRepository,headRepositoryOwner,files,changedFiles \
     --jq '.[] | select((.mergedAt // "") >= "'"$since"'")
           | ((.title // "") | ascii_downcase) as $t
           | (if ($t | test("^revert[ :(\"!]")) then "revert" elif ($t | test("^feat(\\([^)]*\\))?!?:")) then "feat"
              elif ($t | test("^fix(\\([^)]*\\))?!?:")) then "fix" elif ($t | test("^refactor(\\([^)]*\\))?!?:")) then "refactor" else "other" end) as $k
           | [.files[]?.path] as $f
           | ["pr", .number, $k, ((.additions // 0) + (.deletions // 0)), "\(.headRepositoryOwner.login // "")/\(.headRepository.name // ""):\(.headRefName // "")", .createdAt,
-             (if any($f[]; test("'"$test_file"'")) then "tests" else "notests" end)],
+             (if any($f[]; test("'"$test_file"'")) then "tests" elif (.changedFiles // 0) > ($f | length) then "unknown" else "notests" end),
+             (if (.changedFiles // 0) > ($f | length) then "cut" else "" end)],
             ($f | unique | .[] | select(test("'"$test_file"'|'"$src_out"'") | not) | ["file", .])
           | @tsv' 2>&1)"; then
   prs="$(awk -F '\t' '$1 == "pr"' <<<"$merged")"
@@ -95,8 +99,17 @@ if merged="$(gh pr list --repo "$repo" --state merged ${search[@]+"${search[@]}"
     [ -z "$reverts" ] || echo "INFO reverts: $(grep -c . <<<"$reverts") ($(names "$reverts"))$cut"
     med="$(cut -f4 <<<"$prs" | sort -n | awk '{ v[NR] = $1 } END { print (NR % 2) ? v[(NR + 1) / 2] : int((v[NR / 2] + v[NR / 2 + 1]) / 2) }')"
     [ "$med" -eq 0 ] || echo "INFO median changed lines of a merged pull request: $med, over $n$cut"
+    # A pull request of more than 100 files: gh gives the first 100 only, so
+    # one with no test among them is not judged, and is named as such.
     nofix="$(awk -F '\t' '$3 == "fix" && $7 == "notests" { print "#" $2 }' <<<"$prs")"
-    [ -z "$nofix" ] || echo "INFO fix: merges that touched no test file: $(grep -c . <<<"$nofix") ($(names "$nofix"))$cut"
+    unjudged="$(awk -F '\t' '$3 == "fix" && $7 == "unknown" { print "#" $2 }' <<<"$prs")"
+    unjudged_said="${unjudged:+$(names "$unjudged") not judged: more than 100 files, the first 100 read}"
+    if [ -n "$nofix" ]; then
+      echo "INFO fix: merges that touched no test file: $(grep -c . <<<"$nofix") ($(names "$nofix"))$cut${unjudged_said:+; $unjudged_said}"
+    elif [ -n "$unjudged" ]; then
+      echo "INFO fix: merges that touched no test file: $unjudged_said$cut"
+    fi
+    partial="$(awk -F '\t' '$8 == "cut"' <<<"$prs" | grep -c . || true)"
     top="$(awk -F '\t' '$1 == "file" { c[$2]++ } END { for (f in c) print c[f] "\t" f }' <<<"$merged" | sort -t "$(printf '\t')" -k1,1nr -k2,2 | head -5)"
     if [ -n "$top" ]; then
       line=""
@@ -105,6 +118,7 @@ if merged="$(gh pr list --repo "$repo" --state merged ${search[@]+"${search[@]}"
         if [ -n "$body" ] && named "$f"; then item="$f ($c; also in the last look back: /improve-codebase-architecture)"; fi
         line="${line:+$line, }$item"
       done <<<"$top"
+      [ "$partial" -eq 0 ] || line="$line; $partial pull request$([ "$partial" = 1 ] || echo s) of more than 100 files counted by their first 100"
       echo "INFO most-changed source files, by merged pull requests: $line$cut"
     fi
     # Checks run again: the runs since the oldest of these was opened, a
@@ -135,8 +149,9 @@ else
   echo "INFO merged pull requests: not read ($(last "$merged")); merges by type, reverts, changed lines, checks run again, most-changed files and fix: merges without a test not counted"
 fi
 
-if releases="$(gh release list --repo "$repo" --limit 100 --json tagName,publishedAt,isDraft \
-    --jq '.[] | select((.isDraft | not) and ((.publishedAt // "") >= "'"$since"'") and (.tagName | test("^v?[0-9]+\\.[0-9]+\\.[1-9][0-9]*$"))) | .tagName' 2>&1)"; then
+# Every release, a page at a time, so none past a limit goes uncounted.
+if releases="$(gh api --paginate "repos/$repo/releases?per_page=100" \
+    --jq '.[] | select((.draft | not) and ((.published_at // "") >= "'"$since"'") and ((.tag_name // "") | test("^v?[0-9]+\\.[0-9]+\\.[1-9][0-9]*$"))) | .tag_name' 2>&1)"; then
   [ -z "$releases" ] || echo "INFO fix releases: $(grep -c . <<<"$releases") ($(names "$releases"))"
 else
   echo "INFO fix releases: not read ($(last "$releases"))"
