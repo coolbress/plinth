@@ -5035,9 +5035,23 @@ def check_caller(root: Path, repo: str | None, network: bool, from_checkout: boo
             # this token cannot see, answers for every file in it.
             if not isinstance(api(f"repos/{repo}", network), dict):
                 emit("FC-D02", "unknown", "repo", {"repo": repo}, reason="the repository could not be read")
-            else:
+                return
+            # The adopt pull request's branch (#1106): the checkout's .plinth-adoption.yml at step
+            # files, and none on the default branch, say the files, ci.yml among them, have not
+            # merged yet. The ci.yml that merges with them is the checkout's, so that one is judged.
+            # A record already on the default branch means the adoption merged (it stays at step
+            # files until the wall): there, as anywhere else, no ci.yml on it is the FAIL (#1106 review).
+            unmerged = (adoption is not None and adoption["step"] == "files" and (root / rel).is_file()
+                        and api(f"repos/{repo}/contents/{ADOPTION_FILE}", network) is ABSENT)
+            if not unmerged:
                 emit("FC-D02", "fail", "nofile", {"rel": rel, "repo": repo, "workflow": CALLER_WORKFLOW})
-            return
+                return
+            where = ("in the checkout (none on the default branch until the adopt pull request merges: "
+                     ".plinth-adoption.yml's step files)")
+            try:
+                data = {"encoding": "base64", "content": base64.b64encode((root / rel).read_bytes()).decode("ascii")}
+            except OSError:
+                data = None   # not read: the "not returned as a file" line below says so
         text = None
         if isinstance(data, dict) and data.get("encoding") == "base64" and isinstance(data.get("content"), str):
             try:
