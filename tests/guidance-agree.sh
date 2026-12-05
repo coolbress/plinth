@@ -97,15 +97,16 @@ PY
   prs "$d/merged.json" "2:docs: first:person:SUCCESS:48" "3:feat: a:person:SUCCESS:24"
   printf '[{"number":5,"title":"Show totals","labels":[{"name":"ready-for-agent"}],"body":"## What to build\\n\\nx"}]' > "$d/issues.json"
   found="$found"$'\n'"$(guide implement "$d" /clear /implement)"
-  # A look back due: twelve feat: merges since the last one, two days ago; a
+  # A look back due: twelve feat: merges since the last one, eight days ago
+  # (past the 7-day floor), with no sub-issue; a
   # web project, so no release is due beside it.
   d="$(state look-back web)"
   specs=(); for i in $(seq 1 12); do specs+=("$i:feat: change $i:person:SUCCESS:1"); done
   prs "$d/merged.json" "${specs[@]}"
   python3 - "$d/history.json" <<'PY'
 import json, sys, time
-two = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2 * 86400))
-json.dump({"data": {"lookBack": {"nodes": [{"number": 40, "title": "Look back " + two[:10], "createdAt": two}]},
+two = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 8 * 86400))
+json.dump({"data": {"lookBack": {"nodes": [{"number": 40, "title": "Look back " + two[:10], "createdAt": two, "subIssues": {"totalCount": 0, "nodes": []}}]},
   "repository": {"createdAt": "2026-10-01T00:00:00Z", "pushedAt": two, "mergedPulls": {"totalCount": 12},
   "closedIssues": {"totalCount": 0}, "records": {"nodes": []}, "releases": {"totalCount": 0, "nodes": []},
   "tags": {"totalCount": 0, "nodes": []}, "firstMerges": {"nodes": []}}}}, open(sys.argv[1], "w"))

@@ -98,7 +98,7 @@ if [ "$1" = api ] && [ "$2" = graphql ] && [[ "$*" == *mergedPulls* ]]; then
   set -o pipefail
   if [ -f "$MOCK_DIR/history.json" ]; then cat "$MOCK_DIR/history.json"
   else echo '{"data":{"repository":{"createdAt":"2026-10-01T00:00:00Z","pushedAt":"2026-10-28T00:00:00Z","mergedPulls":{"totalCount":0},"closedIssues":{"totalCount":0},"records":{"nodes":[]},"releases":{"totalCount":0,"nodes":[]},"tags":{"totalCount":0,"nodes":[]},"firstMerges":{"nodes":[]}}}}'
-  fi | jq '.data.lookBack //= {nodes: [{number: 900, title: "Look back \(now - 86400 | todate | .[0:10])", createdAt: (now - 86400 | todate)}]}
+  fi | jq '.data.lookBack //= {nodes: [{number: 900, title: "Look back \(now - 86400 | todate | .[0:10])", createdAt: (now - 86400 | todate), subIssues: {totalCount: 0, nodes: []}}]}
     | .data.viewer //= {login: "someone"}' | jq -r "$jqf"
   exit
 fi
@@ -2105,19 +2105,20 @@ state "release due with a pull request open: its route, the signal a line" "$d" 
 # From the history read: the last issue titled "Look back …" (a newer title
 # with the words elsewhere does not count) and the newest tag; the merges
 # from the merged read. A web project, so no release is due alongside.
-lbh() { # <last look back's createdAt, or "" for none> [<tags nodes>] [<merged total>]
-  local n='[]'
-  [ -z "$1" ] || n="[{\"number\":40,\"title\":\"Look back ${1:0:10}\",\"createdAt\":\"$1\"},{\"number\":41,\"title\":\"fix: the Look back link\",\"createdAt\":\"$(ago 60)\"}]"
+lbh() { # <last look back's createdAt, or "" for none> [<tags nodes>] [<merged total>]; LB_SUBS: its subIssues
+  local n='[]' subs="${LB_SUBS:-}"
+  [ -n "$subs" ] || subs='{"totalCount":0,"nodes":[]}'
+  [ -z "$1" ] || n="[{\"number\":40,\"title\":\"Look back ${1:0:10}\",\"createdAt\":\"$1\",\"subIssues\":$subs},{\"number\":41,\"title\":\"fix: the Look back link\",\"createdAt\":\"$(ago 60)\"}]"
   hist "${2:-[]}" "${3:-1}" | jq --argjson n "$n" '.data.lookBack = {nodes: $n}'
 }
-lb2="$(ago 172800)"; lb40="$(ago 3456000)"
+lb2="$(ago 172800)"; lb8="$(ago 691200)"; lb40="$(ago 3456000)"
 lb_cmd="/plinth:floor-check"; lb_where="Between pieces of work (step 9)"
 d="$(repo lookback-feats 'archetype: web')"
 many=(); for i in $(seq 1 12); do many+=("$(pr "$i" "feat: change $i" false SUCCESS | just 3600)"); done
 put "$d/merged.json" "${many[@]}"
-lbh "$lb2" > "$d/history.json"
+lbh "$lb8" > "$d/history.json"
 state "look back due: 12 feat: merges since the last, nothing open: floor-check, not /grilling" "$d" \
-  "look back: yes (10 feat: merges): last look back ${lb2:0:10} (#40); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: no sub-issue; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
   "where: $lb_where" "command: $lb_cmd"
 note="$(grep '^note: ' <<<"$(MOCK_DIR="$d" "$script" "$d")")"
 miss=""
@@ -2125,11 +2126,16 @@ for w in "a look back is due (10 feat: merges)" "Look back YYYY-MM-DD" "at most 
          "(3) what the last look back promised" "(4) what can be removed, each with a date" "(5) where the README, AGENTS.md and docs/how-to disagree" \
          "(6) is the floor intact" "/plinth:floor-check wall for every ruleset line" "this machine's settings and sandbox (/plinth:floor-check machine)" \
          "what is out of place in the issues and pull requests (/plinth:floor-check records)" "when a restore was last tried and whether it checked the data (a row count before and after)" \
-         "whether the last bills match what was expected, with the spend limits still set" "/usage (built in), w for the last 7 days, and its recommendations" \
+         "whether the last bills match what was expected, with the spend limits still set" "/usage (built in), d for the last 24 hours and w for the last 7 days, from this machine's sessions only, and its recommendations" \
+         "whether it was worth it and who used it" "/insights (built in), up to 200 sessions on this machine" "a look back over a longer period reads only its last part" \
+         "(4) what can be removed, each with a date: /doctor (built in) reports unused skills, MCP servers and plugins, and slow hooks" \
+         "/ponytail-audit (if it is not installed: claude plugin install ponytail-skills@plinth)" \
+         "/doctor prompt-audit (built in, Claude Code 2.1.283 or later) reads the instruction files" "change nothing until the person says so, so stop at the report" \
+         "The report to the person starts with the tickets made, or why none" \
          "on a private repository, the month's Actions usage on GitHub's billing page" "(7) did the agent repeat a mistake" "/insights (built in)"; do
   grep -qF -- "$w" <<<"$note" || miss="$miss / $w"
 done
-[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the floor question's wall, machine and records lines, the restore and bills questions, /usage, Actions usage, /insights" || bad "the look back's note lacks:$miss"
+[ -z "$miss" ] && ok "the look back's note: the issue's title, the seven questions, the floor question's wall, machine and records lines, the restore and bills questions with their periods, /usage, Actions usage, /insights, both /doctor runs, ponytail's install line, the report's first line" || bad "the look back's note lacks:$miss"
 # No call of its own (#1180's cap): the look back comes from the history
 # read. 8 is what one run made on this state before #1145 too.
 calls="$work/calls.log"; : > "$calls"
@@ -2138,31 +2144,31 @@ n="$(grep -c . "$calls" || true)"
 [ "$n" -eq 8 ] && ok "a look back due: $n gh calls in one run, none of them its own" || bad "a look back due: $n gh calls in one run, not 8: $(sort "$calls" | uniq -c | tr -s ' \n' ' ')"
 put "$d/issues.json" "$(issue 11 'Show monthly totals' ready-for-agent)"
 state "look back due with a ticket ready: the ticket is the command, the look back a line" "$d" \
-  "look back: yes (10 feat: merges): last look back ${lb2:0:10} (#40); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: no sub-issue; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
   "command: /implement #11" "!where: $lb_where"
 d="$(repo lookback-tag 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: after the look back' false SUCCESS | just 3600)"
-lbh "$lb2" "[{\"name\":\"v0.2.0\",\"target\":{\"committedDate\":\"$(ago 86400)\"}}]" > "$d/history.json"
+lbh "$lb8" "[{\"name\":\"v0.2.0\",\"target\":{\"committedDate\":\"$(ago 86400)\"}}]" > "$d/history.json"
 state "look back due: a tag pushed since the last" "$d" \
-  "look back: yes (a tag): last look back ${lb2:0:10} (#40); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: not yet" \
+  "look back: yes (a tag): last look back ${lb8:0:10} (#40); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: not yet" \
   "command: $lb_cmd"
 d="$(repo lookback-30 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: after the look back' false SUCCESS | just 3024000)"
 lbh "$lb40" > "$d/history.json"
 state "look back due: 30 days since the last, with a merge" "$d" \
-  "look back: yes (30 days with a merge): last look back ${lb40:0:10} (#40); 0 feat: merges by a person since; a tag since: none; 30 days: passed, with 1 merge by a person since" \
+  "look back: yes (30 days with a merge): last look back ${lb40:0:10} (#40); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: none; 30 days: passed, with 1 merge by a person since" \
   "command: $lb_cmd"
 d="$(repo lookback-quiet 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: before the look back' false SUCCESS | just 3888000)"
 lbh "$lb40" > "$d/history.json"
 state "look back not due: 30 days, but no merge since" "$d" \
-  "look back: no: last look back ${lb40:0:10} (#40); 0 feat: merges by a person since; a tag since: none; 30 days: passed, with no merge by a person since" \
+  "look back: no: last look back ${lb40:0:10} (#40); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: none; 30 days: passed, with no merge by a person since" \
   "command: /grilling"
 d="$(repo lookback-none-due 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: one' false SUCCESS | just 3600)" "$(pr 3 'feat: two' false SUCCESS | just 3600)"
 lbh "$lb2" > "$d/history.json"
 state "look back not due: one feat: in two days, no tag" "$d" \
-  "look back: no: last look back ${lb2:0:10} (#40); 1 feat: merge by a person since; a tag since: none; 30 days: not yet" \
+  "look back: no: last look back ${lb2:0:10} (#40); open from it: no sub-issue; 1 feat: merge by a person since; a tag since: none; 30 days: not yet" \
   "command: /grilling"
 d="$(repo lookback-first 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: first pull request through the wall' false SUCCESS | just 3456000)" "$(pr 3 'chore: tidy' false SUCCESS | just 3600)"
@@ -2174,27 +2180,27 @@ d="$(repo lookback-bots 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: before the look back' false SUCCESS | just 3888000)" "$(pr 3 'chore(deps): bump x' true SUCCESS | just 3600)"
 lbh "$lb40" > "$d/history.json"
 state "look back not due: 30 days, only Dependabot merged since" "$d" \
-  "look back: no: last look back ${lb40:0:10} (#40); 0 feat: merges by a person since; a tag since: none; 30 days: passed, with no merge by a person since"
+  "look back: no: last look back ${lb40:0:10} (#40); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: none; 30 days: passed, with no merge by a person since"
 d="$(repo lookback-case 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: one' false SUCCESS | just 3600)"
-lbh "$lb40" | jq --arg t "$(ago 172800)" '.data.lookBack.nodes += [{number: 42, title: "look Back, typed by hand", createdAt: $t}]' > "$d/history.json"
+lbh "$lb40" | jq --arg t "$(ago 172800)" '.data.lookBack.nodes += [{number: 42, title: "look Back, typed by hand", createdAt: $t, subIssues: {totalCount: 0, nodes: []}}]' > "$d/history.json"
 state "a look back titled in another case counts" "$d" \
-  "look back: no: last look back ${lb2:0:10} (#42); 0 feat: merges by a person since; a tag since: none; 30 days: not yet"
+  "look back: no: last look back ${lb2:0:10} (#42); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: none; 30 days: not yet"
 d="$(repo lookback-release)"
 many=(); for i in $(seq 1 12); do many+=("$(pr "$i" "feat: change $i" false SUCCESS | just 3600)"); done
 put "$d/merged.json" "${many[@]}"
-lbh "$lb2" > "$d/history.json"
+lbh "$lb8" > "$d/history.json"
 state "a release and a look back both due: the release is the command, the look back a line" "$d" \
-  "look back: yes (10 feat: merges): last look back ${lb2:0:10} (#40); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: no sub-issue; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
   "where: $rel_where" "command: $rel_cmd"
 # Review of #1214: an annotated tag made after the look back on an older
 # commit counts by when it was made; a search full of other titles is not
 # "none yet"; with the first merge not read, the merges read still count.
 d="$(repo lookback-annotated 'archetype: web')"
 put "$d/merged.json" "$(pr 2 'docs: after the look back' false SUCCESS | just 3600)"
-lbh "$lb2" "[{\"name\":\"v0.2.0\",\"target\":{\"tagger\":{\"date\":\"$(ago 3600)\"},\"target\":{\"committedDate\":\"2026-10-22T00:00:00Z\"}}}]" > "$d/history.json"
+lbh "$lb8" "[{\"name\":\"v0.2.0\",\"target\":{\"tagger\":{\"date\":\"$(ago 3600)\"},\"target\":{\"committedDate\":\"2026-10-22T00:00:00Z\"}}}]" > "$d/history.json"
 state "an annotated tag made after the look back, on an older commit: a tag since" "$d" \
-  "look back: yes (a tag): last look back ${lb2:0:10} (#40); 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: not yet" \
+  "look back: yes (a tag): last look back ${lb8:0:10} (#40); open from it: no sub-issue; 0 feat: merges by a person since; a tag since: v0.2.0; 30 days: not yet" \
   "command: $lb_cmd"
 d="$(repo lookback-crowded 'archetype: web')"
 many=(); for i in $(seq 1 12); do many+=("$(pr "$i" "feat: change $i" false SUCCESS | just 345600)"); done
@@ -2210,6 +2216,45 @@ lbh "" > "$d/history.json"
 out="$(MOCK_DIR="$d" "$script" "$d")"
 grep -q '^look back: yes (10 feat: merges.*): no look back yet; the first merge was not read, counted from the oldest merge read (2026-10-2[0-9]); 100 feat: merges by a person since, of the last 100 read; ' <<<"$out" &&
   grep -qxF "command: $lb_cmd" <<<"$out" && ok "the first merge not read: the merges read still make it due" || bad "the first merge not read: $(grep -E '^(look back|command):' <<<"$out")"
+# Held back (#1145, 2026-12-04): a trigger met, but within 7 days of the
+# last look back, or a sub-issue of it open. Sub-issues not read hold
+# nothing back. With no look back yet, neither applies (lookback-first).
+lb_twelve() { many=(); for i in $(seq 1 12); do many+=("$(pr "$i" "feat: change $i" false SUCCESS | just 3600)"); done; put "$1/merged.json" "${many[@]}"; }
+lb6="$(ago 601200)"; lb7="$(ago 604860)"
+d="$(repo lookback-floor-6 'archetype: web')"; lb_twelve "$d"; lbh "$lb6" > "$d/history.json"
+state "a trigger met six days after the last look back: under the 7-day floor, not due" "$d" \
+  "look back: no (10 feat: merges met, but 6 days since the last, under the 7-day floor): last look back ${lb6:0:10} (#40); open from it: no sub-issue; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: /grilling"
+d="$(repo lookback-floor-7 'archetype: web')"; lb_twelve "$d"; lbh "$lb7" > "$d/history.json"
+state "a trigger met seven days after the last look back: the floor passed, due" "$d" \
+  "look back: yes (10 feat: merges): last look back ${lb7:0:10} (#40); open from it: no sub-issue; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: $lb_cmd"
+d="$(repo lookback-subs-open 'archetype: web')"; lb_twelve "$d"
+LB_SUBS='{"totalCount":3,"nodes":[{"number":12,"state":"OPEN"},{"number":13,"state":"CLOSED"},{"number":15,"state":"OPEN"}]}' lbh "$lb8" > "$d/history.json"
+state "a trigger met, the floor passed, two of the last look back's sub-issues open: not due, named" "$d" \
+  "look back: no (10 feat: merges met, but #12, #15 from it still open): last look back ${lb8:0:10} (#40); open from it: #12, #15; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: /grilling"
+for reason in COMPLETED NOT_PLANNED; do
+  d="$(repo "lookback-subs-$reason" 'archetype: web')"; lb_twelve "$d"
+  LB_SUBS='{"totalCount":2,"nodes":[{"number":12,"state":"CLOSED","stateReason":"'"$reason"'"},{"number":15,"state":"CLOSED","stateReason":"'"$reason"'"}]}' lbh "$lb8" > "$d/history.json"
+  state "the last look back's sub-issues all closed ($reason): due" "$d" \
+    "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: none; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+    "command: $lb_cmd"
+done
+d="$(repo lookback-subs-both 'archetype: web')"; lb_twelve "$d"
+LB_SUBS='{"totalCount":1,"nodes":[{"number":12,"state":"OPEN"}]}' lbh "$lb2" > "$d/history.json"
+state "under the floor and a sub-issue open: both named" "$d" \
+  "look back: no (10 feat: merges met, but 2 days since the last, under the 7-day floor, and #12 from it still open): last look back ${lb2:0:10} (#40); open from it: #12; 12 feat: merges by a person since; a tag since: none; 30 days: not yet"
+d="$(repo lookback-subs-cut 'archetype: web')"; lb_twelve "$d"
+LB_SUBS='{"totalCount":51,"nodes":[{"number":12,"state":"CLOSED"}]}' lbh "$lb8" > "$d/history.json"
+state "the sub-issues read cut: not read, and the triggers decide as before" "$d" \
+  "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: not read (51 sub-issues, 1 read); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: $lb_cmd"
+d="$(repo lookback-subs-missing 'archetype: web')"; lb_twelve "$d"
+lbh "$lb8" | jq '.data.lookBack.nodes[0].subIssues = null' > "$d/history.json"
+state "the sub-issues missing from the answer: not read, the rest unchanged" "$d" \
+  "look back: yes (10 feat: merges): last look back ${lb8:0:10} (#40); open from it: not read (its sub-issues were not in the answer); 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: $lb_cmd"
 d="$(repo lookback-nothing 'archetype: web')"
 lbh "" > "$d/history.json"
 state "no look back and nothing merged: never due" "$d" "look back: no: no look back yet; nothing merged yet"

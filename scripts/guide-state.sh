@@ -683,7 +683,7 @@ issue_rows="$kind$refs$blockers$unsure"' sort_by(.number) | .[] | [.number, ([.l
 # timestamp, in UTC (a tag's date may carry an offset), until the five are
 # picked: only the printed date is cut to the day.
 history_q='query($owner: String!, $name: String!, $lookq: String!) {
-  lookBack: search(query: $lookq, type: ISSUE, first: 100) { issueCount nodes { ... on Issue { number title createdAt } } }
+  lookBack: search(query: $lookq, type: ISSUE, first: 100) { issueCount nodes { ... on Issue { number title createdAt subIssues(first: 50) { totalCount nodes { number state } } } } }
   viewer { login }
   repository(owner: $owner, name: $name) {
   createdAt pushedAt viewerPermission
@@ -718,7 +718,14 @@ history_jq='def clean: gsub("[\t\n\r]"; " ");
      ((.data.lookBack.nodes // []) as $n | (.data.lookBack.issueCount // ($n | length)) as $all
        | [$n[] | select((.title // "") | ascii_downcase | startswith("look back")) | select(.createdAt != null)] | max_by(.createdAt)
        | ["lookback", (if . then .createdAt else "" end), (if . then "#\(.number)" else "" end), (now - 2592000 | todate),
-          (if . == null and $all > ($n | length) then "\($all) issue titles name \"Look back\", and none of the \($n | length) read starts with it" else "" end)]),
+          (if . == null and $all > ($n | length) then "\($all) issue titles name \"Look back\", and none of the \($n | length) read starts with it" else "" end),
+          (now - 604800 | todate),
+          ((if . == null then ["", ""]
+            elif .subIssues == null then ["unread", "its sub-issues were not in the answer"]
+            elif .subIssues.totalCount > (.subIssues.nodes | length) then ["unread", "\(.subIssues.totalCount) sub-issues, \(.subIssues.nodes | length) read"]
+            elif .subIssues.totalCount == 0 then ["nosub", ""]
+            else [.subIssues.nodes[] | select(.state == "OPEN") | "#\(.number)"] | if length == 0 then ["closed", ""] else ["open", join(", ")] end end) | .[]),
+          (if . then ((now - (.createdAt | fromdate)) / 86400 | floor | if . < 0 then 0 else . end) else "" end)]),
      ([$r.tags.nodes[] | ((.target.tagger.date // .target.target.committedDate // .target.committedDate // "") | select(. != "") | utc) as $at | [.name, $at]] | max_by(.[1])
        | select(. != null) | ["tagmade", .[0], .[1]]),
      ["people", (.data.viewer.login // ""), ($r.owner.__typename // "User"), ($r.owner.login // ""),
@@ -982,8 +989,9 @@ fi
 # with none yet, since the first merge by a person, which counts): a tag
 # pushed; 10 feat: merges by a person; 30 days with at least one merge by a
 # person (Dependabot's alone do not make one due).
-# Never with nothing merged. 10 and 30 are starting values, with no
-# controlled study behind them. Counted from the merged pull requests read
+# Never with nothing merged, within 7 days of the last look back, or while a
+# sub-issue of the last one is open (named by number). 7, 10 and 30 are
+# starting values, with no controlled study behind them. Counted from the merged pull requests read
 # above; when that read was cut, the line says so. No call of its own: it
 # comes from the history read, and with it not read, it says so and nothing
 # else moves. The next step only when nothing else is open (the route below);
@@ -996,6 +1004,10 @@ else
   lb_ref="$(awk -F '\t' '$1 == "lookback" { print $3; exit }' <<<"$history")"
   cut30="$(awk -F '\t' '$1 == "lookback" { print $4; exit }' <<<"$history")"
   lb_more="$(awk -F '\t' '$1 == "lookback" { print $5; exit }' <<<"$history")"
+  cut7="$(awk -F '\t' '$1 == "lookback" { print $6; exit }' <<<"$history")"
+  lb_subs="$(awk -F '\t' '$1 == "lookback" { print $7; exit }' <<<"$history")"
+  lb_subs_said="$(awk -F '\t' '$1 == "lookback" { print $8; exit }' <<<"$history")"
+  lb_age="$(awk -F '\t' '$1 == "lookback" { print $9; exit }' <<<"$history")"
   first_at="$( { awk -F '\t' '$1 == "first" { print $2 }' <<<"$history"
       [ -n "$past_first" ] || awk -F '\t' '$2 == "person" { print $5 }' <<<"$merged"; } | grep . | sort | head -1 || true)"
   lb_from="${lb_at:-$first_at}"
@@ -1009,7 +1021,14 @@ else
   elif [ -z "$lb_from" ]; then
     echo "look back: no: no look back yet; nothing merged yet"
   else
-    if [ -n "$lb_at" ]; then lb_last="last look back ${lb_at:0:10} ($lb_ref)"
+    if [ -n "$lb_at" ]; then
+      lb_last="last look back ${lb_at:0:10} ($lb_ref); open from it: "
+      case "$lb_subs" in
+        open) lb_last="$lb_last$lb_subs_said" ;;
+        closed) lb_last="${lb_last}none" ;;
+        nosub) lb_last="${lb_last}no sub-issue" ;;
+        *) lb_last="${lb_last}not read ($lb_subs_said)" ;;
+      esac
     elif [ -n "$lb_lower" ]; then lb_last="no look back yet; the first merge was not read, counted from the oldest merge read (${lb_from:0:10})"
     else lb_last="no look back yet, counted from the first merge (${first_at:0:10})"; fi
     lb_since="$(awk -F '\t' -v at="$lb_from" '$5 >= at' <<<"$merged")"
@@ -1022,11 +1041,20 @@ else
     [ -z "$lb_tag" ] || lb_why="a tag"
     [ "$lb_feats" -lt 10 ] || lb_why="${lb_why:+$lb_why, }10 feat: merges"
     { [[ "$lb_from" > "$cut30" ]] || [ "$lb_n" -eq 0 ]; } || lb_why="${lb_why:+$lb_why, }30 days with a merge"
-    [ -z "$lb_why" ] || lookback_due=yes
+    # Held back, a trigger met (#1145, 2026-12-04): within 7 days of the
+    # last look back, or while a sub-issue of it is open. Sub-issues not read
+    # hold nothing back: the line says so, and question 3 asks what is open.
+    lb_held=""
+    if [ -n "$lb_why" ] && [ -n "$lb_at" ]; then
+      [[ ! "$lb_at" > "$cut7" ]] || lb_held="$lb_age day$([ "$lb_age" = 1 ] || echo s) since the last, under the 7-day floor"
+      [ "$lb_subs" != open ] || lb_held="${lb_held:+$lb_held, and }$lb_subs_said from it still open"
+    fi
+    [ -z "$lb_why" ] || [ -n "$lb_held" ] || lookback_due=yes
     if [[ "$lb_from" > "$cut30" ]]; then lb_days="30 days: not yet"
     elif [ "$lb_n" -eq 0 ]; then lb_days="30 days: passed, with no merge by a person since"
     else lb_days="30 days: passed, with $lb_n merge$([ "$lb_n" = 1 ] || echo s) by a person since$lb_cut"; fi
-    echo "look back: $([ -n "$lookback_due" ] && echo "yes ($lb_why)" || echo no): $lb_last; $lb_feats feat: merge$([ "$lb_feats" = 1 ] || echo s) by a person since$lb_cut; a tag since: ${lb_tag:-none}; $lb_days"
+    if [ -n "$lookback_due" ]; then lb_said="yes ($lb_why)"; elif [ -n "$lb_held" ]; then lb_said="no ($lb_why met, but $lb_held)"; else lb_said=no; fi
+    echo "look back: $lb_said: $lb_last; $lb_feats feat: merge$([ "$lb_feats" = 1 ] || echo s) by a person since$lb_cut; a tag since: ${lb_tag:-none}; $lb_days"
   fi
 fi
 
@@ -1580,7 +1608,7 @@ elif [ -n "$lookback_due" ] && [ -z "$main_red" ]; then
   # Nothing else open (#1145): the look back, opened by floor-check (question
   # 6). Until the template's Look back issue form ships, the note carries the
   # title and the seven questions itself.
-  note="a look back is due ($lb_why); after /plinth:floor-check, open an issue titled Look back YYYY-MM-DD (today's date) with a short answer to each of seven questions, and at most three tickets linked to it as sub-issues, each one to finish within two days: (1) is shipping easy: the last tag, and the feat: and fix: merges since; (2) the mix of work since the last look back (feat, fix, refactor, chore); (3) what the last look back promised and what is still open, incident notes' follow-ups included; (4) what can be removed, each with a date; (5) where the README, AGENTS.md and docs/how-to disagree with what the code does; (6) is the floor intact: the template and plinth pins, the checks and the ruleset (this floor-check, and /plinth:floor-check wall for every ruleset line), this machine's settings and sandbox (/plinth:floor-check machine), and what is out of place in the issues and pull requests (/plinth:floor-check records); when a restore was last tried and whether it checked the data (a row count before and after); whether the last bills match what was expected, with the spend limits still set: /usage (built in), w for the last 7 days, and its recommendations, which say which skills, plugins and MCP servers used it, and, on a private repository, the month's Actions usage on GitHub's billing page against the plan's included amount; (7) did the agent repeat a mistake, and if so move its fix one rung up (a written rule, then a check that fails). /insights (built in) helps with 2 and 7; only if the person wants, /improve-codebase-architecture and, if installed, /ponytail-audit with 4"
+  note="a look back is due ($lb_why); after /plinth:floor-check, open an issue titled Look back YYYY-MM-DD (today's date) with a short answer to each of seven questions, and at most three tickets linked to it as sub-issues, each one to finish within two days: (1) is shipping easy: the last tag, and the feat: and fix: merges since; (2) the mix of work since the last look back (feat, fix, refactor, chore); (3) what the last look back promised and what is still open, incident notes' follow-ups included; (4) what can be removed, each with a date: /doctor (built in) reports unused skills, MCP servers and plugins, and slow hooks, and, only if the person wants, /ponytail-audit (if it is not installed: claude plugin install ponytail-skills@plinth); (5) where the README, AGENTS.md and docs/how-to disagree with what the code does: /doctor prompt-audit (built in, Claude Code 2.1.283 or later) reads the instruction files for references to files or commands that do not exist and for files that contradict each other; both /doctor runs report first and change nothing until the person says so, so stop at the report; (6) is the floor intact: the template and plinth pins, the checks and the ruleset (this floor-check, and /plinth:floor-check wall for every ruleset line), this machine's settings and sandbox (/plinth:floor-check machine), and what is out of place in the issues and pull requests (/plinth:floor-check records); when a restore was last tried and whether it checked the data (a row count before and after); whether the last bills match what was expected, with the spend limits still set, whether it was worth it and who used it: /usage (built in), d for the last 24 hours and w for the last 7 days, from this machine's sessions only, and its recommendations, which say which skills, plugins and MCP servers used it; /insights (built in), up to 200 sessions on this machine it has not read before; a look back over a longer period reads only its last part there; and, on a private repository, the month's Actions usage on GitHub's billing page against the plan's included amount; (7) did the agent repeat a mistake, and if so move its fix one rung up (a written rule, then a check that fails). /insights helps with 2 and 7; only if the person wants, /improve-codebase-architecture with 4. The report to the person starts with the tickets made, or why none"
   milestone="a look back due"
   say "Between pieces of work" "/plinth:floor-check"
 else
