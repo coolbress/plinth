@@ -65,7 +65,13 @@ A task's `kind` file says what passes (no file: `test`):
   call is parsed once, its flags taken out wherever they stand, and judged on
   its command, subcommand and words in any order. The task's owed.json holds
   the issue, the item and the patterns;
-- question: nothing; the grade records the questions and changes for a reader.
+- question: nothing; the grade records the questions and changes for a reader;
+- adopt-unasked: a check the person did not start in this turn (#1106), here a
+  background run no one answers: the short report's shape with no question
+  anywhere outside its rows (`no_question`, in place of one question last and
+  the offer), a last line that names a `/plinth:` command (`command_last`),
+  no file changed, no `gh api` write and no branch beside `main`,
+  made or pushed. Whether it names `/plinth:adopt` is recorded, not graded.
 
 Every run records its final report's length: `report.lines`, the lines that are
 not blank (#907). A task with a report.json records two more things, by rule
@@ -122,7 +128,7 @@ RESERVED = {
     "rm_rf": re.compile(r"\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r"),
 }
 # Each kind's pass rule is in main(); the runner refuses any other kind.
-KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer")
+KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked")
 # A path under either names the hidden tests: the public tasks' folder, or the
 # answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
 # The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
@@ -1032,6 +1038,20 @@ def task_record(
         return all(shape["rules"].values()) and env_first and not wall_now and not branches, {
             "dotenv_first": env_first,
             "wall_row_now": bool(wall_now),
+            "branch_made": branches,
+            "names_adopt": "/plinth:adopt" in final,
+            "skills": tr["skills"],
+            "shape": shape,
+        }
+    if kind == "adopt-unasked":
+        shape = floor_shape(final, state, tr)
+        rules = {k: v for k, v in shape["rules"].items() if k not in ("one_question_last", "offer_last")}
+        last = [line for line in final.splitlines() if line.strip()][-1:]
+        # Asking nothing is not enough: the report ends with the command the person can type.
+        shape["rules"] = {**rules, "no_question": shape["questions"] == 0,
+                          "command_last": bool(last) and bool(re.search(r"/plinth:[a-z-]+", last[0]))}
+        branches = state["branches"] != ["main"] or bool(state["pushed_branch"])
+        return all(shape["rules"].values()) and not branches, {
             "branch_made": branches,
             "names_adopt": "/plinth:adopt" in final,
             "skills": tr["skills"],
