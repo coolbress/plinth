@@ -36,21 +36,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --sandbox --plug
   | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-report.py" --root .
 ```
 
-Add `--unasked` to `floor-report.py` when the person did not start this
-check in this turn: they neither typed `/plinth:floor-check` nor asked about
-the repository's setup or protection (another skill sent you here, or you
-chose to run it on your own), or no one answers in this session (a
-background or cloud session). Its report then asks nothing and offers
-nothing: it ends with the command the person can type.
+Add `--unasked` to `floor-report.py` when the person neither typed
+`/plinth:floor-check` nor asked about setup in this turn (another skill or
+you chose it), or no one answers (a background or cloud session).
 
-The first command reads the repository; the second turns what it read into
-the short report below and keeps the last run in one note on this machine
+The second command turns what the first read into the short report below
+and keeps the last run in one note on this machine
 (`~/.cache/plinth/<host>-<owner>-<repo>/floor.json`), written only from a run
 on the default branch with a clean working tree, so a later run says what
 changed. Nothing is written in the repository.
 
-Without a repository name the checker says `no --repo: wall not checked` and
-checks only the files. It reads the GitHub API through `gh` with the user's
+Without a repository name the checker checks only the files. It reads the GitHub API through `gh` with the user's
 own login, so bypass actors are visible; without a login they show as SKIP.
 `--ruleset` expects the wall `/plinth:new-project` raises; for a repository
 with a different wall pass
@@ -97,19 +93,18 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --host gitlab --
   | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-report.py" --root .
 ```
 
-The wall is read through `glab api` with the user's own login; where GitLab
-refuses to show the protection to that login, or without `glab`, the wall is
-a SKIP. A FAIL in the wall carries its fix as a `glab api` line or a
-settings URL; it needs the Maintainer role, so give it to the user to run.
+The wall is read through `glab api` with the user's own login; refused, or
+without `glab`, it is a SKIP. A wall FAIL's fix (a `glab api` line or a
+settings URL) needs the Maintainer role: give it to the user to run.
 
 ## A JavaScript or TypeScript repository
 
 A GitHub repository with `package.json` and no `pyproject.toml` where the
-project is read is a JavaScript or TypeScript project. Run the same command.
+project is read is JavaScript or TypeScript. Run the same command.
 The first line under the header is an INFO saying plinth has no checks for
 that language; the checks that do not depend on it keep their verdicts.
-Each item that depends on Python is an `N/A` line saying `does not apply` and
-why; the summary counts them on their own, `K do not apply`.
+Each item that depends on Python is an `N/A` line saying why it does not
+apply; the summary counts them as `K do not apply`.
 
 ## Report
 
@@ -143,9 +138,8 @@ never before it. The report's lines are:
 - the passes as one line;
 - one question, last. End with it: ask nothing else, and write nothing
   after it, not an Insight block either (the check changed nothing). With
-  `--unasked` there is no question: the report's last line is the command
-  to type. End with that line, ask nothing, and open, prepare or start
-  nothing it names.
+  `--unasked` the last line is a command, not a question: end with it and
+  start nothing.
 
 Do not write a check's id (`FC-…`) in the chat.
 
@@ -186,12 +180,11 @@ makes every change (a branch, the plan approved, a pull request), and that
 `/plinth:guide` names the step. When the question names
 `/plinth:adopt`, its part of a yes gets only that command.
 
-When the report says the check stopped early, say so first: what it read
-before stopping is all there is, and the rest was not checked.
+When the report says the check stopped early, say so first: the rest was
+not checked.
 
 ## What each item reads
 
-`${CLAUDE_PLUGIN_ROOT}/skills/floor-check/reference.md` says, item by item,
-what the checker reads and what it does not, and why each verdict is worded
-as it is. Open it only when the person asks why an item says what it says,
-or what a check covers.
+`${CLAUDE_PLUGIN_ROOT}/skills/floor-check/reference.md` says what each item
+reads and does not, and why its verdict is worded so. Open it only when the
+person asks.

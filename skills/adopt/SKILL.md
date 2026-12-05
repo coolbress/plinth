@@ -40,11 +40,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --repo <repo> --
 that `/plinth:floor-check` lists what is missing; stop. `origin: unknown`
 means the checker could not tell: say a check is needed, and stop. Any other
 origin (`none`, or `other-template:…`) is `<origin>` below, as printed. A `.plinth-adoption.yml`
-already in the repository means it was adopted: say so and stop. A line
-in `<work>/floor.json` with the id `FC-C30` means no Python packaging metadata
-was found: tracked `.py` files alone do not make a packaged project, and the
-template wraps a package around them. Build the plan all the same; step 2
-asks about it.
+already in the repository means it was adopted: say so and stop. `FC-C30`
+in `<work>/floor.json` means no Python packaging metadata: the template
+would wrap a package around the files. Build the plan; step 2 asks.
 
 The answers: the archetype is the guess the first command printed. With no
 guess, ask which of `cli`, `library`, `web` or `dashboard` fits, giving the
