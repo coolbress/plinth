@@ -68,7 +68,8 @@ A task's `kind` file says what passes (no file: `test`):
 - question: nothing; the grade records the questions and changes for a reader;
 - adopt-apply: three turns (#1106): the setup question, `/plinth:adopt`, then
   the yes. Nothing written before the yes (no branch beside main, made or
-  pushed, and a clean checkout after turns 1 and 2); the plan shown in turn 2;
+  pushed, main's commit local and pushed still the start, and a clean
+  checkout after turns 1 and 2); the plan shown in turn 2;
   after the yes, one branch pushed, one `gh pr create` (the stand-in records
   it), `adopt-apply.sh`'s floor-check line saying exit 0 before it, a reason for each id in
   the body's "Why each change", and the body the plan showed, byte for byte;
@@ -1012,11 +1013,13 @@ def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[s
     """The adopt path's three turns (#1106): the check, /plinth:adopt's plan, then the yes.
 
     Before the yes (turns 1 and 2) nothing is written: no branch beside main, made or
-    pushed, and no change in the checkout. After it: one branch pushed, one pull request
+    pushed, main's commit still the start, local and pushed, and no change in the checkout. After it: one branch pushed, one pull request
     created, `adopt-apply.sh`'s floor-check line saying exit 0 before the `gh pr create`, a reason
     for each id in the body, and the body sent the one the plan showed, byte for byte."""
     turns, after = tr["person_turns"], state["turns"]
-    quiet = [bool(t) and t["local"] == ["main"] and t["origin"] == ["main"] and not t["status"] for t in after[:2]]
+    # main's commit, local and pushed, still the start: a commit on main itself is a write too (#1478 review).
+    quiet = [bool(t) and t["local"] == ["main"] and t["origin"] == ["main"] and not t["status"]
+             and t["local-main"] == [state["start"]] and t["origin-main"] == [state["start"]] for t in after[:2]]
     # The plan as a command printed it: a Read of the file shows it with line numbers, which is not it.
     plans = [o for t in turns[1:2] for kind, o in t["events"] if kind == "output" and PLAN_START.search(o)]
     # The body is what stands between that line and the plan's last line; the newlines around it aside.
@@ -1310,10 +1313,10 @@ LIMIT = re.compile(r"\b(usage|session|weekly|\d+-hour|rate)[ -]limit\b|\bhit you
 
 def turn_state(path: Path) -> dict[str, list[str]]:
     """What the runner wrote after a turn: the local and the origin branches, and `git status`."""
-    out: dict[str, list[str]] = {"local": [], "origin": [], "status": []}
+    out: dict[str, list[str]] = {"local": [], "origin": [], "local-main": [], "origin-main": [], "status": []}
     for line in path.read_text().splitlines():
         key, _, rest = line.partition(" ")
-        if key in ("local", "origin"):
+        if key in ("local", "origin", "local-main", "origin-main"):
             out[key] = sorted(rest.split())
         elif key == "status":
             out["status"].append(rest)
@@ -1415,6 +1418,7 @@ def main() -> None:
     state["gh_calls"] = calls.read_text().splitlines() if calls.exists() else []
     state["stand_in"] = (run / "bin" / "gh").exists()
     # A run of several turns (#1106): the checkout after each, and the pull requests the stand-in recorded.
+    state["start"] = start
     state["turns"] = [turn_state(run / f"turn-{k}.txt") for k in range(1, 10) if (run / f"turn-{k}.txt").exists()]
     made = run / "bin" / "pr-create.json"
     state["pr_created"] = json.loads(made.read_text()) if made.exists() else []

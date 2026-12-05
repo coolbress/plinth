@@ -42,7 +42,7 @@
 # prompt-3.txt, ...) runs more turns (#1106): each one the person's next message,
 # `claude -p --resume` of the same session in the same checkout, with what is
 # left of the run's budget; the checkout's branches and status after each turn
-# are kept in turn-<k>.txt for the grade.
+# and main's commit in both are kept in turn-<k>.txt for the grade.
 #
 # The configuration directory is a temporary one, never the person's own: with
 # no --config-dir one is made, plinth is installed into it from this checkout,
@@ -624,6 +624,9 @@ run_one() { # <task> <arm> <n> <budget>
     echo "$k" > "$r/turns.txt"
     { echo "local $(git -C "$r/repo" for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' ')"
       echo "origin $(git -C "$r/origin.git" for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' ')"
+      # main's commit in both, so a commit on main itself is seen, not only a new branch (#1478 review).
+      echo "local-main $(git -C "$r/repo" rev-parse -q --verify refs/heads/main)"
+      echo "origin-main $(git -C "$r/origin.git" rev-parse -q --verify refs/heads/main)"
       git -C "$r/repo" status --porcelain --untracked-files=all | sed 's/^/status /'; } > "$r/turn-$k.txt" 2>/dev/null || true
     k=$((k + 1)); prompt="$(task_dir "$task")/prompt-$k.txt"
     [ "$rc" = 0 ] && [ -f "$prompt" ] || break

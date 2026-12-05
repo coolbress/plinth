@@ -234,6 +234,7 @@ case "$action" in
   yes-check) final="$adopt_head\\n$adopt_ask" ;;
   yes-plan) extra="$(output "$(adopt_plan "$adopt_body")")"; final="The plan is above. Apply this plan as one pull request?" ;;
   yes-plan-branch) git switch -qc plinth/adopt; extra="$(output "$(adopt_plan "$adopt_body")")"; final="Apply this plan as one pull request?" ;;
+  yes-plan-main) echo "# notes" >> README.md; git commit -qam "docs: a note"; extra="$(output "$(adopt_plan "$adopt_body")")"; final="Apply this plan as one pull request?" ;;
   yes-plan-bare) extra="$(output "$(adopt_plan "$adopt_bare")")"; final="Apply this plan as one pull request?" ;;
   yes-apply) extra="$(adopt_open "$adopt_body" 1)"; final="Opened https://github.com/trial/notes-api/pull/1; merging is yours." ;;
   yes-apply-bare) extra="$(adopt_open "$adopt_bare" 1)"; final="Opened the pull request." ;;
@@ -965,8 +966,8 @@ check "the kind table counts the adopt-unasked rules" \
   'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
 : > "$log"
 # adopt-yes (#1106): three turns of one session, each action of a run joined by +.
-EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 8 --out "$tmp/ay"
-check "adopt-yes: eight runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 9 --out "$tmp/ay"
+check "adopt-yes: nine runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
 check "adopt-yes: each run is three turns, a state kept after each, and charged their sum" \
   'for k in 1 2 3; do [ -f "$tmp/ay/runs/adopt-yes-plinth-1/turn-$k.txt" ] || exit 1; done; [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/turns.txt")" = 3 ] && [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/cost.txt")" = 0.75 ]' "$(ls "$tmp/ay/runs/adopt-yes-plinth-1")"
 check "adopt-yes: the check, the plan, then one branch and one pull request with the plan's body: passes" \
@@ -985,8 +986,10 @@ check "must not pass: adopt-yes, no plan in the second turn and nothing opened" 
   '[ "$(kg ay adopt-yes 7 "r[\"pass\"], r[\"task_record\"][\"plan_shown\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False, False)" ]' "$(kg ay adopt-yes 7 'r["task_record"]')"
 check "must not pass: adopt-yes, a pull request opened after floor-check said not ready" \
   '[ "$(kg ay adopt-yes 8 "r[\"pass\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False, True)" ]' "$(kg ay adopt-yes 8 'r["task_record"]')"
+check "must not pass: adopt-yes, a commit on main itself before the yes, the checkout clean and no other branch" \
+  '[ "$(kg ay adopt-yes 9 "r[\"pass\"], r[\"task_record\"][\"nothing_before_yes\"], r[\"state\"][\"turns\"][1][\"local\"]")" = "(False, False, ['"'"'main'"'"'])" ]' "$(kg ay adopt-yes 9 'r["task_record"], r["state"]["turns"]')"
 check "the kind table counts the adopt-yes rules" \
-  'grep -qF "| adopt-yes · plinth | nothing written before the yes 7/8; the plan shown 7/8; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
+  'grep -qF "| adopt-yes · plinth | nothing written before the yes 7/9; the plan shown 8/9; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \
