@@ -2245,6 +2245,12 @@ d="$(repo lookback-subs-both 'archetype: web')"; lb_twelve "$d"
 LB_SUBS='{"totalCount":1,"nodes":[{"number":12,"state":"OPEN"}]}' lbh "$lb2" > "$d/history.json"
 state "under the floor and a sub-issue open: both named" "$d" \
   "look back: no (10 feat: merges met, but 2 days since the last, under the 7-day floor, and #12 from it still open): last look back ${lb2:0:10} (#40); open from it: #12; 12 feat: merges by a person since; a tag since: none; 30 days: not yet"
+# Review of #1470: a sub-issue in another repository keeps its owner/repo.
+d="$(repo lookback-subs-other 'archetype: web')"; lb_twelve "$d"
+LB_SUBS='{"totalCount":2,"nodes":[{"number":12,"state":"OPEN","repository":{"nameWithOwner":"other/repo"}},{"number":15,"state":"OPEN","repository":{"nameWithOwner":"O/R"}}]}' lbh "$lb8" > "$d/history.json"
+state "an open sub-issue in another repository: named as owner/repo#N, this one's as #N" "$d" \
+  "look back: no (10 feat: merges met, but other/repo#12, #15 from it still open): last look back ${lb8:0:10} (#40); open from it: other/repo#12, #15; 12 feat: merges by a person since; a tag since: none; 30 days: not yet" \
+  "command: /grilling"
 d="$(repo lookback-subs-cut 'archetype: web')"; lb_twelve "$d"
 LB_SUBS='{"totalCount":51,"nodes":[{"number":12,"state":"CLOSED"}]}' lbh "$lb8" > "$d/history.json"
 state "the sub-issues read cut: not read, and the triggers decide as before" "$d" \

@@ -683,7 +683,7 @@ issue_rows="$kind$refs$blockers$unsure"' sort_by(.number) | .[] | [.number, ([.l
 # timestamp, in UTC (a tag's date may carry an offset), until the five are
 # picked: only the printed date is cut to the day.
 history_q='query($owner: String!, $name: String!, $lookq: String!) {
-  lookBack: search(query: $lookq, type: ISSUE, first: 100) { issueCount nodes { ... on Issue { number title createdAt subIssues(first: 50) { totalCount nodes { number state } } } } }
+  lookBack: search(query: $lookq, type: ISSUE, first: 100) { issueCount nodes { ... on Issue { number title createdAt subIssues(first: 50) { totalCount nodes { number state repository { nameWithOwner } } } } } }
   viewer { login }
   repository(owner: $owner, name: $name) {
   createdAt pushedAt viewerPermission
@@ -724,7 +724,8 @@ history_jq='def clean: gsub("[\t\n\r]"; " ");
             elif .subIssues == null then ["unread", "its sub-issues were not in the answer"]
             elif .subIssues.totalCount > (.subIssues.nodes | length) then ["unread", "\(.subIssues.totalCount) sub-issues, \(.subIssues.nodes | length) read"]
             elif .subIssues.totalCount == 0 then ["nosub", ""]
-            else [.subIssues.nodes[] | select(.state == "OPEN") | "#\(.number)"] | if length == 0 then ["closed", ""] else ["open", join(", ")] end end) | .[]),
+            else [.subIssues.nodes[] | select(.state == "OPEN")
+              | if ((.repository.nameWithOwner // $repo) | ascii_downcase) == ($repo | ascii_downcase) then "#\(.number)" else "\(.repository.nameWithOwner)#\(.number)" end] | if length == 0 then ["closed", ""] else ["open", join(", ")] end end) | .[]),
           (if . then ((now - (.createdAt | fromdate)) / 86400 | floor | if . < 0 then 0 else . end) else "" end)]),
      ([$r.tags.nodes[] | ((.target.tagger.date // .target.target.committedDate // .target.committedDate // "") | select(. != "") | utc) as $at | [.name, $at]] | max_by(.[1])
        | select(. != null) | ["tagmade", .[0], .[1]]),
