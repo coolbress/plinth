@@ -370,7 +370,12 @@ request that replaces it with plain jobs of the same names turns every
 required check green without running them. With a repository name it reads
 the file from the default branch through the API, not from the checkout, so
 the answer is about what merged. Offline or without one it reads the
-checkout and says so in the line. A `ci` job that is missing, runs its own
+checkout and says so in the line. On the adopt pull request's branch
+(`.plinth-adoption.yml` at step `files` in the checkout, and none yet on the
+default branch), where the default branch has no `ci.yml` until that pull
+request merges, it judges the checkout's `ci.yml` and says so (#1106). Once
+the record is on the default branch, at any later step, or with no record,
+no `ci.yml` on the default branch stays a FAIL. A `ci` job that is missing, runs its own
 steps, calls another repository, a fork or a local file, pins a tag or a
 branch, or carries any key but `uses:`, `with:`, `secrets:` and
 `permissions:` (an `if:`, `needs:`, `name:` or `strategy:` can get it
