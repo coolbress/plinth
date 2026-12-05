@@ -1195,7 +1195,8 @@ grep -qxF "causes: the check runs of $H could not be read, so a cancelled run or
   && [ "$(ncause)" = 1 ] && grep -qxF 'STOP: gh pr merge refused' "$FX/out"
 cause "  one line says that cause was not read, and no none line" $?
 
-refused_pr cause-nojob; cr "$ok_run"; wr "30:ci:completed:success" "51:ci:completed:cancelled"
+# F58: the cancelled run is the older; a newer run of the workflow passed and holds the check.
+refused_pr cause-nojob; cr "$(crun 40 install completed success 60)"; wr "51:ci:completed:cancelled" "60:ci:completed:success"
 run stop "a run cancelled before its first job has no check run (#1469)"
 grep -qxF 'causes: a cancelled run on '"$H"' that no check run shows: ci (run 51). Re-run it: gh run rerun 51 --repo o/r' "$FX/out" \
   && [ "$(ncause)" = 1 ] && clean && grep -qF "actions/runs -f head_sha=$H" "$FX/calls"
@@ -1205,6 +1206,11 @@ refused_pr cause-nojob-dup; cr "$ok_run" "$(crun 41 lint completed cancelled 31)
 run stop "a cancelled run both reads see is named once"
 grep -qxF 'causes: a cancelled run on '"$H"': lint (run 31). Re-run it: gh run rerun 31 --repo o/r' "$FX/out" && [ "$(ncause)" = 1 ] && clean
 cause "  the check-run line alone" $?
+
+refused_pr cause-nojob-crunread; wr "51:ci:completed:cancelled"
+run stop "the check runs cannot be read: a cancelled Actions run is named without saying no check run shows it"
+grep -qxF 'causes: a cancelled run on '"$H"': ci (run 51). Re-run it: gh run rerun 51 --repo o/r' "$FX/out" && [ "$(ncause)" = 2 ] && clean
+cause "  named, and the check runs' unread line beside it" $?
 
 refused_pr cause-runs-unread; cr "$ok_run"; rm "$FX/runs-$H.json"
 run stop "the head's Actions runs cannot be read"

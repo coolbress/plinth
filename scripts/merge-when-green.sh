@@ -518,7 +518,7 @@ fi
 # cancelled can sit beside a newer one of the same name that passed. The
 # head's Actions runs are read as well, for a run cancelled before any job.
 causes() {
-  local runs rs found=0 unread=0 base n id name st co url run job seen_job="" cancelled="" line
+  local runs rs found=0 unread=0 shown=" that no check run shows" base n id name st co url run job seen_job="" cancelled="" line
   if runs="$(gh api --paginate "repos/$repo/commits/$head/check-runs?filter=all&per_page=100" \
       --jq '.check_runs[] | [.id, .name, .status, (.conclusion // "-"), (.details_url // "")] | @tsv' 2>/dev/null)"; then
     # A cancelled run: one line per Actions run, its cancelled jobs named.
@@ -549,7 +549,7 @@ causes() {
       echo "causes: $name (job $job) is left in progress though $line. Re-run the job: gh run rerun $run --job $job --repo $(sq "$repo")"
     done <<<"$runs"
   else
-    unread=1; echo "causes: the check runs of $head could not be read, so a cancelled run or a job left in progress was not looked for"
+    unread=1; shown=""; echo "causes: the check runs of $head could not be read, so a cancelled run or a job left in progress was not looked for"
   fi
   # A run cancelled before its first job has no check run (#1469, #799 F58):
   # read the head's Actions runs too. Every cancelled one is named, even when a
@@ -561,7 +561,7 @@ causes() {
       [ -n "$run" ] || continue
       case "$cancelled" in "$run"$'\t'*|*$'\n'"$run"$'\t'*) continue ;; esac
       found=1
-      echo "causes: a cancelled run on $head that no check run shows: $name (run $run). Re-run it: gh run rerun $run --repo $(sq "$repo")"
+      echo "causes: a cancelled run on $head$shown: $name (run $run). Re-run it: gh run rerun $run --repo $(sq "$repo")"
     done <<<"$rs"
   else
     unread=1; echo "causes: the Actions runs of $head could not be read, so a run cancelled before its first job was not looked for"
