@@ -259,7 +259,20 @@ local_checks() {
   caches=""; others=""; others_hex=""
   while IFS= read -r -d '' line; do
     [ -n "$line" ] || continue
-    if is_cache "$line"; then caches="$caches${caches:+, }$(printable "$line")"; continue; fi
+    if is_cache "$line"; then
+      # A build output is not always only what the build wrote: a repository
+      # put inside an ignored dist/ (a site's branch checked out there) is
+      # listed whole and would go unseen, so it keeps the worktree (#1472).
+      case "$line" in
+        dist/|*/dist/)
+          git -C "$p" ls-files -z --others --ignored --exclude-standard --directory -- "$line" >/dev/null 2>&1 ||
+            { why="could not list the ignored files in $(printable "$line")"; return 1; }
+          while IFS= read -r -d '' f; do
+            case "$f" in "$line") ;; */) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1 ;; esac
+          done < <(git -C "$p" ls-files -z --others --ignored --exclude-standard -- "$line" 2>/dev/null) ;;
+      esac
+      caches="$caches${caches:+, }$(printable "$line")"; continue
+    fi
     case "$line" in
       */)
         # A folder git lists whole: what is inside, each file's cache folder
@@ -273,7 +286,8 @@ local_checks() {
           # A folder it still lists whole (a repository inside it) is opaque:
           # what is in it, now or later, cannot be shown, so it keeps the
           # worktree, --ignored-ok or not.
-          case "$f" in */) [ -n "$c" ] || { why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1; } ;; esac
+          # A dist/ above it is no excuse (#1472): a repository in it is work.
+          case "$f" in */) case "$c" in ""|dist/|*/dist/) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1 ;; esac ;; esac
           if [ -n "$c" ]; then c="$(printable "$c")"; case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
           else others="$others${others:+, }$(printable "$f")"; others_hex="$others_hex$(hexname "$f")
 "; fi

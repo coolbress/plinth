@@ -425,6 +425,24 @@ out="$(run --yes --plan "$(plan_of "$out")")"
 ! has_wt built && has_wt builtnotes && has_wt disttracked && ok "--yes removes the worktree with only dist/ ignored, and keeps the other two" ||
   bad "--yes with dist/: $out"
 
+# A repository inside an ignored dist/ (a site's branch checked out there) is
+# work the list cannot show: kept, --ignored-ok or not, and it survives --yes.
+fresh
+printf 'dist/\n' >>"$R/.gitignore"; git -C "$R" commit -q -am "ignore dist"
+h="$(worktree site)"; pr feat/site 25 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/site/dist/site"; git -C "$R/.claude/worktrees/site/dist/site" init -q &&
+  echo hand >"$R/.claude/worktrees/site/dist/site/hand.txt" && git -C "$R/.claude/worktrees/site/dist/site" add hand.txt &&
+  git -C "$R/.claude/worktrees/site/dist/site" -c user.name=t -c user.email=t@e commit -q -m hand
+h="$(worktree deepsite)"; pr feat/deepsite 26 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/deepsite/web/dist/site"; git -C "$R/.claude/worktrees/deepsite/web/dist/site" init -q &&
+  echo hand >"$R/.claude/worktrees/deepsite/web/dist/site/hand.txt"
+out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "a repository inside an ignored dist/: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/site (feat/site)" "dist/site/"
+expect_line "a repository inside a nested ignored dist/: keep" "$out" "keep          worktree .claude/worktrees/deepsite (feat/deepsite)" "web/dist/site/"
+run --yes --plan "$id" >/dev/null
+[ -f "$R/.claude/worktrees/site/dist/site/hand.txt" ] && [ -f "$R/.claude/worktrees/deepsite/web/dist/site/hand.txt" ] &&
+  ok "  their files survive --yes" || bad "a repository inside an ignored dist/ was removed"
+
 # An untracked dist/ that no .gitignore ignores holds the worktree back.
 fresh
 h="$(worktree loose)"; pr feat/loose 24 MERGED "$h"
