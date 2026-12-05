@@ -2124,7 +2124,7 @@ note="$(grep '^note: ' <<<"$(MOCK_DIR="$d" "$script" "$d")")"
 miss=""
 for w in "a look back is due (10 feat: merges)" "Look back YYYY-MM-DD" "first have the agent run $root/scripts/look-back-counts.sh, whose numbers since the last look back" "material for the answers, not a verdict: (1) is shipping easy" "at most three tickets linked to it as sub-issues" "(1) is shipping easy" "(2) the mix of work" \
          "(3) what the last look back promised" "(4) what can be removed, each with a date" "(5) where the README, AGENTS.md and docs/how-to disagree" \
-         "(6) is the floor intact" "/plinth:floor-check wall for every ruleset line" "this machine's settings and sandbox (/plinth:floor-check machine)" \
+         "(6) is the floor intact" "/plinth:floor-check wall for every ruleset line" "the open Dependabot alerts (the wall's Dependabot alerts line: how many, the highest severity, the oldest one's age)" "this machine's settings and sandbox (/plinth:floor-check machine)" \
          "what is out of place in the issues and pull requests (/plinth:floor-check records)" "when a restore was last tried and whether it checked the data (a row count before and after)" \
          "whether the last bills match what was expected, with the spend limits still set" "/usage (built in), d for the last 24 hours and w for the last 7 days, from this machine's sessions only, and its recommendations" \
          "whether it was worth it and who used it" "/insights (built in), up to 200 sessions on this machine" "a look back over a longer period reads only its last part" \
