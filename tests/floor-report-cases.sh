@@ -53,12 +53,36 @@ else bad "an empty folder: the file items are not one row, or the pull request i
 # plinth made, one with an adoption record, and a folder that is no checkout keep the question.
 adopt_q='Do you want the file items as one pull request, through `/plinth:adopt`, which shows the plan first and writes nothing before your yes?'
 mkdir -p "$work/foreign" && git -C "$work/foreign" init -q
+printf 'flask\n' > "$work/foreign/requirements.txt" && git -C "$work/foreign" add requirements.txt
 python3 "$checker" --root "$work/foreign" --no-network --format json > "$work/foreign.json" 2>/dev/null
 out="$(python3 "$report" --no-note "$work/foreign.json")"
 if [ "$(tail -1 <<<"$out")" = "$adopt_q" ] && ! grep -qF 'Shall I prepare' <<<"$out"
 then ok "a checkout plinth did not make: the last question names /plinth:adopt, and nothing offers to prepare it here"
 else bad "a checkout plinth did not make: the last question" "$out"; fi
 shape "a checkout plinth did not make" "$out"
+# A run the person did not start in this turn (#1106): no question and no offer; the
+# command the person can type instead, and nothing else after it.
+adopt_cmd='The file items can be one pull request: type `/plinth:adopt` when you want it; it shows the plan first and writes nothing before your yes.'
+out="$(python3 "$report" --no-note --unasked "$work/foreign.json")"
+if [ "$(tail -1 <<<"$out")" = "$adopt_cmd" ] && ! grep -q '?$' <<<"$out" && ! grep -qF 'Shall I' <<<"$out"
+then ok "--unasked, a checkout plinth did not make: the last line is the command to type, and no line asks"
+else bad "--unasked, a checkout plinth did not make: a question, or no command" "$out"; fi
+out="$(python3 "$report" --no-note --unasked "$work/empty.json")"
+if [ "$(tail -1 <<<"$out")" = 'Next: type `/plinth:guide`; it names in plain words the one command to type next.' ] \
+   && ! grep -q '?$' <<<"$out" && ! grep -qF '/plinth:adopt' <<<"$out" && grep -qE '^1\. I can do it in one pull request: ' <<<"$out"
+then ok "--unasked, a folder with file items: the rows stay, the Next line is last, and no line asks"
+else bad "--unasked, a folder with file items: a question, or the rows went" "$out"; fi
+# No Python packaging metadata (FC-C30): tracked .py files alone make no adopt offer; the
+# file items keep the question every other repository gets.
+mkdir -p "$work/unpackaged" && git -C "$work/unpackaged" init -q
+printf 'print(1)\n' > "$work/unpackaged/tool.py" && git -C "$work/unpackaged" add tool.py
+python3 "$checker" --root "$work/unpackaged" --no-network --format json > "$work/unpackaged.json" 2>/dev/null
+out="$(python3 "$report" --no-note "$work/unpackaged.json")"
+if grep -q '"id": "FC-C30"' "$work/unpackaged.json" && ! grep -qF '/plinth:adopt' <<<"$out" \
+   && [ "$(tail -1 <<<"$out")" = 'Shall I prepare the file items as one pull request for you to approve?' ]
+then ok "a checkout plinth did not make, with no packaging metadata: no adopt offer"
+else bad "a checkout with no packaging metadata: the adopt offer, or no question" "$out"; fi
+shape "a checkout with no packaging metadata" "$out"
 for kind in made adopted; do
   d="$work/foreign-$kind"; mkdir -p "$d" && git -C "$d" init -q
   case "$kind" in

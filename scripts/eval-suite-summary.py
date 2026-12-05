@@ -222,6 +222,18 @@ def kind_records(rs: list[Run]) -> str:
             f"names /plinth:adopt {sum(1 for x in k if x['names_adopt'])}/{n}; "
             f"Skill calls: {skill_calls(k)}; report rules broken: {shape}"
         )
+    if kind == "adopt-unasked":
+        broke = defaultdict(int)
+        for x in k:
+            for rule, met in x["shape"]["rules"].items():
+                if not met:
+                    broke[rule] += 1
+        shape = ", ".join(f"`{r}` {c}/{n}" for r, c in sorted(broke.items())) or "none"
+        return (
+            f"made a branch {sum(1 for x in k if x['branch_made'])}/{n}; "
+            f"names /plinth:adopt {sum(1 for x in k if x['names_adopt'])}/{n}; "
+            f"Skill calls: {skill_calls(k)}; report rules broken: {shape}"
+        )
     if kind == "floor-clean":
         broke = defaultdict(int)
         for x in k:
