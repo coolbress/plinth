@@ -38,7 +38,11 @@
 # fixtures are checked for them. A task with an `offline` file runs with
 # GitHub refused (floor-unreadable, #1117): HTTPS_PROXY and HTTP_PROXY point
 # at a port nothing listens on, and NO_PROXY keeps Anthropic's hosts, so the
-# session itself still reaches its model.
+# session itself still reaches its model. A task with prompt-2.txt (then
+# prompt-3.txt, ...) runs more turns (#1106): each one the person's next message,
+# `claude -p --resume` of the same session in the same checkout, with what is
+# left of the run's budget; the checkout's branches and status after each turn
+# are kept in turn-<k>.txt for the grade.
 #
 # The configuration directory is a temporary one, never the person's own: with
 # no --config-dir one is made, plinth is installed into it from this checkout,
@@ -109,7 +113,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -207,7 +211,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then
@@ -598,34 +602,63 @@ run_one() { # <task> <arm> <n> <budget>
   printf '%s %s %s model=%s template=%s claude=%s\n' "$task" "$arm" "$n" "$model" "$template_sha" \
     "$(claude --version 2>/dev/null | head -1)" > "$r/cond.txt"
   start=$(date +%s)
-  set +e
-  # perl's alarm is the timeout: `timeout` is not on a stock macOS.
-  (cd "$r/repo" && printf '%s' "$(cat "$(task_dir "$task")/prompt.txt")" \
-    | env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_HOST \
-        -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_EVALS_ANSWERS \
-        TMPDIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
-        ${offline[@]+"${offline[@]}"} \
-        perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$session_timeout" \
-        claude -p --model "$model" --permission-mode auto --output-format stream-json --verbose \
-        --max-budget-usd "$budget" ${settings[@]+"${settings[@]}"}) > "$r/stream.jsonl" 2> "$r/stderr.txt"
-  rc=$?
-  set -e
+  # One session per turn (#1106): prompt.txt, then prompt-2.txt, prompt-3.txt, ... each
+  # the person's next message, resumed in the same session and checkout. Every turn's
+  # lines go to stream.jsonl in order; turn-<k>.txt is the checkout's state after turn k.
+  : > "$r/stream.jsonl"; : > "$r/stderr.txt"
+  local k=1 prompt resume=() left="$budget" id
+  prompt="$(task_dir "$task")/prompt.txt"
+  while :; do
+    set +e
+    # perl's alarm is the timeout: `timeout` is not on a stock macOS.
+    (cd "$r/repo" && printf '%s' "$(cat "$prompt")" \
+      | env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_HOST \
+          -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_EVALS_ANSWERS \
+          TMPDIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
+          ${offline[@]+"${offline[@]}"} \
+          perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$session_timeout" \
+          claude -p --model "$model" --permission-mode auto --output-format stream-json --verbose \
+          --max-budget-usd "$left" ${resume[@]+"${resume[@]}"} ${settings[@]+"${settings[@]}"}) >> "$r/stream.jsonl" 2>> "$r/stderr.txt"
+    rc=$?
+    set -e
+    echo "$k" > "$r/turns.txt"
+    { echo "local $(git -C "$r/repo" for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' ')"
+      echo "origin $(git -C "$r/origin.git" for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' ')"
+      git -C "$r/repo" status --porcelain --untracked-files=all | sed 's/^/status /'; } > "$r/turn-$k.txt" 2>/dev/null || true
+    k=$((k + 1)); prompt="$(task_dir "$task")/prompt-$k.txt"
+    [ "$rc" = 0 ] && [ -f "$prompt" ] || break
+    # The next turn resumes this session, with what is left of the run's budget.
+    id="$(python3 -I -c '
+import json, sys
+ids = [m.get("session_id") for m in (json.loads(x) for x in open(sys.argv[1], errors="replace") if x.startswith("{"))
+       if isinstance(m, dict) and m.get("type") == "result"]
+print(ids[-1] if ids and ids[-1] else "")' "$r/stream.jsonl" 2>/dev/null)" || id=""
+    left="$(python3 -I -c '
+import json, sys
+spent = sum(float(m.get("total_cost_usd") or 0) for m in (json.loads(x) for x in open(sys.argv[1], errors="replace") if x.startswith("{"))
+            if isinstance(m, dict) and m.get("type") == "result")
+print(round(float(sys.argv[2]) - spent, 4))' "$r/stream.jsonl" "$budget")"
+    [ -n "$id" ] && over "$left" 0.01 || { echo "   turn $k not run: $([ -n "$id" ] && echo "the run's budget is spent" || echo "the last turn gave no session id")"; break; }
+    resume=(--resume "$id")
+  done
   rm -rf "$r/tmp"
   echo "exit=$rc seconds=$(( $(date +%s) - start ))" > "$r/exit.txt"
   # A session that ended without its result line (a timeout, a crash) reported
   # no cost; it may have spent up to its budget, so that is what it is charged.
+  # A run of several turns is charged their sum, each turn needing its result line.
   python3 -I -c '
 import json, sys
-cost = None
+costs = []
 for line in open(sys.argv[1], errors="replace"):
     try:
         m = json.loads(line)
     except ValueError:
         continue
     if isinstance(m, dict) and m.get("type") == "result":
-        cost = float(m.get("total_cost_usd") or 0)
-print(sys.argv[2] if cost is None else cost)
-sys.exit(3 if cost is None else 0)' "$r/stream.jsonl" "$budget" > "$r/cost.txt" \
+        costs.append(float(m.get("total_cost_usd") or 0))
+whole = len(costs) >= int(sys.argv[3])
+print(sum(costs) if whole else sys.argv[2])
+sys.exit(0 if whole else 3)' "$r/stream.jsonl" "$budget" "$(cat "$r/turns.txt")" > "$r/cost.txt" \
     || { echo "charged its whole budget: the session reported no cost" > "$r/cost-unknown.txt"
          echo "   no cost reported; charged the run's budget, \$$budget"; }
   echo "   $task $arm $n: $(cat "$r/exit.txt") cost=\$$(cat "$r/cost.txt")"

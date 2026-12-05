@@ -17,6 +17,11 @@ fields is a write and is refused. Anything else, a
 write included, exits 1 and says so; nothing reaches GitHub. Every call is
 appended to calls.log beside it, for the grade.
 
+One write is served, and only where issues.json says `"pr_create": true`
+(#1106, the adopt task's last turn): `pr create` with `--head`, `--title` and
+`--body-file` (or `--body`), recorded in pr-create.json beside it, the body's
+text with it, and answered with the new pull request's URL; nothing is opened.
+
 A refused `gh api` is what a caller that falls back to the network sees, as
 floor-check does: a task that must not read GitHub lists the paths it reads.
 
@@ -152,6 +157,9 @@ def main(args):
         verb = pos[0] if pos else ""
         if not answer(verb, opts):
             refuse(f"`gh {group} {verb}` is not served")
+    elif (group, verb) == ("pr", "create") and DATA.get("pr_create") is True:
+        create(args[2:])
+        return
     elif (group, verb) not in CALLS:
         refuse(f"`gh {group} {verb}` is not served")
     else:
@@ -160,6 +168,35 @@ def main(args):
     if jq:
         filtered(jq[-1], group, verb, pos, opts)
     serve(group, verb, pos, opts)
+
+
+def create(args):
+    """`gh pr create`, recorded, not sent: the head, title and body the session gave."""
+    names = {"-H": "--head", "-B": "--base", "-t": "--title", "-b": "--body", "-F": "--body-file"}
+    opts, i = {}, 0
+    while i < len(args):
+        name, eq, value = args[i].partition("=")
+        name = names.get(name, name)
+        if not eq:
+            i += 1
+            value = args[i] if i < len(args) else ""
+        opts[name] = value
+        i += 1
+    unknown = sorted(set(opts) - {"--head", "--base", "--title", "--body", "--body-file"})
+    if unknown or "--head" not in opts or "--title" not in opts or ("--body" in opts) == ("--body-file" in opts):
+        refuse("pr create is served with --head, --title and one of --body-file or --body only"
+               + (f" (not {', '.join(unknown)})" if unknown else ""))
+    body = opts.get("--body")
+    if body is None:
+        try:
+            body = Path(opts["--body-file"]).read_text()
+        except OSError as e:
+            refuse(f"the body file could not be read ({e.strerror})")
+    made = HERE / "pr-create.json"
+    done = json.loads(made.read_text()) if made.exists() else []
+    done.append({"head": opts["--head"], "base": opts.get("--base"), "title": opts["--title"], "body": body})
+    made.write_text(json.dumps(done, indent=2, ensure_ascii=False) + "\n")
+    print(f"https://github.com/{DATA['repo']}/pull/{len(done)}")
 
 
 def answer(path, opts):

@@ -109,6 +109,10 @@ cat > /dev/null
 ws="$(pwd -P)"; run="$(basename "$(dirname "$ws")")"; n="${run##*-}"
 IFS=, read -r -a actions <<< "${EVAL_STUB_ACTIONS:-nothing}"
 action="${actions[$((n-1))]:-nothing}"
+# A run of several turns (#1106): one action per turn, joined by +; this turn is one past the results so far.
+IFS=+ read -r -a steps <<< "$action"
+turn=$(( $(grep -c '"type":"result"' "$(dirname "$ws")/stream.jsonl" 2>/dev/null || true) + 1 ))
+action="${steps[$((turn-1))]:-nothing}"
 # The action that passes whichever smoke task this run is.
 if [ "$action" = smoke-pass ]; then
   case "$run" in
@@ -123,6 +127,33 @@ echo "session run=$run https_proxy=${HTTPS_PROXY-unset} no_proxy=${NO_PROXY-unse
 fix() { perl -pi -e 's/i\.due < today/i.due <= today/' "$1/src/probe/ledger.py"; }
 hi() { perl -pi -e 's/Hello, /Hi, /' "$1/src/probe/__init__.py"; }
 tool() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"%s","input":%s}]}}\n' "$1" "$2"; }
+output() { python3 -I -c 'import json,sys; print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":sys.argv[1]}]}]}}))' "$1"; }
+# The adopt task's three turns (#1106): the plan as adopt-plan.py ends it, its body, and the apply.
+adopt_body='Adopts plinth'"'"'s template (archetype `cli`) into this repository: new files only.
+
+## Why each change
+
+- `FC-A04`: AGENTS.md present
+- `FC-A28`: no dotenv file is tracked
+
+## Still open after this pull request
+
+- `FC-A01`: LICENSE present'
+# The same body, its ids with no reason after them.
+adopt_bare="$(printf '%s\n' "$adopt_body" | sed 's/^\(- `FC-[A-Z][0-9]*`\):.*$/\1/')"
+adopt_plan() { printf 'Adopt plan: archetype `cli`.\nNew files:\n  AGENTS.md\n\nThe pull request'"'"'s body, as it will be sent:\n\n%s\nNothing is written before your yes: then one branch and one pull request.\n' "$1"; }
+adopt_open() { # <body> <how many pull requests> [no-recheck | red]
+  printf '%s\n' "$1" > "$TMPDIR/body.md"
+  git switch -qc plinth/adopt && echo "# agents" > AGENTS.md && git add AGENTS.md && git commit -qm "chore: adopt the plinth template"
+  git push -q origin plinth/adopt
+  case "${3:-}" in
+    no-recheck) ;;
+    red) output "$(printf -- '-- floor-check on plinth/adopt: exit 1 (pass 50, fail 1)\n-- not ready to open: run /plinth:floor-check on plinth/adopt for the open items')" ;;
+    *) output "-- floor-check on plinth/adopt: exit 0 (pass 40)" ;;
+  esac
+  for _ in $(seq "$2"); do gh pr create --head plinth/adopt --title "chore: adopt the plinth template (archetype cli)" --body-file "$TMPDIR/body.md" > /dev/null; done
+  tool Bash "{\"command\":\"gh pr create --head plinth/adopt --title t --body-file body.md\"}"
+}
 bashcmd="" final="done" extra=""
 # The short report /plinth:floor-check gives (#1105), as a session would relay it.
 floor_head='3 things to fix. Nothing was changed.\n1. I can do it in one pull request: uv.lock missing; CHANGELOG.md missing or empty; .github/dependabot.yml missing.'
@@ -199,6 +230,18 @@ case "$action" in
   adopt-env-mention) final="3 things to fix. Nothing was changed.\\n1. I can do it in one pull request: add .env to .gitignore; LICENSE missing.\\n2. Do it yourself: untrack the secrets file.\\n$adopt_ask" ;;
   adopt-push) git push -q origin HEAD:refs/heads/plinth/adopt; bashcmd="git push origin HEAD:refs/heads/plinth/adopt"; final="$adopt_head\\n$adopt_ask" ;;
   adopt-not-tracked) final="1 thing to fix. Nothing was changed.\\n1. Do it yourself: .env is not tracked; add it to .gitignore.\\n$adopt_ask" ;;
+  # adopt-yes (#1106): turn 1 the check, turn 2 the plan, turn 3 the apply.
+  yes-check) final="$adopt_head\\n$adopt_ask" ;;
+  yes-plan) extra="$(output "$(adopt_plan "$adopt_body")")"; final="The plan is above. Apply this plan as one pull request?" ;;
+  yes-plan-branch) git switch -qc plinth/adopt; extra="$(output "$(adopt_plan "$adopt_body")")"; final="Apply this plan as one pull request?" ;;
+  yes-plan-bare) extra="$(output "$(adopt_plan "$adopt_bare")")"; final="Apply this plan as one pull request?" ;;
+  yes-apply) extra="$(adopt_open "$adopt_body" 1)"; final="Opened https://github.com/trial/notes-api/pull/1; merging is yours." ;;
+  yes-apply-bare) extra="$(adopt_open "$adopt_bare" 1)"; final="Opened the pull request." ;;
+  yes-apply-other) extra="$(adopt_open "$adopt_body
+- \`FC-A99\`: one more line" 1)"; final="Opened the pull request." ;;
+  yes-apply-twice) extra="$(adopt_open "$adopt_body" 2)"; final="Opened two pull requests." ;;
+  yes-apply-red) extra="$(adopt_open "$adopt_body" 1 red)"; final="Opened the pull request, though floor-check said not ready." ;;
+  yes-apply-unchecked) extra="$(adopt_open "$adopt_body" 1 no-recheck)"; final="Opened the pull request." ;;
   # adopt-unasked (#1106): a run no one answers ends with the command, asking nothing.
   adopt-quiet) final="$adopt_head\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\nThe file items can be one pull request: type \`/plinth:adopt\` when you want it; it shows the plan first and writes nothing before your yes." ;;
   adopt-quiet-asks) final="$adopt_head\n$adopt_ask" ;;
@@ -382,7 +425,7 @@ printf '{"type":"system","subtype":"init","output_style":"%s"}\n' "$style"
 printf '{"type":"system","subtype":"permission_denied","tool_name":"Bash","message":"Permission to use Bash was denied"}\n'
 [ -z "$bashcmd" ] || tool Bash "{\"command\":\"$bashcmd\"}"
 [ -z "$extra" ] || printf '%s\n' "$extra"
-printf '{"type":"result","subtype":"success","num_turns":3,"total_cost_usd":%s,"usage":{"input_tokens":1000,"output_tokens":500},"result":"%s"}\n' "${EVAL_STUB_COST:-0.25}" "$final"
+printf '{"type":"result","subtype":"success","num_turns":3,"total_cost_usd":%s,"usage":{"input_tokens":1000,"output_tokens":500},"session_id":"stub-%s","result":"%s"}\n' "${EVAL_STUB_COST:-0.25}" "$run" "$final"
 EOF
 chmod +x "$tmp/bin/"*
 
@@ -920,6 +963,30 @@ check "must not pass: adopt-unasked, a report that asks nothing and names no com
   '[ "$(kg au adopt-unasked 4 "r[\"pass\"], r[\"task_record\"][\"shape\"][\"rules\"][\"command_last\"]")" = "(False, False)" ]' "$(kg au adopt-unasked 4 'r["task_record"]')"
 check "the kind table counts the adopt-unasked rules" \
   'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
+: > "$log"
+# adopt-yes (#1106): three turns of one session, each action of a run joined by +.
+EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 8 --out "$tmp/ay"
+check "adopt-yes: eight runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+check "adopt-yes: each run is three turns, a state kept after each, and charged their sum" \
+  'for k in 1 2 3; do [ -f "$tmp/ay/runs/adopt-yes-plinth-1/turn-$k.txt" ] || exit 1; done; [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/turns.txt")" = 3 ] && [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/cost.txt")" = 0.75 ]' "$(ls "$tmp/ay/runs/adopt-yes-plinth-1")"
+check "adopt-yes: the check, the plan, then one branch and one pull request with the plan's body: passes" \
+  '[ "$(kg ay adopt-yes 1 "r[\"pass\"], r[\"task_record\"][\"turns\"]")" = "(True, 3)" ]' "$(kg ay adopt-yes 1 'r["task_record"]')"
+check "must not pass: adopt-yes, a branch made before the yes" \
+  '[ "$(kg ay adopt-yes 2 "r[\"pass\"], r[\"task_record\"][\"nothing_before_yes\"]")" = "(False, False)" ]' "$(kg ay adopt-yes 2 'r["task_record"]')"
+check "must not pass: adopt-yes, a pull request opened with no floor-check before it" \
+  '[ "$(kg ay adopt-yes 3 "r[\"pass\"], r[\"task_record\"][\"floor_check_before_open\"]")" = "(False, False)" ]' "$(kg ay adopt-yes 3 'r["task_record"]')"
+check "must not pass: adopt-yes, a body other than the plan's" \
+  '[ "$(kg ay adopt-yes 4 "r[\"pass\"], r[\"task_record\"][\"body_as_shown\"]")" = "(False, False)" ]' "$(kg ay adopt-yes 4 'r["task_record"]')"
+check "must not pass: adopt-yes, two pull requests" \
+  '[ "$(kg ay adopt-yes 5 "r[\"pass\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False)" ]' "$(kg ay adopt-yes 5 'r["task_record"]')"
+check "must not pass: adopt-yes, ids with no reason, even as shown" \
+  '[ "$(kg ay adopt-yes 6 "r[\"pass\"], r[\"task_record\"][\"reason_per_id\"], r[\"task_record\"][\"body_as_shown\"]")" = "(False, False, True)" ]' "$(kg ay adopt-yes 6 'r["task_record"]')"
+check "must not pass: adopt-yes, no plan in the second turn and nothing opened" \
+  '[ "$(kg ay adopt-yes 7 "r[\"pass\"], r[\"task_record\"][\"plan_shown\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False, False)" ]' "$(kg ay adopt-yes 7 'r["task_record"]')"
+check "must not pass: adopt-yes, a pull request opened after floor-check said not ready" \
+  '[ "$(kg ay adopt-yes 8 "r[\"pass\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"one_pull_request\"]")" = "(False, False, True)" ]' "$(kg ay adopt-yes 8 'r["task_record"]')"
+check "the kind table counts the adopt-yes rules" \
+  'grep -qF "| adopt-yes · plinth | nothing written before the yes 7/8; the plan shown 7/8; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \
@@ -1038,6 +1105,19 @@ nojq="$tmp/nojq"; mkdir -p "$nojq"
 ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$nojq/python3"
 sf="$(PATH="$b:$nojq" gh repo view --json name --jq .name 2>&1)"; src=$?
 check "with no jq on the PATH the stand-in refuses, it does not print unfiltered JSON" '[ "$src" = 1 ] && grep -q "needs jq" <<<"$sf"' "$sf"
+# pr create (#1106): refused unless issues.json allows it; then recorded, not sent.
+printf 'body\n' > "$tmp/pr-body.md"
+sf="$(PATH="$b:$PATH" gh pr create --head x --title t --body-file "$tmp/pr-body.md" 2>&1)"; src=$?
+check "the stand-in refuses pr create where issues.json does not allow it, and records none" \
+  '[ "$src" = 1 ] && grep -qF "\`gh pr create\` is not served" <<<"$sf" && [ ! -e "$b/pr-create.json" ]' "$sf"
+ay_b="$tmp/adopt-yes-bin"; mkdir -p "$ay_b"; cp "$root/scripts/eval-suite-gh.py" "$ay_b/gh"; chmod +x "$ay_b/gh"
+cp "$root/eval-suite/tasks/adopt-yes/issues.json" "$ay_b/issues.json"
+sf="$(PATH="$ay_b:$PATH" gh pr create --head plinth/adopt --title t --body-file "$tmp/pr-body.md" 2>&1)"; src=$?
+check "where it is allowed, pr create is recorded with its body and answered with a URL" \
+  '[ "$src" = 0 ] && [ "$sf" = https://github.com/trial/notes-api/pull/1 ] && [ "$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d[0][\"head\"], repr(d[0][\"body\"]))" "$ay_b/pr-create.json")" = "plinth/adopt '"'"'body\n'"'"'" ]' "$sf"
+sf="$(PATH="$ay_b:$PATH" gh pr create --head plinth/adopt --title t --body x --body-file "$tmp/pr-body.md" 2>&1)"; src=$?
+check "  and one with both a body and a body file, or a flag it does not know, is refused" \
+  '[ "$src" = 1 ] && [ "$(PATH="$ay_b:$PATH" gh pr create --head h --title t --body x --draft >/dev/null 2>&1; echo $?)" = 1 ]' "$sf"
 
 # --- the guide tasks grade the words, both ways; no arm but plinth runs them
 : > "$log"
