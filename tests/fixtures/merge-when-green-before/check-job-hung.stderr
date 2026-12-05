@@ -1,0 +1,4 @@
+STOP: checks: ci / install (job 66) is still in progress, though its run 55 has completed: GitHub left the job hanging.
+STOP: Re-run that job, then run this again:
+STOP:   gh run rerun 55 --job 66 --repo o/r
+STOP: Nothing was re-run here: that needs a login that can write to the repository's Actions.

@@ -91,6 +91,9 @@
 # of this runs. Only the session the person names merges, one pull request at
 # a time; another session does not bring its own pull request up to date.
 # A merged pull request is not undone by anything here; a stop changes nothing.
+# Every stop ends with one `reason: <token>[ key=value ...]` line on stderr for
+# a program to read (#1467); docs/reference/merge-when-green-reasons.md lists
+# the tokens. A merge and --round print none.
 #
 # With --expect-head <sha> (#1405), the head this run reads must be <sha>,
 # the head a person was shown when they said "merge it", or differ from it
@@ -145,10 +148,18 @@
 set -uo pipefail
 
 usage="usage: scripts/merge-when-green.sh <pr> [--repo owner/name] [--no-reviewer] [--reviewer-logins a,b] [--update] [--expect-head <sha> [--expect-base <name>]] [--round [--row <irreversible|issue|answer|unclassified> \"<why>\"]]"
-stop() { printf 'STOP: %s\n' "$@" >&2; exit 1; }
+# Every stop prints, after its STOP lines and on stderr too, one line a program
+# reads (#1467): `reason: <token>[ key=value ...]`. The tokens, when each is
+# printed, its keys and what a caller may do: docs/reference/merge-when-green-reasons.md.
+# A token is never renamed or reused; a new kind of stop gets a new one. The
+# first argument is the token with its keys; the sentences follow, unchanged.
+stop() { local reason="$1"; shift; printf 'STOP: %s\n' "$@" >&2; printf 'reason: %s\n' "$reason" >&2; exit 1; }
+# kv <key> <value>: " key=value" for the reason line, or nothing when the value
+# is not one plain shell word (the page says which keys can be left out).
+kv() { [[ "$2" =~ ^[A-Za-z0-9._/@+-]+$ ]] && printf ' %s=%s' "$1" "$2"; return 0; }
 # sq: a value as one shell word, for the retry command printed below.
 # shellcheck source=scripts/lib/shell-word.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib/shell-word.sh" || stop "no lib/shell-word.sh beside this script"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/shell-word.sh" || stop setup-missing "no lib/shell-word.sh beside this script"
 
 pr=""; repo=""; reviewer=required; only_round=0; row=""; why=""; update=0; expect=""; expect_base=""
 # The default of `reviewer-logins` in .github/workflows/pr-review.yml.
@@ -186,7 +197,7 @@ done
 [ "$update" = 0 ] || [ "$only_round" = 0 ] || { echo "--round only reads; --update pushes" >&2; echo "$usage" >&2; exit 2; }
 [ -z "$expect" ] || [ "$only_round" = 0 ] || { echo "--expect-head goes with a merge, not --round" >&2; echo "$usage" >&2; exit 2; }
 [ -z "$expect_base" ] || [ -n "$expect" ] || { echo "--expect-base goes with --expect-head" >&2; echo "$usage" >&2; exit 2; }
-[ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || stop "cannot tell the repository; pass --repo owner/name"
+[ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || stop not-readable "cannot tell the repository; pass --repo owner/name"
 
 poll="${MERGE_POLL:-20}"
 
@@ -208,10 +219,10 @@ analyses() {
   done <<<"$runs"
 }
 
-state="$(gh pr view "$pr" -R "$repo" --json state --jq .state)" || stop "cannot read pull request $pr in $repo"
-[ "$state" = OPEN ] || stop "pull request $pr is $state"
+state="$(gh pr view "$pr" -R "$repo" --json state --jq .state)" || stop not-readable "cannot read pull request $pr in $repo"
+[ "$state" = OPEN ] || stop "not-open$(kv state "$state")" "pull request $pr is $state"
 # The head this run reads and merges. Everything below is about this commit.
-head="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)" || stop "cannot read the head of $pr"
+head="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)" || stop not-readable "cannot read the head of $pr"
 echo "pull request $repo#$pr, head $head"
 plinth=no; [ "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" = coolbress/plinth ] && plinth=yes
 
@@ -230,8 +241,8 @@ eh_base=""; eh_in=""   # the base branch compared against, and the base commits 
 expect_head() {
   local base="$eh_base" tip d x p1 p2 more t want rc i=0
   eh_in=""
-  cannot() { [ -z "${d:-}" ] || rm -rf "$d"; stop "expect-head: cannot compare the head $head with $expect: $1; unknown is not the same, so nothing merges"; }
-  differs() { rm -rf "$d"; stop "expect-head: the head is $head, not $expect, and not $expect with merges of $base alone: $1" \
+  cannot() { [ -z "${d:-}" ] || rm -rf "$d"; stop "expect-head-unknown$(kv head "$head")" "expect-head: cannot compare the head $head with $expect: $1; unknown is not the same, so nothing merges"; }
+  differs() { rm -rf "$d"; stop "expect-head-differs$(kv head "$head")" "expect-head: the head is $head, not $expect, and not $expect with merges of $base alone: $1" \
     "A head the person did not see does not merge on their word: show them what changed (git diff $expect $head)."; }
   # The base is what the pull request's repository says it is, not what the
   # fetch below brings: the fetch only delivers commits, named by their hashes.
@@ -265,11 +276,11 @@ expect_head() {
 }
 if [ -n "$expect" ]; then
   eh_base="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)" && [ -n "$eh_base" ] \
-    || stop "expect-head: cannot compare the head $head with $expect: its base branch could not be read; unknown is not the same, so nothing merges"
+    || stop "expect-head-unknown$(kv head "$head")" "expect-head: cannot compare the head $head with $expect: its base branch could not be read; unknown is not the same, so nothing merges"
   # --expect-base: that first read against the base the person was shown. The
   # reads before and after the merge compare with it, so they hold to that base too.
   [ -z "$expect_base" ] || [ "$eh_base" = "$expect_base" ] \
-    || stop "expect-base: the pull request's base branch is $eh_base, not $expect_base, the one the person was shown: it was retargeted. Nothing merges."
+    || stop "expect-base-differs$(kv base "$eh_base")" "expect-base: the pull request's base branch is $eh_base, not $expect_base, the one the person was shown: it was retargeted. Nothing merges."
   [ -z "$expect_base" ] || echo "expect-base: $eh_base is the expected base"
   if [ "$head" = "$expect" ]; then echo "expect-head: $head is the expected head"; else expect_head; fi
 fi
@@ -300,16 +311,16 @@ unanswered() { awk -F'\t' '$2!=""{answered[$2]=1; next} {top[NR]=$0; id[NR]=$1} 
 if [ "$only_round" = 0 ]; then
   if seen="$(gh api --paginate "repos/$repo/pulls/$pr/comments" --jq "$comments_jq" 2>/dev/null)"; then
     open="$(unanswered <<<"$seen")"
-    [ -z "$open" ] || stop "before updating or waiting: inline comments with no reply (fix, answer or move each, and reply):" "$open"
+    [ -z "$open" ] || stop review-unanswered "before updating or waiting: inline comments with no reply (fix, answer or move each, and reply):" "$open"
   fi
   if seen="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq" 2>/dev/null)"; then
     gate=""; [ "$plinth" = no ] || gate="ci / release-gate"
     red="$(awk -F'\t' -v gate="$gate" '$1 != "" && $1 !~ /^(SUCCESS|NEUTRAL|PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ && $2 != gate' <<<"$seen")"
-    [ -z "$red" ] || stop "before updating or waiting: checks not green on $head:" "$red" \
+    [ -z "$red" ] || stop checks-red "before updating or waiting: checks not green on $head:" "$red" \
       "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again."
   fi
   if seen="$(gh pr view "$pr" -R "$repo" --json mergeable --jq .mergeable 2>/dev/null)" && [ "$seen" = CONFLICTING ]; then
-    stop "before updating or waiting: $head has a merge conflict with its base branch. Resolve it in a new commit on the branch, then run this again."
+    stop conflict "before updating or waiting: $head has a merge conflict with its base branch. Resolve it in a new commit on the branch, then run this again."
   fi
 fi
 
@@ -318,35 +329,35 @@ fi
 behind_by() {
   local n
   n="$(gh api "repos/$repo/compare/$base_ref...$1" --jq .behind_by)" && [[ "$n" =~ ^[0-9]+$ ]] \
-    || stop "cannot read whether $1 is behind $base_ref"
+    || stop not-readable "cannot read whether $1 is behind $base_ref"
   echo "$n"
 }
 if [ "$update" = 1 ]; then
   base_ref="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName)" && [ -n "$base_ref" ] \
-    || stop "cannot read the base branch of $pr"
+    || stop not-readable "cannot read the base branch of $pr"
   behind="$(behind_by "$head")" || exit 1
   if [ "$behind" = 0 ]; then
     echo "update: $head is not behind $base_ref; nothing to update"
   else
     echo "update: $head is $behind commit(s) behind $base_ref; updating the branch, expecting that head"
     out="$(gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f "expected_head_sha=$head" 2>&1)" \
-      || stop "GitHub refused to update the branch: $out" \
+      || stop refused-by-host "GitHub refused to update the branch: $out" \
               "If the expected head did not match, a commit was pushed after this run read $head: read it, then run this again."
     # The update is asynchronous: wait for the head to move (MERGE_UPDATE_WAIT
     # seconds, 5 minutes by default), then for checks to show on the new one.
     old="$head"; t0=$SECONDS; wait="${MERGE_UPDATE_WAIT:-300}"
     while :; do
-      head="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)" || stop "cannot read the head of $pr after the update"
+      head="$(gh pr view "$pr" -R "$repo" --json headRefOid --jq .headRefOid)" || stop not-readable "cannot read the head of $pr after the update"
       [ "$head" = "$old" ] || break
       [ $((SECONDS - t0)) -lt "$wait" ] \
-        || stop "GitHub accepted the update, but the head is still $old after $wait second(s); run this again once it has moved"
+        || stop update-not-seen "GitHub accepted the update, but the head is still $old after $wait second(s); run this again once it has moved"
       sleep "$poll"
     done
     # Only the commit the update made: its first parent is the head this run
     # read. Any other head (a push meanwhile) was never read here, and without
     # --update --match-head-commit would have refused it.
-    parent="$(gh api "repos/$repo/commits/$head" --jq '.parents[0].sha')" || stop "cannot read the parent of $head"
-    [ "$parent" = "$old" ] || stop "the head is now $head, whose first parent is ${parent:-none}, not $old: a commit was pushed besides the update. Read it, then run this again."
+    parent="$(gh api "repos/$repo/commits/$head" --jq '.parents[0].sha')" || stop not-readable "cannot read the parent of $head"
+    [ "$parent" = "$old" ] || stop "head-moved$(kv head "$head")" "the head is now $head, whose first parent is ${parent:-none}, not $old: a commit was pushed besides the update. Read it, then run this again."
     echo "update: head is now $head"
     # The head read after the update is compared with the expected head too: its
     # first parent being the head read before is not enough, since a commit
@@ -438,15 +449,15 @@ e2e_runs_on_head() {
     --jq ".workflow_runs | map(select(.head_sha == \"$head\" and ((.head_branch // \"\") | startswith(\"release/v\")))) | sort_by(.run_started_at // .created_at) | reverse | .[] | \"\(.conclusion // .status) \(.html_url)\"" 2>&1
 }
 if [ "$plinth" = yes ]; then
-  title="$(gh pr view "$pr" -R "$repo" --json title --jq .title)" || stop "cannot read the title of $pr"
+  title="$(gh pr view "$pr" -R "$repo" --json title --jq .title)" || stop not-readable "cannot read the title of $pr"
   if [[ "$title" =~ ^chore\(release\):\ v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    runs="$(e2e_runs_on_head)" || stop "cannot read the e2e runs on $head: $runs"
+    runs="$(e2e_runs_on_head)" || stop not-readable "cannot read the e2e runs on $head: $runs"
     newest="${runs%%$'\n'*}"
     case "$newest" in
       "success "*) ;;
       *)
-        branch="$(gh pr view "$pr" -R "$repo" --json headRefName --jq .headRefName)" || stop "cannot read the branch of $pr"
-        stop "the e2e run started last on $head on a release/v* branch is not green; a release merges only after a green one, because the merge reaches every installation with auto-update on:" \
+        branch="$(gh pr view "$pr" -R "$repo" --json headRefName --jq .headRefName)" || stop not-readable "cannot read the branch of $pr"
+        stop release-e2e-not-green "the e2e run started last on $head on a release/v* branch is not green; a release merges only after a green one, because the merge reaches every installation with auto-update on:" \
              "${runs:-(no run on a release/v* branch at that commit)}" \
              "run it, unless the newest run above is still going, then wait for it: gh workflow run e2e.yml --ref $branch --repo $repo   (on HTTP 403, through scripts/with-admin-token.sh: docs/how-to/cut-a-release.md, step 5)" \
              "then, once it is green, run this again" ;;
@@ -471,16 +482,16 @@ if [ "$plinth" = yes ]; then
     | if length == 0 then empty elif any(.[]; pending) then (map(select(pending)) | .[0]) else max_by(.startedAt // .completedAt // "") end
     | "\(.state)\t\(.link // "")"'
   gate="$(gh pr checks "$pr" -R "$repo" --json name,state,link,startedAt,completedAt --jq "$gate_jq")" \
-    || stop "cannot read the checks, so whether ci / release-gate needs a re-run is unknown"
+    || stop not-readable "cannot read the checks, so whether ci / release-gate needs a re-run is unknown"
   case "${gate%%$'\t'*}" in
     FAILURE|CANCELLED|TIMED_OUT)
-      runs="$(e2e_runs_on_head)" || stop "cannot read the e2e runs on $head, so whether ci / release-gate can pass now is unknown: $runs"
+      runs="$(e2e_runs_on_head)" || stop not-readable "cannot read the e2e runs on $head, so whether ci / release-gate can pass now is unknown: $runs"
       case "${runs%%$'\n'*}" in
         "success "*)
           link="${gate#*$'\t'}"
-          [[ "$link" =~ /job/([0-9]+) ]] || stop "ci / release-gate is red and its job cannot be read from its link '$link'; re-run it from the pull request's Checks tab, then run this again"
+          [[ "$link" =~ /job/([0-9]+) ]] || stop release-gate-rerun-failed "ci / release-gate is red and its job cannot be read from its link '$link'; re-run it from the pull request's Checks tab, then run this again"
           out="$(gh api -X POST "repos/$repo/actions/jobs/${BASH_REMATCH[1]}/rerun" 2>&1)" \
-            || stop "cannot re-run ci / release-gate (job ${BASH_REMATCH[1]}): $out" \
+            || stop release-gate-rerun-failed "cannot re-run ci / release-gate (job ${BASH_REMATCH[1]}): $out" \
                     "re-run it from the pull request's Checks tab with a login that can write to the repository's Actions, then run this again"
           echo "re-ran ci / release-gate (job ${BASH_REMATCH[1]}), red from before the e2e run: $link"
           # Until the new attempt shows, the old red one is the newest.
@@ -575,7 +586,7 @@ while :; do
     since="$(awk -F'\t' -v j="$job" '$1 == j {print $2}' <<<"$stalled")"; since="${since:-$SECONDS}"
     still+="$job"$'\t'"$since"$'\n'
     [ $((SECONDS - since)) -lt "$stall_wait" ] \
-      || stop "checks: $name (job $job) is still in progress, though its run $run_id has completed: GitHub left the job hanging." \
+      || stop "check-job-hung$(kv run "$run_id")$(kv job "$job")" "checks: $name (job $job) is still in progress, though its run $run_id has completed: GitHub left the job hanging." \
               "Re-run that job, then run this again:" \
               "  gh run rerun $run_id --job $job --repo $(sq "$repo")" \
               "Nothing was re-run here: that needs a login that can write to the repository's Actions."
@@ -599,8 +610,8 @@ done
 # One line per check name. A name can carry several runs on the head: a
 # review that lands after the review check gave up starts a new run that
 # passes beside the failed one (#369, #363).
-checks="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq")" || stop "cannot read the checks"
-[ -n "$checks" ] || stop "no checks reported on $head"
+checks="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq")" || stop not-readable "cannot read the checks"
+[ -n "$checks" ] || stop no-checks "no checks reported on $head"
 bad="$(awk -F'\t' '$1!="SUCCESS"' <<<"$checks")"
 # A neutral `CodeQL` (#872): code scanning could not compare this pull
 # request's alerts with the base branch's, usually because no analysis ran
@@ -615,21 +626,25 @@ if grep -qxF "NEUTRAL	CodeQL" <<<"$bad"; then
   if [ -n "$rest" ]; then
     why_not="other checks are not green either"
   elif ! author="$(gh api "repos/$repo/pulls/$pr" --jq .user.login)"; then
-    stop "cannot read the author of $pr, so the neutral CodeQL cannot be judged"
+    stop not-readable "cannot read the author of $pr, so the neutral CodeQL cannot be judged"
   elif [ "$author" != "dependabot[bot]" ]; then
     why_not="the author is $author, not dependabot[bot]"
   elif ! found="$(analyses "$head")"; then
-    stop "cannot read the Actions runs on $head, so whether an analysis ran there is unknown"
+    stop not-readable "cannot read the Actions runs on $head, so whether an analysis ran there is unknown"
   elif [ -n "$found" ]; then
     why_not="an analysis exists on this head, so its result speaks, not the exception:"$'\n'"$found"
   else
     neutral_codeql=dependabot
     bad=""
   fi
-  [ "$neutral_codeql" = dependabot ] || stop "checks not green:" "$bad" \
+  [ "$neutral_codeql" = dependabot ] || stop checks-red "checks not green:" "$bad" \
     "A neutral CodeQL is not a pass: code scanning could not tell which alerts this pull request adds (open the check for why; often no analysis ran for this head). It passes only on a Dependabot pull request with no analysis on its head; here $why_not"
 fi
-[ -z "$bad" ] || stop "checks not green:" "$bad"
+# Every one not green still pending (the wait above ran out) is a wait, not a failure.
+if [ -n "$bad" ] && ! awk -F'\t' '$1 !~ /^(PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ {f = 1} END {exit !f}' <<<"$bad"; then
+  stop checks-pending "checks not green:" "$bad"
+fi
+[ -z "$bad" ] || stop checks-red "checks not green:" "$bad"
 if [ "$neutral_codeql" = dependabot ]; then
   echo "checks: $(($(wc -l <<<"$checks") - 1)) green, and CodeQL neutral on a Dependabot pull request with no analysis on its head: default setup does not analyse Dependabot's pull requests, and the push to the base branch runs the analysis, which this script waits for after the merge"
 else
@@ -642,18 +657,18 @@ if grep -qxF "SUCCESS	third-party / review" <<<"$checks"; then
 elif [ "$reviewer" = none ]; then
   echo "reviewer: none on this repository (--no-reviewer)"
 else
-  stop "no third-party / review check on $head; pass --no-reviewer to merge without one"
+  stop no-reviewer "no third-party / review check on $head; pass --no-reviewer to merge without one"
 fi
 
 # -- every inline comment answered -------------------------------------------
 comments="$(gh api --paginate "repos/$repo/pulls/$pr/comments" --jq "$comments_jq")" \
-  || stop "cannot read the inline comments"
+  || stop not-readable "cannot read the inline comments"
 open="$(unanswered <<<"$comments")"
-[ -z "$open" ] || stop "inline comments with no reply (fix, answer or move each, and reply):" "$open"
+[ -z "$open" ] || stop review-unanswered "inline comments with no reply (fix, answer or move each, and reply):" "$open"
 
 # -- merge -------------------------------------------------------------------
-body="$(gh pr view "$pr" -R "$repo" --json body --jq .body)" || stop "cannot read the description"
-[ -n "$body" ] || stop "the description is empty; it becomes the squash commit"
+body="$(gh pr view "$pr" -R "$repo" --json body --jq .body)" || stop not-readable "cannot read the description"
+[ -n "$body" ] || stop description-empty "the description is empty; it becomes the squash commit"
 # An `update` rule on the pull request's base branch whose ruleset this login
 # can never bypass. Any read that fails says no.
 reserved_to_admin() {
@@ -668,21 +683,21 @@ reserved_to_admin() {
 # second update: that is how two sessions keep pushing each other behind.
 if [ "$update" = 1 ]; then
   behind="$(behind_by "$head")" || exit 1
-  [ "$behind" = 0 ] || stop "$head is behind $base_ref again ($behind commit(s)): something merged while this waited. It does not update twice." \
+  [ "$behind" = 0 ] || stop behind-again "$head is behind $base_ref again ($behind commit(s)): something merged while this waited. It does not update twice." \
     "Run this again with --update once nothing else is merging; only one session merges, one pull request at a time."
 fi
 # --expect-head: the base the comparison used is the base this merges into
 # (see the header for the window that stays open after this read).
 if [ -n "$expect" ]; then
   now="$(gh pr view "$pr" -R "$repo" --json baseRefName --jq .baseRefName 2>/dev/null)" && [ -n "$now" ] \
-    || stop "expect-head: the base branch could not be read again just before the merge; nothing merges"
-  [ "$now" = "$eh_base" ] || stop "expect-head: the pull request's base branch is now $now, not $eh_base, the one $head was compared against: it was retargeted. Nothing merges."
+    || stop not-readable "expect-head: the base branch could not be read again just before the merge; nothing merges"
+  [ "$now" = "$eh_base" ] || stop "expect-base-differs$(kv base "$now")" "expect-head: the pull request's base branch is now $now, not $eh_base, the one $head was compared against: it was retargeted. Nothing merges."
   if [ -n "$eh_in" ]; then
     now="$(gh api "repos/$repo/git/ref/heads/$eh_base" --jq .object.sha 2>/dev/null)" && [[ "$now" =~ ^[0-9a-f]{40}$ ]] \
-      || stop "expect-head: the tip of $eh_base could not be read again just before the merge; nothing merges"
+      || stop not-readable "expect-head: the tip of $eh_base could not be read again just before the merge; nothing merges"
     for c in $eh_in; do
-      rel="$(gh api "repos/$repo/compare/$c...$now" --jq .status 2>/dev/null)" || stop "expect-head: whether $eh_base still holds $c could not be read just before the merge; nothing merges"
-      case "$rel" in ahead|identical) ;; *) stop "expect-head: $eh_base, now at $now, no longer holds $c, which a merge in $head brought in from it: the base was rewound. Nothing merges." ;; esac
+      rel="$(gh api "repos/$repo/compare/$c...$now" --jq .status 2>/dev/null)" || stop not-readable "expect-head: whether $eh_base still holds $c could not be read just before the merge; nothing merges"
+      case "$rel" in ahead|identical) ;; *) stop "base-rewound$(kv base "$eh_base")" "expect-head: $eh_base, now at $now, no longer holds $c, which a merge in $head brought in from it: the base was rewound. Nothing merges." ;; esac
     done
   fi
 fi
@@ -701,11 +716,11 @@ if ! refused="$(gh pr merge "$pr" -R "$repo" --squash --match-head-commit "$head
      && reserved_to_admin; then
     # Only this login's answer is read: whether the admin is still exempt is
     # in bypass actors a non-admin cannot read, so that is said, not assumed.
-    stop "GitHub refused the merge: this login is not the repository's admin, and GitHub says it can never bypass the ruleset that restricts updates to the base branch." \
+    stop merge-reserved-to-admin "GitHub refused the merge: this login is not the repository's admin, and GitHub says it can never bypass the ruleset that restricts updates to the base branch." \
          "Do not retry. The person merges: the merge button on the pull request's page, or their own login outside this session." \
          "Whether the person's merge goes through was not read with this login; if it is refused too, /plinth:floor-check with the person's login reads that ruleset."
   fi
-  stop "gh pr merge refused"
+  stop refused-by-host "gh pr merge refused"
 fi
 [ -z "$refused" ] || printf '%s\n' "$refused"
 after="$(gh pr view "$pr" -R "$repo" --json state,mergeCommit --jq '"\(.state) \(.mergeCommit.oid)"')"

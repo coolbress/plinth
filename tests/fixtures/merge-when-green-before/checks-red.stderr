@@ -1,0 +1,3 @@
+STOP: before updating or waiting: checks not green on 1111111111111111111111111111111111111111:
+STOP: FAILURE	ci / install
+STOP: Fix what failed, or re-run a check that failed on something the change does not touch, then run this again.
