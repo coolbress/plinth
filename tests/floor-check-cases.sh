@@ -1648,6 +1648,15 @@ sr "Dependabot alerts open are a WARN counted by severity" "2 open Dependabot al
 sr "open Dependabot alerts are the row, not on" "FC-E31 warn" \
   "printf '[{\"state\":\"open\",\"security_advisory\":{\"severity\":\"low\"}}]' > \"$da\""
 sr "open Dependabot alerts not read are a SKIP" "FC-E31 unknown" "printf 'x' > \"$da\""
+# The highest severity and the oldest one's age (#1145), from created_at, the
+# day FLOOR_CHECK_TODAY gives.
+FLOOR_CHECK_TODAY=2026-12-05 sr "open Dependabot alerts name the highest severity and the oldest one's age" \
+  "3 open Dependabot alert(s) (1 high, 2 medium), the highest high, the oldest opened 41 days ago: a dependency" \
+  "printf '[{\"state\":\"open\",\"created_at\":\"2026-11-30T10:00:00Z\",\"security_advisory\":{\"severity\":\"medium\"}},{\"state\":\"open\",\"created_at\":\"2026-10-25T08:00:00Z\",\"security_advisory\":{\"severity\":\"medium\"}},{\"state\":\"open\",\"created_at\":\"2026-12-04T00:00:00Z\",\"security_advisory\":{\"severity\":\"high\"}}]' > \"$da\""
+FLOOR_CHECK_TODAY=2026-12-05 sr "one open alert a day old: 1 day, not 1 days" "the highest low, the oldest opened 1 day ago" \
+  "printf '[{\"state\":\"open\",\"created_at\":\"2026-12-04T00:00:00Z\",\"security_advisory\":{\"severity\":\"low\"}}]' > \"$da\""
+sr "an open alert with no date and no severity: said, not guessed" "1 open Dependabot alert(s) (1 of no severity), the highest of no severity, the oldest one's date not read" \
+  "printf '[{\"state\":\"open\"}]' > \"$da\""
 sr "Dependabot security updates on is a PASS" "FC-E32 pass"
 sr "Dependabot security updates off is a WARN" "FC-E32 warn" "printf '{\"enabled\":false,\"paused\":false}' > \"$asf\""
 sr "Dependabot security updates off carries the call" "gh api -X PUT repos/o/r/automated-security-fixes" \
@@ -4949,6 +4958,7 @@ for gone in 'gh auth token' 'gh config reads' '\.github/dependabot\.yml' 'issue 
   grep -qE -- "$gone" <<<"$out" && bad "GitHub-only item not read on GitLab: $gone" || ok "GitHub-only item not read on GitLab: $gone"
 done
 gl "Dependabot's absence is an INFO, not a FAIL" ":" "FC-A19 info" --no-network
+gl "on GitLab the Dependabot line says it has no alerts there to read" ":" "Dependabot does not run on GitLab, so it has no alerts there to read" --no-network
 # Offline, the rule runs only with a PyYAML already here; without one, nothing is installed.
 if python3 -c 'import yaml' 2>/dev/null; then
   gl "--no-network with PyYAML here: the include is read" ":" "PASS  \.gitlab-ci\.yml includes plinth's GitLab pipeline at a full commit SHA" --no-network

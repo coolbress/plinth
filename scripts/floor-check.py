@@ -414,8 +414,9 @@ def _documents() -> tuple[dict, ...]:
                         "renovate": "no .github/dependabot.yml; a Renovate configuration is here ({file})"}),
         check("FC-A19", "Dependabot does not run on GitLab", states=("info",), handoff="person", docs=GITLAB_DOCS,
               hosts=("gitlab",), fix="",
-              messages={"info": "Dependabot does not run on GitLab: nothing raises the plinth include or uv.lock's "
-                                "pins for you; `deps` scans uv.lock on each merge request"}),
+              messages={"info": "Dependabot does not run on GitLab, so it has no alerts there to read: nothing "
+                                "raises the plinth include or uv.lock's pins for you; `deps` scans uv.lock on each "
+                                "merge request"}),
         check("FC-A20", "GitLab issue templates present", states=TWO_WAY, handoff="agent", docs=GITLAB_DOCS,
               hosts=("gitlab",), fix="add issue templates under .gitlab/issue_templates/",
               messages={"good": "issue templates found (.gitlab/issue_templates): {names}",
@@ -1389,8 +1390,8 @@ def _wall() -> tuple[dict, ...]:
               handoff="admin", docs=ALERTS_DOCS, hosts=gh, needs=admin,
               fix="turn Dependabot alerts on, and fix or dismiss each open alert",
               messages={"good": "Dependabot alerts are on, and none is open",
-                        "open": "{count} open Dependabot alert(s) ({severities}): a dependency this repository uses "
-                                "has a published vulnerability",
+                        "open": "{count} open Dependabot alert(s) ({severities}), the highest {highest}, {oldest}: a "
+                                "dependency this repository uses has a published vulnerability",
                         "list": "  https://github.com/{repo}/security/dependabot lists them",
                         "off": "Dependabot alerts are off: GitHub does not say when a dependency this repository uses "
                                "has a published vulnerability",
@@ -8592,7 +8593,9 @@ def check_dependabot_alerts(repo: str, meta: dict, network: bool, actions_token:
     on/off is a 204 or a 404 on repos/{r}/vulnerability-alerts, and GitHub
     answers 404 as well to a login that does not administer the repository:
     a 404 is "off" only when the repository's answer says this login does.
-    Count and severity only; GitHub only (FC-A19 is GitLab's line)."""
+    Count, the highest severity and the oldest one's age, never one by one;
+    GitHub only (FC-A19 is GitLab's line, and says the alerts are not read
+    there)."""
     on = api(f"repos/{repo}/vulnerability-alerts", network)
     admin = isinstance(meta.get("permissions"), dict) and meta["permissions"].get("admin") is True
     if on is ABSENT and admin and not actions_token:
@@ -8608,14 +8611,24 @@ def check_dependabot_alerts(repo: str, meta: dict, network: bool, actions_token:
         unread("FC-E31", actions_token, {"what": "they are on; the open alerts were not read",
                                          "permission": "Dependabot alerts"}, "the open Dependabot alerts not read")
         return
+    opened = [a for a in alerts if isinstance(a, dict) and a.get("state", "open") == "open"]
     sev = [((a.get("security_advisory") or {}).get("severity") or (a.get("security_vulnerability") or {}).get("severity"))
-           for a in alerts if isinstance(a, dict) and a.get("state", "open") == "open"]
+           for a in opened]
     if not sev:
         emit("FC-E31", "pass", "good")
         return
     counts = [f"{sev.count(s)} {s}" for s in SEVERITIES if s in sev]
     other = sum(s not in SEVERITIES for s in sev)
-    emit("FC-E31", "warn", "open", {"count": len(sev),
+    days = []
+    for a in opened:
+        try:
+            days.append((today() - datetime.date.fromisoformat(str(a.get("created_at"))[:10])).days)
+        except ValueError:
+            pass
+    oldest = (f"the oldest opened {max(days)} day{'' if max(days) == 1 else 's'} ago" if days
+              else "the oldest one's date not read")
+    emit("FC-E31", "warn", "open", {"count": len(sev), "highest": next((s for s in SEVERITIES if s in sev), "of no severity"),
+                                    "oldest": oldest,
                                     "severities": ", ".join(counts + ([f"{other} of no severity"] if other else []))})
     emit("FC-E31", "info", "list", {"repo": repo})
 

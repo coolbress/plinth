@@ -522,7 +522,8 @@ login cannot administer the repository, and never run it.
 
 Four items read the repository's security reads with `--repo` (#1118),
 GitHub only: Dependabot does not run on GitLab, and GitLab Free has no
-vulnerability report (FC-A19 stays the GitLab line). Each is a WARN at
+vulnerability report (FC-A19 stays the GitLab line, and says there are no
+alerts there to read). Each is a WARN at
 most, with the call under it; relay the call as printed, behind
 `with-admin-token.sh` when the user's login cannot administer the
 repository, and never run it. Under `--actions-token` an answer the token
@@ -543,7 +544,9 @@ needs `repo`):
 | The environments themselves | Actions |
 
 - **Dependabot alerts.** On with none open is the PASS. Open alerts are
-  the WARN, counted by severity and linked, never listed one by one. Off is
+  the WARN, counted by severity, with the highest severity and the oldest
+  one's age (from its `created_at`, or "date not read"), and linked, never
+  listed one by one. A look back's question 6 points at this line. Off is
   the WARN with `gh api -X PUT …/vulnerability-alerts`. GitHub answers
   "off" (404) to a login that does not administer the repository as well,
   so a 404 is read as off only when the repository's answer says this
