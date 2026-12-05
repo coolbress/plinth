@@ -307,9 +307,13 @@ def full(results: list[dict]) -> list[str]:
 def adoptable(doc: dict) -> bool:
     """A GitHub checkout plinth did not make and has not adopted yet, the one the run read
     (#1106): its file items come as one pull request through /plinth:adopt, not from this
-    session, which stays read-only. Any read that fails keeps the question as it was."""
+    session, which stays read-only. Any read that fails keeps the question as it was. With
+    no Python packaging metadata (FC-C30) no adopt offer is made: the template would wrap
+    a package around files that may not be one, a question /plinth:adopt asks, not this."""
     root = Path(doc.get("root") or "/nonexistent")
     if doc.get("host") != "github" or not (root / ".git").exists() or (root / ".plinth-adoption.yml").exists():
+        return False
+    if any(r.get("id") == "FC-C30" for r in doc.get("results", [])):
         return False
     try:
         spec = importlib.util.spec_from_file_location("floor_check", Path(__file__).with_name("floor-check.py"))
@@ -324,7 +328,7 @@ def adoptable(doc: dict) -> bool:
     return origin == "none" or origin.startswith("other-template:")
 
 
-def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) -> list[str]:
+def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False, unasked: bool = False) -> list[str]:
     res = doc["results"]
     machine = [r for r in res if r["area"] == "machine"]
     fs, aside = ranked(findings(res))
@@ -423,6 +427,14 @@ def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False) 
     # Only what the rows above show is asked about: a row in "N more" has no commands here (#1225 review).
     shown = rs[:ROWS]
     pr, live = any(row["kind"] == "pr" for row in shown), any(row["kind"] == "live" for row in shown)
+    # A run the person did not start in this turn (another skill, the agent's own choice, a
+    # background or cloud session) asks nothing and offers nothing (#1106): it names the
+    # command the person can type, and the "Next" line above stays its last line otherwise.
+    if unasked:
+        if pr and adopt:
+            out.append("The file items can be one pull request: type `/plinth:adopt` when you want it; "
+                       "it shows the plan first and writes nothing before your yes.")
+        return out
     if pr and adopt:
         out.append(("Shall I run the commands of the row that waits for your word, and do you want "
                     if live else "Do you want ")
@@ -449,6 +461,8 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="every result, the PASS lines included")
     ap.add_argument("--area", help="one area's results, every line")
     ap.add_argument("--no-note", action="store_true", help="neither read nor write the last-run note")
+    ap.add_argument("--unasked", action="store_true",
+                    help="the person did not start this check in this turn: end with no question and no offer")
     a = ap.parse_args()
     text = Path(a.run).read_text(encoding="utf-8") if a.run else sys.stdin.read()
     try:
@@ -478,7 +492,7 @@ def main() -> int:
         except (OSError, ValueError):
             prev = None
         now = note_of(doc, a.root, prev)
-    print("\n".join(report(doc, prev, now, adoptable(doc))))
+    print("\n".join(report(doc, prev, now, adoptable(doc), a.unasked)))
     if path and now and may_write_note(doc, a.root) is None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")

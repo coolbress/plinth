@@ -109,7 +109,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -207,7 +207,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then

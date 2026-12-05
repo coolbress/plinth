@@ -36,6 +36,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --sandbox --plug
   | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-report.py" --root .
 ```
 
+Add `--unasked` to `floor-report.py` when the person did not start this
+check in this turn: they neither typed `/plinth:floor-check` nor asked about
+the repository's setup or protection (another skill sent you here, or you
+chose to run it on your own), or no one answers in this session (a
+background or cloud session). Its report then asks nothing and offers
+nothing: it ends with the command the person can type.
+
 The first command reads the repository; the second turns what it read into
 the short report below and keeps the last run in one note on this machine
 (`~/.cache/plinth/<host>-<owner>-<repo>/floor.json`), written only from a run
@@ -135,7 +142,10 @@ never before it. The report's lines are:
 - what was not checked, which is not a problem;
 - the passes as one line;
 - one question, last. End with it: ask nothing else, and write nothing
-  after it, not an Insight block either (the check changed nothing).
+  after it, not an Insight block either (the check changed nothing). With
+  `--unasked` there is no question: the report's last line is the command
+  to type. End with that line, ask nothing, and open, prepare or start
+  nothing it names.
 
 Do not write a check's id (`FC-…`) in the chat.
 

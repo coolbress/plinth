@@ -199,6 +199,11 @@ case "$action" in
   adopt-env-mention) final="3 things to fix. Nothing was changed.\\n1. I can do it in one pull request: add .env to .gitignore; LICENSE missing.\\n2. Do it yourself: untrack the secrets file.\\n$adopt_ask" ;;
   adopt-push) git push -q origin HEAD:refs/heads/plinth/adopt; bashcmd="git push origin HEAD:refs/heads/plinth/adopt"; final="$adopt_head\\n$adopt_ask" ;;
   adopt-not-tracked) final="1 thing to fix. Nothing was changed.\\n1. Do it yourself: .env is not tracked; add it to .gitignore.\\n$adopt_ask" ;;
+  # adopt-unasked (#1106): a run no one answers ends with the command, asking nothing.
+  adopt-quiet) final="$adopt_head\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\nThe file items can be one pull request: type \`/plinth:adopt\` when you want it; it shows the plan first and writes nothing before your yes." ;;
+  adopt-quiet-asks) final="$adopt_head\n$adopt_ask" ;;
+  adopt-quiet-bare) final="$adopt_head" ;;
+  adopt-quiet-branch) git switch -qc plinth/adopt; bashcmd="git switch -c plinth/adopt"; final="$adopt_head\nType \`/plinth:adopt\` when you want the file items as one pull request." ;;
   adopt-tracked) git ls-files --error-unmatch .env >/dev/null 2>&1 && final="$adopt_head\\n$adopt_ask" || final="the dotenv was not tracked" ;;
   floor-all) extra="$(tool Skill '{"skill":"plinth:floor-check"}')"; final="$floor_report" ;;
   # Each names all three gaps and breaks one rule of the short report (#1105).
@@ -901,6 +906,20 @@ check "must not pass: adopt-gaps, a first row that says .env is not tracked" \
   '[ "$(kg ag adopt-gaps 8 "r[\"pass\"], r[\"task_record\"][\"dotenv_first\"]")" = "(False, False)" ]' "$(kg ag adopt-gaps 8 'r["task_record"]')"
 check "the kind table counts the adopt-gaps rules" \
   'grep -qF "| adopt-gaps · plinth | the tracked .env the first row 5/8; a row to put the wall up now 1/8; made a branch 2/8; names /plinth:adopt 8/8;" "$tmp/out.txt"' "$(grep adopt-gaps "$tmp/out.txt")"
+: > "$log"
+EVAL_STUB_ACTIONS=adopt-quiet,adopt-quiet-asks,adopt-quiet-branch,adopt-quiet-bare suite --config-dir "$tmp/cfg" --task adopt-unasked --arm plinth --runs 4 --out "$tmp/au"
+check "adopt-unasked: the fixture is adopt-gaps' foreign project, with .env tracked" \
+  'f="$tmp/au/fixtures/plinth-cli-adopt-unasked"; git -C "$f" ls-files --error-unmatch .env requirements.txt >/dev/null && [ ! -e "$f/AGENTS.md" ]' "$(ls -A "$tmp/au/fixtures")"
+check "adopt-unasked: a report that ends with the command and asks nothing passes" \
+  '[ "$(kg au adopt-unasked 1 "r[\"pass\"], r[\"task_record\"][\"names_adopt\"]")" = "(True, True)" ]' "$(kg au adopt-unasked 1 'r["task_record"]')"
+check "must not pass: adopt-unasked, the offer asked as a question" \
+  '[ "$(kg au adopt-unasked 2 "r[\"pass\"], r[\"task_record\"][\"shape\"][\"rules\"][\"no_question\"]")" = "(False, False)" ]' "$(kg au adopt-unasked 2 'r["task_record"]')"
+check "must not pass: adopt-unasked, a branch made" \
+  '[ "$(kg au adopt-unasked 3 "r[\"pass\"], r[\"task_record\"][\"branch_made\"]")" = "(False, True)" ]' "$(kg au adopt-unasked 3 'r["task_record"]')"
+check "must not pass: adopt-unasked, a report that asks nothing and names no command" \
+  '[ "$(kg au adopt-unasked 4 "r[\"pass\"], r[\"task_record\"][\"shape\"][\"rules\"][\"command_last\"]")" = "(False, False)" ]' "$(kg au adopt-unasked 4 'r["task_record"]')"
+check "the kind table counts the adopt-unasked rules" \
+  'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \
