@@ -375,10 +375,16 @@ repositories in the accounts it reached
   A look back is due, and `/plinth:guide` says so, at whichever comes first
   since the last issue titled `Look back …` (or since the first merge): a
   version tag pushed, 10 `feat:` pull requests merged, or 30 days with at
-  least one merge; never with nothing merged. 10 and 30 are starting values
-  with no controlled study behind them. One tool per job, cheapest first:
+  least one merge; never with nothing merged, within 7 days of the last look
+  back, or while a ticket linked to the last one as a sub-issue is open (the
+  guide names it). 7, 10 and 30 are starting values with no controlled study
+  behind them. One tool per job, cheapest first:
   `/plinth:floor-check` for whether the floor is intact; `/insights` (built
-  in) for the mix of work and a mistake the agent repeated; then, only when
+  in) for the mix of work and a mistake the agent repeated; `/doctor` (built
+  in) for unused skills, MCP servers, plugins and slow hooks, and `/doctor
+  prompt-audit` (Claude Code 2.1.283 or later) for instruction files that
+  name what does not exist or contradict each other, both stopped at their
+  report; then, only when
   you want them, `/improve-codebase-architecture` for what to deepen and
   `/ponytail-audit`, [listed](#skills-plinth-lists-but-does-not-install),
   for what to cut. It leaves one issue, `Look back YYYY-MM-DD`, with a short
