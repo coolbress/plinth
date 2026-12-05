@@ -44,7 +44,7 @@ one is renamed or removed from the table below.
 | `not-open` | The pull request is not open (merged or closed). | `state` | Nothing to merge; read `state`. |
 | `review-unanswered` | A top-level inline comment has no reply, before the checks or just before the merge. | none | Fix, answer or move each finding, reply on its thread, then run it again. |
 | `checks-red` | A check on the head finished and is not green, or a neutral `CodeQL` outside the Dependabot exception. | none | Fix what failed, or re-run a check that failed on something the change does not touch; then run it again. |
-| `checks-pending` | Every check not green is still pending when the wait ran out (`MERGE_CHECKS_WAIT`). | none | Run it again later, or read why the check waits. |
+| `checks-pending` | Every check not green is still pending once the wait ended: it ran out (`MERGE_CHECKS_WAIT`), or a read of the checks failed and ended it early. | none | Run it again later, or read why the check waits. |
 | `check-job-hung` | A pending check's Actions job stays in progress after its run completed. | `run`, `job` | Re-run that job (`gh run rerun <run> --job <job>`), then run it again. |
 | `no-checks` | No check is reported on the head. | none | Read why CI did not start; push or re-run it. |
 | `no-reviewer` | The head has no `third-party / review` check and `--no-reviewer` was not given. | none | Ask the person whether to merge without a reviewer. |

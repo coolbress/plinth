@@ -193,6 +193,8 @@ reason() {
     pass=$((pass+1)); echo "  PASS  reason $1"
   else fail=$((fail+1)); echo "  FAIL  reason $1 (want: $2)"; grep '^reason: ' "$FX/out" | sed 's/^/        /'; fi
 }
+# reason_head <label> <token>: the same, with head= the head the run read (its first line).
+reason_head() { reason "$1" "reason: $2 head=$(sed -n 's/^pull request o\/r#7, head //p' "$FX/out" | head -n1)"; }
 
 echo "-- merges"
 setup ok; run merge "every check green, third-party / review among them, no comments"
@@ -910,6 +912,7 @@ eh_setup eh-unread
 ( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
 MERGE_GIT_URL="$work/no-such-origin.git" run stop "the comparison's read fails (the fetch)" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 # --update: GitHub makes the new head asynchronously; what the run reads after it
 # is compared too (first parent the head it read, second on the base, the
@@ -948,12 +951,14 @@ eh_setup eh-base-unread; eh_main_moves
 ( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"; rm -f "$FX/base_tip"
 eh_run stop "the repository's own base tip cannot be read" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 eh_setup eh-base-missing; eh_main_moves
 ( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
 echo 2222222222222222222222222222222222222222 >"$FX/base_tip"
 eh_run stop "the fetch does not hold the base tip the repository names" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out"; pre "  it says it cannot compare" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 setup repo-twice
 PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --update --repo other/repo >"$FX/out" 2>&1; rc=$?
@@ -1000,6 +1005,7 @@ eh_moved() { # <case> <what base_tip becomes at the first read of the checks>: t
 eh_moved eh-rewind rewound
 eh_run stop "the base rewound to before the commit the head's merge brought in" --expect-head "$A"
 grep -qF 'no longer holds' "$FX/out" && grep -qF 'rewound' "$FX/out"; pre "  it names the commit the base lost" $?
+reason "  and the reason line carries the base that was rewound" "reason: base-rewound base=main"
 eh_moved eh-forward forward
 eh_run merge "the base moved forward after the comparison" --expect-head "$A"
 eh_setup eh-after; echo release/1 >"$FX/base_after_merge"
@@ -1048,6 +1054,7 @@ grep -qF 'STOP: expect-head: the pull request'"'"'s base branch is now release/1
 eh_setup eh-base-name-unread; jq '.baseRefName = ""' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
 eh_run stop "the base cannot be read, with --expect-base" --expect-head "$A" --expect-base main
 grep -qF 'its base branch could not be read; unknown is not the same' "$FX/out" && ! grep -q 'expect-base' "$FX/out"; pre "  it stops as cannot compare, as without it" $?
+reason_head "  and the reason line carries the head, from the stop on an unread base" expect-head-unknown
 eb_usage() { # <label> <message> [args]: exit 2 with that message, nothing read or merged
   local label="$1" msg="$2" rc s; shift 2
   PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_GIT_URL="$EH" bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?

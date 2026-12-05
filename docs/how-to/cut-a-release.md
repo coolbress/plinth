@@ -192,6 +192,8 @@ the move changes what a new project's agent reads, and then asks for
    and the checks are green. The script stops, and prints the command from
    step 5, while the head has no green `e2e` run on a `release/v*` branch (#855,
    #862): a run on any other ref did not call the workflows at this commit.
+   For a program that calls it, that stop ends with
+   `reason: release-e2e-not-green` ([merge-when-green reasons](../reference/merge-when-green-reasons.md)).
    The merge button and `gh pr merge` refuse too: `ci / release-gate`, a check
    the ruleset requires, fails on a release pull request whose head has no
    such run (#863). It ran when the branch was pushed, before the `e2e` run
