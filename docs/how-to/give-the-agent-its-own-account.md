@@ -87,7 +87,9 @@ yourself. The button looks as it does on any repository: green, with no
 checkbox to bypass a rule and no warning about one, and the merge goes
 through as usual (one measurement, [#569](https://github.com/coolbress/plinth/issues/569)). If the agent tries,
 GitHub refuses (a 405 in the measurement), and
-`scripts/merge-when-green.sh` stops and says that you merge, not to retry. If
+`scripts/merge-when-green.sh` stops and says that you merge, not to retry
+(`reason: merge-reserved-to-admin`, for a program that calls it:
+[merge-when-green reasons](../reference/merge-when-green-reasons.md)). If
 the agent turns on auto-merge, the pull request stays open after its checks
 pass ([#568](https://github.com/coolbress/plinth/issues/568) step 1).
 

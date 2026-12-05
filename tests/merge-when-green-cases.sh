@@ -5,11 +5,25 @@
 # the fake records the `gh pr merge` call, so "no merge" is checked, not assumed.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-script="$root/scripts/merge-when-green.sh"
+# Every run goes through $work/mwg (#1467): it keeps each run's stderr and exit
+# status, and the check at the end reads them all, so every stop a case reaches
+# is held to one `reason:` line. MWG_SCRIPT runs another copy of the script
+# (the one tests/fixtures/merge-when-green-before/ was recorded with).
+real="${MWG_SCRIPT:-$root/scripts/merge-when-green.sh}"
 command -v jq >/dev/null || { echo "  FAIL  jq is needed to run the fake gh's filters"; exit 1; }
 
 work="$(mktemp -d)" || { echo "merge-when-green-cases: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
+MWG_RUNS="$work/runs"; MWG_REAL="$real"; export MWG_RUNS MWG_REAL; mkdir -p "$MWG_RUNS"
+cat >"$work/mwg" <<'EOF'
+#!/usr/bin/env bash
+# One run of the script, its stderr kept as well as passed on, its exit status kept.
+n=$(( $(cat "$MWG_RUNS/n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$MWG_RUNS/n"
+printf '%s\n' "$*" >"$MWG_RUNS/$n.args"
+{ bash "$MWG_REAL" "$@" 2>&1 1>&3 3>&- | tee "$MWG_RUNS/$n.err" >&2; echo "${PIPESTATUS[0]}" >"$MWG_RUNS/$n.rc"; } 3>&1
+exit "$(cat "$MWG_RUNS/$n.rc")"
+EOF
+script="$work/mwg"
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 # Fake gh: fixtures in $FX. `--jq F` is applied with jq to the fixture's JSON.
@@ -172,6 +186,15 @@ run() { # <merge|stop> <label> [script args...]
     fail=$((fail+1)); printf '  FAIL  %-5s %s  (got %s, exit %s)\n' "$want" "$label" "$got" "$rc"; sed 's/^/        /' "$FX/out"
   fi
 }
+# reason <label> <line>: the last run printed exactly one `reason:` line, this
+# one, whole (#1467): a caller reads the value from it, not from the sentence.
+reason() {
+  if grep -qxF "$2" "$FX/out" && [ "$(grep -c '^reason: ' "$FX/out")" = 1 ]; then
+    pass=$((pass+1)); echo "  PASS  reason $1"
+  else fail=$((fail+1)); echo "  FAIL  reason $1 (want: $2)"; grep '^reason: ' "$FX/out" | sed 's/^/        /'; fi
+}
+# reason_head <label> <token>: the same, with head= the head the run read (its first line).
+reason_head() { reason "$1" "reason: $2 head=$(sed -n 's/^pull request o\/r#7, head //p' "$FX/out" | head -n1)"; }
 
 echo "-- merges"
 setup ok; run merge "every check green, third-party / review among them, no comments"
@@ -217,6 +240,10 @@ setup noflag; printf '[{"name":"ci / install","state":"SUCCESS"}]' >"$FX/checks.
 run stop "no reviewer check and no --no-reviewer"
 setup closed; printf '{"state":"MERGED","headRefOid":"%s","body":"x"}' "$H" >"$FX/pr.json"
 run stop "a pull request that is not open"
+reason "  and the reason line carries its state" "reason: not-open state=MERGED"
+setup onhold; printf '{"state":"ON HOLD","headRefOid":"%s","body":"x"}' "$H" >"$FX/pr.json"
+run stop "a state that is not one word (as no host writes today)"
+reason "  the value that is not one shell word is left out, the token kept" "reason: not-open"
 setup nobody; printf '{"state":"OPEN","headRefOid":"%s","body":""}' "$H" >"$FX/pr.json"
 run stop "an empty description"
 setup refused; echo 1 >"$FX/merge_rc"
@@ -732,6 +759,7 @@ grep -q "expected head sha didn't match" "$FX/out" && grep -q 'GitHub refused to
 behind_pr upd-other 3 0; echo "$H3" >"$FX/parent"
 run stop "the new head is not the update's (its first parent is not the head read): stops (must not pass)" --update
 grep -q "first parent is $H3, not $H" "$FX/out"; upd "  it says whose parent it is" $?
+reason "  and the reason line carries the head it read after the update" "reason: head-moved head=$H2"
 
 behind_pr upd-again 3 2
 run stop "behind again just before the merge: stops, does not update twice" --update
@@ -861,6 +889,7 @@ eh_setup eh-commit
 ( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; B="$(git -C "$EW" rev-parse HEAD)"; eh_head "$B"
 eh_run stop "the head moved by a commit" --expect-head "$A"
 grep -qF "STOP: expect-head: the head is $B, not $A" "$FX/out" && ! waited; pre "  it names both heads, before any wait or update" $?
+reason "  and the reason line carries the head it compared" "reason: expect-head-differs head=$B"
 
 eh_setup eh-merge-edit; eh_main_moves
 ( cd "$EW" && gitq merge -q --no-commit --no-ff origin/main; printf 'print("A  B")\n' >a.py && git add a.py && gitq commit -qm "merge main" ) >/dev/null 2>&1
@@ -883,6 +912,7 @@ eh_setup eh-unread
 ( cd "$EW" && echo more >>b.txt && gitq commit -qam more ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
 MERGE_GIT_URL="$work/no-such-origin.git" run stop "the comparison's read fails (the fetch)" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 # --update: GitHub makes the new head asynchronously; what the run reads after it
 # is compared too (first parent the head it read, second on the base, the
@@ -921,12 +951,14 @@ eh_setup eh-base-unread; eh_main_moves
 ( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"; rm -f "$FX/base_tip"
 eh_run stop "the repository's own base tip cannot be read" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out" && ! waited; pre "  it says it cannot compare, before any wait or update" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 eh_setup eh-base-missing; eh_main_moves
 ( cd "$EW" && gitq merge -q --no-edit origin/main ) >/dev/null 2>&1; eh_head "$(git -C "$EW" rev-parse HEAD)"
 echo 2222222222222222222222222222222222222222 >"$FX/base_tip"
 eh_run stop "the fetch does not hold the base tip the repository names" --expect-head "$A"
 grep -qF "STOP: expect-head: cannot compare the head" "$FX/out"; pre "  it says it cannot compare" $?
+reason_head "  and the reason line carries the head it could not compare" expect-head-unknown
 
 setup repo-twice
 PATH="$work/bin:$PATH" MERGE_POLL=0 bash "$script" 7 --repo o/r --update --repo other/repo >"$FX/out" 2>&1; rc=$?
@@ -963,6 +995,7 @@ echo "-- --expect-head: the base compared against is the base merged into (#1405
 eh_setup eh-retarget; echo "jq '.baseRefName = \"release/1\"' '$FX/pr.json' >'$FX/p' && mv '$FX/p' '$FX/pr.json'" >"$FX/hook_checks"
 eh_run stop "retargeted to another branch after the comparison" --expect-head "$A"
 grep -qF 'is now release/1, not main' "$FX/out"; pre "  it names both branches" $?
+reason "  and the reason line carries the base it has now" "reason: expect-base-differs base=release/1"
 eh_moved() { # <case> <what base_tip becomes at the first read of the checks>: the head is a merge of main into A
   eh_setup "$1"; old="$(cat "$FX/base_tip")"; eh_main_moves
   ( cd "$EW" && gitq merge -q --no-edit origin/main && git switch -q m && echo later >>b.txt && gitq commit -qam later && git push -q origin HEAD:refs/heads/later && git switch -q feat ) >/dev/null 2>&1
@@ -972,6 +1005,7 @@ eh_moved() { # <case> <what base_tip becomes at the first read of the checks>: t
 eh_moved eh-rewind rewound
 eh_run stop "the base rewound to before the commit the head's merge brought in" --expect-head "$A"
 grep -qF 'no longer holds' "$FX/out" && grep -qF 'rewound' "$FX/out"; pre "  it names the commit the base lost" $?
+reason "  and the reason line carries the base that was rewound" "reason: base-rewound base=main"
 eh_moved eh-forward forward
 eh_run merge "the base moved forward after the comparison" --expect-head "$A"
 eh_setup eh-after; echo release/1 >"$FX/base_after_merge"
@@ -992,6 +1026,7 @@ quiet() { ! grep -qE '^pr checks|update-branch|/compare/|/comments' "$FX/calls";
 eh_retargeted eh-base-stop
 eh_run stop "retargeted before the run starts, --expect-base main" --expect-head "$A" --expect-base main
 grep -qxF "$eb_msg" "$FX/out" && quiet; pre "  it names both branches, before any wait, with no check or comment read" $?
+reason "  and the reason line carries the base it has" "reason: expect-base-differs base=release/1"
 eh_retargeted eh-base-stop-update; echo 3 >"$FX/behind"; printf '0\n' >>"$FX/behind"; echo "$H" >"$FX/new_head"
 eh_run stop "the same with --update, on a head that is behind" --update --expect-head "$A" --expect-base main
 grep -qxF "$eb_msg" "$FX/out" && quiet; pre "  the same stop, and no update is attempted" $?
@@ -1019,6 +1054,7 @@ grep -qF 'STOP: expect-head: the pull request'"'"'s base branch is now release/1
 eh_setup eh-base-name-unread; jq '.baseRefName = ""' "$FX/pr.json" >"$FX/p" && mv "$FX/p" "$FX/pr.json"
 eh_run stop "the base cannot be read, with --expect-base" --expect-head "$A" --expect-base main
 grep -qF 'its base branch could not be read; unknown is not the same' "$FX/out" && ! grep -q 'expect-base' "$FX/out"; pre "  it stops as cannot compare, as without it" $?
+reason_head "  and the reason line carries the head, from the stop on an unread base" expect-head-unknown
 eb_usage() { # <label> <message> [args]: exit 2 with that message, nothing read or merged
   local label="$1" msg="$2" rc s; shift 2
   PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_GIT_URL="$EH" bash "$script" 7 --repo o/r "$@" >"$FX/out" 2>&1; rc=$?
@@ -1062,6 +1098,7 @@ setup stall; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"complete
 run stop "a pending job whose run has completed: stops"
 grep -qF 'ci / install (job 66) is still in progress, though its run 55 has completed' "$FX/out" \
   && grep -qxF 'STOP:   gh run rerun 55 --job 66 --repo o/r' "$FX/out"; pre "  it names the job and the run, and prints the re-run command" $?
+reason "  and the reason line carries the run and the job" "reason: check-job-hung run=55 job=66"
 ! grep -qE '/rerun|run rerun' "$FX/calls"; pre "  and re-runs nothing" $?
 
 setup stall-young; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"completed"}' >"$FX/run-55.json"
@@ -1175,7 +1212,7 @@ cause "a required check pending past MERGE_CAUSE_WAIT: the causes are printed, t
 
 pending_cancel cause-wait-once
 PATH="$work/bin:$PATH" MERGE_POLL=1 MERGE_CHECKS_WAIT=3 MERGE_CAUSE_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
-[ "$rc" = 1 ] && [ "$(grep -c 'causes: a cancelled run on' "$FX/out")" = 1 ]; cause "  read once in a wait, not at every poll" $?
+if [ "$rc" = 1 ] && [ "$(grep -c 'causes: a cancelled run on' "$FX/out")" = 1 ]; then s=0; else s=1; fi; cause "  read once in a wait, not at every poll" "$s"
 
 pending_cancel cause-wait-short
 PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
@@ -1184,6 +1221,77 @@ PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 bash "$script" 7 --repo 
 pending_cancel cause-wait-optional; printf '[]' >"$FX/required.json"
 PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_CHECKS_WAIT=0 MERGE_CAUSE_WAIT=0 bash "$script" 7 --repo o/r >"$FX/out" 2>&1; rc=$?
 [ "$rc" = 1 ] && ! grep -q '^causes:' "$FX/out"; cause "only a check that is not required is pending: no causes read" $?
+
+echo "-- a stop's output without its reason: line is what it was before #1467"
+# tests/fixtures/merge-when-green-before/ holds, for each case below, stdout,
+# stderr and the exit status of the script before the reason: line existed,
+# recorded with that script's own copy (scripts/ of 035007f2):
+#   MWG_SCRIPT=<that copy>/scripts/merge-when-green.sh MWG_WRITE_BEFORE=1 tests/merge-when-green-cases.sh
+# Each is run here apart from the wrapper, stdout and stderr in two files, so
+# their order cannot move; the reason: line is the one stderr line added.
+before="$root/tests/fixtures/merge-when-green-before"
+same() { # <name>: run the case set up in $FX and compare with its record
+  local o="$FX/b.out" e="$FX/b.err" rc
+  PATH="$work/bin:$PATH" MERGE_POLL=0 MERGE_ANALYZE_WAIT=0 MERGE_UPDATE_WAIT=0 MERGE_CHECKS_WAIT=0 MERGE_STALL_WAIT=0 MERGE_CLOSE_WAIT=0 \
+    bash "$real" 7 --repo o/r >"$o" 2>"$e"; rc=$?
+  if [ "${MWG_WRITE_BEFORE:-}" = 1 ]; then
+    mkdir -p "$before"; cp "$o" "$before/$1.stdout"; cp "$e" "$before/$1.stderr"; echo "$rc" >"$before/$1.rc"; echo "  wrote $1"; return
+  fi
+  if cmp -s "$before/$1.stdout" "$o" && cmp -s "$before/$1.stderr" <(grep -v '^reason: ' "$e") \
+     && [ "$rc" = "$(cat "$before/$1.rc")" ] && [ "$(grep -c '^reason: ' "$e")" = 1 ] && grep -q '^STOP: ' "$e"; then
+    pass=$((pass+1)); echo "  PASS  same  $1: stdout, stderr without the reason: line, and exit $rc as before"
+  else
+    fail=$((fail+1)); echo "  FAIL  same  $1 (exit $rc, before $(cat "$before/$1.rc" 2>/dev/null))"
+    diff "$before/$1.stdout" "$o" | sed 's/^/        out /'; diff "$before/$1.stderr" "$e" | sed 's/^/        err /'
+  fi
+}
+setup same-red; printf '[{"name":"ci / install","state":"FAILURE"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/checks.json"; same checks-red
+setup same-open; printf '[{"id":1,"in_reply_to_id":null,"path":"a","line":3,"body":"P1 x"}]' >"$FX/comments.json"; same review-unanswered
+setup same-closed; printf '{"state":"MERGED","headRefOid":"%s","body":"x"}' "$H" >"$FX/pr.json"; same not-open
+setup same-none; printf '[]' >"$FX/checks.json"; same no-checks
+setup same-noflag; printf '[{"name":"ci / install","state":"SUCCESS"}]' >"$FX/checks.json"; same no-reviewer
+setup same-nobody; printf '{"state":"OPEN","headRefOid":"%s","body":""}' "$H" >"$FX/pr.json"; same description-empty
+setup same-stall; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"completed"}' >"$FX/run-55.json"; same check-job-hung
+# A refused merge prints GitHub's words and the causes: lines before its STOP: line.
+setup same-refused; echo 1 >"$FX/merge_rc"; printf 'X Pull request o/r#7 is not mergeable.\n' >"$FX/merge_err"; same refused-by-host
+grep -q '^causes: ' "$before/refused-by-host.stderr"; pre "  the refused merge's record holds its causes: lines" $?
+
+echo "-- a stop before the helper's own files are read (#1467)"
+# setup-missing: the script alone, with no lib/shell-word.sh beside it.
+mkdir -p "$work/alone"; cp "$real" "$work/alone/merge-when-green.sh"
+PATH="$work/bin:$PATH" bash "$work/alone/merge-when-green.sh" 7 --repo o/r >"$work/alone/out" 2>&1; rc=$?
+if [ "$rc" = 1 ] && [ "$(tail -n1 "$work/alone/out")" = "reason: setup-missing" ] && [ "$(grep -c '^reason: ' "$work/alone/out")" = 1 ] \
+   && grep -qF 'STOP: no lib/shell-word.sh beside this script' "$work/alone/out"; then
+  pass=$((pass+1)); echo "  PASS  reason no lib/shell-word.sh: one reason: line, setup-missing"
+  alone_reached=setup-missing
+else fail=$((fail+1)); echo "  FAIL  reason no lib/shell-word.sh (exit $rc)"; sed 's/^/        /' "$work/alone/out"; fi
+
+echo "-- every run above: a stop prints exactly one reason: line with a listed token, nothing else prints one (#1467)"
+# Read from every run the cases made through $work/mwg: a run whose stderr has
+# a STOP: line exits 1, and its last stderr line is its one reason: line, with
+# a token the page lists; a run with no STOP: line (a merge, --round, a usage
+# error) prints none. Which listed tokens no case reached is printed, not failed.
+listed="$(awk -F'|' '/^\| `[a-z0-9-]+` \|/ {gsub(/[ `]/, "", $2); print $2}' "$root/docs/reference/merge-when-green-reasons.md")"
+stops=0; quiet_runs=0; rounds=0; wrong=""; reached=""
+for i in $(seq 1 "$(cat "$MWG_RUNS/n")"); do
+  e="$MWG_RUNS/$i.err"; rc="$(cat "$MWG_RUNS/$i.rc")"; args="$(cat "$MWG_RUNS/$i.args")"
+  nr="$(grep -c '^reason: ' "$e")"
+  if grep -q '^STOP: ' "$e"; then
+    stops=$((stops+1)); last="$(tail -n1 "$e")"; tok="${last#reason: }"; tok="${tok%% *}"
+    if [ "$rc" != 1 ] || [ "$nr" != 1 ] || [ "${last#reason: }" = "$last" ] || ! grep -qxF "$tok" <<<"$listed"; then
+      wrong+="run $i ($args): exit $rc, $nr reason line(s), last stderr line: $last"$'\n'
+    else reached+="$tok"$'\n'; fi
+  else
+    quiet_runs=$((quiet_runs+1)); case " $args " in *" --round "*) rounds=$((rounds+1)) ;; esac
+    [ "$nr" = 0 ] || wrong+="run $i ($args): exit $rc, no STOP: line but $nr reason line(s)"$'\n'
+  fi
+done
+if [ -z "$wrong" ] && [ "$stops" -gt 0 ] && [ "$rounds" -gt 0 ]; then
+  pass=$((pass+1)); echo "  PASS  reason $stops runs that stopped each printed one reason: line, last, with a listed token; $quiet_runs that did not ($rounds with --round) printed none"
+else fail=$((fail+1)); echo "  FAIL  reason the reason: lines of the runs above ($stops stops, $quiet_runs others, $rounds --round)"; printf '%s' "$wrong" | sed 's/^/        /'; fi
+reached+="${alone_reached:-}"$'\n'
+unreached="$(grep -vxF -f <(sort -u <<<"$reached" | sed '/^$/d') <<<"$listed" | tr '\n' ' ')"
+echo "  (listed tokens no case reached: ${unreached:-none})"
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

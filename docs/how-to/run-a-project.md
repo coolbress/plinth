@@ -258,7 +258,10 @@ The check runs of the head (`gh api repos/<owner>/<name>/commits/<sha>/check-run
 show the first two; the run and job ids are in each one's `details_url`.
 plinth's own `scripts/merge-when-green.sh` reads them when GitHub refuses
 the merge or a required check waits past 30 minutes, and prints a line for
-each cause it finds with the command; it re-runs nothing.
+each cause it finds with the command; it re-runs nothing. Every stop of the
+helper also prints one `reason: <token>` line for a program that calls it;
+the tokens and what a caller may do on each are in
+[merge-when-green reasons](../reference/merge-when-green-reasons.md).
 
 ### 7. When something breaks
 

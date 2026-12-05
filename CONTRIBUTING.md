@@ -339,7 +339,9 @@ first: ask the person about each "Not sure yet" item before writing code.
    binds it to the head and its push; on a repository with no such check it
    stops unless you pass `--no-reviewer`, since merging without a reviewer is
    your call. It takes the head when it starts and passes it as
-   `--match-head-commit`. A check name with several runs on the head (a review
+   `--match-head-commit`. Each stop ends with one `reason: <token>` line for a
+   program that calls it ([merge-when-green reasons](docs/reference/merge-when-green-reasons.md)).
+   A check name with several runs on the head (a review
    check that failed and then passed on the reviewer's late review) counts
    by the run started last; one still running holds the merge. Merging on a count that was printed but not checked
    let two unread findings through once (#306); this is the check.
