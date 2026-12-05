@@ -178,12 +178,15 @@ is_cache() {
 # a repository there (one rooted at the folder lists as the folder; a .git
 # file is never listed; a bare one has no .git), so any mark is taken as one,
 # not proved otherwise: .git, HEAD, packed-refs, a pack or a bundle, a folder
-# named objects or refs (#1481's reviews). Exit 2 when the folder cannot be
-# read whole.
+# named objects or refs, and another version control's data (.hg, .svn, .bzr,
+# .jj, CVS, fossil), in any case: a case-insensitive disk resolves .GIT too
+# (#1481's reviews). Exit 2 when the folder cannot be read whole.
 git_inside() {
   local out
-  out="$(cd "$1" 2>/dev/null && find "./$2" \( -name .git -o -name HEAD -o -name packed-refs -o -name '*.pack' \
-    -o -name '*.bundle' -o \( -type d \( -name objects -o -name refs \) \) \) -print -quit 2>/dev/null)" || return 2
+  out="$(cd "$1" 2>/dev/null && find "./$2" \( -iname .git -o -iname HEAD -o -iname packed-refs -o -iname '*.pack' \
+    -o -iname '*.bundle' -o \( -type d \( -iname objects -o -iname refs \) \) \
+    -o -iname .hg -o -iname .svn -o -iname .bzr -o -iname .jj -o -iname CVS -o -iname .fslckout -o -iname _FOSSIL_ -o -iname '*.fossil' \) \
+    -print -quit 2>/dev/null)" || return 2
   [ -n "$out" ] || return 1
   printf '%s' "${out#./}"
 }
