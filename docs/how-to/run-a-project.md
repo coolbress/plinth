@@ -413,8 +413,9 @@ repositories in the accounts it reached
   the reason, and ends with a plan id. A worktree goes only when its pull
   request is merged (closed: the worktree goes, the branch stays), it holds
   no commit after the pull request, no changed or untracked file, no running
-  process and no ignored file other than a cache such as `.venv/`
-  (`--ignored-ok`, after you read the names, lets those go too). Read the
+  process and no ignored file other than a cache such as `.venv/` or a
+  build output a command writes again, an ignored `dist/` from `uv build`
+  or a JavaScript build (`--ignored-ok`, after you read the names, lets those go too). Read the
   list, then say to run the same command with `--yes --plan <id>`. It
   removes only what that plan listed and is still the same; anything that
   changed since is kept and named. Remote branches stay.
