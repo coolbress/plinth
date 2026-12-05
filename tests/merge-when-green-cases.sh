@@ -1134,7 +1134,11 @@ crun() { # <id> <name> <status> <conclusion|null> <run>
 }
 ok_run="$(crun 40 install completed success 30)"
 # refused_pr <case>: green checks, and GitHub refuses the merge as it did with a cancelled run (#799 F53).
-refused_pr() { setup "$1"; echo 1 >"$FX/merge_rc"; printf '%s\n' "$blocked" >"$FX/merge_err"; echo 0 >"$FX/behind"; }
+refused_pr() { setup "$1"; echo 1 >"$FX/merge_rc"; printf '%s\n' "$blocked" >"$FX/merge_err"; echo 0 >"$FX/behind"; wr; }
+# wr [<id>:<name>:<status>:<conclusion>]...: the head's Actions runs (#1469); none given is a read with no run.
+wr() { local r out=""; for r in "$@"; do IFS=: read -r i n st co <<<"$r"
+  out+="${out:+,}{\"id\":$i,\"name\":\"$n\",\"head_sha\":\"$H\",\"status\":\"$st\",\"conclusion\":\"$co\"}"; done
+  printf '{"workflow_runs":[%s]}' "$out" >"$FX/runs-$H.json"; }
 cause() { if [ "$2" = 0 ]; then pass=$((pass+1)); echo "  PASS  $1"; else fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$FX/out"; fi; }
 # The stop words callers read appear in no cause line, and nothing is re-run.
 clean() { ! grep '^causes:' "$FX/out" | grep -qE 'inline comments with no reply|FAILURE|merge conflict' && ! grep -qE '^run |/rerun' "$FX/calls"; }
@@ -1190,6 +1194,23 @@ run stop "the check runs cannot be read"
 grep -qxF "causes: the check runs of $H could not be read, so a cancelled run or a job left in progress was not looked for" "$FX/out" \
   && [ "$(ncause)" = 1 ] && grep -qxF 'STOP: gh pr merge refused' "$FX/out"
 cause "  one line says that cause was not read, and no none line" $?
+
+refused_pr cause-nojob; cr "$ok_run"; wr "30:ci:completed:success" "51:ci:completed:cancelled"
+run stop "a run cancelled before its first job has no check run (#1469)"
+grep -qxF 'causes: a cancelled run on '"$H"' that no check run shows: ci (run 51). Re-run it: gh run rerun 51 --repo o/r' "$FX/out" \
+  && [ "$(ncause)" = 1 ] && clean && grep -qF "actions/runs -f head_sha=$H" "$FX/calls"
+cause "  named from the head's Actions runs, with gh run rerun <id>, beside a newer run of the workflow that passed; nothing re-run" $?
+
+refused_pr cause-nojob-dup; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"; wr "31:ci:completed:cancelled"
+run stop "a cancelled run both reads see is named once"
+grep -qxF 'causes: a cancelled run on '"$H"': lint (run 31). Re-run it: gh run rerun 31 --repo o/r' "$FX/out" && [ "$(ncause)" = 1 ] && clean
+cause "  the check-run line alone" $?
+
+refused_pr cause-runs-unread; cr "$ok_run"; rm "$FX/runs-$H.json"
+run stop "the head's Actions runs cannot be read"
+grep -qxF "causes: the Actions runs of $H could not be read, so a run cancelled before its first job was not looked for" "$FX/out" \
+  && [ "$(ncause)" = 1 ] && ! grep -q 'none of the three' "$FX/out" && grep -qxF 'STOP: gh pr merge refused' "$FX/out"
+cause "  one line says the runs were not read, and no none line" $?
 
 refused_pr cause-admin; cr "$ok_run" "$(crun 41 lint completed cancelled 31)"
 printf '{"permissions":{"admin":false}}' >"$FX/repo.json"
@@ -1253,7 +1274,7 @@ setup same-noflag; printf '[{"name":"ci / install","state":"SUCCESS"}]' >"$FX/ch
 setup same-nobody; printf '{"state":"OPEN","headRefOid":"%s","body":""}' "$H" >"$FX/pr.json"; same description-empty
 setup same-stall; printf '%s' "$hung" >"$FX/checks.json"; printf '{"status":"completed"}' >"$FX/run-55.json"; same check-job-hung
 # A refused merge prints GitHub's words and the causes: lines before its STOP: line.
-setup same-refused; echo 1 >"$FX/merge_rc"; printf 'X Pull request o/r#7 is not mergeable.\n' >"$FX/merge_err"; same refused-by-host
+setup same-refused; wr; echo 1 >"$FX/merge_rc"; printf 'X Pull request o/r#7 is not mergeable.\n' >"$FX/merge_err"; same refused-by-host
 grep -q '^causes: ' "$before/refused-by-host.stderr"; pre "  the refused merge's record holds its causes: lines" $?
 
 echo "-- a stop before the helper's own files are read (#1467)"
