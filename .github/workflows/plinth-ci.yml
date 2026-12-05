@@ -625,6 +625,9 @@ jobs:
       - name: Worktrees and branches of merged pull requests are removed only as a seen plan listed them, and every unreadable or changed one is kept
         run: ./tests/clean-worktrees-cases.sh
 
+      - name: A look back's numbers are read-only INFO lines, no zero printed, and a failed read is said, never a zero
+        run: ./tests/look-back-counts-cases.sh
+
       - name: The e2e driver deletes what it made on every failure, and names what it could not
         run: ./tests/e2e-driver.sh
 

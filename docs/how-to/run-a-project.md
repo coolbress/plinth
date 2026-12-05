@@ -387,7 +387,13 @@ repositories in the accounts it reached
   report; then, only when
   you want them, `/improve-codebase-architecture` for what to deepen and
   `/ponytail-audit`, [listed](#skills-plinth-lists-but-does-not-install),
-  for what to cut. It leaves one issue, `Look back YYYY-MM-DD`, with a short
+  for what to cut. Before the questions, the agent runs plinth's
+  `scripts/look-back-counts.sh`, which reads the repository and changes
+  nothing: one INFO line for each number since the last look back that is
+  not zero (merges by type, reverts and fix releases, the median pull
+  request size, checks run again, the five most-changed source files, `fix:`
+  merges with no test, issues from others with no reply), material for the
+  answers and not a verdict. It leaves one issue, `Look back YYYY-MM-DD`, with a short
   answer to each of the seven questions the guide gives, and at most three
   tickets linked to it, each to finish within two days, for step 2 or 4.
   `/improve-codebase-architecture` is the hardest of
