@@ -173,13 +173,17 @@ is_cache() {
   for c in $CACHES; do [ "$base" = "$c" ] && return 0; done
   return 1
 }
-# git_inside <worktree> <folder>: the first .git (folder or file) under the
-# folder, read from the disk: git lists neither a .git file nor, inside a
-# repository rooted there, anything but the folder itself. Exit 2 when the
-# folder cannot be read whole.
+# git_inside <worktree> <folder>: the first mark of git data under the folder,
+# the folder itself included, read from the disk. Git's listing cannot show
+# a repository there (one rooted at the folder lists as the folder; a .git
+# file is never listed; a bare one has no .git), so any mark is taken as one,
+# not proved otherwise: .git, HEAD, packed-refs, a pack or a bundle, a folder
+# named objects or refs (#1481's reviews). Exit 2 when the folder cannot be
+# read whole.
 git_inside() {
   local out
-  out="$(cd "$1" 2>/dev/null && find "./$2" -name .git -print -quit 2>/dev/null)" || return 2
+  out="$(cd "$1" 2>/dev/null && find "./$2" \( -name .git -o -name HEAD -o -name packed-refs -o -name '*.pack' \
+    -o -name '*.bundle' -o \( -type d \( -name objects -o -name refs \) \) \) -print -quit 2>/dev/null)" || return 2
   [ -n "$out" ] || return 1
   printf '%s' "${out#./}"
 }
@@ -189,7 +193,7 @@ dist_kept() {
   local g rc
   g="$(git_inside "$1" "$2")"; rc=$?
   case "$rc" in
-    0) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "${g%.git}")"; return 0 ;;
+    0) why="an ignored folder that may hold a repository, so what is in it cannot be shown: $(printable "${g%/*}/") (found $(printable "${g##*/}"))"; return 0 ;;
     1) return 1 ;;
     *) why="could not read $(printable "$2") whole to see whether a repository is inside it"; return 0 ;;
   esac
@@ -284,9 +288,7 @@ local_checks() {
       # A build output is not always only what the build wrote: a repository
       # put inside an ignored dist/ (a site's branch checked out there) is
       # listed whole and would go unseen, so it keeps the worktree (#1472):
-      # a .git anywhere under it, a folder or a file (a worktree's or a
-      # submodule's link), dist/ itself included. Git lists none of these, so
-      # the folder is read from the disk.
+      # any mark of git data under it, dist/ itself included (git_inside).
       case "$line" in dist/|*/dist/) dist_kept "$p" "$line" && return 1 ;; esac
       caches="$caches${caches:+, }$(printable "$line")"; continue
     fi
