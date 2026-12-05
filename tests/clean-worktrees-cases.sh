@@ -436,12 +436,35 @@ mkdir -p "$R/.claude/worktrees/site/dist/site"; git -C "$R/.claude/worktrees/sit
 h="$(worktree deepsite)"; pr feat/deepsite 26 MERGED "$h"
 mkdir -p "$R/.claude/worktrees/deepsite/web/dist/site"; git -C "$R/.claude/worktrees/deepsite/web/dist/site" init -q &&
   echo hand >"$R/.claude/worktrees/deepsite/web/dist/site/hand.txt"
+# The review on #1481: a repository rooted at dist/ itself, with a commit not
+# pushed anywhere; a .git file (a worktree's or a submodule's) under dist/;
+# a repository deeper in it.
+h="$(worktree rootsite)"; pr feat/rootsite 27 MERGED "$h"
+git -C "$R/.claude/worktrees/rootsite" init -q dist 2>/dev/null || git init -q "$R/.claude/worktrees/rootsite/dist"
+echo hand >"$R/.claude/worktrees/rootsite/dist/hand.txt" && git -C "$R/.claude/worktrees/rootsite/dist" add hand.txt &&
+  git -C "$R/.claude/worktrees/rootsite/dist" -c user.name=t -c user.email=t@e commit -q -m unpushed
+h="$(worktree gitfile)"; pr feat/gitfile 28 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/gitfile/dist/linked"; echo "gitdir: $work/elsewhere.git" >"$R/.claude/worktrees/gitfile/dist/linked/.git"
+echo hand >"$R/.claude/worktrees/gitfile/dist/linked/hand.txt"
+h="$(worktree deeper)"; pr feat/deeper 29 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/deeper/dist/a/b/site"; git -C "$R/.claude/worktrees/deeper/dist/a/b/site" init -q &&
+  echo hand >"$R/.claude/worktrees/deeper/dist/a/b/site/hand.txt"
+h="$(worktree locked)"; pr feat/locked 30 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/locked/dist/sub"; touch "$R/.claude/worktrees/locked/dist/sub/x"; chmod 000 "$R/.claude/worktrees/locked/dist/sub"
 out="$(run --ignored-ok)"; id="$(plan_of "$out")"
+expect_line "a repository rooted at an ignored dist/: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/rootsite (feat/rootsite)" "cannot be shown: dist/"
+expect_line "a .git file under an ignored dist/: keep" "$out" "keep          worktree .claude/worktrees/gitfile (feat/gitfile)" "cannot be shown: dist/linked/"
+if [ "$(id -u)" = 0 ]; then ok "an unreadable dist/ (root reads everything: not checked)"
+else expect_line "a dist/ that cannot be read whole: keep" "$out" "keep          worktree .claude/worktrees/locked (feat/locked)" "could not read dist/ whole"; fi
+expect_line "a repository deeper in an ignored dist/: keep" "$out" "keep          worktree .claude/worktrees/deeper (feat/deeper)" "cannot be shown: dist/a/b/site/"
 expect_line "a repository inside an ignored dist/: keep, even with --ignored-ok" "$out" "keep          worktree .claude/worktrees/site (feat/site)" "dist/site/"
 expect_line "a repository inside a nested ignored dist/: keep" "$out" "keep          worktree .claude/worktrees/deepsite (feat/deepsite)" "web/dist/site/"
 run --yes --plan "$id" >/dev/null
 [ -f "$R/.claude/worktrees/site/dist/site/hand.txt" ] && [ -f "$R/.claude/worktrees/deepsite/web/dist/site/hand.txt" ] &&
+  [ -d "$R/.claude/worktrees/rootsite/dist/.git" ] && [ -f "$R/.claude/worktrees/gitfile/dist/linked/hand.txt" ] &&
+  [ -f "$R/.claude/worktrees/deeper/dist/a/b/site/hand.txt" ] &&
   ok "  their files survive --yes" || bad "a repository inside an ignored dist/ was removed"
+chmod 755 "$R/.claude/worktrees/locked/dist/sub"
 
 # An untracked dist/ that no .gitignore ignores holds the worktree back.
 fresh

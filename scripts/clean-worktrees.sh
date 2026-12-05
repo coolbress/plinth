@@ -173,6 +173,27 @@ is_cache() {
   for c in $CACHES; do [ "$base" = "$c" ] && return 0; done
   return 1
 }
+# git_inside <worktree> <folder>: the first .git (folder or file) under the
+# folder, read from the disk: git lists neither a .git file nor, inside a
+# repository rooted there, anything but the folder itself. Exit 2 when the
+# folder cannot be read whole.
+git_inside() {
+  local out
+  out="$(cd "$1" 2>/dev/null && find "./$2" -name .git -print -quit 2>/dev/null)" || return 2
+  [ -n "$out" ] || return 1
+  printf '%s' "${out#./}"
+}
+# dist_kept <worktree> <dist folder>: sets why and succeeds when a .git under
+# that dist/ keeps the worktree, or the folder cannot be read whole (#1472).
+dist_kept() {
+  local g rc
+  g="$(git_inside "$1" "$2")"; rc=$?
+  case "$rc" in
+    0) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "${g%.git}")"; return 0 ;;
+    1) return 1 ;;
+    *) why="could not read $(printable "$2") whole to see whether a repository is inside it"; return 0 ;;
+  esac
+}
 # cache_dir <file>: the file's path up to its first folder named in CACHES
 # (with the slash), or the file when its own name is one; empty otherwise.
 cache_dir() {
@@ -225,7 +246,7 @@ checked_out=""
 # caches or ones allowed. Sets what and plan_hex; on a reason to keep, sets why
 # and returns 1. --yes runs it again just before each removal.
 local_checks() {
-  local p="$1" b="$2" h="$3" st caches others others_hex line real f c now_b now_h
+  local p="$1" b="$2" h="$3" st caches others others_hex line real f c now_b now_h dists_read
   why=""; what=""; plan_hex=""
   now_b="$(git -C "$p" symbolic-ref -q HEAD 2>/dev/null)"; now_h="$(git -C "$p" rev-parse -q --verify HEAD 2>/dev/null)"
   if [ "$now_b" != "refs/heads/$b" ] || [ "$now_h" != "$h" ]; then
@@ -256,21 +277,17 @@ local_checks() {
   # A listing that fails is seen here, before the loop below reads it again.
   git -C "$p" ls-files -z --others --ignored --exclude-standard --directory >/dev/null 2>&1 ||
     { why="could not list its ignored files"; return 1; }
-  caches=""; others=""; others_hex=""
+  caches=""; others=""; others_hex=""; dists_read=""
   while IFS= read -r -d '' line; do
     [ -n "$line" ] || continue
     if is_cache "$line"; then
       # A build output is not always only what the build wrote: a repository
       # put inside an ignored dist/ (a site's branch checked out there) is
-      # listed whole and would go unseen, so it keeps the worktree (#1472).
-      case "$line" in
-        dist/|*/dist/)
-          git -C "$p" ls-files -z --others --ignored --exclude-standard --directory -- "$line" >/dev/null 2>&1 ||
-            { why="could not list the ignored files in $(printable "$line")"; return 1; }
-          while IFS= read -r -d '' f; do
-            case "$f" in "$line") ;; */) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1 ;; esac
-          done < <(git -C "$p" ls-files -z --others --ignored --exclude-standard -- "$line" 2>/dev/null) ;;
-      esac
+      # listed whole and would go unseen, so it keeps the worktree (#1472):
+      # a .git anywhere under it, a folder or a file (a worktree's or a
+      # submodule's link), dist/ itself included. Git lists none of these, so
+      # the folder is read from the disk.
+      case "$line" in dist/|*/dist/) dist_kept "$p" "$line" && return 1 ;; esac
       caches="$caches${caches:+, }$(printable "$line")"; continue
     fi
     case "$line" in
@@ -288,6 +305,7 @@ local_checks() {
           # worktree, --ignored-ok or not.
           # A dist/ above it is no excuse (#1472): a repository in it is work.
           case "$f" in */) case "$c" in ""|dist/|*/dist/) why="an ignored folder whose files git does not list, so they cannot be shown: $(printable "$f")"; return 1 ;; esac ;; esac
+          case "$c" in dist/|*/dist/) case " $dists_read " in *" $c "*) ;; *) dists_read="$dists_read $c"; dist_kept "$p" "$c" && return 1 ;; esac ;; esac
           if [ -n "$c" ]; then c="$(printable "$c")"; case ", $caches, " in *", $c, "*) ;; *) caches="$caches${caches:+, }$c" ;; esac
           else others="$others${others:+, }$(printable "$f")"; others_hex="$others_hex$(hexname "$f")
 "; fi
