@@ -8619,14 +8619,16 @@ def check_dependabot_alerts(repo: str, meta: dict, network: bool, actions_token:
         return
     counts = [f"{sev.count(s)} {s}" for s in SEVERITIES if s in sev]
     other = sum(s not in SEVERITIES for s in sev)
-    days = []
+    days, now = [], today()
     for a in opened:
-        try:
-            days.append((today() - datetime.date.fromisoformat(str(a.get("created_at"))[:10])).days)
+        try:   # a date after today (a clock behind) is today
+            days.append(max(0, (now - datetime.date.fromisoformat(str(a.get("created_at"))[:10])).days))
         except ValueError:
             pass
-    oldest = (f"the oldest opened {max(days)} day{'' if max(days) == 1 else 's'} ago" if days
-              else "the oldest one's date not read")
+    oldest = "the oldest one's date not read"
+    if days:
+        oldest = (f"the oldest{' dated' if len(days) < len(opened) else ''} opened {max(days)} "
+                  f"day{'' if max(days) == 1 else 's'} ago")
     emit("FC-E31", "warn", "open", {"count": len(sev), "highest": next((s for s in SEVERITIES if s in sev), "of no severity"),
                                     "oldest": oldest,
                                     "severities": ", ".join(counts + ([f"{other} of no severity"] if other else []))})

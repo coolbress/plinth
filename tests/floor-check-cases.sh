@@ -1655,6 +1655,9 @@ FLOOR_CHECK_TODAY=2026-12-05 sr "open Dependabot alerts name the highest severit
   "printf '[{\"state\":\"open\",\"created_at\":\"2026-11-30T10:00:00Z\",\"security_advisory\":{\"severity\":\"medium\"}},{\"state\":\"open\",\"created_at\":\"2026-10-25T08:00:00Z\",\"security_advisory\":{\"severity\":\"medium\"}},{\"state\":\"open\",\"created_at\":\"2026-12-04T00:00:00Z\",\"security_advisory\":{\"severity\":\"high\"}}]' > \"$da\""
 FLOOR_CHECK_TODAY=2026-12-05 sr "one open alert a day old: 1 day, not 1 days" "the highest low, the oldest opened 1 day ago" \
   "printf '[{\"state\":\"open\",\"created_at\":\"2026-12-04T00:00:00Z\",\"security_advisory\":{\"severity\":\"low\"}}]' > \"$da\""
+FLOOR_CHECK_TODAY=2026-12-01 sr "an alert dated after today is 0 days old; one undated beside it makes it the oldest dated" \
+  "the highest low, the oldest dated opened 0 days ago" \
+  "printf '[{\"state\":\"open\",\"created_at\":\"2026-12-04T00:00:00Z\",\"security_advisory\":{\"severity\":\"low\"}},{\"state\":\"open\",\"security_advisory\":{\"severity\":\"low\"}}]' > \"$da\""
 sr "an open alert with no date and no severity: said, not guessed" "1 open Dependabot alert(s) (1 of no severity), the highest of no severity, the oldest one's date not read" \
   "printf '[{\"state\":\"open\"}]' > \"$da\""
 sr "Dependabot security updates on is a PASS" "FC-E32 pass"
