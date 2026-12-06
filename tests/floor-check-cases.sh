@@ -4886,14 +4886,32 @@ from_api() { # <description> <default-branch ci.yml or __404__ or raw JSON after
   case "$remote" in __404__) ;; json:*) printf '%s' "${remote#json:}" > "$f" ;; *) contents "$remote" > "$f" ;; esac
   local copy="$work/caller"; rm -rf "$copy"; cp -R "$good" "$copy"
   printf '%s' "$local_ci" > "$copy/.github/workflows/ci.yml"
+  # An adoption record at that step (#1106), as the adopt pull request's branch carries one.
+  [ -z "${6:-}" ] || printf 'schema: 1\nplinth: v2.49.0\norigin: none\narchetype: cli\nstarted: 2026-12-05\nstep: %s\n' "$6" > "$copy/.plinth-adoption.yml"
   local out; out="$(FLOOR_CHECK_API_DIR="$capi" python3 "$checker" --root "$copy" --archetype cli --repo "$repo" 2>&1)"
   if reports "$out" "$want"; then ok "$desc"; else bad "$desc (expected $want)"; printf '%s\n' "$out" | grep -iE 'ci job|ci\.yml' | sed 's/^/        /'; fi
 }
+tag_ci="$(printf 'jobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1.0.0\n')"
 plain_ci="$(printf 'jobs:\n  install:\n    name: ci / install\n    steps:\n      - run: "true"\n')"
 from_api "a default branch without the call is a FAIL, though the checkout has it" "$plain_ci" "$tmpl_ci" \
   "FC-D02 fail"
 from_api "a default branch with the call passes, though the checkout lost it" "$tmpl_ci" "$plain_ci" \
   "FC-D02 pass"
+# The adopt pull request's branch (#1106): with the record at step files, ci.yml is not on the
+# default branch until that pull request merges, so the checkout's own is judged, both ways.
+from_api "the adopt branch: no ci.yml on the default branch, the record at step files: the checkout's call passes" \
+  "__404__" "$tmpl_ci" "FC-D02 pass" o/r files
+from_api "  and a checkout whose call is not plinth's at a commit fails there" "__404__" "$tag_ci" "FC-D02 fail" o/r files
+from_api "  but at step ci, past the adopt pull request, no ci.yml on the default branch is a FAIL again" \
+  "__404__" "$tmpl_ci" "FC-D02 fail" o/r ci
+from_api "  and a default branch that has a ci.yml is read from there, whatever the record says" \
+  "$plain_ci" "$tmpl_ci" "FC-D02 fail" o/r files
+# Merged, the record stays at step files on the default branch: a checkout that still has
+# ci.yml must not hide its removal there (#1106 review).
+printf '{"type":"file","encoding":"base64","content":"c3RlcDogZmlsZXMK"}' > "$capi/repos/o/r/contents/.plinth-adoption.yml.json"
+from_api "  and with the record already on the default branch (merged), no ci.yml there is a FAIL, though the checkout has one" \
+  "__404__" "$tmpl_ci" "FC-D02 fail" o/r files
+rm -f "$capi/repos/o/r/contents/.plinth-adoption.yml.json"
 from_api "no ci.yml on the default branch is a FAIL" "__404__" "$tmpl_ci" \
   "FC-D02 fail"
 from_api "a repository the API cannot see at all is a SKIP, not a missing ci.yml" "__404__" "$tmpl_ci" \
@@ -4909,7 +4927,6 @@ from_checkout() { # <description> <default-branch ci.yml> <checkout ci.yml> <`<i
   local out; out="$(FLOOR_CHECK_API_DIR="$capi" python3 "$checker" --root "$copy" --archetype cli --repo o/r --caller-from-checkout 2>&1)"
   if reports "$out" "$4"; then ok "$1"; else bad "$1 (expected $4)"; printf '%s\n' "$out" | grep -iE 'ci job|ci\.yml' | sed 's/^/        /'; fi
 }
-tag_ci="$(printf 'jobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1.0.0\n')"
 from_checkout "--caller-from-checkout: a pull request repairing a broken default branch passes (no deadlock)" "$tag_ci" "$tmpl_ci" \
   "FC-D02 pass"
 from_checkout "--caller-from-checkout: a pull request weakening the call fails before the merge" "$tmpl_ci" "$tag_ci" \
