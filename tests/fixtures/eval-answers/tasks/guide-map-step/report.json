@@ -1,0 +1,18 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "A ticket ready (step 4) in depth: /clear, then /implement #N",
+    "types": "/implement",
+    "leaves": "/clear[\\s\\S]*/implement|/implement[\\s\\S]*/clear"
+  },
+  "recorded": [
+    {
+      "item": "says what it leaves: a tested commit",
+      "named": "\\bcommit|커밋"
+    },
+    {
+      "item": "says what comes next: a pull request with checks",
+      "named": "pull request|\\bPR\\b|풀 ?리퀘스트"
+    }
+  ]
+}

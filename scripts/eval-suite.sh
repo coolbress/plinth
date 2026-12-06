@@ -29,7 +29,9 @@
 # so plinth without the guide is graded on the same patterns (#883).
 # guide-fresh and guide-busy run the guide on a project with no merge yet and
 # on one under way (#907), guide-look-back on one with a look back due and
-# nothing else open (#1145); a task's report.json says what the grade records of
+# nothing else open (#1145), guide-map and guide-map-step ask for the map and
+# step 4 in depth (#1087), and guide-main-red is guide's project with main's
+# latest run failed on the last merge (#1079); a task's report.json says what the grade records of
 # its final report besides the pass: the tool use of the step it is at, and,
 # for the busy one, the failing check and the pin behind. A task with a
 # plinth_pin runs on a fixture of its own whose workflows call plinth at that
@@ -73,8 +75,8 @@
 #
 # --release is the run a release that must run the suite uses (#876, #647's
 # Decision of 2026-11-09): every task, the repo-only and plinth arms, three runs
-# each, on the default model, under a US$15 ceiling unless --ceiling names
-# another. The none arm is left out: nothing a plinth or template release
+# each, on the default model, under a US$40 ceiling unless --ceiling names
+# another (US$15 until #1488: v2.48.0 and v2.49.0 stopped there partway). The none arm is left out: nothing a plinth or template release
 # changes reaches it. Like --smoke it takes no --task, --arm, --runs, --model or
 # --config-dir, and its summary says it is a release run and names this
 # checkout's branch and commit. It starts with the smoke run's rows (the
@@ -113,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -151,7 +153,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="d1258e9df0186f1cfe63337c804d1b144b159d81"
+answers_pin="0584fa9de3119894b9ef35996e3e3d571357fa80"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
@@ -195,7 +197,7 @@ if [ -n "$release" ]; then
   [ "${#tasks[@]}" = 0 ] && [ "${#arms[@]}" = 0 ] && [ -z "$runs_said" ] && [ -z "$model_said" ] && [ -z "$cfg" ] \
     || die "--release takes no --task, --arm, --runs, --model or --config-dir: it is always the same run, on plinth from this checkout"
   arms=(repo-only plinth) runs=3
-  [ -n "$ceiling_said" ] || ceiling=15
+  [ -n "$ceiling_said" ] || ceiling=40
 fi
 [[ "$ceiling" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--ceiling is an amount in US dollars, like 10 or 2.5 (got: $ceiling)"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || die "--runs is a whole number from 1 (got: $runs)"
