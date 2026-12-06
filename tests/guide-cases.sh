@@ -2101,6 +2101,95 @@ put "$d/open.json" "$(pr 12 'feat: totals' false run)"
 state "release due with a pull request open: its route, the signal a line" "$d" \
   "release due: yes: last tag v0.3.0 (2026-10-23); 3 merged since, 1 of them a feat: or fix: by a person" \
   "command: /run" "!where: $rel_where"
+# ── what the project gives people (#1473) ───────────────────────────────
+# docs/agents/product.md in plinth-template#409's format: the release lines
+# say what goes out in its words; with no file, as before.
+prod() { # <dir> <gives> <goes to> [<for>]
+  mkdir -p "$1/docs/agents"
+  printf '# What this project gives people\n\nWrite each value in your own words when it is known; `not decided` and\n`only I run it` are values too.\n\n- gives: %s\n- goes to: %s\n- for: %s\n\n## Open decisions\n\n- release path: not recorded\n' \
+    "$2" "$3" "${4:-not recorded}" > "$1/docs/agents/product.md"
+}
+rel_note="last tag v0.3.0 (2026-10-23); 3 merged since, 1 of them a feat: or fix: by a person"
+ask="before any tag command, ask the person what the project gives people, where it goes and for whom, and write the answers in docs/agents/product.md"
+# A file to a shared drive: the release due's note and, off the release, the
+# release: line name them, and not PyPI (the table's row still does).
+no_pypi() { ! grep -E '^(note|release): ' <<<"$1" | grep -qF PyPI; }
+d="$(repo product-drive)"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
+prod "$d" "a monthly report as a PDF file" "the team's shared drive" "the finance team"
+state "a record of a file to a shared drive: the release due's note names it" "$d" \
+  "product: gives: a monthly report as a PDF file; goes to: the team's shared drive; for: the finance team (docs/agents/product.md)" \
+  "where: $rel_where" "command: $rel_cmd" \
+  "note: $rel_note; a monthly report as a PDF file goes to the team's shared drive (docs/agents/product.md)"
+no_pypi "$(MOCK_DIR="$d" "$script" "$d" 2>&1)" && ok "  its note does not name PyPI" || bad "the note names PyPI with a record"
+d="$(repo product-drive-idle)"; cp "$work/release-none-due/merged.json" "$work/release-none-due/history.json" "$d/"
+prod "$d" "a monthly report as a PDF file" "the team's shared drive"
+state "a record of a file to a shared drive, no release due: the release: line names it" "$d" \
+  "command: /grilling" "release: $rel_where: a monthly report as a PDF file goes to the team's shared drive (docs/agents/product.md)"
+no_pypi "$(MOCK_DIR="$d" "$script" "$d" 2>&1)" && ok "  its release: line does not name PyPI" || bad "the release: line names PyPI with a record"
+out="$(MOCK_DIR="$d" "$script" "$d" map 2>&1)"
+grep -F "A merged change to put out" <<<"$out" | grep -qF "a monthly report as a PDF file goes to the team's shared drive (docs/agents/product.md) (" &&
+  ! grep -F "A merged change to put out" <<<"$out" | grep -qF 'PyPI' &&
+  ok "  and the map's release line, without PyPI" || { bad "the map's release line with a record"; grep -F 'put out' <<<"$out" | sed 's/^/        /'; }
+# not decided: one line says so, and the tag waits for the answer.
+d="$(repo product-open)"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
+prod "$d" "not decided" "not decided"
+out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+state "a record that says not decided: the release due's note says so and asks before the tag" "$d" \
+  "note: $rel_note; what this project gives people is not decided yet (docs/agents/product.md); $ask"
+[ "$(grep -c 'gives people is not decided yet' <<<"$out")" = 1 ] && ok "  on one line" || bad "not decided on $(grep -c 'gives people is not decided yet' <<<"$out") lines"
+# not recorded, as the template renders it, and a line missing: the same, in those words.
+d="$(repo product-rendered)"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
+prod "$d" "not recorded" "not recorded"
+state "the record as the template renders it: not recorded yet, and asks before the tag" "$d" \
+  "note: $rel_note; what this project gives people is not recorded yet (docs/agents/product.md); $ask"
+d="$(repo product-missing-line)"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
+mkdir -p "$d/docs/agents"; printf '# What this project gives people\n\n- gives: a PDF file\n' > "$d/docs/agents/product.md"
+state "a record with no goes to line: read as not recorded" "$d" \
+  "product: gives: a PDF file; goes to: not recorded; for: not recorded (docs/agents/product.md)" \
+  "note: $rel_note; what this project gives people is not recorded yet (docs/agents/product.md); $ask"
+# Not read: said with the reason, never as not decided; the rest as without it.
+for k in dir binary twice; do
+  d="$(repo "product-$k")"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
+  case "$k" in
+    dir) mkdir -p "$d/docs/agents/product.md"; why="is a directory" ;;
+    binary) mkdir -p "$d/docs/agents"; printf -- '- gives: \377\376\n' > "$d/docs/agents/product.md"; why="it is not UTF-8 text" ;;
+    twice) mkdir -p "$d/docs/agents"; printf -- '- gives: a PDF file\n- goes to: a drive\n- gives: a site\n' > "$d/docs/agents/product.md"; why='`gives` is given twice' ;;
+  esac
+  base="$(MOCK_DIR="$work/release-feat" "$script" "$work/release-feat" 2>&1)"; out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+  if grep -qxF "product: docs/agents/product.md not read ($why); what goes out is said from the release row, as without it" <<<"$out" &&
+     [ "$(route "$out")" = "$(route "$base")" ] && ! grep -qF 'not decided' <<<"$out"; then
+    ok "a record that cannot be read ($k): not read, the reason named, the route as without it"
+  else bad "a record that cannot be read ($k)"; grep -E '^(product|note):' <<<"$out" | sed 's/^/        /'; diff <(route "$base") <(route "$out") | head -4; fi
+done
+# A key or a state it does not know is named, not guessed.
+d="$(repo product-unknown)"; cp "$work/release-none-due/merged.json" "$work/release-none-due/history.json" "$d/"
+prod "$d" "a PDF file" "a drive"; printf -- '- price: free\n' >> "$d/docs/agents/product.md"
+sed -i.bak 's/^- release path: not recorded$/- release path: maybe/' "$d/docs/agents/product.md" && rm -f "$d/docs/agents/product.md.bak"
+state "a key and a state the reader does not know: named" "$d" \
+  "product: gives: a PDF file; goes to: a drive; for: not recorded (docs/agents/product.md); items it does not know, not read: release path: maybe; price: free"
+# A web app goes out where it runs: its release lines stay.
+d="$(repo product-web 'archetype: web')"; prod "$d" "a site" "the web"
+base="$(MOCK_DIR="$work/release-web" "$script" "$work/release-web" 2>&1)"; out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+[ "$(grep '^release: ' <<<"$out")" = "$(grep '^release: ' <<<"$base")" ] && grep -q '^release: ' <<<"$out" &&
+  ok "a web app with a record: its release line as without it" || bad "a web app with a record: $(grep '^release: ' <<<"$out")"
+# A repository plinth did not make stops before the record is read: its map
+# still says the release row's words (the comparison with the script before
+# this change found an unset variable there).
+out="$(MOCK_DIR="$work/other" "$script" "$work/other" map 2>&1)"
+! grep -qF 'unbound variable' <<<"$out" && grep -F 'A merged change to put out' <<<"$out" | grep -qF 'publish to PyPI' &&
+  ok "map on a repository plinth did not make: the release line as before" || bad "map on a repository plinth did not make: $(grep -F 'put out' <<<"$out")"
+# The skill reads the line before it speaks of a release, and asks first.
+grep -qF 'Read it before you speak of a release' "$root/skills/guide/SKILL.md" &&
+  tr '\n' ' ' < "$root/skills/guide/SKILL.md" | tr -s ' ' | grep -qF 'not decided yet or not recorded yet, ask the person that first' &&
+  ok "the skill reads the product: line before a release, and asks first when it is open" || bad "the skill does not say to read the product: line"
+# No record on any fixture above: no product line, so the output is the one before the record.
+nprod=0; for d in "$work"/*/; do
+  [ -e "$d/docs/agents/product.md" ] && continue
+  [ -f "$d/.copier-answers.yml" ] || continue
+  grep -q '^product: ' <<<"$(MOCK_DIR="$d" "$script" "$d" 2>&1)" && nprod=$((nprod + 1))
+done
+[ "$nprod" = 0 ] && ok "no fixture without a record prints a product: line" || bad "$nprod fixtures without a record print a product: line"
+
 # ── a look back due (#1145) ───────────────────────────────────────────────
 # From the history read: the last issue titled "Look back …" (a newer title
 # with the words elsewhere does not count) and the newest tag; the merges
