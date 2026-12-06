@@ -33,13 +33,20 @@ def read(path):
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "it is not UTF-8 text", None, None
-    values, unknown, section = {}, [], "top"
-    for raw in text.splitlines():
+    values, unknown, section, fence = {}, [], "top", False
+    for raw in text.lstrip("\ufeff").splitlines():
         line = raw.strip()
+        # A code block's lines are an example, not the record's items.
+        if line.startswith(("```", "~~~")):
+            fence = not fence
+            continue
+        if fence:
+            continue
         if line.startswith("## "):
             section = "decisions" if line[3:].strip() == "Open decisions" else "other"
             continue
-        if not line.startswith("- "):
+        # A list item, in any of Markdown's three bullets.
+        if line[:2] not in ("- ", "* ", "+ "):
             continue
         item = line[2:]
         key, sep, value = item.partition(": ")

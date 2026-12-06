@@ -2147,6 +2147,11 @@ mkdir -p "$d/docs/agents"; printf '# What this project gives people\n\n- gives: 
 state "a record with no goes to line: read as not recorded" "$d" \
   "product: gives: a PDF file; goes to: not recorded; for: not recorded (docs/agents/product.md)" \
   "note: $rel_note; what this project gives people is not recorded yet (docs/agents/product.md); $ask"
+# Markdown's other bullets are list items too; a code block's lines are not.
+d="$(repo product-bullets)"; cp "$work/release-none-due/merged.json" "$work/release-none-due/history.json" "$d/"
+mkdir -p "$d/docs/agents"; printf '# What this project gives people\n\n```\n- gives: an example\n```\n\n* gives: a PDF file\n+ goes to: a drive\n' > "$d/docs/agents/product.md"
+state "a record written with * and + bullets, and an example in a code block: the bullets read, the example not" "$d" \
+  "product: gives: a PDF file; goes to: a drive; for: not recorded (docs/agents/product.md)"
 # Not read: said with the reason, never as not decided; the rest as without it.
 for k in dir binary twice; do
   d="$(repo "product-$k")"; cp "$work/release-feat/merged.json" "$work/release-feat/history.json" "$d/"
