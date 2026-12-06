@@ -25,8 +25,10 @@
 #   - no process has its working directory inside it (lsof, or /proc on
 #     Linux; a process of another user that /proc hides is not seen);
 #   - it holds no ignored file other than a cache or an environment a command
-#     rebuilds (CACHES below, matched exactly by name), unless --ignored-ok is
-#     given after the person read the names the line shows.
+#     rebuilds (CACHES below, matched exactly by name) or what `uv build`
+#     writes (an ignored dist/ holding only regular files named *.whl or
+#     *.tar.gz, directly in it), unless --ignored-ok is given after the
+#     person read the names the line shows.
 # A branch no worktree has checked out is removable when its pull request is
 # merged and its tip is that pull request's last head or an ancestor of it.
 # Every read that fails is `keep`, with the reason: a pull request read, a
@@ -170,6 +172,26 @@ is_cache() {
   for c in $CACHES; do [ "$base" = "$c" ] && return 0; done
   return 1
 }
+# built_dist <worktree> <folder/>: the folder is a dist/ that holds only what
+# `uv build` writes: one or more regular files named *.whl or *.tar.gz,
+# directly in it (#1472). Each name is shown to be one, not found otherwise:
+# anything else in it (a folder, a link, a file of another name), an empty one
+# or one whose names or files cannot be read is not, and is then listed as any
+# other ignored folder is. Nothing below its first level is read.
+built_dist() {
+  local d="$1/${2%/}"
+  case "$2" in dist/|*/dist/) ;; *) return 1 ;; esac
+  [ -d "$d" ] && [ ! -L "$d" ] && [ -r "$d" ] && [ -x "$d" ] || return 1
+  (
+    shopt -s dotglob nullglob
+    set -- "$d"/*
+    [ "$#" -gt 0 ] || exit 1
+    for e in "$@"; do
+      case "${e##*/}" in *.whl|*.tar.gz) ;; *) exit 1 ;; esac
+      [ -f "$e" ] && [ ! -L "$e" ] || exit 1
+    done
+  )
+}
 # cache_dir <file>: the file's path up to its first folder named in CACHES
 # (with the slash), or the file when its own name is one; empty otherwise.
 cache_dir() {
@@ -256,7 +278,7 @@ local_checks() {
   caches=""; others=""; others_hex=""
   while IFS= read -r -d '' line; do
     [ -n "$line" ] || continue
-    if is_cache "$line"; then caches="$caches${caches:+, }$(printable "$line")"; continue; fi
+    if is_cache "$line" || built_dist "$p" "$line"; then caches="$caches${caches:+, }$(printable "$line")"; continue; fi
     case "$line" in
       */)
         # A folder git lists whole: what is inside, each file's cache folder

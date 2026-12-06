@@ -403,6 +403,72 @@ expect_line "--help: the list, what it may fetch, and --yes --plan" "$out" "remo
 out="$(run --yes --plan deadbeef0000)"; rc=$?
 [ "$rc" -ne 0 ] && ok "an unknown plan id: refused" || bad "unknown plan id: exit $rc: $out"
 
+# --- dist/, what `uv build` writes before a pull request (#1472, #799 F59) ---
+# Only regular files named *.whl or *.tar.gz, directly in an ignored dist/,
+# count as rebuilt; anything else there keeps the worktree as before.
+fresh
+printf 'dist/\n' >>"$R/.gitignore"; git -C "$R" commit -q -am "ignore dist"
+W="$R/.claude/worktrees"
+h="$(worktree built)"; pr feat/built 20 MERGED "$h"
+mkdir -p "$W/built/dist"; touch "$W/built/dist/p-0.1.0-py3-none-any.whl" "$W/built/dist/p-0.1.0.tar.gz"
+h="$(worktree builtnotes)"; pr feat/builtnotes 21 MERGED "$h"
+mkdir -p "$W/builtnotes/dist"; touch "$W/builtnotes/dist/p.whl"; echo n >"$W/builtnotes/notes.txt"
+h="$(worktree disttracked)"; mkdir -p "$W/disttracked/dist"; echo t >"$W/disttracked/dist/kept.txt"
+git -C "$W/disttracked" add -f dist/kept.txt && git -C "$W/disttracked" commit -q -m "a tracked dist"
+h="$(git -C "$W/disttracked" rev-parse HEAD)"; pr feat/disttracked 23 MERGED "$h"
+echo changed >"$W/disttracked/dist/kept.txt"
+h="$(worktree distnote)"; pr feat/distnote 35 MERGED "$h"
+mkdir -p "$W/distnote/dist"; touch "$W/distnote/dist/p.whl"; echo hand >"$W/distnote/dist/NOTES.txt"
+h="$(worktree distdir)"; pr feat/distdir 36 MERGED "$h"
+mkdir -p "$W/distdir/dist/assets"; echo js >"$W/distdir/dist/assets/app.js"
+h="$(worktree distlink)"; pr feat/distlink 37 MERGED "$h"
+mkdir -p "$W/distlink/dist"; echo far >"$work/far.whl"; ln -s "$work/far.whl" "$W/distlink/dist/p.whl"
+# A repository at dist/ itself: one with .git and a commit pushed nowhere,
+# and a bare one with a branch only it holds.
+h="$(worktree rootsite)"; pr feat/rootsite 27 MERGED "$h"
+git init -q "$W/rootsite/dist" && echo hand >"$W/rootsite/dist/hand.txt" && git -C "$W/rootsite/dist" add hand.txt &&
+  git -C "$W/rootsite/dist" -c user.name=t -c user.email=t@e commit -q -m unpushed
+h="$(worktree bare)"; pr feat/bare 31 MERGED "$h"
+git init -q --bare "$W/bare/dist" && git -C "$R" push -q "$W/bare/dist" main:refs/heads/only-here 2>/dev/null
+# A dist/ whose files cannot be read (no search permission): its names list,
+# what each is cannot be shown.
+h="$(worktree locked)"; pr feat/locked 30 MERGED "$h"
+mkdir -p "$W/locked/dist"; touch "$W/locked/dist/p.whl"; chmod 444 "$W/locked/dist"
+h="$(worktree dotted)"; pr feat/dotted 38 MERGED "$h"
+mkdir -p "$W/dotted/dist"; touch "$W/dotted/dist/p.whl"; echo hand >"$W/dotted/dist/.notes"
+out="$(run)"
+expect_line "only uv build's output in dist/: would remove without --ignored-ok, dist/ named" "$out" "would remove  worktree .claude/worktrees/built (feat/built)" "dist/"
+expect_line "dist/ and another ignored file: keep, the other named" "$out" "keep          worktree .claude/worktrees/builtnotes (feat/builtnotes)" "not caches: notes.txt;"
+grep -F "worktree .claude/worktrees/builtnotes" <<<"$out" | grep -qF "dist" &&
+  bad "dist/ was named in the line that keeps it: $out" || ok "  and its line does not name dist/"
+expect_line "a tracked dist modified: keep, as before" "$out" "keep          worktree .claude/worktrees/disttracked (feat/disttracked)" "dist/kept.txt"
+expect_line "a file of another name in dist/: keep, as before" "$out" "keep          worktree .claude/worktrees/distnote (feat/distnote)" "dist/NOTES.txt" "--ignored-ok"
+expect_line "a folder in dist/: keep, as before" "$out" "keep          worktree .claude/worktrees/distdir (feat/distdir)" "dist/assets/app.js" "--ignored-ok"
+expect_line "a link in dist/: keep, as before" "$out" "keep          worktree .claude/worktrees/distlink (feat/distlink)" "dist/p.whl" "--ignored-ok"
+expect_line "a repository rooted at dist/: keep" "$out" "keep          worktree .claude/worktrees/rootsite (feat/rootsite)" "dist/"
+expect_line "a bare repository at dist/: keep" "$out" "keep          worktree .claude/worktrees/bare (feat/bare)" "dist/"
+if [ "$(id -u)" = 0 ]; then ok "a dist/ whose files cannot be read (root reads everything: not checked)"
+else grep -F "worktree .claude/worktrees/locked (feat/locked)" <<<"$out" | grep -q '^keep ' &&
+  ok "a dist/ whose files cannot be read: keep" || bad "an unreadable dist/ was not kept: $out"; fi
+expect_line "a hidden file in dist/: keep, as before" "$out" "keep          worktree .claude/worktrees/dotted (feat/dotted)" "dist/.notes"
+out="$(run --ignored-ok)"
+expect_line "  with --ignored-ok, a file of another name in dist/ goes, as before" "$out" "would remove  worktree .claude/worktrees/distnote (feat/distnote)" "dist/NOTES.txt"
+
+out="$(run --yes --plan "$(plan_of "$(run)")")"
+! has_wt built && has_wt builtnotes && has_wt disttracked && has_wt distnote && has_wt distdir && has_wt distlink && has_wt dotted &&
+  ok "--yes removes the worktree with only uv build's output, and keeps the others" || bad "--yes with dist/: $out"
+[ -d "$W/rootsite/dist/.git" ] && git -C "$W/rootsite/dist" rev-parse -q --verify HEAD >/dev/null &&
+  git -C "$W/bare/dist" rev-parse -q --verify refs/heads/only-here >/dev/null &&
+  ok "  a repository at dist/, with .git and bare, survives --yes" || bad "a repository at dist/ was removed: $out"
+chmod 755 "$W/locked/dist"
+
+# An untracked dist/ that no .gitignore ignores holds the worktree back.
+fresh
+h="$(worktree loose)"; pr feat/loose 24 MERGED "$h"
+mkdir -p "$R/.claude/worktrees/loose/dist"; touch "$R/.claude/worktrees/loose/dist/p.whl"
+out="$(run)"
+expect_line "an untracked dist/ that is not ignored: keep, as before" "$out" "keep          worktree .claude/worktrees/loose (feat/loose)" "dist/"
+
 # The script never runs rm and never forces a removal.
 grep -nE '(^|[^-])\brm\b|--force|\bworktree remove -f' "$script" | grep -v '^[0-9]*: *#' >/dev/null &&
   bad "the script names rm or --force: $(grep -nE '(^|[^-])\brm\b|--force' "$script" | grep -v '^[0-9]*: *#')" || ok "no rm and no --force in the script"
