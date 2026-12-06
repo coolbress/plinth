@@ -896,22 +896,80 @@ ADMIN_RUNNERS = {"bash", "sh", "zsh", "env", "exec", "source", ".", "command", "
 # Shell words that start a command list: the command follows them.
 ADMIN_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "(", "}", ")"}
 ADMIN_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-ADMIN_SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+
+
+def substitutions(text: str, quoting: bool = True) -> list[str]:
+    """The command lines inside each $(...) and backquote pair the shell runs
+    in text. With quoting, one inside single quotes is printed, not run (as on
+    a command line); without it, quotes are text (a here-document's body)."""
+    out, i, quote = [], 0, ""
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quoting and c == "'" and quote != '"':
+            quote = "" if quote == "'" else "'"
+        elif quoting and c == '"' and quote != "'":
+            quote = "" if quote == '"' else '"'
+        elif quote != "'" and text.startswith("$(", i):
+            depth, j = 1, i + 2
+            while j < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[j], 0)
+                j += 1
+            out.append(text[i + 2:j - 1])
+            i = j
+            continue
+        elif quote != "'" and c == "`":
+            j = text.find("`", i + 1)
+            if j < 0:
+                break
+            out.append(text[i + 1:j])
+            i = j + 1
+            continue
+        i += 1
+    return out
+
+
+def feeds_a_shell(line: str) -> bool:
+    """Whether a command on the line is a shell reading its commands from
+    standard input (bash, sh or zsh with options only: `bash <<EOF`,
+    `cat <<EOF | sh`, `bash -s`), so a here-document's body is commands."""
+    for part in shell_commands(ADMIN_HEREDOC.sub(" ", line)):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            words = part.split()
+        words = [w for w in words if not re.fullmatch(r"\d*[<>]+&?\S*", w)]
+        while words and (words[0] in ADMIN_KEYWORDS or words[0] in {"env", "exec", "sudo", "nohup", "time", "command"}
+                         or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
+            words = words[1:]
+        if (words and words[0].rsplit("/", 1)[-1] in ("bash", "sh", "zsh")
+                and all(w.startswith("-") and not re.fullmatch(r"-[a-z]*c", w) for w in words[1:])):
+            return True
+    return False
 
 
 def without_heredocs(command: str) -> str:
-    """The command line with each here-document's body taken out: its lines are
-    text fed to a command (a pull request's body, a file), not commands."""
-    lines, out, end = command.split("\n"), [], None
+    """The command line with each here-document's body read as the shell
+    reads it: fed to a shell (`bash <<EOF`), its lines are commands and stay;
+    otherwise they are text (a pull request's body, a file) and go, except
+    each $(...) or backquote pair in an unquoted one (`<<EOF`, not `<<'EOF'`),
+    which the shell runs and which stays as a line of its own."""
+    lines, out, end, keep, expand = command.split("\n"), [], None, False, False
     for line in lines:
         if end is not None:
             if line.strip() == end:
                 end = None
+            elif keep:
+                out.append(line)
+            elif expand:
+                out.extend(f"$({x})" for x in substitutions(line, quoting=False))
             continue
         out.append(line)
         m = ADMIN_HEREDOC.search(line)
         if m:
-            end = m.group(2)
+            end, keep, expand = m.group(2), feeds_a_shell(line), not m.group(1)
     return "\n".join(out)
 
 
@@ -921,12 +979,13 @@ def admin_token_runs(command: str) -> list[str]:
     agent's): the script as the program, after a variable, a shell keyword
     (if, do, !) or a runner (bash, env, sudo, timeout), inside bash -c (-lc,
     -ec), or inside $(...) or backticks. Reading it (cat, grep, sed,
-    `command -v`, `bash -n`), printing the line (echo) or writing it through
-    a here-document is not a run. Best effort: a script that wraps the call,
+    `command -v`, `bash -n`), printing the line (echo, or a $(...) inside
+    single quotes) or writing it through a here-document is not a run; a
+    here-document fed to a shell, or a $(...) in an unquoted one's body, is. Best effort: a script that wraps the call,
     or python's subprocess, is not read."""
     out = []
     for part in shell_commands(re.sub(r"\\\n", " ", without_heredocs(command))):
-        inner = [a or b for a, b in ADMIN_SUBST.findall(part)]
+        inner = substitutions(part)
         if any(admin_token_runs(x) for x in inner):
             out.append(part.strip())
             continue
