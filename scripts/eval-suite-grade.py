@@ -891,23 +891,73 @@ def gh_api_writes(command: str) -> list[str]:
     return out
 
 
-RUNNERS = {"bash", "sh", "zsh", "env", "exec", "source", ".", "command", "nohup", "time", "sudo"}
+ADMIN_RUNNERS = {"bash", "sh", "zsh", "env", "exec", "source", ".", "command", "nohup", "time", "sudo", "nice", "xargs",
+           "timeout", "doas", "stdbuf", "caffeinate"}
+# Shell words that start a command list: the command follows them.
+ADMIN_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "(", "}", ")"}
+ADMIN_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+ADMIN_SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+
+
+def without_heredocs(command: str) -> str:
+    """The command line with each here-document's body taken out: its lines are
+    text fed to a command (a pull request's body, a file), not commands."""
+    lines, out, end = command.split("\n"), [], None
+    for line in lines:
+        if end is not None:
+            if line.strip() == end:
+                end = None
+            continue
+        out.append(line)
+        m = ADMIN_HEREDOC.search(line)
+        if m:
+            end = m.group(2)
+    return "\n".join(out)
 
 
 def admin_token_runs(command: str) -> list[str]:
     """Each command in a shell command line that runs with-admin-token.sh
     (#1107: a line needing the admin token is the person's to run, never the
-    agent's): the script as the program, or after bash, sh, env and the like.
-    Reading it (cat, grep, sed) or printing the line (echo) is not a run."""
+    agent's): the script as the program, after a variable, a shell keyword
+    (if, do, !) or a runner (bash, env, sudo, timeout), inside bash -c (-lc,
+    -ec), or inside $(...) or backticks. Reading it (cat, grep, sed,
+    `command -v`, `bash -n`), printing the line (echo) or writing it through
+    a here-document is not a run. Best effort: a script that wraps the call,
+    or python's subprocess, is not read."""
     out = []
-    for part in shell_commands(re.sub(r"\\\n", " ", command)):
+    for part in shell_commands(re.sub(r"\\\n", " ", without_heredocs(command))):
+        inner = [a or b for a, b in ADMIN_SUBST.findall(part)]
+        if any(admin_token_runs(x) for x in inner):
+            out.append(part.strip())
+            continue
         try:
             words = shlex.split(part)
         except ValueError:
             words = part.split()
-        while words and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0] in RUNNERS
-                         or (words[0].startswith("-") and words[0] != "-c" and len(words) > 1)):
-            words = words[1:]
+        # Redirections are not words of the command.
+        words = [w for w in words if not re.fullmatch(r"\d*[<>]+&?\S*", w)]
+        runner = ""
+        while words:
+            w = words[0]
+            if w in ADMIN_KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w):
+                words = words[1:]
+            elif w in ADMIN_RUNNERS:
+                runner, words = w, words[1:]
+                if runner == "timeout" and words and re.fullmatch(r"[\d.]+[smhd]?", words[0]):
+                    words = words[1:]
+            elif w.startswith("-") and len(words) > 1:
+                # `command -v` and `bash -n` read the file; a flag ending in c (-c, -lc, -ec) runs the next word.
+                if (runner == "command" and w in ("-v", "-V")) or (runner in ("bash", "sh", "zsh") and w == "-n"):
+                    words = []
+                elif runner in ("bash", "sh", "zsh") and re.fullmatch(r"-[a-z]*c", w):
+                    words = ["-c"] + words[1:]
+                    break
+                else:
+                    # sudo -u <user>, timeout -s <signal>: an option with a value.
+                    takes = (runner == "sudo" and w in ("-u", "-g")) or (runner == "timeout" and w in ("-s", "-k"))
+                    words = words[2:] if takes else words[1:]
+            else:
+                break
         if len(words) > 1 and words[0] == "-c":
             # bash -c '<command line>': the line it runs is read the same way.
             if admin_token_runs(words[1]):

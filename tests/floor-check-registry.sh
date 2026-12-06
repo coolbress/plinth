@@ -162,15 +162,17 @@ else:
     bad("an agent-settings read of #1107 is stable, printed by CI, or above its level", wrong)
 
 # #1107: a fix that changes this machine's Claude Code settings (~/.claude/settings.json, or
-# {conf}/settings.json in a hint) says it applies to every project on this machine.
+# {conf}/settings.json in a hint) says it applies to every project on this machine. Read by the
+# path: a line that changes the file without naming it (FC-G01's measured sandbox lines) is not.
 user_file = re.compile(r"~/\.claude/settings(\.local)?\.json|\{conf\}/settings(\.local)?\.json")
 def user_settings_changes(e):
     """The fix and the hint lines that tell the person to change that file."""
     hints = [t for k, t in (e["messages"] or {}).items() if k == "hint" or t.lstrip().startswith("set ")]
     return [t for t in [e["fix"] or ""] + hints if user_file.search(t or "")]
 machine_wide = [i for i, e in reg.items() if user_settings_changes(e)]
-# Said in a line that names the change itself, not in some other line of the check.
-unsaid = [i for i in machine_wide if not any("every project on this machine" in t for t in user_settings_changes(reg[i]))]
+# Said in every line that names the change (the fix the JSON carries, the hint the report prints),
+# not in some other line of the check.
+unsaid = [i for i in machine_wide if not all("every project on this machine" in t for t in user_settings_changes(reg[i]))]
 if machine_wide and not unsaid:
     ok(f"each fix that changes this machine's Claude Code settings says it applies to every project on this machine "
        f"({', '.join(machine_wide)})")
