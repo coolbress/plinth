@@ -2994,6 +2994,43 @@ is "$out" FC-G17 unknown && grep -qF "~/.claude.json not verified: it could not 
 printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"%s"}}}}' "$mcpv" > "$hu/.claude.json"; out="$(hrun)"
 ! grep -q "MCP server" <<<"$out" && ! mleaks && ok "--sandbox, MCP: without --sandbox (ci / floor-check) ~/.claude.json is not read" || bad "home mcp without sandbox"
 
+# MCP servers ~/.claude.json starts with npx or uvx and no exact version (FC-G18, #1107), experimental,
+# with --sandbox: one INFO count that says a pin leaves the package's own dependencies loose, never a WARN.
+hreset
+cat > "$hu/.claude.json" <<JSON
+{"mcpServers":{
+ "a":{"command":"npx","args":["-y","@modelcontextprotocol/server-github"]},
+ "b":{"command":"npx","args":["-y","@scope/pkg@1.2.3"]},
+ "c":{"command":"uvx","args":["mcp-server-fetch"]},
+ "d":{"command":"uvx","args":["--from","mcp-server-git==0.6.2","mcp-server-git"]},
+ "e":{"command":"/usr/local/bin/npx","args":["pkg@latest"]},
+ "f":{"command":"node","args":["server.js"]},
+ "g":{"command":"uvx","args":["--python","3.12","tool@1.0.0"]},
+ "i":{"command":"npx.cmd","args":["--yes","pkg@^2"]},
+ "k":{"command":"npx","args":["-y","pkg@1.2"]},
+ "l":{"command":"uvx","args":["-w","dep","tool@1.0.0"]},
+ "m":{"command":"npx","args":["--prefix","/x","-y","pkg@1.2.3"]},
+ "n":{"command":"C:\\\\Program Files\\\\nodejs\\\\npx.cmd","args":["-y","pkg"]},
+ "o":{"command":"npx","args":["--package=typescript@5.0.0","--package=server-x","server-x"]},
+ "q":{"command":"npx","args":["-p","a@1.0.0","-p","b@2.0.0","b"]}},
+ "projects":{"$cred/home/someone":{"mcpServers":{"h":{"command":"npx","args":["--package=foo@2.0.1","foo"]},
+  "j":{"command":"uvx","args":["tool>=1"]}}}}}
+JSON
+out="$(hrun --sandbox)"
+is "$out" FC-G18 info && grep -qF "$hu/.claude.json: 8 of 15 MCP servers started with npx or uvx name no exact version (a, c, e, i, k, n, o, j (one project's)):" <<<"$out" \
+  && grep -qF "not the packages it depends on" <<<"$out" && ! grep -qF someone <<<"$out" && ! grep -qE "^  (WARN|FAIL|PASS) .*(npx|exact version)" <<<"$out" \
+  && ok "--sandbox, MCP pins: npx and uvx servers with no exact version (none, latest, a range, npm's 1.2, one --package of two, a path with spaces) are one INFO count, a project's too" \
+  || { bad "home mcp pins"; grep -E "npx|exact" <<<"$out" | sed 's/^/        /'; }
+hreset; printf '{"mcpServers":{"b":{"command":"npx","args":["-y","pkg@1.2.3"]},"f":{"command":"node","args":["s.js"]}}}' > "$hu/.claude.json"; out="$(hrun --sandbox)"
+is "$out" FC-G18 info && grep -qF "every MCP server in $hu/.claude.json started with npx or uvx names an exact version (1 read); best effort" <<<"$out" \
+  && ok "--sandbox, MCP pins: every npx server pinned is an INFO saying so, best effort" || bad "home mcp pins clean"
+hreset; printf '{"mcpServers":{"f":{"command":"node","args":["s.js"]}}}' > "$hu/.claude.json"; out="$(hrun --sandbox)"
+! states "$out" | grep -q "^FC-G18 " && ok "--sandbox, MCP pins: no server started with npx or uvx, no line" || bad "home mcp pins none"
+hreset; printf '{"mcpServers":' > "$hu/.claude.json"; out="$(hrun --sandbox)"
+is "$out" FC-G18 unknown && ok "--sandbox, MCP pins: ~/.claude.json that is not JSON is a SKIP" || bad "home mcp pins bad json"
+printf '{"mcpServers":{"a":{"command":"npx","args":["-y","pkg"]}}}' > "$hu/.claude.json"; out="$(hrun)"
+! states "$out" | grep -q "^FC-G18 " && ! grep -qF "exact version" <<<"$out" && ok "--sandbox, MCP pins: without --sandbox (ci / floor-check) it does not run" || bad "home mcp pins without sandbox"
+
 # --sandbox also reads whether Claude Code's settings turn the bypass-permissions mode off on this machine
 # (FC-G16, #1107), experimental, an INFO at most: measured on Claude Code 2.1.335, the key in the user's
 # settings.json starts the mode as the default one, but a program running as the user can edit that
