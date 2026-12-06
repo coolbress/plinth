@@ -1835,6 +1835,19 @@ def _machine() -> tuple[dict, ...]:
                           "none": "no MCP server in {file} holds a secret in plain text; best effort: a key whose name "
                                   "does not say token, secret, key, password or auth, arguments and URLs are not read",
                           "unread": "{file} not verified: it could not be read as JSON"}),
+        # #1107: nearly every MCP server's install line is `npx -y <package>`, and a pin leaves the
+        # package's own dependencies unpinned, so a WARN would fire with nothing worth doing: one INFO
+        # count in the machine view, which says that limit.
+        machine("FC-G18", "the MCP servers ~/.claude.json starts with npx or uvx name an exact version",
+                states=("unknown", "info"), handoff="person", lifecycle="experimental",
+                view_why="--sandbox runs it; it reads this machine's ~/.claude.json, not the repository",
+                fix="write the package with an exact version: npx -y <package>@<version>, uvx <package>@<version>",
+                messages={"bad": "{file}: {n} of {total} MCP servers started with npx or uvx name no exact version "
+                                 "({servers}): each start may fetch a newer release; an exact version fixes the "
+                                 "package, not the packages it depends on",
+                          "none": "every MCP server in {file} started with npx or uvx names an exact version "
+                                  "({total} read); best effort: other launchers and wrapper scripts are not read",
+                          "unread": "{file}'s MCP server versions not verified: it could not be read as JSON"}),
     )
 
 
@@ -10479,6 +10492,84 @@ def check_home_mcp() -> None:
     emit("FC-G17", "info", "limit" if found else "none", {"file": shown})
 
 
+# npx options that take a value, and uvx's (uv tool run's) before the tool's name.
+NPX_VALUE_OPTS = {"-p", "--package", "-c", "--call", "--registry", "--cache", "--userconfig", "-w", "--workspace"}
+UVX_VALUE_OPTS = {"--from", "--with", "--with-editable", "--with-requirements", "-p", "--python", "--index",
+                  "--default-index", "-i", "--index-url", "--extra-index-url", "-f", "--find-links",
+                  "--constraints", "-c", "--overrides", "--build-constraints", "-b", "--directory", "--project",
+                  "--config-file", "--cache-dir", "--python-platform", "--exclude-newer", "--index-strategy",
+                  "--keyring-provider", "--resolution", "--prerelease", "--refresh-package", "--reinstall-package",
+                  "--upgrade-package", "-P", "--color", "--allow-insecure-host", "--link-mode", "--env-file"}
+EXACT_VERSION = r"v?\d+(\.\d+)*([-+.][0-9A-Za-z.+-]*)?"
+
+
+def launcher_package(cfg: dict) -> tuple[str, str] | None:
+    """("npx" or "uvx", the package spec) for a server whose command is npx
+    or uvx, else None; the spec is "" when none could be found."""
+    cmd = cfg.get("command")
+    raw = cfg.get("args")
+    args: list = raw if isinstance(raw, list) else []
+    if not isinstance(cmd, str):
+        return None
+    words = cmd.split()
+    if not words:
+        return None
+    tool = re.sub(r"\.(cmd|exe)$", "", words[0].replace("\\", "/").rsplit("/", 1)[-1])
+    if tool not in ("npx", "uvx"):
+        return None
+    words = words[1:] + [str(a) for a in args]
+    takes = NPX_VALUE_OPTS if tool == "npx" else UVX_VALUE_OPTS
+    named = ("-p", "--package") if tool == "npx" else ("--from",)
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if w == "--":
+            return tool, words[i + 1] if i + 1 < len(words) else ""
+        opt, eq, value = w.partition("=")
+        if opt in named:
+            return tool, value if eq else (words[i + 1] if i + 1 < len(words) else "")
+        if w.startswith("-"):
+            i += 1 if eq or opt not in takes else 2
+            continue
+        return tool, w
+    return tool, ""
+
+
+def pinned_spec(tool: str, spec: str) -> bool:
+    """Whether a package spec names one exact version: npx's name@1.2.3 or
+    @scope/name@1.2.3, uvx's name@1.2.3 or name==1.2.3."""
+    if tool == "uvx":
+        m = re.fullmatch(r"[A-Za-z0-9._-]+(\[[^\]]*\])?(@|==)(.+)", spec.strip())
+        return bool(m and re.fullmatch(EXACT_VERSION, m.group(3)))
+    m = re.fullmatch(r"(@[^/@\s]+/)?[^/@\s]+@(.+)", spec.strip())
+    return bool(m and re.fullmatch(EXACT_VERSION, m.group(2)))
+
+
+def check_home_mcp_pins() -> None:
+    """FC-G18 (#1107): the MCP servers ~/.claude.json (in CLAUDE_CONFIG_DIR
+    when set) starts with npx or uvx and no exact version, as one INFO count.
+    Nothing is said when the file starts none that way."""
+    cd = os.environ.get("CLAUDE_CONFIG_DIR")
+    p = Path(cd) / ".claude.json" if cd else Path.home() / ".claude.json"
+    shown = str(p) if cd else "~/.claude.json"
+    if not p.is_file():
+        return
+    try:
+        d = json.loads(read(p))
+    except (OSError, ValueError):
+        emit("FC-G18", "unknown", "unread", {"file": shown}, reason="~/.claude.json not read")
+        return
+    launched = [(server, found) for server, cfg in mcp_servers(d) if (found := launcher_package(cfg))]
+    if not launched:
+        return
+    loose = [server for server, (tool, spec) in launched if not pinned_spec(tool, spec)]
+    if loose:
+        emit("FC-G18", "info", "bad", {"file": shown, "n": len(loose), "total": len(launched),
+                                       "servers": ", ".join(loose)})
+    else:
+        emit("FC-G18", "info", "none", {"file": shown, "total": len(launched)})
+
+
 def claude_conf() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
@@ -10783,6 +10874,8 @@ def main() -> int:
         check_bypass_lock()
         # #1107: a secret in plain text in ~/.claude.json, an INFO with its limit.
         check_home_mcp()
+        # #1107: npx or uvx servers with no exact version, one INFO count.
+        check_home_mcp_pins()
     if a.plugins:
         check_plugins()
     if a.records:

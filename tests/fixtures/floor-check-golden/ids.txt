@@ -169,3 +169,4 @@ FC-G16 Claude Code's settings turn the bypass-permissions mode off
 FC-B21 the tracked .mcp.json holds no secret in plain text
 FC-G17 no MCP server in ~/.claude.json holds a secret in plain text
 FC-A31 no item plinth or the template retired is still carried
+FC-G18 the MCP servers ~/.claude.json starts with npx or uvx name an exact version
