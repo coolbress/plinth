@@ -31,7 +31,9 @@ jobs:
   # share one. Each group's median and maximum over 10 green runs of this
   # layout (2026-12-04) are beside its limit; the slowest group of a run took
   # 496 s median and 561 s maximum, against 693 s and 894 s for the 10 green
-  # runs before:
+  # runs before. #1483 ran the floor checker's cases once and the eval grade
+  # less: the slowest group took 453 s median and 581 s maximum over 10 green
+  # runs (2026-12-07), against 520 s and 596 s over main's last 10 before it:
   #   install-1  the eval suite's cases
   #   install-2  every test that takes seconds: the plugin's contracts, the
   #              checks' cases, the floor-check report, registry and write
@@ -51,9 +53,10 @@ jobs:
   # measure again before moving it either way.
   install-1:
     runs-on: ubuntu-latest
-    # Measured 2026-12-04, 10 green runs of this layout: median 490 s,
-    # maximum 561 s; the eval suite's cases took 482 s and 555 s of it.
-    timeout-minutes: 17
+    # Measured 2026-12-07, 10 green runs of #1483's layout: median 366 s,
+    # maximum 434 s; the eval suite's cases took 358 s and 426 s of it
+    # (472 s and 596 s, 464 s and 587 s, over main's last 10 before it).
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -236,10 +239,11 @@ jobs:
 
   install-3:
     runs-on: ubuntu-latest
-    # Measured 2026-12-04, 10 green runs of the layout before #1483: median
-    # 416 s, maximum 509 s; floor-check-cases took 407 s and 501 s of it, one
-    # case after another. It now runs once, in install-6 (#1483).
-    timeout-minutes: 14
+    # floor-check-cases took 509 s median and 548 s maximum here over main's
+    # last 10 green runs before #1483, one case after another; it now runs
+    # once, in install-6. Measured 2026-12-07, 10 green runs of #1483's
+    # layout: median 10 s, maximum 12 s.
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -268,9 +272,12 @@ jobs:
 
   install-4:
     runs-on: ubuntu-latest
-    # Measured 2026-12-04, 10 green runs of this layout: median 292 s,
-    # maximum 397 s; guide-cases took 254 s and 305 s of it, Install zsh up to 131 s.
-    timeout-minutes: 10
+    # Measured 2026-12-07, 10 green runs of #1483's layout: median 338 s,
+    # maximum 403 s; guide-cases took 316 s and 381 s of it, Install zsh 9 s
+    # and 19 s (8 s and 13 s over main's last 10, refreshing every index).
+    # Its median passes half of the old 10: guide-cases grew, and a test
+    # moves out of this group before the limit rises again.
+    timeout-minutes: 11
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -406,7 +413,10 @@ jobs:
     # runs, 2026-12-02 to 12-04); its cases now run in groups here too
     # (PLINTH_CASES_PARALLEL), as on a person's machine (#1427). Measured
     # 2026-12-04, 10 green runs of this layout: median 412 s, maximum 516 s.
-    timeout-minutes: 14
+    # With its verdict read here and install-3's run gone (#1483), 10 green
+    # runs on 2026-12-07: median 453 s, maximum 581 s (443 s and 535 s over
+    # main's last 10 before it).
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
