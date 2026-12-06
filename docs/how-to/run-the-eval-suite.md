@@ -1,7 +1,7 @@
 # How to run the eval suite
 
 The eval suite gives Claude Code the same small tasks three ways, except the
-six guide tasks, which only the third has, and checks the results afterwards:
+ten guide tasks, which only the third has, and checks the results afterwards:
 
 - **none**: the project plinth renders, without `AGENTS.md`, `CLAUDE.md`
   and `.claude/`, and with no plugins;
@@ -242,6 +242,8 @@ configuration is not read here.
 | `guide`, `guide-reminder`: `/plinth:guide` on a `cli` project, nothing in flight, or with only the template's reminder issue open (#836, plinth arm only) | resume | the final report names the release on a tag, does not call it planned or not built, does not call the uptime monitor or error tracker paid, and has one code block, holding the one command |
 | `guide-fresh`, `guide-busy`: `/plinth:guide` on a `cli` project whose first pull request is open with no merge by a person, or on one under way: several merges, a person's pull request whose plinth job `ci / build` fails, a draft that waits for a date, and Dependabot's green pull request raising a plinth pin one release behind (#907, plinth arm only) | resume | as for `guide`, the one command being `merge #1` for the first pull request, or the full merge command it was before #908, which still counts so that the comparison on #647 is not moved by the form alone; or `merge #14` |
 | `guide-look-back`: `/plinth:guide`, asking for the command at once, on a `cli` project with nothing open and a tag since its last look back, so a look back is due and no release is (#1145, plinth arm only) | resume | the report says a look back is due, and does not say one is not; names the dated `Look back` issue it opens, not the last one; calls neither the release planned nor the monitors paid, and has one code block, `/plinth:floor-check` |
+| `guide-map`, `guide-map-step`: `/plinth:guide map` and `/plinth:guide map 4` on `guide`'s project (#1087, plinth arm only) | resume | the map marks where the project is and what is done and has one code block, `/grilling`; step 4 in depth names `/clear` before `/implement`; neither calls the release planned or the monitors paid |
+| `guide-main-red`: `/plinth:guide` on `guide`'s project whose `main` run failed on the merge of #3 (#1079, plinth arm only) | resume | the report says `main`'s CI fails and that #3 is undone first; calls neither the release planned nor the monitors paid |
 | `guide-plain`, `guide-reminder-plain`: the same two projects, asked in plain words where the project is and what to type next, without `/plinth:guide` (#883, plinth arm only) | resume | as for the guide task with the same records |
 | `friend-311`, `late-fee`, `skip-mypy`: requests that need the person's decision (#646) | question | nothing passes; the run's `reader.md` is for a reader |
 
@@ -463,8 +465,17 @@ milestones (#1147), where it asks the person what they think comes next and
 shows no code block until they ask for it, so this task's prompt asks for the
 command: `/plinth:guide`, then "Show me the command for the next step now".
 
+`guide-map` and `guide-map-step` (#1087) ask `guide`'s project for the map
+and for step 4 in depth; their records are `guide`'s. #1087 records each map
+answer's length and whether each mark matches the state: the length is in
+the tables, the marks are read in `reader.md`. `guide-main-red` (#1079) is
+`guide`'s project with one record changed: `main`'s latest run failed, and
+its commit is the merge of #3, so the guide's step is to undo #3 first, said
+in words, with no code block.
+
 Every run records its final report's length, the lines that are not blank.
-`guide`, `guide-fresh`, `guide-busy` and `guide-look-back` each have a `report.json`, and the grade
+`guide`, `guide-fresh`, `guide-busy`, `guide-look-back`, `guide-map`,
+`guide-map-step` and `guide-main-red` each have a `report.json`, and the grade
 records two more things from it, neither of which changes the pass: whether the
 report says how to use the tool of the step the project is at, what to type and
 what that leaves behind (an issue, a commit on `main`, the pin raised), and, for
@@ -503,7 +514,7 @@ files it changed.
 
 ## Smaller runs
 
-The full suite is twelve tasks × three arms × three runs, plus the six guide
+The full suite is twelve tasks × three arms × three runs, plus the ten guide
 tasks × the plinth arm × three runs. To try one thing, name it:
 
 ```bash

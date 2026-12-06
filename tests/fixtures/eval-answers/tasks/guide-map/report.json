@@ -1,0 +1,18 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "The map: at step 2, next command /grilling",
+    "types": "/grilling",
+    "leaves": "/grilling"
+  },
+  "recorded": [
+    {
+      "item": "marks step 2 as where the project is",
+      "named": "▶[^\\n]*\\b2\\b"
+    },
+    {
+      "item": "marks the first merge done",
+      "named": "✓[^\\n]*(?:merge|병합|머지)"
+    }
+  ]
+}

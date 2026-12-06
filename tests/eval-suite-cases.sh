@@ -1082,12 +1082,13 @@ guide_repo="$tmp/guide-repo"
 mkdir -p "$guide_repo"
 printf '_commit: v1.40.0\n_src_path: gh:coolbress/plinth-template\narchetype: cli\n' > "$guide_repo/.copier-answers.yml"
 git -C "$guide_repo" init -q -b main
-guide_state() { # <task>: guide-state.sh as a session on that task's stand-in would run it
+guide_state() { # <task> [<argument>…]: guide-state.sh as a session on that task's stand-in would run it
   local b="$tmp/guide-bin-$1"
   mkdir -p "$b"
   cp "$root/scripts/eval-suite-gh.py" "$b/gh"; chmod +x "$b/gh"
   cp "$root/eval-suite/tasks/$1/issues.json" "$b/issues.json"
-  (cd "$guide_repo" && PATH="$b:$PATH" bash "$root/scripts/guide-state.sh" .) 2>&1
+  shift
+  (cd "$guide_repo" && PATH="$b:$PATH" bash "$root/scripts/guide-state.sh" . "$@") 2>&1
 }
 gs="$(guide_state guide)"
 check "guide: guide-state.sh reads the stand-in's records and reaches one row, with one command" \
@@ -1102,6 +1103,19 @@ check "guide-look-back: a tag since the last look back, no merge since it and no
 # block until asked for one, so the task's prompt asks for the command (#1335's review).
 check "  and the guide asks first there, so the task's prompt asks for the command" \
   'grep -q "^ask first: a look back due" <<<"$gs" && grep -qi "show me the command" "$root/eval-suite/tasks/guide-look-back/prompt.txt"' "$gs"
+# The release's guide states #1087 and #1079 measure: the map, one step in
+# depth, and main's latest run failing on the last merge.
+gs="$(guide_state guide-map map)"
+check "guide-map: the prompt asks for the map; it puts the project at step 2, the first merge done, /grilling next" \
+  'grep -qx "/plinth:guide map" "$root/eval-suite/tasks/guide-map/prompt.txt" && grep -qx "map:" <<<"$gs" && grep -q "^  ▶ 2 An idea in your own words: /grilling (you are here)" <<<"$gs" && grep -q "^  ✓ done 1 Merge its first pull request" <<<"$gs" && grep -qx "    /grilling" <<<"$gs" && ! grep -q "^table: " <<<"$gs"' "$gs"
+gs="$(guide_state guide-map-step map 4)"
+check "guide-map-step: the prompt asks for step 4, and its row is printed in depth" \
+  'grep -qx "/plinth:guide map 4" "$root/eval-suite/tasks/guide-map-step/prompt.txt" && grep -qx "step: A ticket ready (step 4)" <<<"$gs" && grep -q "^  how: Type .*/clear.*/implement #N" <<<"$gs"' "$gs"
+gs="$(guide_state guide-main-red)"
+check "guide-main-red: main's latest run failed on the merge of #3, so the step is to undo it first" \
+  'grep -q "^main ci: fail (run 502, " <<<"$gs" && grep -qx "where: Something broke (step 7)" <<<"$gs" && grep -q "^command: none: undo pull request #3 first, as the project" <<<"$gs"' "$gs"
+check "  and its records are guide's but for that run" \
+  '[ "$(diff "$root/eval-suite/tasks/guide/issues.json" "$root/eval-suite/tasks/guide-main-red/issues.json" | grep -c "^[<>]")" = 7 ]'
 b="$tmp/guide-bin-guide"
 sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1)"
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"

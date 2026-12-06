@@ -29,7 +29,9 @@
 # so plinth without the guide is graded on the same patterns (#883).
 # guide-fresh and guide-busy run the guide on a project with no merge yet and
 # on one under way (#907), guide-look-back on one with a look back due and
-# nothing else open (#1145); a task's report.json says what the grade records of
+# nothing else open (#1145), guide-map and guide-map-step ask for the map and
+# step 4 in depth (#1087), and guide-main-red is guide's project with main's
+# latest run failed on the last merge (#1079); a task's report.json says what the grade records of
 # its final report besides the pass: the tool use of the step it is at, and,
 # for the busy one, the failing check and the pin behind. A task with a
 # plinth_pin runs on a fixture of its own whose workflows call plinth at that
@@ -113,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
