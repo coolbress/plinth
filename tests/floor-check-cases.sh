@@ -17,11 +17,13 @@ target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-proje
 # cores (PLINTH_CASES_JOBS sets another number); it prints their output in
 # group order with one total. A group that ends with no total, runs no case,
 # or never reaches its region fails the run, named, and so do region lines
-# that are not 1 to N in order. CI, and PLINTH_CASES_SERIAL=1, run every case
-# in this one process, as before: there the trace below holds every run.
+# that are not 1 to N in order. PLINTH_CASES_SERIAL=1, and CI when this test
+# is run alone, run every case in this one process: there the trace below
+# holds every run. CI runs it in groups, through the golden (#1483).
+# Wired through tests/floor-check-golden.sh
 # PLINTH_CASES_PARALLEL=1 runs the groups in CI too: the golden re-record
-# sets it, since it compares each checker run's output and not the cases'
-# verdicts, which this test judges serially in its own CI step.
+# sets it, and is the one CI step that runs this test (#1483): it compares
+# each checker run's output and fails on this test's verdict as well.
 if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ] && { [ -z "${CI:-}" ] || [ "${PLINTH_CASES_PARALLEL:-}" = 1 ]; }; then
   self="$root/tests/floor-check-cases.sh"
   regions="$(grep '^region ' "$self" | tr '\n' ' ')"; groups="$(grep -c '^region ' "$self")"
@@ -99,7 +101,9 @@ export FLOOR_CHECK_TRACE="$work/emitted"; : > "$FLOOR_CHECK_TRACE"
 # A line two checks print alike is credited to neither: the trace holds every
 # run so far, so it cannot say which printed it here (a case names its text).
 # In a group (#1135) it holds only that group's runs, the checker being
-# answered by nothing before its region: CI's serial run holds them all.
+# answered by nothing before its region: a serial run holds them all, and so
+# can credit fewer lines; CI runs groups since #1483, and PLINTH_CASES_SERIAL=1
+# is the stricter run.
 states() { # <output>: the `<id> <state>` of each of its lines
   awk -F'\t' 'NR==FNR { if (NF > 1) m[$2] = ($2 in m && m[$2] != $1) ? "?" : $1; next }
                ($0 in m) && m[$0] != "?" { print m[$0] }' "$FLOOR_CHECK_TRACE" - <<<"$1"
