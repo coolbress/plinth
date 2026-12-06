@@ -75,8 +75,8 @@
 #
 # --release is the run a release that must run the suite uses (#876, #647's
 # Decision of 2026-11-09): every task, the repo-only and plinth arms, three runs
-# each, on the default model, under a US$15 ceiling unless --ceiling names
-# another. The none arm is left out: nothing a plinth or template release
+# each, on the default model, under a US$30 ceiling unless --ceiling names
+# another (US$15 until #1488: v2.48.0 and v2.49.0 stopped there partway). The none arm is left out: nothing a plinth or template release
 # changes reaches it. Like --smoke it takes no --task, --arm, --runs, --model or
 # --config-dir, and its summary says it is a release run and names this
 # checkout's branch and commit. It starts with the smoke run's rows (the
@@ -197,7 +197,7 @@ if [ -n "$release" ]; then
   [ "${#tasks[@]}" = 0 ] && [ "${#arms[@]}" = 0 ] && [ -z "$runs_said" ] && [ -z "$model_said" ] && [ -z "$cfg" ] \
     || die "--release takes no --task, --arm, --runs, --model or --config-dir: it is always the same run, on plinth from this checkout"
   arms=(repo-only plinth) runs=3
-  [ -n "$ceiling_said" ] || ceiling=15
+  [ -n "$ceiling_said" ] || ceiling=30
 fi
 [[ "$ceiling" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--ceiling is an amount in US dollars, like 10 or 2.5 (got: $ceiling)"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || die "--runs is a whole number from 1 (got: $runs)"

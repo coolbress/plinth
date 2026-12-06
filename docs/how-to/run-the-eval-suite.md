@@ -55,11 +55,11 @@ adds these numbers up and stops on its own:
   fewer tasks (see [Smaller runs](#smaller-runs)) to stay under it. For
   v2.29.0 it stopped at that ceiling at run 78, and a resume with
   `--ceiling 14` finished it at US$13.41 (posted on #647).
-- **The release run** is 90 runs and cost US$12.50 for v2.35.0 (posted on
-  #647). At that run's medians, `owed-item`'s six runs cost about US$0.75,
+- **The release run** is 135 runs; its 90 runs for v2.35.0 cost US$12.50
+  (posted on #647). At that run's medians, `owed-item`'s six runs cost about US$0.75,
   `guide-fresh`'s and `guide-busy`'s about US$0.90, and the two
   plain-question tasks' about US$0.50.
-  It has a US$15 ceiling of its own (see [The release run](#the-release-run)).
+  It has a US$30 ceiling of its own (see [The release run](#the-release-run)).
 - **The two guide tasks alone** are six runs and should cost under US$1. One
   guide session cost US$0.03 to US$0.15 in the sessions measured for #836 on
   Sonnet: the first is the dearest, and later ones read from the prompt cache.
@@ -575,7 +575,10 @@ are in the table, not in the exit. A release that only owes the smoke run runs
 `--smoke`, as before.
 
 It runs every task in the `repo-only` and `plinth` arms only, three runs each,
-90 runs in all, under a US$15 ceiling. It leaves out the `none` arm: that arm
+135 runs in all, under a US$30 ceiling. The ceiling was US$15 until #1488:
+v2.48.0's run reached it at run 68 of 108 and v2.49.0's at run 67 of 111,
+and each was resumed with a higher `--ceiling` (25 and 30); 120 runs or more
+come to about US$26 to US$27 at those runs' prices. It leaves out the `none` arm: that arm
 has no `AGENTS.md`, `CLAUDE.md`, `.claude/` or plugins, so nothing a plinth or
 template release changes reaches it, and it cannot show that a release made the
 agent worse. Three runs a cell stay, because two cannot tell a 1/2 from chance.

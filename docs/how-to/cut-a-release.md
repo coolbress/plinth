@@ -96,7 +96,7 @@ the move changes what a new project's agent reads, and then asks for
    in angle brackets (a bare link fails `ci / docs`). Either way,
    [the release run](run-the-eval-suite.md#the-release-run),
    `scripts/eval-suite.sh --release`, runs
-   the `repo-only` and `plinth` arms, three runs each, under a US$15 ceiling;
+   the `repo-only` and `plinth` arms, three runs each, under a US$30 ceiling;
    it leaves out the `none` arm, which nothing a release changes reaches
    (#647's Decisions, "[the suite a release runs](https://github.com/coolbress/plinth/issues/647)"). The line stays in the release's section, and its
    GitHub Release shows the table's link or the reason.
