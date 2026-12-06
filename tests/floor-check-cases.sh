@@ -19,9 +19,10 @@ target_sha="$(sed -nE 's/^template_sha="([^"]+)"$/\1/p' "$root/scripts/new-proje
 # or never reaches its region fails the run, named, and so do region lines
 # that are not 1 to N in order. CI, and PLINTH_CASES_SERIAL=1, run every case
 # in this one process, as before: there the trace below holds every run.
+# Wired through tests/floor-check-golden.sh
 # PLINTH_CASES_PARALLEL=1 runs the groups in CI too: the golden re-record
-# sets it, since it compares each checker run's output and not the cases'
-# verdicts, which this test judges serially in its own CI step.
+# sets it, and is the one CI step that runs this test (#1483): it compares
+# each checker run's output and fails on this test's verdict as well.
 if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ] && { [ -z "${CI:-}" ] || [ "${PLINTH_CASES_PARALLEL:-}" = 1 ]; }; then
   self="$root/tests/floor-check-cases.sh"
   regions="$(grep '^region ' "$self" | tr '\n' ' ')"; groups="$(grep -c '^region ' "$self")"

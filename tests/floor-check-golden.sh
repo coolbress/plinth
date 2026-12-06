@@ -18,8 +18,8 @@
 #   tests/floor-check-golden.sh           compare
 #   tests/floor-check-golden.sh --write   rewrite the golden file (a change of output is reviewed in its diff)
 #
-# It runs the whole cases test once, its groups in parallel (a few minutes); the cases' own verdicts
-# are that test's to judge, not this one's.
+# It runs the whole cases test once, its groups in parallel (a few minutes), and fails when that
+# run fails a case: CI runs the cases test only here (#1483), so its verdict is read here too.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$root/scripts/floor-check.py"
@@ -82,8 +82,10 @@ chmod +x "$work/bin/python3"
 
 # In groups in CI too (#1135): the records, not the cases' verdicts, are
 # what this test compares, and a record is the same in a group (#1427).
-PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1
-echo "  ($(tail -1 "$work/cases.log") in tests/floor-check-cases.sh, judged there)"
+cases_rc=0
+PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1 || cases_rc=$?
+if [ "$cases_rc" = 0 ]; then ok "tests/floor-check-cases.sh passed: $(tail -1 "$work/cases.log")"
+else bad "tests/floor-check-cases.sh failed (exit $cases_rc): $(tail -1 "$work/cases.log")" "$(grep -E '^ *FAIL' "$work/cases.log" | head -40)"; fi
 
 "$py" - "$work/records" "$root" "$HOME" "$cases/tmp" "$(cd "$cases/tmp" && pwd -P)" > "$work/cases.txt" <<'PY'
 import json, sys

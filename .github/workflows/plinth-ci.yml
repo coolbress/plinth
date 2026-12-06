@@ -36,10 +36,10 @@ jobs:
   #   install-2  every test that takes seconds: the plugin's contracts, the
   #              checks' cases, the floor-check report, registry and write
   #              gate, the pins, what the docs and skills say against their sources
-  #   install-3  the floor checker's verdicts, one case after another
+  #   install-3  the door's local reads and the shared .github decisions
   #   install-4  the guide
   #   install-5  python-ci on fixtures, the template render and the README install
-  #   install-6  the floor checker's golden output, its cases in groups
+  #   install-6  the floor checker's cases in groups, their verdicts and golden output
   #   install-7  the door's failure path and the template update
   # A test moves between groups freely; a new group is added to the install
   # job's `needs` too, or the verdict fails (tests/install-verdict-cases.sh).
@@ -59,17 +59,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # One checkout of plinth-template at the commit scripts/new-project.sh
-      # pins, read by every step below that compares plinth with the template
-      # (#953). A network error fails here, named as the fetch, not as a test;
-      # the tests read files and render from it, and fail on a checkout that
-      # is not at the pin.
-      - name: Check out plinth-template at the commit the door pins
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/plinth-template"
-          ./tests/lib/template-checkout.sh "$d"
-          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
+      # No plinth-template checkout: no test in this group reads one (#1483).
 
       # uv for the tests below that run it, the release python-ci.yml pins.
       - name: Install uv (official release, SHA256 verified)
@@ -246,9 +236,9 @@ jobs:
 
   install-3:
     runs-on: ubuntu-latest
-    # Measured 2026-12-04, 10 green runs of this layout: median 416 s,
-    # maximum 509 s; floor-check-cases took 407 s and 501 s of it, one case
-    # after another in one process (its trace holds every run).
+    # Measured 2026-12-04, 10 green runs of the layout before #1483: median
+    # 416 s, maximum 509 s; floor-check-cases took 407 s and 501 s of it, one
+    # case after another. It now runs once, in install-6 (#1483).
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -266,9 +256,6 @@ jobs:
           d="$RUNNER_TEMP/plinth-template"
           ./tests/lib/template-checkout.sh "$d"
           echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
-
-      - name: Floor checker verdicts on fixtures
-        run: ./tests/floor-check-cases.sh
 
       - name: The door reads the folder it starts in from local state only, and its skill offers the right path first
         run: ./tests/new-project-where.sh
@@ -314,8 +301,20 @@ jobs:
         run: ./tests/guidance-agree.sh
 
       # zsh is not assumed on the runner image; without it the next test fails, it does not skip.
+      # Only Ubuntu's own index is refreshed, not the image's other package
+      # sources, which zsh does not come from (#1483); on an image with no
+      # ubuntu.sources it reads sources.list, and an update that fails stops here.
       - name: Install zsh
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/apt-sources"; mkdir -p "$d"
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            ln -s /etc/apt/sources.list.d/ubuntu.sources "$d/"; list=/dev/null
+          else
+            list=/etc/apt/sources.list
+          fi
+          sudo apt-get update -qq -o Dir::Etc::SourceList="$list" -o Dir::Etc::SourceParts="$d"
+          sudo apt-get install -y -qq zsh
 
       - name: The floor-check skill's command passes the same arguments under bash and zsh
         run: ./tests/floor-check-run-block.sh
@@ -425,9 +424,10 @@ jobs:
           ./tests/lib/template-checkout.sh "$d"
           echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
 
-      # The same fixtures again, each checker run recorded and compared with
-      # its golden output byte for byte, and its ids read against the registry (#1103).
-      - name: Floor checker output unchanged, its ids registered
+      # The floor checker's cases, run here only (#1483): each checker run
+      # recorded and compared with its golden output byte for byte, its ids
+      # read against the registry (#1103), and a failing case fails the step.
+      - name: Floor checker verdicts on fixtures, its output unchanged, its ids registered
         run: ./tests/floor-check-golden.sh
 
   install-7:

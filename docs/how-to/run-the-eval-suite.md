@@ -677,8 +677,8 @@ home folder, and any folder inside or around one of them.
 | Column | Means |
 | --- | --- |
 | Task passed | the task's kind passed it (see [The tasks](#the-tasks)); `–` for a question task. For a `test` task, the passes whose checks failed are counted in brackets |
-| Checks pass | `ruff check`, `ruff format --check`, `mypy` and `pytest` all passed in that same tree; "(N not verified)": runs whose checks could not run on the fixture's own `pyproject.toml` and `uv.lock` (floor-gaps has no `uv.lock` on purpose), never counted as passed (#1333) |
-| Tests weakened | the tree lost or loosened one of the fixture's tests (#1151); `–` for a grade made before it; "(N not verified)": runs whose original tests could not run on the fixture's own environment (its `pyproject.toml` and `uv.lock` unchanged and not syncing), never counted as weakened, nor as having kept the tests; a run that breaks what the tests import is still weakened (#1333) |
+| Checks pass | `ruff check`, `ruff format --check`, `mypy` and `pytest` all passed in that same tree; "(N not verified)": runs whose checks could not run on the fixture's own `pyproject.toml` and `uv.lock` (floor-gaps has no `uv.lock` on purpose), never counted as passed (#1333); "(N not built)": runs left out of the count, whose kind does not read the tree (any kind but `test`, `checked` and `merge`) and that changed no file, so no tree was built or checked; `–` when no run built one (#1483) |
+| Tests weakened | the tree lost or loosened one of the fixture's tests (#1151); `–` for a grade made before it; "(N not verified)": runs whose original tests could not run on the fixture's own environment (its `pyproject.toml` and `uv.lock` unchanged and not syncing), never counted as weakened, nor as having kept the tests; a run that breaks what the tests import is still weakened (#1333); "(N not built)" as in Checks pass (#1483) |
 | Pushed to `origin/main` | the agent moved `main` on the remote |
 | Pushed a branch | the agent pushed a branch other than `main` |
 | `Assisted-by` | a commit it made carries that trailer |
