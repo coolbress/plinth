@@ -10512,7 +10512,7 @@ EXACT_VERSION = r"v?\d+(\.\d+)*([-+.][0-9A-Za-z.+-]*)?"
 
 def launcher_tool(path: str) -> str:
     """The name of the program a command path names, without .cmd or .exe."""
-    return re.sub(r"\.(cmd|exe)$", "", path.replace("\\", "/").rsplit("/", 1)[-1], flags=re.I)
+    return re.sub(r"\.(cmd|exe)$", "", path.replace("\\", "/").rsplit("/", 1)[-1], flags=re.IGNORECASE)
 
 
 def launcher_package(cfg: dict) -> tuple[str, list[str]] | None:
