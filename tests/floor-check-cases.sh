@@ -3006,14 +3006,17 @@ cat > "$hu/.claude.json" <<JSON
  "e":{"command":"/usr/local/bin/npx","args":["pkg@latest"]},
  "f":{"command":"node","args":["server.js"]},
  "g":{"command":"uvx","args":["--python","3.12","tool@1.0.0"]},
- "i":{"command":"npx.cmd","args":["--yes","pkg@^2"]}},
+ "i":{"command":"npx.cmd","args":["--yes","pkg@^2"]},
+ "k":{"command":"npx","args":["-y","pkg@1.2"]},
+ "l":{"command":"uvx","args":["-w","dep","tool@1.0.0"]},
+ "m":{"command":"npx","args":["--prefix","/x","-y","pkg@1.2.3"]}},
  "projects":{"$cred/home/someone":{"mcpServers":{"h":{"command":"npx","args":["--package=foo@2.0.1","foo"]},
   "j":{"command":"uvx","args":["tool>=1"]}}}}}
 JSON
 out="$(hrun --sandbox)"
-is "$out" FC-G18 info && grep -qF "$hu/.claude.json: 5 of 9 MCP servers started with npx or uvx name no exact version (a, c, e, i, j (one project's)):" <<<"$out" \
+is "$out" FC-G18 info && grep -qF "$hu/.claude.json: 6 of 12 MCP servers started with npx or uvx name no exact version (a, c, e, i, k, j (one project's)):" <<<"$out" \
   && grep -qF "not the packages it depends on" <<<"$out" && ! grep -qF someone <<<"$out" && ! grep -qE "^  (WARN|FAIL|PASS) .*(npx|exact version)" <<<"$out" \
-  && ok "--sandbox, MCP pins: npx and uvx servers with no exact version (none, latest, a range) are one INFO count, a project's too" \
+  && ok "--sandbox, MCP pins: npx and uvx servers with no exact version (none, latest, a range, npm's 1.2) are one INFO count, a project's too" \
   || { bad "home mcp pins"; grep -E "npx|exact" <<<"$out" | sed 's/^/        /'; }
 hreset; printf '{"mcpServers":{"b":{"command":"npx","args":["-y","pkg@1.2.3"]},"f":{"command":"node","args":["s.js"]}}}' > "$hu/.claude.json"; out="$(hrun --sandbox)"
 is "$out" FC-G18 info && grep -qF "every MCP server in $hu/.claude.json started with npx or uvx names an exact version (1 read); best effort" <<<"$out" \
@@ -3023,7 +3026,7 @@ hreset; printf '{"mcpServers":{"f":{"command":"node","args":["s.js"]}}}' > "$hu/
 hreset; printf '{"mcpServers":' > "$hu/.claude.json"; out="$(hrun --sandbox)"
 is "$out" FC-G18 unknown && ok "--sandbox, MCP pins: ~/.claude.json that is not JSON is a SKIP" || bad "home mcp pins bad json"
 printf '{"mcpServers":{"a":{"command":"npx","args":["-y","pkg"]}}}' > "$hu/.claude.json"; out="$(hrun)"
-! grep -qF "exact version" <<<"$out" && ok "--sandbox, MCP pins: without --sandbox (ci / floor-check) it does not run" || bad "home mcp pins without sandbox"
+! states "$out" | grep -q "^FC-G18 " && ! grep -qF "exact version" <<<"$out" && ok "--sandbox, MCP pins: without --sandbox (ci / floor-check) it does not run" || bad "home mcp pins without sandbox"
 
 # --sandbox also reads whether Claude Code's settings turn the bypass-permissions mode off on this machine
 # (FC-G16, #1107), experimental, an INFO at most: measured on Claude Code 2.1.335, the key in the user's

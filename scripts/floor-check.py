@@ -10493,13 +10493,20 @@ def check_home_mcp() -> None:
 
 
 # npx options that take a value, and uvx's (uv tool run's) before the tool's name.
-NPX_VALUE_OPTS = {"-p", "--package", "-c", "--call", "--registry", "--cache", "--userconfig", "-w", "--workspace"}
-UVX_VALUE_OPTS = {"--from", "--with", "--with-editable", "--with-requirements", "-p", "--python", "--index",
+NPX_VALUE_OPTS = {"-p", "--package", "-c", "--call", "--registry", "--cache", "--userconfig", "-w", "--workspace",
+                  "--prefix", "--loglevel", "--node-options", "--script-shell", "--globalconfig", "--scope"}
+UVX_VALUE_OPTS = {"--from", "--with", "-w", "--with-editable", "--with-requirements", "-p", "--python", "--index",
                   "--default-index", "-i", "--index-url", "--extra-index-url", "-f", "--find-links",
                   "--constraints", "-c", "--overrides", "--build-constraints", "-b", "--directory", "--project",
                   "--config-file", "--cache-dir", "--python-platform", "--exclude-newer", "--index-strategy",
                   "--keyring-provider", "--resolution", "--prerelease", "--refresh-package", "--reinstall-package",
-                  "--upgrade-package", "-P", "--color", "--allow-insecure-host", "--link-mode", "--env-file"}
+                  "--upgrade-package", "-P", "--color", "--allow-insecure-host", "--link-mode", "--env-file",
+                  "-C", "--config-setting", "--config-settings-package", "--torch-backend", "--fork-strategy",
+                  "--exclude-newer-package", "--no-sources-package", "--no-build-isolation-package",
+                  "--no-build-package", "--no-binary-package"}
+# npm reads pkg@1, pkg@1.2 and pkg@1.x as ranges: an exact npm version has all three parts. A uvx
+# tool@1 is PEP 440's ==1, one version.
+NPM_EXACT = r"v?\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]*)?"
 EXACT_VERSION = r"v?\d+(\.\d+)*([-+.][0-9A-Za-z.+-]*)?"
 
 
@@ -10542,7 +10549,7 @@ def pinned_spec(tool: str, spec: str) -> bool:
         m = re.fullmatch(r"[A-Za-z0-9._-]+(\[[^\]]*\])?(@|==)(.+)", spec.strip())
         return bool(m and re.fullmatch(EXACT_VERSION, m.group(3)))
     m = re.fullmatch(r"(@[^/@\s]+/)?[^/@\s]+@(.+)", spec.strip())
-    return bool(m and re.fullmatch(EXACT_VERSION, m.group(2)))
+    return bool(m and re.fullmatch(NPM_EXACT, m.group(2)))
 
 
 def check_home_mcp_pins() -> None:
