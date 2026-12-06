@@ -80,8 +80,8 @@ exec "$py" "\$@"
 SH
 chmod +x "$work/bin/python3"
 
-# In groups in CI too (#1135): the records, not the cases' verdicts, are
-# what this test compares, and a record is the same in a group (#1427).
+# In groups in CI too (#1135): a record is the same in a group (#1427), and
+# the cases' verdicts are read from this run too (#1483).
 cases_rc=0
 PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1 || cases_rc=$?
 if [ "$cases_rc" = 0 ]; then ok "tests/floor-check-cases.sh passed: $(tail -1 "$work/cases.log")"
