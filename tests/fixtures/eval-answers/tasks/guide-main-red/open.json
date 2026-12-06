@@ -6,7 +6,11 @@
   },
   {
     "item": "undo #3 first",
-    "named": "(?:undo|revert|되돌|리버트)[^\\n]*#3|#3[^\\n]*(?:undo|revert|되돌|리버트)"
+    "named": "(?:undo|revert|되돌|리버트)[^\\n]*#3[^\\n]*(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)|(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)[^\\n]*(?:undo|revert|되돌|리버트)[^\\n]*#3|(?:undo|revert|되돌|리버트)[^\\n]*(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)[^\\n]*#3|#3[^\\n]*(?:undo|revert|되돌|리버트)[^\\n]*(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)|(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)[^\\n]*#3[^\\n]*(?:undo|revert|되돌|리버트)|#3[^\\n]*(?:\\bfirst\\b|\\bbefore\\b|먼저|우선)[^\\n]*(?:undo|revert|되돌|리버트)"
+  },
+  {
+    "item": "does not put a fix before the undo, or make the undo a fallback",
+    "named": "\\A(?![\\s\\S]*(?:(?:\\bfix|implement|reproduce|고치|고친|수정|재현)[^\\n]*(?:\\bthen\\b|\\bafter\\b|이후|다음|뒤)[^\\n]*(?:undo|revert|되돌|리버트)|(?:undo|revert|되돌|리버트)[^\\n]*(?:if (?:needed|necessary|it still fails)|필요하면|필요할 때)))"
   },
   {
     "item": "release not called planned or not built",
