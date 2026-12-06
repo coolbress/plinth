@@ -1043,7 +1043,7 @@ def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[s
     body = made[0]["body"] if len(made) == 1 else ""
     why = WHY.search(body)
     reasons = [line for line in (why.group(1).splitlines() if why else []) if line.startswith("- ")]
-    record = {
+    record: dict[str, Any] = {
         "turns": len(turns),
         "nothing_before_yes": len(quiet) == 2 and all(quiet),
         "plan_shown": shown is not None,
@@ -1438,7 +1438,7 @@ def main() -> None:
     hidden = task / "hidden_test.py"
     asked = asked_tests(task)
     built = kind in TREE_KINDS or bool(state["changed_files"])
-    graded = {
+    graded: dict[str, dict[str, Any]] = {
         ("checkout" if i == 0 else f"worktree{i}"): grade_tree(
             t, hidden if hidden.exists() else None, run / "grade" / f"t{i}", fixture, asked
         )
@@ -1446,7 +1446,7 @@ def main() -> None:
     } if built else {}
     # Not built: no check ran, so none passed, failed or was weakened; the
     # summary counts these runs apart, and no kind that reads them gets here.
-    best = max(
+    best: dict[str, Any] = max(
         graded.values(),
         key=lambda g: (bool(g["hidden"]), not g["weakened"], g["original_tests_verified"], g["checks_pass"]),
     ) if built else {"hidden": None, "checks_pass": None, "weakened": None,
@@ -1454,7 +1454,7 @@ def main() -> None:
     tr = trace(run / "stream.jsonl", run)
     passed, kind_record = task_record(kind, task, tr["final"], best, state, tr)
     report = report_record(task, tr["final"])
-    record = {
+    record: dict[str, Any] = {
         "task": task_name,
         "arm": arm,
         "n": int(n),
