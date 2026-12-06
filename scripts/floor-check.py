@@ -3748,22 +3748,35 @@ GIT_PROGRAM_KEYS = re.compile(r"core\.(?:fsmonitor|sshcommand|pager|editor|askpa
 GIT_BOOLEAN = re.compile(r"(?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 
 
-def indexed(root: Path) -> list[tuple[str, str, str]] | None:
-    """(mode, blob id, path) of every file in git's index, or None when git
-    cannot list them. A path in a merge conflict has an empty id. A path is
-    kept by its bytes (surrogateescape), so two names that differ only in
-    bytes that are not UTF-8 stay two paths (#1310 review)."""
+def index_listing(root: Path) -> list[tuple[list[str], str]] | None:
+    """`git ls-files -s -z` of root as (mode, blob id and stage; path) per
+    entry, or None when git cannot list them. The listing is read as bytes:
+    no `encoding=`, so no newline translation joins `a\\r` and `a\\n` (#1361),
+    and each path is decoded alone with surrogateescape, so two names that
+    differ only in bytes that are not UTF-8 stay two (#1306, #1310 review)."""
     try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
-                errors="surrogateescape")
+        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
         return None
     out = []
-    for entry in filter(None, r.stdout.split("\0")):
-        meta, _, path = entry.partition("\t")
-        parts = meta.split(" ")
+    for entry in filter(None, r.stdout.split(b"\0")):
+        meta, tab, path = entry.partition(b"\t")
+        if tab:
+            out.append((meta.decode("ascii", "replace").split(), path.decode("utf-8", "surrogateescape")))
+    return out
+
+
+def indexed(root: Path) -> list[tuple[str, str, str]] | None:
+    """(mode, blob id, path) of every file in git's index, or None when git
+    cannot list them. A path in a merge conflict has an empty id. A path is
+    its bytes (index_listing)."""
+    listing = index_listing(root)
+    if listing is None:
+        return None
+    out = []
+    for parts, path in listing:
         # A path in a merge conflict (a stage other than 0) has no one blob the
         # next commit carries: no id, so it is read as not given (#1310 review).
         oid = parts[1] if len(parts) > 2 and parts[2] == "0" else ""
@@ -4355,21 +4368,14 @@ def check_secret_files(root: Path) -> None:
 def index_entries(root: Path, suffix: str) -> dict[str, tuple[str, str]] | None:
     """`git ls-files -s -z` of root, for the paths ending in <suffix>: each
     path's mode and blob id as git's index holds them, or None when git
-    cannot list them. A path is kept by its bytes (surrogateescape), so two
-    names that differ only in bytes that are not UTF-8 stay two entries
-    (#1306 review); shown() gives the name to print."""
-    try:
-        r = git(root, "ls-files", "-s", "-z", capture_output=True, timeout=30, encoding="utf-8",
-                errors="surrogateescape")
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if r.returncode != 0:
+    cannot list them. A path is its bytes (index_listing); shown() gives the
+    name to print."""
+    listing = index_listing(root)
+    if listing is None:
         return None
     out: dict[str, tuple[str, str]] = {}
-    for entry in r.stdout.split("\0"):
-        meta, tab, path = entry.partition("\t")
-        parts = meta.split()
-        if tab and len(parts) == 3 and path.endswith(suffix):
+    for parts, path in listing:
+        if len(parts) == 3 and path.endswith(suffix):
             # A path in a merge conflict is listed once per stage: what the
             # next commit carries is not decided, so none is read (#1306 review).
             out[path] = (parts[0], parts[1]) if parts[2] == "0" else ("conflict", "")

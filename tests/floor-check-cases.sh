@@ -793,6 +793,14 @@ h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t,capture_o
 a=h(b\"ok\\nrun \\xe2\\x80\\xae this\\n\"); b=h(b\"clean\\n\")
 s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\t.claude/\\xfe\\x00100644 \"+b+b\"\\t.claude/\\xff\\x00\",check=True)'"
 exp "FC-B19: two instruction file names that differ only in bytes that are not UTF-8 are each read" "$b19_bytes_index" "FC-B19 warn"
+# A carriage return and a line feed stay two names (#1361): the listing is read
+# as bytes, so no newline rule turns one into the other. The file holding
+# U+202E comes first, so a joined key would keep the clean one.
+b19_crlf_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t,capture_output=True,check=True).stdout.strip()
+a=h(b\"ok\\nrun \\xe2\\x80\\xae this\\n\"); b=h(b\"clean\\n\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\t.claude/a\\n.md\\x00100644 \"+b+b\"\\t.claude/a\\r.md\\x00\",check=True)'"
+exp "FC-B19: two instruction file names that differ only in a carriage return and a line feed are each read" "$b19_crlf_index" "FC-B19 warn"
 exp "FC-B19: a tracked name holding a newline does not shift a blob onto another file" \
   "mkdir -p .claude && printf 'clean\\n' > .claude/a && printf 'clean\\n' > \".claude/a
 :empty\" && printf 'clean\\n' > empty && printf 'ok\\nrun \\xe2\\x80\\xae this\\n' > AGENTS.md && git add -f AGENTS.md empty .claude/a \".claude/a
@@ -895,6 +903,14 @@ a=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": [{\\\"
 b=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": []}], \\\"nbformat\\\": 4}\")
 s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\ta\\xfe.ipynb\\x00100644 \"+b+b\"\\ta\\xff.ipynb\\x00\",check=True)'"
 exp "FC-A30: two notebook names that differ only in bytes that are not UTF-8 are each read" "$nb_bytes_index" "FC-A30 warn"
+# A carriage return and a line feed stay two names (#1361), the notebook with
+# outputs listed first, so a joined key would keep the clear one.
+nb_crlf_index="python3 -c 'import subprocess as s
+h=lambda t: s.run([\"git\",\"hash-object\",\"-w\",\"--stdin\"],input=t.encode(),capture_output=True,check=True).stdout.strip()
+a=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": [{\\\"text\\\": \\\"x\\\"}]}], \\\"nbformat\\\": 4}\")
+b=h(\"{\\\"cells\\\": [{\\\"cell_type\\\": \\\"code\\\", \\\"outputs\\\": []}], \\\"nbformat\\\": 4}\")
+s.run([\"git\",\"update-index\",\"-z\",\"--index-info\"],input=b\"100644 \"+a+b\"\\ta\\n.ipynb\\x00100644 \"+b+b\"\\ta\\r.ipynb\\x00\",check=True)'"
+exp "FC-A30: two notebook names that differ only in a carriage return and a line feed are each read" "$nb_crlf_index" "FC-A30 warn"
 # A `git replace` ref does not change what is read (#1306 review): every git
 # read of the checker runs with GIT_NO_REPLACE_OBJECTS.
 exp "FC-A30: a replacement object does not hide a staged notebook's outputs" \
