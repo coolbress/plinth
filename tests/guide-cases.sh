@@ -2184,8 +2184,8 @@ out="$(MOCK_DIR="$work/other" "$script" "$work/other" map 2>&1)"
 ! grep -qF 'unbound variable' <<<"$out" && grep -F 'A merged change to put out' <<<"$out" | grep -qF 'publish to PyPI' &&
   ok "map on a repository plinth did not make: the release line as before" || bad "map on a repository plinth did not make: $(grep -F 'put out' <<<"$out")"
 # The skill reads the line before it speaks of a release, and asks first.
-grep -qF 'Read it before you speak of a release' "$root/skills/guide/SKILL.md" &&
-  tr '\n' ' ' < "$root/skills/guide/SKILL.md" | tr -s ' ' | grep -qF 'not decided yet or not recorded yet, ask the person that first' &&
+tr '\n' ' ' < "$root/skills/guide/SKILL.md" | tr -s ' ' | grep -qF 'what the `product:` line says goes out: read it before you speak of a release' &&
+  tr '\n' ' ' < "$root/skills/guide/SKILL.md" | tr -s ' ' | grep -qF 'a `note:` that says to ask first is asked before any tag' &&
   ok "the skill reads the product: line before a release, and asks first when it is open" || bad "the skill does not say to read the product: line"
 # No record on any fixture above: no product line, so the output is the one before the record.
 nprod=0; for d in "$work"/*/; do
