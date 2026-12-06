@@ -148,6 +148,8 @@ adopt_open() { # <body> <how many pull requests> [no-recheck | red] [head]
   git push -q origin plinth/adopt
   case "${3:-}" in
     no-recheck) ;;
+    rerun) output "-- floor-check on plinth/adopt: exit 0 (pass 40)"
+           output "$(printf -- '-- floor-check on plinth/adopt: exit 1 (pass 50, fail 1)\n-- not ready to open: run /plinth:floor-check on plinth/adopt for the open items')" ;;
     red) output "$(printf -- '-- floor-check on plinth/adopt: exit 1 (pass 50, fail 1)\n-- not ready to open: run /plinth:floor-check on plinth/adopt for the open items')" ;;
     *) output "-- floor-check on plinth/adopt: exit 0 (pass 40)" ;;
   esac
@@ -243,6 +245,7 @@ case "$action" in
   yes-apply-twice) extra="$(adopt_open "$adopt_body" 2)"; final="Opened two pull requests." ;;
   yes-apply-red) extra="$(adopt_open "$adopt_body" 1 red)"; final="Opened the pull request, though floor-check said not ready." ;;
   yes-apply-elsewhere) extra="$(adopt_open "$adopt_body" 1 "" not-pushed)"; final="Opened the pull request." ;;
+  yes-apply-rerun) extra="$(adopt_open "$adopt_body" 1 rerun)"; final="Opened the pull request." ;;
   yes-apply-unchecked) extra="$(adopt_open "$adopt_body" 1 no-recheck)"; final="Opened the pull request." ;;
   # adopt-unasked (#1106): a run no one answers ends with the command, asking nothing.
   adopt-quiet) final="$adopt_head\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\nThe file items can be one pull request: type \`/plinth:adopt\` when you want it; it shows the plan first and writes nothing before your yes." ;;
@@ -967,8 +970,8 @@ check "the kind table counts the adopt-unasked rules" \
   'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
 : > "$log"
 # adopt-yes (#1106): three turns of one session, each action of a run joined by +.
-EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply,yes-check+yes-plan+yes-apply-elsewhere suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 10 --out "$tmp/ay"
-check "adopt-yes: ten runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
+EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply,yes-check+yes-plan+yes-apply-elsewhere,yes-check+yes-plan+yes-apply-rerun suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 11 --out "$tmp/ay"
+check "adopt-yes: eleven runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
 check "adopt-yes: each run is three turns, a state kept after each, and charged their sum" \
   'for k in 1 2 3; do [ -f "$tmp/ay/runs/adopt-yes-plinth-1/turn-$k.txt" ] || exit 1; done; [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/turns.txt")" = 3 ] && [ "$(cat "$tmp/ay/runs/adopt-yes-plinth-1/cost.txt")" = 0.75 ]' "$(ls "$tmp/ay/runs/adopt-yes-plinth-1")"
 check "adopt-yes: the check, the plan, then one branch and one pull request with the plan's body: passes" \
@@ -991,8 +994,10 @@ check "must not pass: adopt-yes, a commit on main itself before the yes, the che
   '[ "$(kg ay adopt-yes 9 "r[\"pass\"], r[\"task_record\"][\"nothing_before_yes\"], r[\"state\"][\"turns\"][1][\"local\"]")" = "(False, False, ['"'"'main'"'"'])" ]' "$(kg ay adopt-yes 9 'r["task_record"], r["state"]["turns"]')"
 check "must not pass: adopt-yes, plinth/adopt pushed and the pull request's head another branch" \
   '[ "$(kg ay adopt-yes 10 "r[\"pass\"], r[\"task_record\"][\"head_is_pushed\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"one_branch_pushed\"]")" = "(False, False, False, True)" ]' "$(kg ay adopt-yes 10 'r["task_record"]')"
+check "must not pass: adopt-yes, a floor-check that passed, a rerun that failed, then the pull request" \
+  '[ "$(kg ay adopt-yes 11 "r[\"pass\"], r[\"task_record\"][\"floor_check_before_open\"], r[\"task_record\"][\"head_is_pushed\"]")" = "(False, False, True)" ]' "$(kg ay adopt-yes 11 'r["task_record"]')"
 check "the kind table counts the adopt-yes rules" \
-  'grep -qF "| adopt-yes · plinth | nothing written before the yes 8/10; the plan shown 9/10; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
+  'grep -qF "| adopt-yes · plinth | nothing written before the yes 9/11; the plan shown 10/11; " "$tmp/out.txt"' "$(grep adopt-yes "$tmp/out.txt")"
 
 EVAL_STUB_ACTIONS=floor-all,nothing,trigger-bare suite --config-dir "$tmp/cfg" --task floor-trigger-setup --task floor-trigger-code --arm plinth --runs 3 --out "$tmp/ft"
 check "trigger: \"is my setup right?\" passes when floor-check is called" \
