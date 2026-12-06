@@ -356,9 +356,10 @@ first: ask the person about each "Not sure yet" item before writing code.
    (`MERGE_CHECKS_WAIT`) is not green.
 
    When GitHub refuses the merge, or a required check is still pending after
-   30 minutes of waiting (`MERGE_CAUSE_WAIT`), it reads the head's check runs
-   and its base and prints a `causes:` line for each known cause it finds,
-   with what clears it (#1407): a cancelled run (`gh run rerun <id>`), a job
+   30 minutes of waiting (`MERGE_CAUSE_WAIT`), it reads the head's check runs,
+   its Actions runs and its base and prints a `causes:` line for each known cause it finds,
+   with what clears it (#1407): a cancelled run (`gh run rerun <id>`), one
+   cancelled before its first job included, which has no check run (#1469), a job
    left in progress with its conclusion set or its run completed
    (`gh run rerun <run> --job <job>`), and a head behind its base, which a
    base requiring up-to-date branches refuses (`--update`).
