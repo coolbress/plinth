@@ -1707,7 +1707,7 @@ for clash in "--task ledger" "--arm none" "--runs 1" "--model haiku" "--config-d
     '[ "$(rc)" = 2 ] && grep -q "smoke" "$tmp/out.txt" && [ "$(sessions)" = 0 ] && [ ! -e "$tmp/s5" ]' "$(cat "$tmp/out.txt")"
 done
 
-# --- the release run (#876): every task, the repo-only and plinth arms, three runs, a US$30 ceiling
+# --- the release run (#876): every task, the repo-only and plinth arms, three runs, a US$40 ceiling
 release_cells=0
 for t in "$root/eval-suite/tasks"/*/; do
   for a in repo-only plinth; do
@@ -1716,11 +1716,11 @@ for t in "$root/eval-suite/tasks"/*/; do
 done
 release_runs=$((release_cells * 3))
 : > "$log"
-# Each session reports US$16, so the second one takes the folder to US$32, over US$30 (#1488;
-# US$15 until then) and not over US$40.
-TMPDIR="$tmp" EVAL_STUB_COST=16 suite --release --out "$tmp/rel"
-check "--release stops at a US\$30 ceiling: two sessions at US\$16, then exit 3" \
-  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 2 ] && grep -qF "ceiling reached: spent \$32.0000 of \$30;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# Each session reports US$21, so the second one takes the folder to US$42, over US$40 (#1488;
+# US$15 until then).
+TMPDIR="$tmp" EVAL_STUB_COST=21 suite --release --out "$tmp/rel"
+check "--release stops at a US\$40 ceiling: two sessions at US\$21, then exit 3" \
+  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 2 ] && grep -qF "ceiling reached: spent \$42.0000 of \$40;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 first_two="$(for t in $marked; do echo "$t-plinth-1"; done | head -2 | tr "\n" " ")"
 check "it runs the smoke tasks first, in the plinth arm (#1134)" \
   '[ "$(grep "^session " "$log" | sed -E "s/^session run=([^ ]+) .*/\1/" | tr "\n" " ")" = "$first_two" ]' "$(grep '^session' "$log")"
@@ -1735,7 +1735,7 @@ check "and, as the smoke run's does, the branch and commit plinth was installed 
 : > "$log"
 TMPDIR="$tmp" suite --release --ceiling 1 --out "$tmp/rel"
 check "--ceiling still applies, and a --release folder resumes with --release" \
-  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 0 ] && grep -qF "== resuming: 2 graded runs kept" "$tmp/out.txt" && grep -qF "ceiling reached: spent \$32.0000 of \$1;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 0 ] && grep -qF "== resuming: 2 graded runs kept" "$tmp/out.txt" && grep -qF "ceiling reached: spent \$42.0000 of \$1;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 TMPDIR="$tmp" refuse_resume "a --release folder resumed without --release refuses, naming it" "release: recorded yes, now no" \
   suite --arm repo-only --arm plinth --out "$tmp/rel"
 check "and nothing but that differs" '[ "$(grep -c ": recorded " "$tmp/out.txt")" = 1 ]' "$(cat "$tmp/out.txt")"

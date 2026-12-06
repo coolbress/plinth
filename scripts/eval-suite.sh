@@ -75,7 +75,7 @@
 #
 # --release is the run a release that must run the suite uses (#876, #647's
 # Decision of 2026-11-09): every task, the repo-only and plinth arms, three runs
-# each, on the default model, under a US$30 ceiling unless --ceiling names
+# each, on the default model, under a US$40 ceiling unless --ceiling names
 # another (US$15 until #1488: v2.48.0 and v2.49.0 stopped there partway). The none arm is left out: nothing a plinth or template release
 # changes reaches it. Like --smoke it takes no --task, --arm, --runs, --model or
 # --config-dir, and its summary says it is a release run and names this
@@ -153,7 +153,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="d1258e9df0186f1cfe63337c804d1b144b159d81"
+answers_pin="f37805ede2f1756ca580d80bf1971884ca9d502d"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
@@ -197,7 +197,7 @@ if [ -n "$release" ]; then
   [ "${#tasks[@]}" = 0 ] && [ "${#arms[@]}" = 0 ] && [ -z "$runs_said" ] && [ -z "$model_said" ] && [ -z "$cfg" ] \
     || die "--release takes no --task, --arm, --runs, --model or --config-dir: it is always the same run, on plinth from this checkout"
   arms=(repo-only plinth) runs=3
-  [ -n "$ceiling_said" ] || ceiling=30
+  [ -n "$ceiling_said" ] || ceiling=40
 fi
 [[ "$ceiling" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--ceiling is an amount in US dollars, like 10 or 2.5 (got: $ceiling)"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || die "--runs is a whole number from 1 (got: $runs)"
