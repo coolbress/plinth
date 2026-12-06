@@ -146,6 +146,21 @@ listed("not in the report:", [f"{i} {reg[i]['view']}, {'printed' if reg[i]['ci_v
 hidden = [i for i, e in reg.items() if not e["ci_visible"]]
 listed("not printed by ci / floor-check:", [f"{i} {reg[i]['name']}" for i in hidden])
 
+# #1107's reads of the agent's settings: experimental, not printed by ci / floor-check, never above
+# WARN, and an INFO at most for those of this machine (G): each one's flag is in floor-check-cases.sh.
+agent_reads = {"FC-B21": "warn", "FC-G16": "info", "FC-G17": "info", "FC-G18": "info"}
+rank = {"pass": 0, "not_applicable": 0, "unknown": 0, "info": 1, "review": 1, "warn": 2, "fail": 3}
+wrong = [f"{i}: {reg[i]['lifecycle'] if i in reg else 'not registered'}"
+         + (f", states {reg[i]['states']}, printed by CI {reg[i]['ci_visible']}" if i in reg else "")
+         for i, top in agent_reads.items()
+         if i not in reg or reg[i]["lifecycle"] != "experimental" or reg[i]["ci_visible"]
+         or max(rank.get(st, 3) for st in reg[i]["states"]) > rank[top]]
+if not wrong:
+    ok(f"#1107's agent-settings reads ({', '.join(agent_reads)}) are experimental, not printed by ci / floor-check, "
+       "at most WARN (the tracked .mcp.json) or INFO (this machine)")
+else:
+    bad("an agent-settings read of #1107 is stable, printed by CI, or above its level", wrong)
+
 # Docs: each entry's `docs` names a file and one of its headings (#1105 moved
 # the explanations to skills/floor-check/reference.md).
 def anchors(path):

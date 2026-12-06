@@ -41,6 +41,17 @@ on or off; on Linux and WSL2 nothing was measured. This SKIP ends
 `[cannot be read here]`: nothing plinth reads can verify it (see the report's
 not-verified line below).
 
+`--sandbox` also reads three settings of this machine's Claude Code, each
+experimental and an `INFO` at most (#1107), relayed as printed. Whether
+`permissions.disableBypassPermissionsMode` is `"disable"` (FC-G16): the line
+says that a program running as the user can edit that file. A secret in plain
+text in `~/.claude.json` (FC-G17). And, as one count, the MCP servers it
+starts with `npx` or `uvx` and no exact version (FC-G18): `latest`, a range
+or no version at all is counted, `name@1.2.3` and uvx's `--from name==1.2.3`
+are not. Each start of such a server can fetch a newer release; an exact
+version fixes the package, not the packages it depends on, so the line is
+never a WARN. Other launchers and wrapper scripts are not read.
+
 `--plugins` compares each plugin installed from the plinth marketplace with
 the commit its marketplace entry pins (plinth itself with the version of the
 marketplace's copy), read from this machine's Claude Code plugin files.
