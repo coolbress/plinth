@@ -13,7 +13,7 @@
   default moved from v2.47.0, and on GitLab its checksum moved too. An existing
   repository needs its plinth pin raised to v2.49.0 before this update:
   `/plinth:template-update`'s plan stops and names that pull request first.
-  `/plinth:floor-check` now reports a repository on v1.54.0 as behind. On that
+  `/plinth:floor-check` now reports a repository on v1.54.0 or v1.55.0 as behind. On that
   update `scripts/heavy.sh` leaves the template: a project may delete it or
   keep it, and nothing the template renders calls it. A project that edited its
   pytest `addopts` line, or has its own `pythonpath`, meets a conflict in
@@ -26,6 +26,9 @@
   section says its path applies when the project publishes that way, and the
   rendered `CHANGELOG.md` no longer says to delete it (the floor check
   requires the file). On GitLab, the update how-to names
-  `/plinth:template-update`. `plinth_sha` stays at v2.49.0; `AGENTS.md` does
+  `/plinth:template-update`. Updating from v1.55.0 needs no hands unless the
+  project edited those lines; a project that already deleted `CHANGELOG.md`
+  gets no copy back from the update, and the floor check fails it until the
+  file is restored. `plinth_sha` stays at v2.49.0; `AGENTS.md` does
   not change
   (<https://github.com/coolbress/plinth-template/releases/tag/v1.56.0>).
