@@ -26,6 +26,10 @@ ruleset, so it is not repeated here.
 
 ## Releasing
 
+This path applies when this project publishes a package on PyPI;
+what it gives people is recorded in
+[`docs/agents/product.md`](docs/agents/product.md).
+
 A version tag (`v0.1.0`) publishes this package to PyPI and makes a GitHub
 Release, through [`.github/workflows/release.yml`](.github/workflows/release.yml).
 No password or token is stored: PyPI trusts the workflow itself. Three

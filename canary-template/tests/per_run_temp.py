@@ -7,7 +7,8 @@ pytest keeps every run's temporary files under `/tmp/pytest-of-<user>`, shared
 by all runs of one user, and a run's cleanup of it can fail another run with a
 `ResourceWarning`, which `filterwarnings = ["error"]` makes a failure. Two runs
 at once is ordinary: two sessions on one machine, or a session and a person.
-A run of its own folder shares nothing, and removes it when it ends.
+A run of its own folder shares nothing, and removes it when it ends; with
+`--basetemp <dir>` the folder is the caller's and stays for debugging.
 """
 
 from __future__ import annotations

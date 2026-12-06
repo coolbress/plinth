@@ -38,10 +38,10 @@ wrong: a prompt that shows many times a day is approved unread.
 | `git reset --hard` | It discards every uncommitted change in the working tree. |
 | `git clean` | With `-f` it deletes untracked files, and with `-x` ignored ones too, a local data file included. Every `git clean` asks, `-n` included. |
 | `git checkout -- <path>`, `git checkout .` | It overwrites the file with the committed one. This is the row that shows most often. Approve it once you have seen what the path holds. |
-| `git restore` | Without `--staged` it overwrites the working tree's copy. Every `git restore` asks, `--staged` included, which discards nothing: a rule cannot tell the two apart, and an ask rule wins over any allow rule. That costs about one prompt a week. |
+| `git restore` | Without `--staged` it overwrites the working tree's copy. Every `git restore` asks, `--staged` included, which discards nothing: a rule cannot tell the two apart, and an ask rule wins over any allow rule. |
 | `git stash drop`, `git stash clear` | They delete stashed work, and the stash list is shared by every worktree of the repository. |
 | `git worktree remove` | It deletes the worktree's ignored files, a local data file included, without a word. `AGENTS.md` asks for `git status --porcelain --ignored` in the worktree first; the prompt is where the person sees that list was read. |
-| `gh issue create` | It publishes text to the host, where other people can read it. It is rare in a day's work, so each prompt is read. `gh pr create`, `gh pr edit`, `gh pr comment`, `gh issue edit` and `gh issue comment` are not here: `gh pr create` prompts many times a day, and a prompt that shows that often is approved unread. A pull request's text is read by `ci / pr-title` instead. |
+| `gh issue create` | It publishes text to the host, where other people can read it. It is rare in a day's work, so each prompt is read. `gh pr create`, `gh pr edit`, `gh pr comment`, `gh issue edit` and `gh issue comment` are not here: `gh pr create` is a command nearly every change uses, and a prompt on every use is approved unread. A pull request's text is read by `ci / pr-title` instead. |
 
 **Which spellings match.** Each git row has its rules twice: as written,
 and after `git -C <dir>` (`git -C <dir> restore <path>`). They are not
