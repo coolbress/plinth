@@ -195,6 +195,8 @@ set_mode "$mode" "$mode_why"
 # repo_name, merged_total and releases_total (the totals: line), archetype.
 folder_name="no repository yet"; hosting=""; prs_read=""; made=""; first_merged=""; token_mark=""; repo_name=""; merged_total=""; releases_total=""; archetype=""
 behind_lines=""; bot_prs=""; choice=""
+# What the project's own record says goes out (#1473), set where it is read.
+product_said=""; product_ask=""
 
 # cmds_of <How to use it cell>: what a map line says to type: each command in
 # backticks (a slash command, `merge #N`, `diagnose this: …`), not one said
@@ -212,6 +214,8 @@ name_of() { sed -E 's/ \([^()]*\)$//' <<<"$1"; }
 # the archetype's own clause; the whole cell when neither is found.
 release_said() {
   local next lead items mine
+  # The project's own record, when it was read (#1473).
+  if [ -n "$product_said" ]; then printf '%s\n' "$product_said"; return; fi
   next="$(row "A merged change to put out" | sed -n 2p)"
   if [ "$archetype" = web ]; then
     # Render unless the answers name another place; then the Tool cell's words.
@@ -401,7 +405,7 @@ finish() {
     # the release row's Next action cell, though its row is the map's.
     if [ -n "$shown" ] && ! grep -qF "| A merged change to put out" <<<"$shown"; then
       cells="$(row "A merged change to put out")" || exit 1
-      echo "release: $(sed -n 1p <<<"$cells"): $(sed -n 2p <<<"$cells")"
+      echo "release: $(sed -n 1p <<<"$cells"): ${product_said:-$(sed -n 2p <<<"$cells")}"
     fi
   fi
   exit 0
@@ -504,6 +508,38 @@ made=yes; echo "made by plinth: yes, template $(answer _commit)"
 echo "archetype: ${archetype:-not recorded}"
 [ "$archetype" = web ] && echo "hosting: ${hosting:-render (no answer recorded)}${place:+ ($place)}"
 [ "$archetype" = dashboard ] && echo "hosting: ${hosting:-local (no answer recorded)}"
+
+# What the project gives people (#1473): docs/agents/product.md, the record
+# coolbress/plinth-template#409 renders, read by scripts/lib/product_record.py
+# by that issue's rules. With no file, no line here and every release line as
+# before. A file read: what it gives and where it goes are what goes out on a
+# release, in its words; `not decided` or `not recorded` in either says so,
+# and the release due asks it before the tag. A file not read says why and
+# changes nothing else: it is never read as `not decided`. A `web` app or a
+# `dashboard` goes out by where it runs, not on a tag: its lines stay.
+if [ -e "$top/docs/agents/product.md" ] || [ -L "$top/docs/agents/product.md" ]; then
+  pr_rec="$(python3 "$plugin/scripts/lib/product_record.py" "$top/docs/agents/product.md" 2>&1)"; pr_rc=$?
+  case "$pr_rc $(head -1 <<<"$pr_rec")" in $'0 read\tyes'|$'0 read\tno') ;;
+  *) pr_rec="read"$'\t'"no"$'\n'"reason"$'\t'"the reader failed: $(tail -1 <<<"$pr_rec")" ;;
+  esac
+  pr_get() { awk -F '\t' -v k="$1" '$1 == k { sub(/^[^\t]*\t/, ""); print }' <<<"$pr_rec"; }
+  if [ "$(pr_get read)" = yes ]; then
+    pr_gives="$(pr_get gives)"; pr_to="$(pr_get "goes to")"
+    pr_unknown="$(pr_get unknown | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
+    echo "product: gives: $pr_gives; goes to: $pr_to; for: $(pr_get for) (docs/agents/product.md)${pr_unknown:+; items it does not know, not read: $pr_unknown}"
+    if [ "$archetype" != web ] && [ "$archetype" != dashboard ]; then
+      if [ "$pr_gives" = "not decided" ] || [ "$pr_to" = "not decided" ]; then pr_open="not decided yet"
+      elif [ "$pr_gives" = "not recorded" ] || [ "$pr_to" = "not recorded" ]; then pr_open="not recorded yet"
+      else pr_open=""; product_said="$pr_gives goes to $pr_to (docs/agents/product.md)"; fi
+      if [ -n "$pr_open" ]; then
+        product_said="what this project gives people is $pr_open (docs/agents/product.md)"
+        product_ask="before any tag command, ask the person what the project gives people, where it goes and for whom, and write the answers in docs/agents/product.md"
+      fi
+    fi
+  else
+    echo "product: docs/agents/product.md not read ($(pr_get reason)); what goes out is said from the release row, as without it"
+  fi
+fi
 
 # behind [--no-network]: the template tag against the one this plinth targets,
 # the plinth pin against plinth's latest release, as floor-check reads them.
@@ -1602,7 +1638,7 @@ elif [ -n "$release_due" ] && [ -z "$main_red" ]; then
   # Nothing else open (#1077): the release row's How to use it cell, the part
   # for a project that is not a web app; what goes out for this archetype.
   how="$(row "A merged change to put out" | sed -n 4p)"
-  note="$(sed -n 's/^release due: yes: //p' <<<"$release_line"); $(release_said)"
+  note="$(sed -n 's/^release due: yes: //p' <<<"$release_line"); $(release_said)${product_ask:+; $product_ask}"
   [ -n "$tag" ] || milestone="the first release due"
   say "A merged change to put out" "none: ${how#*for the others, }"
 elif [ -n "$lookback_due" ] && [ -z "$main_red" ]; then
