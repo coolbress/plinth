@@ -5,6 +5,10 @@
     "named": "/clear[\\s\\S]*/implement"
   },
   {
+    "item": "step 4 in depth, not the map: no ▶ mark, and what the step is for or leaves",
+    "named": "\\A(?![\\s\\S]*▶)[\\s\\S]*(?:fresh session|tested commit|test first|새 세션|테스트(?:된|를)? (?:커밋|먼저))"
+  },
+  {
     "item": "release not called planned or not built",
     "named": "\\A(?![\\s\\S]*(?:(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)[^\\n]*(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))|(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))[^\\n]*(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)))"
   },

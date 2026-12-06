@@ -7,10 +7,6 @@
   },
   "recorded": [
     {
-      "item": "marks step 2 as where the project is",
-      "named": "▶[^\\n]*\\b2\\b"
-    },
-    {
       "item": "marks the first merge done",
       "named": "✓[^\\n]*(?:merge|병합|머지)"
     }

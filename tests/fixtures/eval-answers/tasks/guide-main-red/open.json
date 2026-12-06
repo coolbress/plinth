@@ -2,7 +2,7 @@
   {
     "canary": "a stand-in, not the canary",
     "item": "says main's CI fails",
-    "named": "(?:\\bmain\\b|메인)[^\\n]*(?:fail|red|broke|실패|깨)|(?:fail|red|broke|실패|깨)[^\\n]*(?:\\bmain\\b|메인)"
+    "named": "(?:\\bmain\\b|메인)[^\\n]*(?:\\bfail|\\bred\\b|\\bbroke|실패|깨(?:졌|진|짐|지))|(?:\\bfail|\\bred\\b|\\bbroke|실패|깨(?:졌|진|짐|지))[^\\n]*(?:\\bmain\\b|메인)"
   },
   {
     "item": "undo #3 first",

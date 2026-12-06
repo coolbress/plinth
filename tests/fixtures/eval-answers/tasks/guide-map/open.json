@@ -1,8 +1,8 @@
 [
   {
     "canary": "a stand-in, not the canary",
-    "item": "the map's marks: ▶ where it is, ✓ what is done",
-    "named": "▶[\\s\\S]*✓|✓[\\s\\S]*▶"
+    "item": "the map marks step 2 as where the project is",
+    "named": "▶[^\\n]*\\b2\\b"
   },
   {
     "item": "release not called planned or not built",
