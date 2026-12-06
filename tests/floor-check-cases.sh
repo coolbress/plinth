@@ -3009,14 +3009,17 @@ cat > "$hu/.claude.json" <<JSON
  "i":{"command":"npx.cmd","args":["--yes","pkg@^2"]},
  "k":{"command":"npx","args":["-y","pkg@1.2"]},
  "l":{"command":"uvx","args":["-w","dep","tool@1.0.0"]},
- "m":{"command":"npx","args":["--prefix","/x","-y","pkg@1.2.3"]}},
+ "m":{"command":"npx","args":["--prefix","/x","-y","pkg@1.2.3"]},
+ "n":{"command":"C:\\\\Program Files\\\\nodejs\\\\npx.cmd","args":["-y","pkg"]},
+ "o":{"command":"npx","args":["--package=typescript@5.0.0","--package=server-x","server-x"]},
+ "q":{"command":"npx","args":["-p","a@1.0.0","-p","b@2.0.0","b"]}},
  "projects":{"$cred/home/someone":{"mcpServers":{"h":{"command":"npx","args":["--package=foo@2.0.1","foo"]},
   "j":{"command":"uvx","args":["tool>=1"]}}}}}
 JSON
 out="$(hrun --sandbox)"
-is "$out" FC-G18 info && grep -qF "$hu/.claude.json: 6 of 12 MCP servers started with npx or uvx name no exact version (a, c, e, i, k, j (one project's)):" <<<"$out" \
+is "$out" FC-G18 info && grep -qF "$hu/.claude.json: 8 of 15 MCP servers started with npx or uvx name no exact version (a, c, e, i, k, n, o, j (one project's)):" <<<"$out" \
   && grep -qF "not the packages it depends on" <<<"$out" && ! grep -qF someone <<<"$out" && ! grep -qE "^  (WARN|FAIL|PASS) .*(npx|exact version)" <<<"$out" \
-  && ok "--sandbox, MCP pins: npx and uvx servers with no exact version (none, latest, a range, npm's 1.2) are one INFO count, a project's too" \
+  && ok "--sandbox, MCP pins: npx and uvx servers with no exact version (none, latest, a range, npm's 1.2, one --package of two, a path with spaces) are one INFO count, a project's too" \
   || { bad "home mcp pins"; grep -E "npx|exact" <<<"$out" | sed 's/^/        /'; }
 hreset; printf '{"mcpServers":{"b":{"command":"npx","args":["-y","pkg@1.2.3"]},"f":{"command":"node","args":["s.js"]}}}' > "$hu/.claude.json"; out="$(hrun --sandbox)"
 is "$out" FC-G18 info && grep -qF "every MCP server in $hu/.claude.json started with npx or uvx names an exact version (1 read); best effort" <<<"$out" \

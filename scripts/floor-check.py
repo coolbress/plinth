@@ -10510,36 +10510,55 @@ NPM_EXACT = r"v?\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]*)?"
 EXACT_VERSION = r"v?\d+(\.\d+)*([-+.][0-9A-Za-z.+-]*)?"
 
 
-def launcher_package(cfg: dict) -> tuple[str, str] | None:
-    """("npx" or "uvx", the package spec) for a server whose command is npx
-    or uvx, else None; the spec is "" when none could be found."""
+def launcher_tool(path: str) -> str:
+    """The name of the program a command path names, without .cmd or .exe."""
+    return re.sub(r"\.(cmd|exe)$", "", path.replace("\\", "/").rsplit("/", 1)[-1], flags=re.I)
+
+
+def launcher_package(cfg: dict) -> tuple[str, list[str]] | None:
+    """("npx" or "uvx", the package specs it runs) for a server whose command
+    is npx or uvx, else None: every -p/--package of npx (all must be pinned),
+    uvx's --from, or else the first word that is not an option; [""] when
+    none could be found."""
     cmd = cfg.get("command")
     raw = cfg.get("args")
     args: list = raw if isinstance(raw, list) else []
-    if not isinstance(cmd, str):
+    if not isinstance(cmd, str) or not cmd.strip():
         return None
-    words = cmd.split()
-    if not words:
-        return None
-    tool = re.sub(r"\.(cmd|exe)$", "", words[0].replace("\\", "/").rsplit("/", 1)[-1])
-    if tool not in ("npx", "uvx"):
-        return None
-    words = words[1:] + [str(a) for a in args]
+    # The command is a path, spaces and all ("C:\\Program Files\\nodejs\\npx.cmd"); only when
+    # that names neither tool is it read as a command line with words after the program.
+    words = cmd.strip().split()
+    tool = launcher_tool(cmd.strip())
+    if tool in ("npx", "uvx"):
+        words = []
+    else:
+        tool = launcher_tool(words[0])
+        if tool not in ("npx", "uvx"):
+            return None
+        words = words[1:]
+    words += [str(a) for a in args]
     takes = NPX_VALUE_OPTS if tool == "npx" else UVX_VALUE_OPTS
     named = ("-p", "--package") if tool == "npx" else ("--from",)
+    specs: list[str] = []
     i = 0
     while i < len(words):
         w = words[i]
         if w == "--":
-            return tool, words[i + 1] if i + 1 < len(words) else ""
+            break
         opt, eq, value = w.partition("=")
         if opt in named:
-            return tool, value if eq else (words[i + 1] if i + 1 < len(words) else "")
+            specs.append(value if eq else (words[i + 1] if i + 1 < len(words) else ""))
+            i += 1 if eq else 2
+            continue
         if w.startswith("-"):
             i += 1 if eq or opt not in takes else 2
             continue
-        return tool, w
-    return tool, ""
+        if specs:
+            break   # the command run from the named packages, not a package
+        return tool, [w]
+    if not specs and i < len(words) and words[i] == "--":
+        specs = [words[i + 1] if i + 1 < len(words) else ""]
+    return tool, specs or [""]
 
 
 def pinned_spec(tool: str, spec: str) -> bool:
@@ -10569,7 +10588,7 @@ def check_home_mcp_pins() -> None:
     launched = [(server, found) for server, cfg in mcp_servers(d) if (found := launcher_package(cfg))]
     if not launched:
         return
-    loose = [server for server, (tool, spec) in launched if not pinned_spec(tool, spec)]
+    loose = [server for server, (tool, specs) in launched if not all(pinned_spec(tool, x) for x in specs)]
     if loose:
         emit("FC-G18", "info", "bad", {"file": shown, "n": len(loose), "total": len(launched),
                                        "servers": ", ".join(loose)})
