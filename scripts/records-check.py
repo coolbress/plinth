@@ -435,7 +435,8 @@ API_HOST = "api.github.com"
 NO_REPO_HOSTS = {"avatars.githubusercontent.com", "user-images.githubusercontent.com",
                  "private-user-images.githubusercontent.com", "objects.githubusercontent.com",
                  "camo.githubusercontent.com", "github.githubassets.com", "docs.github.com",
-                 "support.github.com", "education.github.com", "skills.github.com", "resources.github.com"}
+                 "support.github.com", "education.github.com", "skills.github.com", "resources.github.com",
+                 "cli.github.com", "status.github.com"}
 # Where a body mentions a github host: a link this does not read there leaves the
 # names not verified (#1362), e.g. `git@github.com:o/x.git`.
 GITHUB_MENTION = re.compile(r"(?i)github(?:usercontent)?\.com[/:]\S")
@@ -469,7 +470,9 @@ def repo_names(body: str) -> set[str]:
         m = URL_CANDIDATE.match(body, start.start())
         if m is None:
             continue
-        text = m.group(0)
+        # A sentence's punctuation after the link is not part of it, nor of an
+        # emphasis closer before it (`_https://github.com/o/x_.`).
+        text = m.group(0).rstrip(".,;:!?")
         # Emphasis closing after the URL is not part of it, but only as many of a
         # markup character as open it right before: `o/r_` keeps its `_` (#1362).
         at = start.start()
@@ -499,7 +502,7 @@ def repo_names(body: str) -> set[str]:
             pass
         elif host == API_HOST and len(seg) >= 3 and seg[0] == "repos":
             seg = seg[1:]
-        elif host in NO_REPO_HOSTS:
+        elif host in NO_REPO_HOSTS or host.endswith(".actions.githubusercontent.com"):
             read.append(m.span())
             continue
         else:
@@ -520,6 +523,9 @@ def repo_names(body: str) -> set[str]:
         read.append(m.span())
     # A github host mentioned outside every link read: its name, if any, is not read.
     hosts_unparsed += sum(1 for g in GITHUB_MENTION.finditer(body) if not any(a <= g.start() < b for a, b in read))
+    # One percent-encoded inside another link (`?return_to=https%3A%2F%2Fgithub.com%2Fo%2Fx`)
+    # is not read either: its names are not verified (#1362 review).
+    hosts_unparsed += max(0, len(GITHUB_MENTION.findall(urllib.parse.unquote(body))) - len(GITHUB_MENTION.findall(body)))
     found |= {m.group(1) for m in REF.finditer(URL_CANDIDATE.sub(" ", body)) if m.group(1)}
     return {r for r in found if repo_name_ok(r)}
 

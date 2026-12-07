@@ -691,7 +691,7 @@ hasnt "and never a pass" "PASS  repo-name"
 # rule not verified, never a pass.
 for spelled in "https://GITHUB.COM/o/up-lab" "https://www.github.com/o/up-lab" "http://github.com/o/up-lab" "https://github.com:443/o/up-lab/tree/main" \
                'https://\uff47\uff49\uff54\uff48\uff55\uff42.com/o/up-lab' "https://example.com/?next=https://github.com/o/up-lab" \
-               "_https://github.com/o/up-lab/tree/main_" "*www.github.com/o/up-lab*" \
+               "_https://github.com/o/up-lab/tree/main_" "*www.github.com/o/up-lab*" "_https://github.com/o/up-lab_" \
                "www.github.com/o/up-lab?next=https://example.com" "github.com/o/up-lab" "https://api.github.com/repos/o/up-lab" \
                "https://raw.githubusercontent.com/o/up-lab/main/README.md" "https://codeload.github.com/o/up-lab/zip/main"; do
   printf '{"private": true}' > "$napi/repos/o/up-lab.json"
@@ -733,15 +733,16 @@ one_body "Built in https://github.com/o/r_"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "https://github.com/o/r_ is o/r_, not the audited o/r: a private repository named, a WARN" \
   "WARN  repo-name: a private repository of this owner is named in $U/issues/59, which anyone can read"
-for spelled in "git@github.com:o/up-lab.git" "https://gist.github.com/o/abc123" "https://api.github.com/users/o"; do
+for spelled in "git@github.com:o/up-lab.git" "https://gist.github.com/o/abc123" "https://api.github.com/users/o" \
+               "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fo%2Fup-lab"; do
   one_body "Built in $spelled."
   out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
   has "$spelled yields no name: the names are not verified" "SKIP  repo-name: 1 github link in a form not read, so the names in them not verified"
   hasnt "  and never a pass" "PASS  repo-name"
 done
-one_body "Read https://docs.github.com/en/actions and ![x](https://avatars.githubusercontent.com/u/1?v=4)."
+one_body "Read https://docs.github.com/en/actions, https://cli.github.com/manual/gh and ![x](https://avatars.githubusercontent.com/u/1?v=4)."
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
-hasnt "GitHub's docs and an avatar name no repository: nothing left not verified" "in a form not read"
+hasnt "GitHub's docs, its CLI's manual and an avatar name no repository: nothing left not verified" "in a form not read"
 cp "$work/napi-issues.json" "$napi/graphql/issues-1.json"
 printf '{"private": true}' > "$napi/repos/o/r.json"
 out="$(RECORDS_CHECK_API_DIR="$napi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
