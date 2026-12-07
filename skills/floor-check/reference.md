@@ -654,7 +654,8 @@ it is not noise.
   move the job to a workflow that runs only on a push to the default branch
   (or on a tag). A job running an AI agent action in a `pull_request_target`
   workflow keeps FC-D09's reading of its `if:`. The `if:` is not evaluated, so one true on every pull request is
-  named too (#1496).
+  named too (#1496). A job, or `jobs:`, written on one line (a flow
+  mapping) is not verified.
 
 - **A secret-bearing file is tracked (FC-A29).** By name, in any case:
   `*.key`, `id_rsa*`, `id_ed25519*` and `id_ecdsa*` (a `.pub` public key is

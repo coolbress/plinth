@@ -708,6 +708,10 @@ exp "FC-D11: an AI agent job on pull_request, which FC-D09 does not read, is a W
   "printf 'on:\n  pull_request:\njobs:\n  c:\n    if: github.event.pull_request.draft == false\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' > .github/workflows/p.yml" "FC-D11 warn"
 exp "FC-D11: an AI agent named only in a comment exempts nothing" \
   "printf 'on:\n  pull_request_target:\njobs:\n  c:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      # was anthropics/claude-code-action\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 warn"
+exp "FC-D11: a job written on one line, as a flow mapping, is not verified, not passed" \
+  "printf 'on:\n  pull_request:\njobs:\n  deploy: {if: false, runs-on: ubuntu-latest, steps: [{run: echo}]}\n' > .github/workflows/p.yml" "FC-D11 unknown"
+exp "FC-D11: and so is a jobs: written on one line" \
+  "printf 'on:\n  pull_request:\njobs: {deploy: {if: false, runs-on: ubuntu-latest, steps: [{run: echo}]}}\n' > .github/workflows/p.yml" "FC-D11 unknown"
 exp "FC-D11: an on: in a form not read is not verified, not passed" \
   "printf 'on: [pull_request\n  , push]\njobs:\n  d:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 unknown"
 if mine; then

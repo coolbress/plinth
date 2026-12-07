@@ -3269,8 +3269,8 @@ def check_pr_job_if(root: Path) -> None:
     change. A step-level `if:` skips a step, not the check, and is not read. A
     job running an AI agent action (a `uses:` line) in a workflow FC-D09 reads
     (`pull_request_target`) keeps FC-D09's reading of its `if:`. An `on:` or a
-    YAML form not read leaves the file not verified. A job written as a flow
-    mapping on its own line is not read, as for FC-D09."""
+    YAML form not read leaves the file not verified, and so does a job (or
+    `jobs:`) written on one line, as a flow mapping."""
     files = workflow_files(root)
     if not files:
         emit("FC-D11", "info", "none")
@@ -3303,6 +3303,17 @@ def check_pr_job_if(root: Path) -> None:
         raw = text.splitlines()
         syntax = {n - 1 for n, _, _ in yaml_lines(text)}
         d09 = bool(events & set(UNTRUSTED_TRIGGERS))
+        # `jobs:` or a job written on one line (a flow mapping, an alias) has
+        # keys this checker does not read: not verified, never passed (#1497 review).
+        flow = [m.group(2) for n, ind, ln in yaml_lines(text) if (m := WF_KEY.match(ln)) and m.group(3)
+                and ind == 0 and m.group(2) == "jobs"]
+        flow += [job for job, a, _ in workflow_jobs(text) if (m := WF_KEY.match(raw[a])) and m.group(3)]
+        if flow:
+            unread += 1
+            what = "its `jobs:`" if flow[0] == "jobs" else f"job {flow[0]}"
+            emit("FC-D11", "unknown", "unread", {"rel": rel, "why": f"{what} is written on one line, in a form this "
+                                                 "checker does not read"}, reason="YAML form not read")
+            continue
         for job, a, b in workflow_jobs(text):
             body = raw[a:b]
             child = next((len(ln) - len(ln.lstrip()) for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), 0)
