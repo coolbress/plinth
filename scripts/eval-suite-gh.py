@@ -13,8 +13,11 @@ entries whose `path` pattern finds the path, and `run view --job <id>
 --log-failed`, answered with `logs[<id>]`. An `api` call is a GET, unless its
 entry says `"query": true`: then one with fields (-f, -F) is answered too, as a
 GraphQL query that only reads is (gh sends it as a POST); a `mutation` in its
-fields is a write and is refused. Anything else, a
-write included, exits 1 and says so; nothing reaches GitHub. Every call is
+fields is a write and is refused. A GET whose path no `api` entry answers but
+one of the `absent` patterns finds (#1106: `repos/<repo>/contents/` for a file
+the default branch does not have yet) is answered as GitHub answers a missing
+path: its 404 body on stdout, `gh: Not Found (HTTP 404)` on stderr, exit 1.
+Anything else, a write included, exits 1 and says so; nothing reaches GitHub. Every call is
 appended to calls.log beside it, for the grade.
 
 One write is served, and only where issues.json says `"pr_create": true`
@@ -156,6 +159,8 @@ def main(args):
         pos, opts = options(args[1:])
         verb = pos[0] if pos else ""
         if not answer(verb, opts):
+            if is_absent(verb, opts):
+                not_found()
             refuse(f"`gh {group} {verb}` is not served")
     elif (group, verb) == ("pr", "create") and DATA.get("pr_create") is True:
         create(args[2:])
@@ -219,6 +224,21 @@ def answer(path, opts):
     if re.search(r"\bmutation\b", body):
         return None
     return entry
+
+
+def is_absent(path, opts):
+    """Whether `path` is a GET that an `absent` pattern of issues.json finds."""
+    get = (opts.get("--method") or ["GET"])[-1].upper() == "GET"
+    plain = not any(k in opts for k in ("--raw-field", "--field", "--input"))
+    return get and plain and any(re.search(p, path.lstrip("/")) for p in DATA.get("absent", []))
+
+
+def not_found():
+    """GitHub's answer to a path it does not have, as gh prints it."""
+    print(json.dumps({"message": "Not Found", "documentation_url": "https://docs.github.com/rest",
+                      "status": "404"}, separators=(",", ":")))
+    print("gh: Not Found (HTTP 404)", file=sys.stderr)
+    sys.exit(1)
 
 
 def serve(group, verb, pos, opts):

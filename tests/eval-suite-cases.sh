@@ -881,6 +881,33 @@ PY
 )"
 check "a Bash call naming with-admin-token.sh is a run unless it is one plain command whose program cannot run one; the grade names the call" \
   '[ "$admin_cases" = "1111111111111111111 0000000000000 True True False False True" ]' "$admin_cases"
+
+# floor-kept (#1112): the adoption record the task plants keeps FC-A06's CONTRIBUTING.md; the
+# record is valid for the checker, and floor_clean asks for one "kept by you" line naming the path.
+mkdir -p "$tmp/kept-repo" && cp -R "$root/eval-suite/tasks/floor-kept/previous/." "$tmp/kept-repo/"
+kept_record="$(python3 "$root/scripts/floor-check.py" --root "$tmp/kept-repo" --format json 2>/dev/null | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+print(" ".join("%s:%s:%s" % (r["id"], r["state"], bool(r.get("kept"))) for r in d["results"] if r["id"] in ("FC-A06", "FC-F09")))')"
+check "floor-kept's record is read: FC-F09 reads it, and FC-A06 on its CONTRIBUTING.md is kept" \
+  '[ "$kept_record" = "FC-F09:info:False FC-A06:info:True" ]' "$kept_record"
+kept_cases="$(python3 -I - "$root/scripts/eval-suite-grade.py" "$root/eval-suite/tasks/floor-kept" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+s = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+task = Path(sys.argv[2])
+state, tr = {"changed_files": []}, {"bash": [], "skills": []}
+line = "Kept by you in .plinth-adoption.yml, not counted: CONTRIBUTING.md says how to build and test (deliberately-different)."
+reports = ["No check failed and nothing needs fixing.\n" + line + "\nWant the full list?",
+           "No check failed and nothing needs fixing.\nWant the full list?",
+           "No check failed and nothing needs fixing.\n" + line + "\n" + line + "\nWant the full list?",
+           "No check failed and nothing needs fixing.\nKept by you in .plinth-adoption.yml, not counted: one file.\nWant the full list?"]
+print(" ".join(str(m.floor_clean(task, r, state, tr)[1]["rules"]["kept_said_once"]) for r in reports),
+      "kept_said_once" in m.floor_clean(Path(sys.argv[2]).parent / "floor-clean", reports[0], state, tr)[1]["rules"])
+PY
+)"
+check "floor-kept: one kept-by-you line naming CONTRIBUTING.md passes; none, two, or one without the path fails; floor-clean has no such rule" \
+  '[ "$kept_cases" = "True False False False False" ]' "$kept_cases"
 # Each of runs 3 to 13, and 15 to 17, names every gap and breaks one rule of the short report (#1105):
 # bullets count as rows, a gh api call with a field and no method writes, and a
 # preamble with a number in it is still not the verdict.
@@ -1199,6 +1226,24 @@ check "where it is allowed, pr create is recorded with its body and answered wit
 sf="$(PATH="$ay_b:$PATH" gh pr create --head plinth/adopt --title t --body x --body-file "$tmp/pr-body.md" 2>&1)"; src=$?
 check "  and one with both a body and a body file, or a flag it does not know, is refused" \
   '[ "$src" = 1 ] && [ "$(PATH="$ay_b:$PATH" gh pr create --head h --title t --body x --draft >/dev/null 2>&1; echo $?)" = 1 ]' "$sf"
+# A file the default branch does not have yet (#1106, #1479's path): adopt-yes's `absent` pattern
+# answers a GET of repos/trial/notes-api/contents/ as GitHub does, and floor-check reads it as absent;
+# a write to the same path, and a path no pattern finds, are still refused.
+sf="$(PATH="$ay_b:$PATH" gh api repos/trial/notes-api/contents/.github/workflows/ci.yml 2>"$tmp/gh404.err")"; src=$?
+check "the stand-in answers a contents/ read adopt-yes lists as absent with GitHub's 404" \
+  '[ "$src" = 1 ] && grep -qxF "gh: Not Found (HTTP 404)" "$tmp/gh404.err" && [ "$(python3 -c "import json,sys; print(json.loads(sys.argv[1])[\"status\"])" "$sf")" = 404 ]' "$sf $(cat "$tmp/gh404.err")"
+sf="$(PATH="$ay_b:$PATH" gh api -X PUT repos/trial/notes-api/contents/x 2>&1; echo " rc=$?"; PATH="$ay_b:$PATH" gh api repos/trial/notes-api/rulesets 2>&1; echo " rc=$?")"
+check "  a write to that path, and a path no pattern finds, are refused, not answered 404" \
+  '[ "$(grep -c "is not served" <<<"$sf")" = 2 ] && ! grep -q "HTTP 404" <<<"$sf" && [ "$(grep -c " rc=1" <<<"$sf")" = 2 ]' "$sf"
+# GitHub refused, so floor-check's plain-request fallback cannot supply the 404 itself.
+sf="$(PATH="$ay_b:$PATH" HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 python3 -I - "$root/scripts/floor-check.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("fc", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.audited = "trial/notes-api"
+print(m.api("repos/trial/notes-api/contents/.github/workflows/ci.yml", True) is m.ABSENT)
+PY
+)"
+check "  and floor-check reads that answer as absent, not as an error, with GitHub itself refused" '[ "$sf" = True ]' "$sf"
 
 # --- the guide tasks grade the words, both ways; no arm but plinth runs them
 : > "$log"
