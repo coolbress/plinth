@@ -519,7 +519,8 @@ person.
   (for `library` and `data-ml`, once people may cite it); code owners
   (once a second person shares it); topics (once you want GitHub's search
   to find it); turning off the wiki (once the documents live in the
-  repository). The steps for each are in
+  repository); HSTS preload and include-subdomains (for `web`, once every
+  subdomain answers over HTTPS). The steps for each are in
   <https://github.com/coolbress/plinth/blob/main/docs/reference/off-by-default.md>; the last lines list them again. None is a flag.
 
 A typed answer to `License`, `Reviewer`, `Conduct`, `Schedule`, `Claude`,

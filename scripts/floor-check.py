@@ -6052,7 +6052,11 @@ def update_line(d: dict, pin: str, integrity: str | None = None) -> str:
 
 
 SHARED_GITHUB = Path(__file__).resolve().parent / "lib" / "shared-github.sh"
-PR_TEMPLATE_PATHS = ("PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE.md", "docs/PULL_REQUEST_TEMPLATE.md")
+# GitHub reads a pull-request template in either case: the same six paths as
+# scripts/records-check.py, new-project.sh and template-update.sh (#1484).
+PR_TEMPLATE_PATHS = ("PULL_REQUEST_TEMPLATE.md", "pull_request_template.md",
+                     ".github/PULL_REQUEST_TEMPLATE.md", ".github/pull_request_template.md",
+                     "docs/PULL_REQUEST_TEMPLATE.md", "docs/pull_request_template.md")
 OWNER_KEYS = ("owner_has_pr_template", "owner_has_issue_forms")
 
 

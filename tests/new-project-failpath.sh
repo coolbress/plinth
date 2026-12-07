@@ -53,8 +53,9 @@ case "$all" in
   *"/code-scanning/analyses"*)                   step=analyses ;;
   "api repos/"*"/commits/"*"/check-runs"*)       step=checkruns ;;
   # GitHub reads a community-health file from the root, `.github/` or `docs/`,
-  # and the door asks about all of them: match the name, not one path.
-  *"/contents/"*"PULL_REQUEST_TEMPLATE.md"*)     step=shared-pr ;;
+  # and the door asks about all of them: match the name, not one path. The
+  # pull-request template in either case (#1484).
+  *"/contents/"*"PULL_REQUEST_TEMPLATE.md"*|*"/contents/"*"pull_request_template.md"*) step=shared-pr ;;
   *"/contents/"*"CODE_OF_CONDUCT.md"*)           step=shared-coc ;;
   *"/contents/"*"SECURITY.md"*)                  step=shared-sec ;;
   "api repos/"*"/.github --jq .visibility"*)     step=shared-visibility ;;
@@ -650,7 +651,7 @@ E="MOCK_SHARED_PR=error"    run shared-unreadable  err no no "cannot read whethe
 # "A failed lookup is not an answer" is only actionable if the reader is told
 # what failed. The functions run in command substitutions, which are subshells,
 # so the reason travels on stdout beside the verdict.
-if grep -qF "the API said: docs/PULL_REQUEST_TEMPLATE.md: mock gh: HTTP 500" "$work/home-shared-unreadable/out"
+if grep -qF "the API said: docs/pull_request_template.md: mock gh: HTTP 500" "$work/home-shared-unreadable/out"
 then ok shared-unreadable "the stop carries the path and the API's own words, not a placeholder"
 else bad shared-unreadable "the stop does not say what failed"; grep -A2 "cannot read" "$work/home-shared-unreadable/out" | sed 's/^/        /'; fi
 E="MOCK_SHARED_FORMS=error" run shared-forms-error err no no "--force-defaults"                             -- probe
@@ -786,7 +787,7 @@ E="MOCK_SHARED_PR=present" run shared-pr-only ok yes no "already publishes: pull
 # neither the owner's templates nor ours.
 E="MOCK_SHARED_VISIBILITY=private MOCK_SHARED_PR=present MOCK_SHARED_FORMS=present" run shared-private ok yes no "" -- probe
 if grep -q -- "owner_has_pr_template=false" "$work/home-shared-private/calls.log" \
-  && ! grep -q "contents/PULL_REQUEST_TEMPLATE" "$work/home-shared-private/calls.log"
+  && ! grep -qi "contents/PULL_REQUEST_TEMPLATE" "$work/home-shared-private/calls.log"
 then ok shared-private "a private .github is not inherited from, and is not even asked for its files"
 else bad shared-private "a private .github was treated as shared"; fi
 E="MOCK_SHARED_VISIBILITY=missing" run shared-no-repo ok yes no "" -- probe
@@ -1383,14 +1384,14 @@ check "the squash commit is the pull request title and description" 'grep -q "sq
 # for something GitHub never offers.
 check "issue forms are looked for in .github/ISSUE_TEMPLATE and nowhere else" \
   'grep -q "contents/.github/ISSUE_TEMPLATE --jq" "$log" && ! grep -q "docs/ISSUE_TEMPLATE" "$log"'
-check "all three locations GitHub reads a shared pull-request template from are asked about" \
-  '[ "$(grep -c "contents/.*PULL_REQUEST_TEMPLATE.md" "$log")" = 3 ]'
+check "all three locations GitHub reads a shared pull-request template from are asked about, in either case" \
+  '[ "$(grep -ci "contents/.*PULL_REQUEST_TEMPLATE.md" "$log")" = 6 ]'
 # Order, not shape: every question about the owner is answered before anything
 # exists, so a wrong answer costs nothing.
 check "copier renders before the repository is created, so a refused answer creates nothing (#964)" \
   '[ "$(grep -n "^uvx .*copier copy" "$log" | cut -d: -f1)" -lt "$(grep -n "^gh repo create" "$log" | cut -d: -f1)" ]'
 check "the owner's shared templates are asked about before anything is created" \
-  '[ "$(grep -n "^gh repo create" "$log" | cut -d: -f1)" -gt "$(grep -nE "contents/(.github/)?(PULL_REQUEST_TEMPLATE.md|ISSUE_TEMPLATE)|/.github --jq .visibility" "$log" | tail -1 | cut -d: -f1)" ]'
+  '[ "$(grep -n "^gh repo create" "$log" | cut -d: -f1)" -gt "$(grep -nE "contents/(.github/|docs/)?(PULL_REQUEST_TEMPLATE.md|pull_request_template.md|ISSUE_TEMPLATE)|/.github --jq .visibility" "$log" | tail -1 | cut -d: -f1)" ]'
 check "an owner with no shared templates gets the box's own copies" \
   'grep -q -- "owner_has_pr_template=false" "$log" && grep -q -- "owner_has_issue_forms=false" "$log"'
 # The body is multi-line and the mock logs `gh $*`, so its first line lands on

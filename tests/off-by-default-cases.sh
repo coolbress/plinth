@@ -114,6 +114,32 @@ for f in skills/new-project/SKILL.md skills/guide/SKILL.md; do
   then ok "$f points to the sorting rule"; else bad "$f does not point to 'How an item is sorted'"; fi
 done
 
+# 5c. The door's question screen names every item the list tells (#1484): each
+#     row but the reviewer's own (asked as their own question) is in
+#     skills/new-project/questions.md's "What starts off", by the first three
+#     words of its name, and that paragraph names no more items than the list.
+told="$(python3 - "$root/docs/reference/off-by-default.md" "$root/skills/new-project/questions.md" <<'PY'
+import re, sys
+rows = [l for l in open(sys.argv[1], encoding="utf-8") if l.startswith("| ") and not l.startswith(("| Feature", "| ---"))]
+told = [r.split("|")[1].strip() for r in rows if "configure-the-third-party-reviewer.md" not in r]
+text = " ".join(open(sys.argv[2], encoding="utf-8").read().split())
+m = re.search(r"\*\*What starts off\*\*.*?each on: (.*?)\. The steps for each are in", text)
+if not m:
+    print("no 'What starts off' paragraph in questions.md"); sys.exit()
+para = m.group(1).lower()
+for f in told:
+    key = " ".join(re.split(r" \(|,", f)[0].lower().split()[:3])
+    if key not in para:
+        print(f"questions.md does not name: {f}")
+items = len([x for x in re.split(r"\); ", para) if x.strip()])
+if items != len(told):
+    print(f"questions.md names {items} items, the list tells {len(told)}")
+print("same")
+PY
+)"
+if [ "$told" = same ]; then ok "questions.md's What starts off names every item the list tells, and no more"
+else bad "questions.md and docs/reference/off-by-default.md disagree: $told"; fi
+
 # 6. A project-file phrase is in the template at the pinned commit, read from
 #    one checkout (tests/lib/template-checkout.sh).
 # shellcheck source=tests/lib/template-checkout.sh

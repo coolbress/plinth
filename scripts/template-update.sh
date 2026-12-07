@@ -1198,7 +1198,8 @@ at_base() { # sets $tmp: the files the checker reads, as they are at the base
   paths=()
   # .gitlab-ci.yml: on GitLab the pin and its checksum are its include's (#1012).
   for p in .copier-answers.yml .github/workflows .github/ISSUE_TEMPLATE .gitlab-ci.yml \
-           PULL_REQUEST_TEMPLATE.md .github/PULL_REQUEST_TEMPLATE.md docs/PULL_REQUEST_TEMPLATE.md; do
+           PULL_REQUEST_TEMPLATE.md pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md \
+           .github/pull_request_template.md docs/PULL_REQUEST_TEMPLATE.md docs/pull_request_template.md; do
     git -C "$top" cat-file -e "$base:$p" 2>/dev/null && paths+=("$p")
   done
   [ ${#paths[@]} -gt 0 ] && git -C "$top" archive "$base" -- "${paths[@]}" | tar -x -C "$tmp"

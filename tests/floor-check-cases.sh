@@ -4602,6 +4602,30 @@ own_pr="$work/owner-own-pr"; rm -rf "$own_pr"; cp -R "$ocopy" "$own_pr"; mkdir -
 owner_line "the repository's own pull-request template, in docs/: false, kept, and said so" \
   "--data owner_has_pr_template=false --data owner_has_issue_forms=true" \
   "^o/\.github shares a pull-request template, but this repository has its own; the update keeps it" "$own_pr"
+# GitHub reads the template in lower case too (#1484): the repository's own
+# .github/pull_request_template.md replaces the owner's, as the upper-case one does.
+own_lower="$work/owner-own-lower"; rm -rf "$own_lower"; cp -R "$ocopy" "$own_lower"; mkdir -p "$own_lower/.github"; printf '## What\n' > "$own_lower/.github/pull_request_template.md"
+owner_line "the repository's own pull-request template in lower case: false, kept, and said so" \
+  "--data owner_has_pr_template=false --data owner_has_issue_forms=true" \
+  "^o/\.github shares a pull-request template, but this repository has its own; the update keeps it" "$own_lower"
+# The checkers, the door and template-update read the same six template paths (#1484).
+pr_lists="$(python3 - "$checker" "$root/scripts/records-check.py" "$root/scripts/new-project.sh" "$root/scripts/template-update.sh" <<'PY'
+import importlib.util, re, sys
+def load(p, n):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+want = set(load(sys.argv[1], "fc").PR_TEMPLATE_PATHS)
+out = [] if set(load(sys.argv[2], "rc").PR_TEMPLATE_PATHS) == want else ["records-check.py"]
+for sh in sys.argv[3:]:
+    text = open(sh, encoding="utf-8").read().replace("\\\n", " ")
+    got = {w for line in text.splitlines() if re.search(r"\bfor \w+ in\b", line)
+           for w in re.findall(r"[^\s;]+", line) if w.lower().endswith("pull_request_template.md")}
+    if got != want:
+        out.append(sh.rsplit("/", 1)[-1])
+print(" ".join(out) or "same")
+PY
+)"
+[ "$pr_lists" = same ] && ok "floor-check, records-check, new-project.sh and template-update.sh read the same pull-request template paths" \
+  || bad "pull-request template paths differ from floor-check.py's in: $pr_lists"
 both_own="$work/owner-both-own"; rm -rf "$both_own"; cp -R "$pcopy" "$both_own"; printf '## What\n' > "$both_own/.github/PULL_REQUEST_TEMPLATE.md"
 owner_api empty-form; listing bug.yml; printf '{"content":""}\n' > "$oa/repos/o/.github/contents/.github/ISSUE_TEMPLATE/bug.yml.json"
 owner_line "a shared form that is empty is not a form GitHub offers: false" "$no_shared"
@@ -4622,9 +4646,12 @@ owner_api form-unread; listing bug.yml
 printf 'not json\n' > "$oa/repos/o/.github/contents/.github/ISSUE_TEMPLATE/bug.yml.json"
 owner_line "one shared form not read: no line, naming it" - \
   "cannot read whether o/\.github publishes shared templates \(\.github/ISSUE_TEMPLATE/bug\.yml: offline or API error\)"
-owner_api pr-unread; printf 'not json\n' > "$oa/repos/o/.github/contents/PULL_REQUEST_TEMPLATE.md.json"
+# The last of the six paths: on a filesystem that ignores case (macOS) its
+# upper-case twin reads the same stand-in, and the line names the last one
+# not read, so the line is the same on Linux and macOS (#1484).
+owner_api pr-unread; printf 'not json\n' > "$oa/repos/o/.github/contents/docs/pull_request_template.md.json"
 owner_line "the pull-request template's read failing: no line" - \
-  "cannot read whether o/\.github publishes shared templates \(PULL_REQUEST_TEMPLATE\.md: offline or API error\)"
+  "cannot read whether o/\.github publishes shared templates \(docs/pull_request_template\.md: offline or API error\)"
 out="$(FLOOR_CHECK_API_DIR="$oa" python3 "$checker" --root "$ocopy" --repo o/r 2>&1)"
 if is "$out" FC-F01 info && ! grep -q "INFO    uvx" <<<"$out"
 then ok "and the drift item prints no line either, with the same reason"

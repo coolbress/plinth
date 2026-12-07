@@ -119,7 +119,7 @@ Claude:  No check failed in what was read; 2 things to look at.
 
 ### Where it comes from
 
-Three parts: a plugin for the agent (five skills, listed
+Three parts: a plugin for the agent (six skills, listed
 [below](#skills-and-dependencies)), a project template (a Python project
 managed with uv), and reusable CI that every project runs from one pinned
 commit of this repository. Each check's name, what it asserts and its fix

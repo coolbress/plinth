@@ -140,5 +140,13 @@ for f in "$root"/skills/*/*.md; do
   else bad "$rel: $lines lines and no '## Contents' in its first 10 lines"; fi
 done
 
+# A per-skill cap names a skill that ships (#1484): one left for a skill that
+# is gone caps nothing and reads as if it did.
+for c in $(sed -nE 's/^(READS|DESCRIPTION)_([A-Z_]+)_MAX_BYTES = .*/\2/p' "$root/tests/size_caps.py" | sort -u); do
+  s="$(tr 'A-Z_' 'a-z-' <<<"$c")"
+  if [ -f "$root/skills/$s/SKILL.md" ]; then ok "tests/size_caps.py's ${c} caps names skills/$s"
+  else bad "tests/size_caps.py has a cap for '$s', and no skills/$s/SKILL.md ships: remove its lines"; fi
+done
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

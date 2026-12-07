@@ -22,6 +22,12 @@ fixture() {
   mkdir -p "$d/skills/one"
   printf -- '---\nname: one\ndescription: x\n---\nbody\n' > "$d/skills/one/SKILL.md"
   cp "$root/tests/size_caps.py" "$d/tests/size_caps.py"
+  # A small stand-in for each shipped skill the caps name: a cap for a skill
+  # that is not there fails (#1484). A case writes over the one it measures.
+  local s
+  for s in $(sed -nE 's/^READS_([A-Z_]+)_MAX_BYTES = .*/\1/p' "$root/tests/size_caps.py" | tr 'A-Z_' 'a-z-'); do
+    mkdir -p "$d/skills/$s"; printf -- '---\nname: %s\ndescription: x\n---\nbody\n' "$s" > "$d/skills/$s/SKILL.md"
+  done
   printf 'READS_ONE_MAX_BYTES = 30000\nDESCRIPTION_ONE_MAX_BYTES = 100\n' >> "$d/tests/size_caps.py"
   if [ -n "$1" ]; then
     python3 - "$d/AGENTS.md" "$1" "$2" <<'PY'
@@ -58,6 +64,11 @@ expect fail "a cap missing from tests/size_caps.py: not read as no limit" "$d" "
 d="$(fixture 120 2000 cap-twice)"
 { echo 'AGENTS_MAX_LINES = 140'; cat "$root/tests/size_caps.py"; } > "$d/tests/size_caps.py"
 expect fail "a cap set twice (a raise by an added line): not read" "$d" "AGENTS_MAX_LINES"
+
+# A cap left for a skill that no longer ships caps nothing (#1484).
+d="$(fixture 120 2000 cap-gone-skill)"
+printf 'READS_GONE_SKILL_MAX_BYTES = 5000\n' >> "$d/tests/size_caps.py"
+expect fail "a cap for a skill that does not ship: refused" "$d" "has a cap for 'gone-skill'"
 
 d="$(fixture 50 2000 skill-over)"
 python3 -c 'import sys; open(sys.argv[1], "w").write("---\nname: one\n---\n" + "x\n" * 501)' "$d/skills/one/SKILL.md"

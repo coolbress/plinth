@@ -100987,6 +100987,10 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref 129356c65ab013fe459
 --- exit 0
 --- stdout
 uvx --from copier==9.19.1 copier update --defaults --vcs-ref 129356c65ab013fe45941340aae9ad52fa6a3f77 --data plinth_sha=0000000000000000000000000000000000000000 --data owner_has_pr_template=false --data owner_has_issue_forms=true
+=== --root $WORK/owner-own-lower --repo o/r --print-update-command
+--- exit 0
+--- stdout
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref 129356c65ab013fe45941340aae9ad52fa6a3f77 --data plinth_sha=0000000000000000000000000000000000000000 --data owner_has_pr_template=false --data owner_has_issue_forms=true
 === --root $WORK/owner-copy --repo o/r --print-update-command
 --- exit 0
 --- stdout
@@ -101048,7 +101052,7 @@ floor check: root=$WORK/owner-copy project=.
   PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
   PASS  every action in 2 workflow files is pinned to a commit (1 uses)
   WARN  template: v1.0.0 is behind v1.56.0, the tag plinth is tested with; the changed files could not be read (offline or API error)
-  INFO    no update command: cannot read whether o/.github publishes shared templates (PULL_REQUEST_TEMPLATE.md: offline or API error); a failed lookup is not an answer: writing ours could replace yours, and skipping ours could leave none
+  INFO    no update command: cannot read whether o/.github publishes shared templates (docs/pull_request_template.md: offline or API error); a failed lookup is not an answer: writing ours could replace yours, and skipping ours could leave none
   INFO  template: the latest plinth release was not read (not found); going on with the template tag this plinth targets, v1.56.0
   PASS  pyproject.toml present
   PASS  uv.lock committed

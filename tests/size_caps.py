@@ -39,7 +39,6 @@ READS_GUIDE_MAX_BYTES = 19500
 # recommendation and how to change it later are what the agent says on that
 # choice's screen; the door takes flags and holds none of it.
 READS_NEW_PROJECT_MAX_BYTES = 60000
-READS_RECORDS_CHECK_MAX_BYTES = 5500
 READS_TEMPLATE_UPDATE_MAX_BYTES = 26500
 
 # Each shipped skill's description, read on every turn to choose a skill.
@@ -48,5 +47,4 @@ DESCRIPTION_ARSENAL_MAX_BYTES = 400
 DESCRIPTION_FLOOR_CHECK_MAX_BYTES = 600
 DESCRIPTION_GUIDE_MAX_BYTES = 550
 DESCRIPTION_NEW_PROJECT_MAX_BYTES = 350
-DESCRIPTION_RECORDS_CHECK_MAX_BYTES = 550
 DESCRIPTION_TEMPLATE_UPDATE_MAX_BYTES = 400

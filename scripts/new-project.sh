@@ -753,7 +753,8 @@ if [ "$force_defaults" = 0 ]; then
       # the other two and write over the template this exists to protect.
       # `--silent`: only whether it exists matters, and a failure's words are on stderr.
       pr_answers=()
-      for pr_path in PULL_REQUEST_TEMPLATE.md .github/PULL_REQUEST_TEMPLATE.md docs/PULL_REQUEST_TEMPLATE.md; do
+      for pr_path in PULL_REQUEST_TEMPLATE.md pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md \
+                     .github/pull_request_template.md docs/PULL_REQUEST_TEMPLATE.md docs/pull_request_template.md; do
         pr_answers+=("$pr_path" "$(gh_read "repos/$owner/.github/contents/$pr_path" --silent)")
       done
       has_pr="$(shared_of "${pr_answers[@]}")"

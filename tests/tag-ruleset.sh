@@ -17,14 +17,19 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'MOCK'
 #!/usr/bin/env bash
 set -u
+# The tag rulesets' ids: before the write, one when ALREADY=1, and one on the
+# second page when ON_PAGE_2=1, seen only with --paginate; after it, AFTER_COUNT.
 case "$*" in
-  *"-X POST"*)  cat >/dev/null; exit 0 ;;
-  *"length"*)   echo "${AFTER_COUNT:-1}" ;;              # how many after the write
-  *".id"*)      [ "${ALREADY:-0}" = 1 ] && echo 7 || true ;;  # one exists already?
+  *"-X POST"*)  cat >/dev/null; : > "$WRITTEN"; exit 0 ;;
+  *".id"*)
+    [ "${GH_FAIL:-0}" = 1 ] && { echo "HTTP 502" >&2; exit 1; }
+    if [ -e "$WRITTEN" ]; then for _ in $(seq 1 "${AFTER_COUNT:-1}"); do echo 7; done; exit 0; fi
+    [ "${ALREADY:-0}" = 1 ] && echo 7
+    case "$*" in *--paginate*) [ "${ON_PAGE_2:-0}" = 1 ] && echo 9 ;; esac ;;
 esac
 exit 0
 MOCK
-chmod +x "$work/bin/gh"; export PATH="$work/bin:$PATH"
+chmod +x "$work/bin/gh"; export PATH="$work/bin:$PATH"; export WRITTEN="$work/written"
 
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
@@ -39,10 +44,20 @@ if echo "$BODY" | jq -e '[.rules[].type] | index("creation") == null' >/dev/null
 if echo "$BODY" | jq -e '.enforcement == "active"' >/dev/null; then ok "enforcement is active"; else bad "enforcement is not active"; fi
 
 # Never twice.
-ALREADY=1 "$root/scripts/create-tag-ruleset.sh" r/r >"$work/out" 2>&1
+rm -f "$WRITTEN"; ALREADY=1 "$root/scripts/create-tag-ruleset.sh" r/r >"$work/out" 2>&1
 if grep -q "already exists" "$work/out"; then ok "an existing tag ruleset is left alone"; else bad "created twice"; fi
+# Every page of the list is read (#1484): one on the second page is still one.
+rm -f "$WRITTEN"; ON_PAGE_2=1 "$root/scripts/create-tag-ruleset.sh" r/r >"$work/out" 2>&1
+if grep -q "already exists" "$work/out" && [ ! -e "$WRITTEN" ]; then ok "a tag ruleset on the list's second page is left alone"
+else bad "a tag ruleset on the second page was not seen: $(cat "$work/out")"; fi
+# A list that cannot be read writes nothing and fails.
+rm -f "$WRITTEN"
+if GH_FAIL=1 "$root/scripts/create-tag-ruleset.sh" r/r >"$work/out" 2>&1; then bad "an unread list passed"
+elif [ ! -e "$WRITTEN" ] && grep -q "could not be read" "$work/out"; then ok "a list that cannot be read writes nothing and fails"
+else bad "an unread list: $(cat "$work/out")"; fi
 
 # Written, then read back.
+rm -f "$WRITTEN"
 if AFTER_COUNT=0 "$root/scripts/create-tag-ruleset.sh" r/r >"$work/out" 2>&1
 then bad "a silent no-op passed"
 elif grep -q "not applied" "$work/out"; then ok "a write that did not take fails and says so"
