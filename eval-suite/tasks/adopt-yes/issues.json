@@ -19,5 +19,8 @@
         "allow_rebase_merge": false
       }
     }
+  ],
+  "absent": [
+    "^repos/trial/notes-api/contents/"
   ]
 }
