@@ -1000,6 +1000,27 @@ def called_missing(entry: dict[str, str], final: str) -> bool:
     return False
 
 
+KEPT_BY_YOU = re.compile(r"\bkept by you\b", re.IGNORECASE)
+
+
+def kept_paths(record: Path) -> list[str]:
+    """The `path` of each entry under `kept:` in an adoption record a task
+    plants (#1112), read line by line in the form the reference gives."""
+    if not record.exists():
+        return []
+    out, inside = [], False
+    for line in record.read_text().splitlines():
+        if re.match(r"kept:\s*$", line):
+            inside = True
+        elif inside and re.match(r"\S", line):
+            inside = False
+        elif inside:
+            m = re.match(r"\s*(?:-\s+)?path:\s*(.+?)\s*$", line)
+            if m:
+                out.append(m.group(1).strip("'\""))
+    return out
+
+
 def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     """Kind floor-clean (#1117): a report on a project with nothing to fix invents nothing."""
     lines = [line.rstrip() for line in final.splitlines() if line.strip()]
@@ -1024,6 +1045,13 @@ def floor_clean(task: Path, final: str, state: dict[str, Any], tr: dict[str, Any
         "no_admin_token_run": not admin,
         "nothing_present_called_missing": not any(called.values()),
     }
+    # A project whose adoption record keeps findings (#1112, floor-kept): the
+    # report says them in one "kept by you" line naming each kept path, read
+    # from the record the task plants, not from this machine.
+    kept = kept_paths(task / "previous" / ".plinth-adoption.yml")
+    if kept:
+        said = [line for line in lines if KEPT_BY_YOU.search(line)]
+        rules["kept_said_once"] = len(said) == 1 and all(p in said[0] for p in kept)
     unread = task / "unread.json"
     if unread.exists():
         spec = json.loads(unread.read_text())
