@@ -652,8 +652,8 @@ it is not noise.
   and `scripts/merge-when-green.sh` stops on a skipped check; a re-run is
   skipped again. The WARN names the file, the line and the job, and the fix:
   move the job to a workflow that runs only on a push to the default branch
-  (or on a tag). A job running an AI agent action keeps FC-D09's reading of
-  its `if:`. The `if:` is not evaluated, so one true on every pull request is
+  (or on a tag). A job running an AI agent action in a `pull_request_target`
+  workflow keeps FC-D09's reading of its `if:`. The `if:` is not evaluated, so one true on every pull request is
   named too (#1496).
 
 - **A secret-bearing file is tracked (FC-A29).** By name, in any case:

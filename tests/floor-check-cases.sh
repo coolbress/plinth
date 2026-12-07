@@ -703,7 +703,11 @@ exp "FC-D11: a step-level if: is no line" \
 exp "FC-D11: a job-level if: in a workflow with no pull_request trigger is no line" \
   "printf 'on:\n  push:\n    branches: [main]\njobs:\n  deploy:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 pass"
 exp "FC-D11: a job FC-D09 reads for an AI agent keeps that reading" \
-  "printf 'on:\n  pull_request:\njobs:\n  c:\n    if: github.event.pull_request.author_association == %s\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' \"'OWNER'\" > .github/workflows/p.yml" "FC-D11 pass"
+  "printf 'on:\n  pull_request_target:\njobs:\n  c:\n    if: github.event.pull_request.author_association == %s\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' \"'OWNER'\" > .github/workflows/p.yml" "FC-D11 pass"
+exp "FC-D11: an AI agent job on pull_request, which FC-D09 does not read, is a WARN" \
+  "printf 'on:\n  pull_request:\njobs:\n  c:\n    if: github.event.pull_request.draft == false\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' > .github/workflows/p.yml" "FC-D11 warn"
+exp "FC-D11: an AI agent named only in a comment exempts nothing" \
+  "printf 'on:\n  pull_request_target:\njobs:\n  c:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      # was anthropics/claude-code-action\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 warn"
 exp "FC-D11: an on: in a form not read is not verified, not passed" \
   "printf 'on: [pull_request\n  , push]\njobs:\n  d:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 unknown"
 if mine; then

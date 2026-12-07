@@ -309,8 +309,11 @@ not_green() {
   [ -n "$skipped" ] || stop checks-red "$prefix" "$rows" \
     "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again."
   [ -n "$others" ] || stop checks-skipped "$prefix" "$rows" "$note"
+  # Beside a failure a skip may come from a job it `needs:` that failed, which
+  # fixing that one ends: the note is said as a condition here (#1496 review).
   stop checks-red "$prefix" "$rows" \
-    "Fix what failed, or re-run a check that failed on something the change does not touch." "$note"
+    "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again." \
+    "skipped, not run: $skipped. A job skipped because a job it needs failed runs once that one is fixed; one whose own \`if:\` is false on a pull request is skipped again on a re-run: move it to a workflow that runs only on a push to the default branch (or on a tag)."
 }
 
 unanswered() { awk -F'\t' '$2!=""{answered[$2]=1; next} {top[NR]=$0; id[NR]=$1} END{for (i in top) if (!(id[i] in answered)) print top[i]}'; }

@@ -3267,8 +3267,10 @@ def check_pr_job_if(root: Path) -> None:
     request shows the job as a skipped check, and scripts/merge-when-green.sh
     stops on a skipped check (a skip is not a pass), which a re-run does not
     change. A step-level `if:` skips a step, not the check, and is not read. A
-    job running an AI agent action keeps FC-D09's reading of its `if:`. An
-    `on:` or a YAML form not read leaves the file not verified."""
+    job running an AI agent action (a `uses:` line) in a workflow FC-D09 reads
+    (`pull_request_target`) keeps FC-D09's reading of its `if:`. An `on:` or a
+    YAML form not read leaves the file not verified. A job written as a flow
+    mapping on its own line is not read, as for FC-D09."""
     files = workflow_files(root)
     if not files:
         emit("FC-D11", "info", "none")
@@ -3299,6 +3301,8 @@ def check_pr_job_if(root: Path) -> None:
             emit("FC-D11", "unknown", "unread", {"rel": rel, "why": form}, reason="YAML form not read")
             continue
         raw = text.splitlines()
+        syntax = {n - 1 for n, _, _ in yaml_lines(text)}
+        d09 = bool(events & set(UNTRUSTED_TRIGGERS))
         for job, a, b in workflow_jobs(text):
             body = raw[a:b]
             child = next((len(ln) - len(ln.lstrip()) for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), 0)
@@ -3306,7 +3310,8 @@ def check_pr_job_if(root: Path) -> None:
                     and not ln.lstrip().startswith("-")}
             if "if" not in keys:
                 continue
-            if any(x in "\n".join(body).lower() for x in AI_AGENT_ACTIONS):
+            if d09 and any(a + k in syntax and (um := USES_LINE.match(ln)) and agent_action(um.group(2))
+                           for k, ln in enumerate(body)):
                 continue   # FC-D09 reads this job's `if:`
             found += 1
             emit("FC-D11", "warn", "bad", {"rel": rel, "line": a + keys["if"] + 1, "job": job,
