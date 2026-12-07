@@ -263,6 +263,20 @@ helper also prints one `reason: <token>` line for a program that calls it;
 the tokens and what a caller may do on each are in
 [merge-when-green reasons](../reference/merge-when-green-reasons.md).
 
+#### The merge tool stops on a skipped check
+
+`scripts/merge-when-green.sh` stops with `skipped, not run: <check>` and
+`reason: checks-skipped`, even when GitHub would merge because the ruleset
+does not require that check. A skipped check is not a pass: it ran nothing.
+The usual cause is a job with a job-level `if:` (`if: github.ref ==
+'refs/heads/main'`) in a workflow that also runs on `pull_request`: on every
+pull request the `if:` is false and the job shows as skipped. A re-run is
+skipped again. Move the job to a workflow that runs only on a push to the
+default branch (or on a tag), so a pull request has no check for it. Beside a
+failed check the stop is `checks-red` and names the skipped one too.
+`/plinth:floor-check` names such a job before the first pull request meets it
+(FC-D11).
+
 ### 7. When something breaks
 
 - **Where you are:** an error or wrong behaviour.

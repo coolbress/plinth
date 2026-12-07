@@ -646,6 +646,15 @@ it is not noise.
   trusted publisher (OIDC) needs none: once it works, delete the secret
   and revoke the token at the registry. zizmor's `use-trusted-publishing`
   is informational, below CI's `medium` (measured 2026-11-25).
+- **A job-level `if:` in a pull-request workflow (FC-D11).** A job whose
+  own `if:` (not a step's) sits in a workflow that runs on `pull_request` or
+  `pull_request_target` shows as a skipped check wherever the `if:` is false,
+  and `scripts/merge-when-green.sh` stops on a skipped check; a re-run is
+  skipped again. The WARN names the file, the line and the job, and the fix:
+  move the job to a workflow that runs only on a push to the default branch
+  (or on a tag). A job running an AI agent action keeps FC-D09's reading of
+  its `if:`. The `if:` is not evaluated, so one true on every pull request is
+  named too (#1496).
 
 - **A secret-bearing file is tracked (FC-A29).** By name, in any case:
   `*.key`, `id_rsa*`, `id_ed25519*` and `id_ecdsa*` (a `.pub` public key is

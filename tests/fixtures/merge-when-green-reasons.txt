@@ -20,3 +20,4 @@ expect-base-differs
 base-rewound
 release-e2e-not-green
 release-gate-rerun-failed
+checks-skipped

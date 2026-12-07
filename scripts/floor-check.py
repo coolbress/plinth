@@ -919,6 +919,18 @@ def _ci() -> tuple[dict, ...]:
                         "hint": "  once publishing works through the registry's trusted publisher: gh secret delete "
                                 "{name}, and revoke the token at the registry",
                         "unread": "{rel}: registry tokens not verified: the file could not be read"}),
+        check("FC-D11", "no job in a pull-request workflow carries a job-level if:",
+              states=("pass", "warn", "unknown", "info"), handoff="agent", docs=EXPERIMENTAL_DOCS, hosts=gh,
+              lifecycle="experimental", ci_visible=False,
+              fix="move the job to a workflow that runs only on a push to the default branch (or on a tag)",
+              messages={"good": "no job in {count} workflow file{s} that runs on pull requests carries a job-level `if:`",
+                        "none": "no workflow file under .github/workflows: no pull-request job to read",
+                        "bad": "{rel} line {line}: job {job} runs on {triggers} with a job-level `if:`: where it is "
+                               "false the pull request shows a skipped check, scripts/merge-when-green.sh stops on "
+                               "it, and a re-run is skipped again",
+                        "hint": "  move job {job} to a workflow that runs only on a push to the default branch (or "
+                                "on a tag), so a pull request has no check for it",
+                        "unread": "{rel}: pull-request jobs with `if:` not verified: {why}"}),
     )
 
 
@@ -3244,6 +3256,64 @@ def check_agent_workflows(root: Path) -> None:
                 emit("FC-D09", "info", "hint", {"job": job})
     if not found and not unread:
         emit("FC-D09", "pass", "good", {"count": len(files), "s": "s" * (len(files) != 1)})
+
+
+PR_TRIGGERS = ("pull_request", "pull_request_target")
+
+
+def check_pr_job_if(root: Path) -> None:
+    """FC-D11 (#1496): a job with a job-level `if:` in a workflow that runs on
+    `pull_request` or `pull_request_target`. Where the `if:` is false the pull
+    request shows the job as a skipped check, and scripts/merge-when-green.sh
+    stops on a skipped check (a skip is not a pass), which a re-run does not
+    change. A step-level `if:` skips a step, not the check, and is not read. A
+    job running an AI agent action keeps FC-D09's reading of its `if:`. An
+    `on:` or a YAML form not read leaves the file not verified."""
+    files = workflow_files(root)
+    if not files:
+        emit("FC-D11", "info", "none")
+        return
+    found = unread = 0
+    for p in files:
+        rel = p.relative_to(root).as_posix()
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            unread += 1
+            emit("FC-D11", "unknown", "unread", {"rel": rel, "why": "the file could not be read"}, reason="unreadable")
+            continue
+        if not re.search(r"(?<![\w-])pull_request(?:_target)?(?![\w-])", text):
+            continue
+        events = workflow_triggers(text)
+        if events is None:
+            unread += 1
+            emit("FC-D11", "unknown", "unread", {"rel": rel, "why": "its `on:` is in a form this checker does not read"},
+                 reason="on: not read")
+            continue
+        triggers = [t for t in PR_TRIGGERS if t in events]
+        if not triggers:
+            continue
+        form = workflow_unread_form(text)
+        if form:
+            unread += 1
+            emit("FC-D11", "unknown", "unread", {"rel": rel, "why": form}, reason="YAML form not read")
+            continue
+        raw = text.splitlines()
+        for job, a, b in workflow_jobs(text):
+            body = raw[a:b]
+            child = next((len(ln) - len(ln.lstrip()) for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), 0)
+            keys = {m.group(2): k for k, ln in enumerate(body) if (m := WF_KEY.match(ln)) and len(m.group(1)) == child
+                    and not ln.lstrip().startswith("-")}
+            if "if" not in keys:
+                continue
+            if any(x in "\n".join(body).lower() for x in AI_AGENT_ACTIONS):
+                continue   # FC-D09 reads this job's `if:`
+            found += 1
+            emit("FC-D11", "warn", "bad", {"rel": rel, "line": a + keys["if"] + 1, "job": job,
+                                          "triggers": ", ".join(triggers)})
+            emit("FC-D11", "info", "hint", {"job": job})
+    if not found and not unread:
+        emit("FC-D11", "pass", "good", {"count": len(files), "s": "s" * (len(files) != 1)})
 
 
 def check_registry_token_workflows(root: Path) -> None:
@@ -10933,6 +11003,7 @@ def main() -> int:
     if a.experimental and host != "gitlab":
         check_agent_workflows(root)
         check_registry_token_workflows(root)
+        check_pr_job_if(root)
         if a.repo:
             check_osi_licence(a.repo, network)
 
