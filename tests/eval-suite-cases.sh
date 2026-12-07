@@ -1226,6 +1226,24 @@ check "where it is allowed, pr create is recorded with its body and answered wit
 sf="$(PATH="$ay_b:$PATH" gh pr create --head plinth/adopt --title t --body x --body-file "$tmp/pr-body.md" 2>&1)"; src=$?
 check "  and one with both a body and a body file, or a flag it does not know, is refused" \
   '[ "$src" = 1 ] && [ "$(PATH="$ay_b:$PATH" gh pr create --head h --title t --body x --draft >/dev/null 2>&1; echo $?)" = 1 ]' "$sf"
+# A file the default branch does not have yet (#1106, #1479's path): adopt-yes's `absent` pattern
+# answers a GET of repos/trial/notes-api/contents/ as GitHub does, and floor-check reads it as absent;
+# a write to the same path, and a path no pattern finds, are still refused.
+sf="$(PATH="$ay_b:$PATH" gh api repos/trial/notes-api/contents/.github/workflows/ci.yml 2>"$tmp/gh404.err")"; src=$?
+check "the stand-in answers a contents/ read adopt-yes lists as absent with GitHub's 404" \
+  '[ "$src" = 1 ] && grep -qxF "gh: Not Found (HTTP 404)" "$tmp/gh404.err" && [ "$(python3 -c "import json,sys; print(json.loads(sys.argv[1])[\"status\"])" "$sf")" = 404 ]' "$sf $(cat "$tmp/gh404.err")"
+sf="$(PATH="$ay_b:$PATH" gh api -X PUT repos/trial/notes-api/contents/x 2>&1; echo " rc=$?"; PATH="$ay_b:$PATH" gh api repos/trial/notes-api/rulesets 2>&1; echo " rc=$?")"
+check "  a write to that path, and a path no pattern finds, are refused, not answered 404" \
+  '[ "$(grep -c "is not served" <<<"$sf")" = 2 ] && ! grep -q "HTTP 404" <<<"$sf" && [ "$(grep -c " rc=1" <<<"$sf")" = 2 ]' "$sf"
+# GitHub refused, so floor-check's plain-request fallback cannot supply the 404 itself.
+sf="$(PATH="$ay_b:$PATH" HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 python3 -I - "$root/scripts/floor-check.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("fc", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.audited = "trial/notes-api"
+print(m.api("repos/trial/notes-api/contents/.github/workflows/ci.yml", True) is m.ABSENT)
+PY
+)"
+check "  and floor-check reads that answer as absent, not as an error, with GitHub itself refused" '[ "$sf" = True ]' "$sf"
 
 # --- the guide tasks grade the words, both ways; no arm but plinth runs them
 : > "$log"
