@@ -4646,9 +4646,12 @@ owner_api form-unread; listing bug.yml
 printf 'not json\n' > "$oa/repos/o/.github/contents/.github/ISSUE_TEMPLATE/bug.yml.json"
 owner_line "one shared form not read: no line, naming it" - \
   "cannot read whether o/\.github publishes shared templates \(\.github/ISSUE_TEMPLATE/bug\.yml: offline or API error\)"
-owner_api pr-unread; printf 'not json\n' > "$oa/repos/o/.github/contents/PULL_REQUEST_TEMPLATE.md.json"
+# The last of the six paths: on a filesystem that ignores case (macOS) its
+# upper-case twin reads the same stand-in, and the line names the last one
+# not read, so the line is the same on Linux and macOS (#1484).
+owner_api pr-unread; printf 'not json\n' > "$oa/repos/o/.github/contents/docs/pull_request_template.md.json"
 owner_line "the pull-request template's read failing: no line" - \
-  "cannot read whether o/\.github publishes shared templates \((PULL_REQUEST_TEMPLATE|pull_request_template)\.md: offline or API error\)"
+  "cannot read whether o/\.github publishes shared templates \(docs/pull_request_template\.md: offline or API error\)"
 out="$(FLOOR_CHECK_API_DIR="$oa" python3 "$checker" --root "$ocopy" --repo o/r 2>&1)"
 if is "$out" FC-F01 info && ! grep -q "INFO    uvx" <<<"$out"
 then ok "and the drift item prints no line either, with the same reason"
