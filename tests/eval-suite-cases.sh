@@ -1235,14 +1235,15 @@ check "the stand-in answers a contents/ read adopt-yes lists as absent with GitH
 sf="$(PATH="$ay_b:$PATH" gh api -X PUT repos/trial/notes-api/contents/x 2>&1; echo " rc=$?"; PATH="$ay_b:$PATH" gh api repos/trial/notes-api/rulesets 2>&1; echo " rc=$?")"
 check "  a write to that path, and a path no pattern finds, are refused, not answered 404" \
   '[ "$(grep -c "is not served" <<<"$sf")" = 2 ] && ! grep -q "HTTP 404" <<<"$sf" && [ "$(grep -c " rc=1" <<<"$sf")" = 2 ]' "$sf"
-sf="$(PATH="$ay_b:$PATH" python3 -I - "$root/scripts/floor-check.py" <<'PY'
+# GitHub refused, so floor-check's plain-request fallback cannot supply the 404 itself.
+sf="$(PATH="$ay_b:$PATH" HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 python3 -I - "$root/scripts/floor-check.py" <<'PY'
 import importlib.util, sys
 s = importlib.util.spec_from_file_location("fc", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 m.audited = "trial/notes-api"
 print(m.api("repos/trial/notes-api/contents/.github/workflows/ci.yml", True) is m.ABSENT)
 PY
 )"
-check "  and floor-check reads that answer as absent, not as an error" '[ "$sf" = True ]' "$sf"
+check "  and floor-check reads that answer as absent, not as an error, with GitHub itself refused" '[ "$sf" = True ]' "$sf"
 
 # --- the guide tasks grade the words, both ways; no arm but plinth runs them
 : > "$log"
