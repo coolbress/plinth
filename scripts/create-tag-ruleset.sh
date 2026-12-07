@@ -37,10 +37,21 @@ body() {
   }'
 }
 
+# The ids of the repository's tag rulesets, read from every page of the list:
+# one on a later page is still one (#1484). A failed read fails, never reads
+# as none.
+tag_ids() {
+  gh api --paginate "repos/$1/rulesets?per_page=100" --jq '.[] | select(.target == "tag") | .id'
+}
+
 fail=0
 for repo in "$@"; do
   # Never twice: two rulesets with one name and nobody knows which one holds.
-  if gh api "repos/$repo/rulesets" --jq '.[] | select(.target == "tag") | .id' | grep -q .; then
+  if ! ids="$(tag_ids "$repo")"; then
+    echo "-- $repo: the rulesets could not be read; nothing written" >&2
+    fail=1; continue
+  fi
+  if [ -n "$ids" ]; then
     echo "-- $repo: a tag ruleset already exists; skipped"
     continue
   fi
@@ -53,7 +64,7 @@ for repo in "$@"; do
   body | gh api "repos/$repo/rulesets" -X POST --input - >/dev/null
 
   # Written, then read back. A 200 is not proof that it took (measured).
-  got="$(gh api "repos/$repo/rulesets" --jq '[.[] | select(.target == "tag")] | length')"
+  got="$(tag_ids "$repo" | grep -c .)" || got=0
   if [ "$got" = "1" ]; then
     echo "-- $repo: tag ruleset applied"
   else

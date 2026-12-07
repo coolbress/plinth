@@ -106,7 +106,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - `mypy --strict` stays on for tests, until a type error in a test stops the #163 tester or `type: ignore` lines pile up in tests. 2026-11-25, #1144
 - Zero required approvals stays, until a separate agent account is the default (#605) or a second person joins (#1150). 2026-11-25, #1144
 - The self-reported fresh-context review is a convention, not a control: nothing checks that it ran, and the description's `Review:` line is what the person reads. 2026-11-25, #1144
-- Shared inline Python moves into scripts without splitting the workflow into several callers. 2026-11-25, #1127 (decided; not built yet: #1127)
+- The Python that `python-ci.yml` and `gitlab/python-ci.yml` share stays inline, and a drift test in `tests/gitlab-ci-cases.sh` holds the copies equal; nothing is extracted into a fetched script, and the workflow is not split into several callers. 2026-12-01, #1127 (replaces its 2026-11-25 decision to extract; built in #1387)
 - The code-growth sensor is report-only. 2026-10-28, #705
 - GitLab keeps the same nine job names as GitHub. 2026-10-13, #353
 - The GitLab pipeline is supported and skills are GitHub-first: what exists for GitLab keeps working, and a new feature reaches GitLab when a GitLab user is recorded. 2026-11-25, #1137
