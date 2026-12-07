@@ -418,11 +418,27 @@ def refs(body: str) -> set[tuple[str | None, int]]:
 # A URL is read with urllib.parse, its host compared in any case, without its
 # port or a trailing dot, against the hosts GitHub serves repositories from
 # (#1336); a bare `www.` link is one too, as GitHub autolinks it.
-URL_CANDIDATE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.)[^\s<>()\[\]\"'`]+")
-GITHUB_HOSTS = {"github.com", "www.github.com"}
 # A URL starts after anything but a letter or a digit: Markdown emphasis
-# (`_https://…_`, `*www.…*`) does not hide it (#1336 review).
-URL_START = re.compile(r"(?i)(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.")
+# (`_https://…_`, `*www.…*`) does not hide it (#1336 review). A bare github
+# host with a path (`github.com/o/x`, `raw.githubusercontent.com/o/x/…`)
+# starts one too (#1362).
+_BARE_GITHUB = r"(?<![A-Za-z0-9.@/-])(?:[A-Za-z0-9-]+\.)*github(?:usercontent)?\.com/"
+URL_START = re.compile(r"(?i)(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.|" + _BARE_GITHUB)
+URL_CANDIDATE = re.compile(r"(?i)(?:(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9.@/-])www\.|" + _BARE_GITHUB
+                           + r")[^\s<>()\[\]\"'`]+")
+GITHUB_HOSTS = {"github.com", "www.github.com"}
+# Hosts that serve a repository's files at /<owner>/<name>/… (#1362), and the API at /repos/<owner>/<name>.
+REPO_PATH_HOSTS = {"raw.githubusercontent.com", "codeload.github.com"}
+API_HOST = "api.github.com"
+# github hosts that serve no repository by its name: images and downloads in a
+# record's body. A link to one names no repository.
+NO_REPO_HOSTS = {"avatars.githubusercontent.com", "user-images.githubusercontent.com",
+                 "private-user-images.githubusercontent.com", "objects.githubusercontent.com",
+                 "camo.githubusercontent.com", "github.githubassets.com", "docs.github.com",
+                 "support.github.com", "education.github.com", "skills.github.com", "resources.github.com"}
+# Where a body mentions a github host: a link this does not read there leaves the
+# names not verified (#1362), e.g. `git@github.com:o/x.git`.
+GITHUB_MENTION = re.compile(r"(?i)github(?:usercontent)?\.com[/:]\S")
 # github.com's own first path segments: never an owner.
 RESERVED = {"about", "account", "apps", "blog", "codespaces", "collections", "contact", "copilot", "customer-stories",
             "dashboard", "discussions", "docs", "en", "enterprise", "events", "explore", "features", "gist", "github-copilot",
@@ -446,14 +462,23 @@ def repo_names(body: str) -> set[str]:
     its name is not verified, never read as no name (#1336)."""
     global hosts_unparsed
     found: set[str] = set()
+    read: list[tuple[int, int]] = []   # the spans of the github links read, with or without a name
     # A candidate from every place a URL starts, so one nested in another's query
     # (`example.com/?next=https://github.com/o/x`) is read on its own (#1336 review).
     for start in URL_START.finditer(body):
         m = URL_CANDIDATE.match(body, start.start())
         if m is None:
             continue
-        text = m.group(0).rstrip("_*~")   # emphasis closing after the URL is not part of it
-        url = text if "://" in text else "http://" + text
+        text = m.group(0)
+        # Emphasis closing after the URL is not part of it, but only as many of a
+        # markup character as open it right before: `o/r_` keeps its `_` (#1362).
+        at = start.start()
+        opener = body[at - 1] if at and body[at - 1] in "_*~" else ""
+        n = len(body[:at]) - len(body[:at].rstrip(opener)) if opener else 0
+        while n and text.endswith(opener):
+            text, n = text[:-1], n - 1
+        # A scheme counts only at the start: a `://` later in a query is not one (#1362).
+        url = text if re.match(r"(?i)https?://", text) else "http://" + text
         try:
             parts = urllib.parse.urlsplit(url)
             # Fullwidth or other compatibility letters map to ASCII as a browser's IDNA does.
@@ -462,19 +487,39 @@ def repo_names(body: str) -> set[str]:
         except ValueError:
             if "github" in unicodedata.normalize("NFKC", urllib.parse.unquote(text)).lower():
                 hosts_unparsed += 1
-            continue
-        if host not in GITHUB_HOSTS:
-            if "github" in host and not re.fullmatch(r"[a-z0-9.-]+", host):
-                hosts_unparsed += 1   # a host spelled with characters this does not read
+                read.append(m.span())
             continue
         seg = [x for x in parts.path.split("/") if x]
-        if len(seg) < 2 or seg[0].lower() in RESERVED:
+        if host in GITHUB_HOSTS:
+            # github.com's own pages and a user's page name no repository.
+            if len(seg) < 2 or seg[0].lower() in RESERVED:
+                read.append(m.span())
+                continue
+        elif host in REPO_PATH_HOSTS:
+            pass
+        elif host == API_HOST and len(seg) >= 3 and seg[0] == "repos":
+            seg = seg[1:]
+        elif host in NO_REPO_HOSTS:
+            read.append(m.span())
             continue
-        owner = re.match(r"[A-Za-z0-9][A-Za-z0-9-]*", seg[0])
-        name = re.match(r"[\w.-]+", seg[1])
+        else:
+            # Another host of GitHub's, or one spelled with characters this does
+            # not read: its names are not verified. Other hosts are not GitHub's.
+            if host.endswith((".github.com", ".githubusercontent.com")) or (
+                    "github" in host and not re.fullmatch(r"[a-z0-9.-]+", host)):
+                hosts_unparsed += 1
+                read.append(m.span())
+            continue
+        owner = re.match(r"[A-Za-z0-9][A-Za-z0-9-]*", seg[0]) if len(seg) >= 2 else None
+        name = re.match(r"[\w.-]+", seg[1]) if len(seg) >= 2 else None
         if owner and name and owner.group(0) == seg[0]:
             # A sentence's full stop is not part of the name; nor is `.git`.
             found.add(f"{owner.group(0)}/{name.group(0).rstrip('.').removesuffix('.git')}")
+        else:
+            hosts_unparsed += 1   # a github link to a repository's place that yields no name
+        read.append(m.span())
+    # A github host mentioned outside every link read: its name, if any, is not read.
+    hosts_unparsed += sum(1 for g in GITHUB_MENTION.finditer(body) if not any(a <= g.start() < b for a, b in read))
     found |= {m.group(1) for m in REF.finditer(URL_CANDIDATE.sub(" ", body)) if m.group(1)}
     return {r for r in found if repo_name_ok(r)}
 
