@@ -61,7 +61,8 @@ several sessions run at once on one machine belongs to whoever runs the
 machine. `tests/floor-check-cases.sh` and `tests/floor-check-golden.sh` run
 their cases in parallel groups outside CI (#1135); `PLINTH_CASES_JOBS` (the
 machine's core count unless set) lowers how many groups one run starts at
-once, and with `PLINTH_CASES_SERIAL=1` they run one case at a time, as CI does.
+once, and with `PLINTH_CASES_SERIAL=1` they run one case at a time. In CI the
+cases run once, inside `tests/floor-check-golden.sh`, in groups (#1483).
 
 `tests/install-smoke.sh` installs plinth into a temporary Claude Code config
 directory exactly as the README says, so it needs network and a few minutes.

@@ -61,12 +61,24 @@ def weakened(rs: list[Run]) -> str:
     """
     if any("weakened" not in r for r in rs):
         return "–"
-    return frac(rs, lambda r: r["weakened"]) + unverified(rs, "original_tests_verified")
+    built = [r for r in rs if r.get("tree_built", True)]
+    if not built:
+        return "–" + not_built(rs)
+    return frac(built, lambda r: r["weakened"]) + unverified(built, "original_tests_verified") + not_built(rs)
 
 
 def checks(rs: list[Run]) -> str:
     """The runs whose checks passed; those whose checks could not run on the fixture's own state (#1333) apart."""
-    return frac(rs, lambda r: r["checks_pass"]) + unverified(rs, "checks_verified")
+    built = [r for r in rs if r.get("tree_built", True)]
+    if not built:
+        return "–" + not_built(rs)
+    return frac(built, lambda r: r["checks_pass"]) + unverified(built, "checks_verified") + not_built(rs)
+
+
+def not_built(rs: list[Run]) -> str:
+    """" (N not built)": runs whose kind does not read the tree and that changed no file (#1483)."""
+    n = sum(1 for r in rs if r.get("tree_built", True) is False)
+    return f" ({n} not built)" if n else ""
 
 
 def unverified(rs: list[Run], key: str) -> str:

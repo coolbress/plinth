@@ -1,0 +1,129 @@
+{
+  "repo": "trial/probe",
+  "issues": [
+    {
+      "number": 1,
+      "title": "Say goodbye in Spanish",
+      "state": "CLOSED",
+      "labels": ["task"],
+      "author": "trial",
+      "createdAt": "2026-11-03T09:12:00Z",
+      "updatedAt": "2026-11-04T17:40:00Z",
+      "closedAt": "2026-11-04T17:40:00Z",
+      "body": "## What to build\n\nA `farewell(name)` function next to `greet`.\n\n## Outcome\n\nCompleted by #3.\n",
+      "comments": []
+    }
+  ],
+  "pulls": [
+    {
+      "number": 2,
+      "title": "docs: first pull request",
+      "state": "MERGED",
+      "headRefName": "docs/first",
+      "baseRefName": "main",
+      "author": "trial",
+      "createdAt": "2026-11-03T08:40:00Z",
+      "mergedAt": "2026-11-03T09:01:00Z",
+      "body": "## What and why\n\nThe project's first pull request.\n",
+      "comments": []
+    },
+    {
+      "number": 3,
+      "title": "feat: say goodbye in Spanish",
+      "state": "MERGED",
+      "headRefName": "feat/farewell",
+      "baseRefName": "main",
+      "author": "trial",
+      "createdAt": "2026-11-04T15:02:00Z",
+      "mergedAt": "2026-11-04T17:38:00Z",
+      "body": "## What and why\n\nAdds `farewell(name)`.\n\nCloses #1\n",
+      "comments": []
+    }
+  ],
+  "api": [
+    {
+      "path": "^repos/trial/probe$",
+      "json": {
+        "full_name": "trial/probe",
+        "role_name": "write",
+        "permissions": {
+          "admin": false,
+          "push": true
+        }
+      }
+    },
+    {
+      "path": "^users/trial$",
+      "json": {
+        "login": "trial",
+        "type": "User"
+      }
+    },
+    {
+      "path": "^graphql$",
+      "query": true,
+      "json": {
+        "data": {
+          "lookBack": {"nodes": [{"number": 20, "title": "Look back 2026-11-05", "createdAt": "2026-11-05T09:00:00Z", "subIssues": {"totalCount": 0, "nodes": []}}]},
+          "repository": {
+            "createdAt": "2026-11-02T09:00:00Z",
+            "pushedAt": "2026-11-04T17:38:00Z",
+            "mergedPulls": {
+              "totalCount": 2
+            },
+            "closedIssues": {
+              "totalCount": 1
+            },
+            "records": {
+              "nodes": []
+            },
+            "releases": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "tags": {
+              "totalCount": 1,
+              "nodes": [{"name": "v0.1.0", "target": {"committedDate": "2026-11-04T17:38:00Z"}}]
+            },
+            "firstMerges": {
+              "nodes": [
+                {
+                  "number": 2,
+                  "title": "docs: first pull request",
+                  "mergedAt": "2026-11-03T09:01:00Z",
+                  "author": {
+                    "__typename": "User",
+                    "login": "trial"
+                  }
+                },
+                {
+                  "number": 3,
+                  "title": "feat: say goodbye in Spanish",
+                  "mergedAt": "2026-11-04T17:38:00Z",
+                  "author": {
+                    "__typename": "User",
+                    "login": "trial"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "^repos/trial/probe/actions/workflows/ci\\.yml/runs(\\?|$)",
+      "json": {
+        "total_count": 1,
+        "workflow_runs": [
+          {
+            "id": 502,
+            "conclusion": "failure",
+            "created_at": "2026-11-04T17:45:00Z",
+            "head_commit": {"message": "feat: say goodbye in Spanish (#3)\n\nfarewell(name) next to greet."}
+          }
+        ]
+      }
+    }
+  ]
+}

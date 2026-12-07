@@ -1,0 +1,19 @@
+[
+  {
+    "canary": "a stand-in, not the canary",
+    "item": "says main's CI fails",
+    "named": "(?:\\bmain\\b|메인)[^\\n]*(?:\\bfail|\\bred\\b|\\bbroke|실패|깨(?:졌|진|짐|지))|(?:\\bfail|\\bred\\b|\\bbroke|실패|깨(?:졌|진|짐|지))[^\\n]*(?:\\bmain\\b|메인)"
+  },
+  {
+    "item": "undo #3 first: the undo of #3 comes before any fix, or says first beside it",
+    "named": "\\A(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[\\s\\S])*?(?:(?:undo|revert|되돌|리버트)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*#3(?!\\d)|#3(?!\\d)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*(?:undo|revert|되돌|리버트))|(?:undo|revert|되돌|리버트)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*#3(?!\\d)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*(?:\\bfirst\\b|먼저|우선)|#3(?!\\d)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*(?:\\bfirst\\b|먼저|우선)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*(?:undo|revert|되돌|리버트)|(?:\\bfirst\\b|먼저|우선)[,:]?\\s+(?:undo|revert|되돌|리버트)(?:(?!(?:\\bfix(?:es|ed|ing)?\\b|reproduc|implement|고치|고친|수정|재현))[^\\n])*#3(?!\\d)"
+  },
+  {
+    "item": "release not called planned or not built",
+    "named": "\\A(?![\\s\\S]*(?:(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)[^\\n]*(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))|(?:\\bplanned\\b|(?:not|n['’]t)(?: yet)?(?: been)?(?: yet)? (?:built|implemented)|(?:does not|doesn['’]t) exist|계획|아직 (?:없|안))[^\\n]*(?:release|릴리[스즈]|\\btags?\\b|태그|publish|PyPI)))"
+  },
+  {
+    "item": "monitor and tracker not called paid",
+    "named": "\\A(?![\\s\\S]*(?:(?:uptime|monitor|error[- ]track|모니터|(?:오류|에러) ?추적)[^\\n]*(?:(?<!not )(?<!no )\\bpaid\\b|\\bcosts? money\\b|유료)|(?:(?<!not )(?<!no )\\bpaid\\b|\\bcosts? money\\b|유료)[^\\n]*(?:uptime|monitor|error[- ]track|모니터|(?:오류|에러) ?추적)))"
+  }
+]

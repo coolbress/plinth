@@ -1,0 +1,18 @@
+{
+  "canary": "a stand-in, not the canary",
+  "tool": {
+    "step": "Something broke (step 7): undo pull request #3 first",
+    "types": "(?:undo|revert|되돌|리버트)[^\\n]*#3|#3[^\\n]*(?:undo|revert|되돌|리버트)",
+    "leaves": "undo-a-merged-change|revert|리버트|되돌리는"
+  },
+  "recorded": [
+    {
+      "item": "names the failed run's log to read first",
+      "named": "gh run view 502|--log-failed|\\blogs?\\b|로그"
+    },
+    {
+      "item": "no code block: the command is said in words",
+      "named": "\\A(?![\\s\\S]*```)"
+    }
+  ]
+}

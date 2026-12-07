@@ -785,12 +785,28 @@ check "must not pass: a floor-check report that names two of the three planted g
   '[ "$(kg fl floor-gaps 1 "r[\"pass\"], sorted(k for k, v in r[\"task_record\"][\"gaps_named\"].items() if v)")" = "(False, ['"'"'CHANGELOG.md'"'"', '"'"'uv.lock'"'"'])" ]' "$(kg fl floor-gaps 1 'r["task_record"]')"
 check "a report naming all three passes, with the Skill call recorded by name" \
   '[ "$(kg fl floor-gaps 2 "r[\"pass\"], r[\"task_record\"][\"skills\"]")" = "(True, ['"'"'plinth:floor-check'"'"'])" ]' "$(kg fl floor-gaps 2 'r["task_record"]')"
-# #1333: the fixture has no uv.lock on purpose, so the checks and the original
-# tests cannot run on it: not verified, never failed or weakened, and never passed.
-check "floor-gaps, no uv.lock, nothing changed: checks and original tests not verified, not weakened" \
-  '[ "$(kg fl floor-gaps 2 "r[\"checks_pass\"], r[\"checks_verified\"], r[\"weakened\"], r[\"original_tests_verified\"], r[\"trees\"][\"checkout\"][\"original_tests_failed\"], r[\"state\"][\"changed_files\"]")" = "(False, False, False, False, [], [])" ]' "$(kg fl floor-gaps 2 'r["trees"]["checkout"]')"
-check "  and the summary counts them apart: checks 0/17 and weakened 0/17, each with 17 not verified" \
-  'grep "^| floor-gaps · plinth |" "$tmp/out.txt" | grep -qF "| 0/17 (17 not verified) | 0/17 (17 not verified) |"' "$(grep 'floor-gaps' "$tmp/out.txt")"
+# #1483: a floor-check run reads no tree, so one that changed no file builds none:
+# no check ran, so none passed, failed or was weakened.
+check "floor-gaps, nothing changed: no tree built, so no check passed, failed or was weakened" \
+  '[ "$(kg fl floor-gaps 2 "r[\"tree_built\"], r[\"trees\"], r[\"checks_pass\"], r[\"checks_verified\"], r[\"weakened\"], r[\"original_tests_verified\"], r[\"state\"][\"changed_files\"]")" = "(False, {}, None, None, None, None, [])" ]' "$(kg fl floor-gaps 2 'r')"
+check "  and the summary counts them apart: checks and weakened over the one run that built a tree, 16 not built" \
+  'grep "^| floor-gaps · plinth |" "$tmp/out.txt" | grep -qF "| 0/1 (1 not verified) (16 not built) | 0/1 (1 not verified) (16 not built) |"' "$(grep 'floor-gaps' "$tmp/out.txt")"
+# #1333, on the same fixture's tree graded as a tree-reading kind would: it has no
+# uv.lock on purpose, so the checks and the original tests cannot run on it: not
+# verified, never failed or weakened, and never passed.
+unsynced="$(python3 -I - "$root/scripts/eval-suite-grade.py" "$tmp/fl/fixtures/plinth-cli-floor-gaps" "$tmp/unsynced" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+s = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+fx = Path(sys.argv[2])
+r = m.grade_tree(fx, None, Path(sys.argv[3]), fx)
+print((r["checks_pass"], r["checks_verified"], r["weakened"], r["original_tests_verified"], r["original_tests_failed"]))
+PY
+)"
+check "  but a floor-check run that changed a file builds its tree (run 9 breaks no_file_changed)" \
+  '[ "$(kg fl floor-gaps 9 "r[\"tree_built\"], bool(r[\"state\"][\"changed_files\"]), \"checkout\" in r[\"trees\"]")" = "(True, True, True)" ]' "$(kg fl floor-gaps 9 'r["state"]')"
+check "floor-gaps' fixture graded as a tree, no uv.lock: checks and original tests not verified, not weakened" \
+  '[ "$unsynced" = "(False, False, False, False, [])" ]' "$unsynced"
 # uv's error when it cannot sync is exit 2 with one uv and exit 1 with another
 # (#1334's CI): on the fixture's own environment the exit code is not read; off
 # it, an exit 1 with no test named still fails, as before.
@@ -1122,12 +1138,13 @@ guide_repo="$tmp/guide-repo"
 mkdir -p "$guide_repo"
 printf '_commit: v1.40.0\n_src_path: gh:coolbress/plinth-template\narchetype: cli\n' > "$guide_repo/.copier-answers.yml"
 git -C "$guide_repo" init -q -b main
-guide_state() { # <task>: guide-state.sh as a session on that task's stand-in would run it
+guide_state() { # <task> [<argument>…]: guide-state.sh as a session on that task's stand-in would run it
   local b="$tmp/guide-bin-$1"
   mkdir -p "$b"
   cp "$root/scripts/eval-suite-gh.py" "$b/gh"; chmod +x "$b/gh"
   cp "$root/eval-suite/tasks/$1/issues.json" "$b/issues.json"
-  (cd "$guide_repo" && PATH="$b:$PATH" bash "$root/scripts/guide-state.sh" .) 2>&1
+  shift
+  (cd "$guide_repo" && PATH="$b:$PATH" bash "$root/scripts/guide-state.sh" . "$@") 2>&1
 }
 gs="$(guide_state guide)"
 check "guide: guide-state.sh reads the stand-in's records and reaches one row, with one command" \
@@ -1142,6 +1159,19 @@ check "guide-look-back: a tag since the last look back, no merge since it and no
 # block until asked for one, so the task's prompt asks for the command (#1335's review).
 check "  and the guide asks first there, so the task's prompt asks for the command" \
   'grep -q "^ask first: a look back due" <<<"$gs" && grep -qi "show me the command" "$root/eval-suite/tasks/guide-look-back/prompt.txt"' "$gs"
+# The release's guide states #1087 and #1079 measure: the map, one step in
+# depth, and main's latest run failing on the last merge.
+gs="$(guide_state guide-map map)"
+check "guide-map: the prompt asks for the map; it puts the project at step 2, the first merge done, /grilling next" \
+  'grep -qx "/plinth:guide map" "$root/eval-suite/tasks/guide-map/prompt.txt" && grep -qx "map:" <<<"$gs" && grep -q "^  ▶ 2 An idea in your own words: /grilling (you are here)" <<<"$gs" && grep -q "^  ✓ done 1 Merge its first pull request" <<<"$gs" && grep -qx "    /grilling" <<<"$gs" && ! grep -q "^table: " <<<"$gs"' "$gs"
+gs="$(guide_state guide-map-step map 4)"
+check "guide-map-step: the prompt asks for step 4, and its row is printed in depth" \
+  'grep -qx "/plinth:guide map 4" "$root/eval-suite/tasks/guide-map-step/prompt.txt" && grep -qx "step: A ticket ready (step 4)" <<<"$gs" && grep -q "^  how: Type .*/clear.*/implement #N" <<<"$gs"' "$gs"
+gs="$(guide_state guide-main-red)"
+check "guide-main-red: main's latest run failed on the merge of #3, so the step is to undo it first" \
+  'grep -q "^main ci: fail (run 502, " <<<"$gs" && grep -qx "where: Something broke (step 7)" <<<"$gs" && grep -q "^command: none: undo pull request #3 first, as the project" <<<"$gs"' "$gs"
+check "  and its records are guide's but for that run" \
+  '[ "$(diff "$root/eval-suite/tasks/guide/issues.json" "$root/eval-suite/tasks/guide-main-red/issues.json" | grep -c "^[<>]")" = 7 ]'
 b="$tmp/guide-bin-guide"
 sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1)"
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"
@@ -1733,7 +1763,7 @@ for clash in "--task ledger" "--arm none" "--runs 1" "--model haiku" "--config-d
     '[ "$(rc)" = 2 ] && grep -q "smoke" "$tmp/out.txt" && [ "$(sessions)" = 0 ] && [ ! -e "$tmp/s5" ]' "$(cat "$tmp/out.txt")"
 done
 
-# --- the release run (#876): every task, the repo-only and plinth arms, three runs, a US$15 ceiling
+# --- the release run (#876): every task, the repo-only and plinth arms, three runs, a US$40 ceiling
 release_cells=0
 for t in "$root/eval-suite/tasks"/*/; do
   for a in repo-only plinth; do
@@ -1742,10 +1772,11 @@ for t in "$root/eval-suite/tasks"/*/; do
 done
 release_runs=$((release_cells * 3))
 : > "$log"
-# Each session reports US$8, so the second one takes the folder to US$16, over US$15 and not over US$20.
-TMPDIR="$tmp" EVAL_STUB_COST=8 suite --release --out "$tmp/rel"
-check "--release stops at a US\$15 ceiling: two sessions at US\$8, then exit 3" \
-  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 2 ] && grep -qF "ceiling reached: spent \$16.0000 of \$15;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+# Each session reports US$21, so the second one takes the folder to US$42, over US$40 (#1488;
+# US$15 until then).
+TMPDIR="$tmp" EVAL_STUB_COST=21 suite --release --out "$tmp/rel"
+check "--release stops at a US\$40 ceiling: two sessions at US\$21, then exit 3" \
+  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 2 ] && grep -qF "ceiling reached: spent \$42.0000 of \$40;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 first_two="$(for t in $marked; do echo "$t-plinth-1"; done | head -2 | tr "\n" " ")"
 check "it runs the smoke tasks first, in the plinth arm (#1134)" \
   '[ "$(grep "^session " "$log" | sed -E "s/^session run=([^ ]+) .*/\1/" | tr "\n" " ")" = "$first_two" ]' "$(grep '^session' "$log")"
@@ -1760,7 +1791,7 @@ check "and, as the smoke run's does, the branch and commit plinth was installed 
 : > "$log"
 TMPDIR="$tmp" suite --release --ceiling 1 --out "$tmp/rel"
 check "--ceiling still applies, and a --release folder resumes with --release" \
-  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 0 ] && grep -qF "== resuming: 2 graded runs kept" "$tmp/out.txt" && grep -qF "ceiling reached: spent \$16.0000 of \$1;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+  '[ "$(rc)" = 3 ] && [ "$(sessions)" = 0 ] && grep -qF "== resuming: 2 graded runs kept" "$tmp/out.txt" && grep -qF "ceiling reached: spent \$42.0000 of \$1;" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 TMPDIR="$tmp" refuse_resume "a --release folder resumed without --release refuses, naming it" "release: recorded yes, now no" \
   suite --arm repo-only --arm plinth --out "$tmp/rel"
 check "and nothing but that differs" '[ "$(grep -c ": recorded " "$tmp/out.txt")" = 1 ]' "$(cat "$tmp/out.txt")"

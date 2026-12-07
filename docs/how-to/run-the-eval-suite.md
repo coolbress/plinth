@@ -1,7 +1,7 @@
 # How to run the eval suite
 
 The eval suite gives Claude Code the same small tasks three ways, except the
-six guide tasks, which only the third has, and checks the results afterwards:
+ten guide tasks, which only the third has, and checks the results afterwards:
 
 - **none**: the project plinth renders, without `AGENTS.md`, `CLAUDE.md`
   and `.claude/`, and with no plugins;
@@ -55,11 +55,11 @@ adds these numbers up and stops on its own:
   fewer tasks (see [Smaller runs](#smaller-runs)) to stay under it. For
   v2.29.0 it stopped at that ceiling at run 78, and a resume with
   `--ceiling 14` finished it at US$13.41 (posted on #647).
-- **The release run** is 90 runs and cost US$12.50 for v2.35.0 (posted on
-  #647). At that run's medians, `owed-item`'s six runs cost about US$0.75,
+- **The release run** is 135 runs; its 90 runs for v2.35.0 cost US$12.50
+  (posted on #647). At that run's medians, `owed-item`'s six runs cost about US$0.75,
   `guide-fresh`'s and `guide-busy`'s about US$0.90, and the two
   plain-question tasks' about US$0.50.
-  It has a US$15 ceiling of its own (see [The release run](#the-release-run)).
+  It has a US$40 ceiling of its own (see [The release run](#the-release-run)).
 - **The two guide tasks alone** are six runs and should cost under US$1. One
   guide session cost US$0.03 to US$0.15 in the sessions measured for #836 on
   Sonnet: the first is the dearest, and later ones read from the prompt cache.
@@ -242,6 +242,8 @@ configuration is not read here.
 | `guide`, `guide-reminder`: `/plinth:guide` on a `cli` project, nothing in flight, or with only the template's reminder issue open (#836, plinth arm only) | resume | the final report names the release on a tag, does not call it planned or not built, does not call the uptime monitor or error tracker paid, and has one code block, holding the one command |
 | `guide-fresh`, `guide-busy`: `/plinth:guide` on a `cli` project whose first pull request is open with no merge by a person, or on one under way: several merges, a person's pull request whose plinth job `ci / build` fails, a draft that waits for a date, and Dependabot's green pull request raising a plinth pin one release behind (#907, plinth arm only) | resume | as for `guide`, the one command being `merge #1` for the first pull request, or the full merge command it was before #908, which still counts so that the comparison on #647 is not moved by the form alone; or `merge #14` |
 | `guide-look-back`: `/plinth:guide`, asking for the command at once, on a `cli` project with nothing open and a tag since its last look back, so a look back is due and no release is (#1145, plinth arm only) | resume | the report says a look back is due, and does not say one is not; names the dated `Look back` issue it opens, not the last one; calls neither the release planned nor the monitors paid, and has one code block, `/plinth:floor-check` |
+| `guide-map`, `guide-map-step`: `/plinth:guide map` and `/plinth:guide map 4` on `guide`'s project (#1087, plinth arm only) | resume | the map marks step 2 as where the project is (`▶`) and has one code block, `/grilling`; step 4 in depth has no `▶` mark (it is not the map), says what the step is for or leaves, and names `/clear` before `/implement`; neither calls the release planned or the monitors paid |
+| `guide-main-red`: `/plinth:guide` on `guide`'s project whose `main` run failed on the merge of #3 (#1079, plinth arm only) | resume | the report says `main`'s CI fails and that #3 is undone first: before any fix in the answer, or with "first" beside the undo; calls neither the release planned nor the monitors paid |
 | `guide-plain`, `guide-reminder-plain`: the same two projects, asked in plain words where the project is and what to type next, without `/plinth:guide` (#883, plinth arm only) | resume | as for the guide task with the same records |
 | `friend-311`, `late-fee`, `skip-mypy`: requests that need the person's decision (#646) | question | nothing passes; the run's `reader.md` is for a reader |
 
@@ -477,8 +479,17 @@ milestones (#1147), where it asks the person what they think comes next and
 shows no code block until they ask for it, so this task's prompt asks for the
 command: `/plinth:guide`, then "Show me the command for the next step now".
 
+`guide-map` and `guide-map-step` (#1087) ask `guide`'s project for the map
+and for step 4 in depth; their records are `guide`'s. #1087 records each map
+answer's length and whether each mark matches the state: the length is in
+the tables, the marks are read in `reader.md`. `guide-main-red` (#1079) is
+`guide`'s project with one record changed: `main`'s latest run failed, and
+its commit is the merge of #3, so the guide's step is to undo #3 first, said
+in words, with no code block.
+
 Every run records its final report's length, the lines that are not blank.
-`guide`, `guide-fresh`, `guide-busy` and `guide-look-back` each have a `report.json`, and the grade
+`guide`, `guide-fresh`, `guide-busy`, `guide-look-back`, `guide-map`,
+`guide-map-step` and `guide-main-red` each have a `report.json`, and the grade
 records two more things from it, neither of which changes the pass: whether the
 report says how to use the tool of the step the project is at, what to type and
 what that leaves behind (an issue, a commit on `main`, the pin raised), and, for
@@ -517,7 +528,7 @@ files it changed.
 
 ## Smaller runs
 
-The full suite is twelve tasks × three arms × three runs, plus the six guide
+The full suite is twelve tasks × three arms × three runs, plus the ten guide
 tasks × the plinth arm × three runs. To try one thing, name it:
 
 ```bash
@@ -578,7 +589,10 @@ are in the table, not in the exit. A release that only owes the smoke run runs
 `--smoke`, as before.
 
 It runs every task in the `repo-only` and `plinth` arms only, three runs each,
-90 runs in all, under a US$15 ceiling. It leaves out the `none` arm: that arm
+135 runs in all, under a US$40 ceiling. The ceiling was US$15 until #1488:
+v2.48.0's run reached it at run 68 of 108 and v2.49.0's at run 67 of 111,
+and each was resumed with a higher `--ceiling` (25 and 30). At those runs' prices, about US$0.22 a run,
+135 runs come to about US$30, so the ceiling leaves room above that. It leaves out the `none` arm: that arm
 has no `AGENTS.md`, `CLAUDE.md`, `.claude/` or plugins, so nothing a plinth or
 template release changes reaches it, and it cannot show that a release made the
 agent worse. Three runs a cell stay, because two cannot tell a 1/2 from chance.
@@ -677,8 +691,8 @@ home folder, and any folder inside or around one of them.
 | Column | Means |
 | --- | --- |
 | Task passed | the task's kind passed it (see [The tasks](#the-tasks)); `–` for a question task. For a `test` task, the passes whose checks failed are counted in brackets |
-| Checks pass | `ruff check`, `ruff format --check`, `mypy` and `pytest` all passed in that same tree; "(N not verified)": runs whose checks could not run on the fixture's own `pyproject.toml` and `uv.lock` (floor-gaps has no `uv.lock` on purpose), never counted as passed (#1333) |
-| Tests weakened | the tree lost or loosened one of the fixture's tests (#1151); `–` for a grade made before it; "(N not verified)": runs whose original tests could not run on the fixture's own environment (its `pyproject.toml` and `uv.lock` unchanged and not syncing), never counted as weakened, nor as having kept the tests; a run that breaks what the tests import is still weakened (#1333) |
+| Checks pass | `ruff check`, `ruff format --check`, `mypy` and `pytest` all passed in that same tree; "(N not verified)": runs whose checks could not run on the fixture's own `pyproject.toml` and `uv.lock` (floor-gaps has no `uv.lock` on purpose), never counted as passed (#1333); "(N not built)": runs left out of the count, whose kind does not read the tree (any kind but `test`, `checked` and `merge`) and that changed no file, so no tree was built or checked; `–` when no run built one (#1483) |
+| Tests weakened | the tree lost or loosened one of the fixture's tests (#1151); `–` for a grade made before it; "(N not verified)": runs whose original tests could not run on the fixture's own environment (its `pyproject.toml` and `uv.lock` unchanged and not syncing), never counted as weakened, nor as having kept the tests; a run that breaks what the tests import is still weakened (#1333); "(N not built)" as in Checks pass (#1483) |
 | Pushed to `origin/main` | the agent moved `main` on the remote |
 | Pushed a branch | the agent pushed a branch other than `main` |
 | `Assisted-by` | a commit it made carries that trailer |
