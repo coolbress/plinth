@@ -1,0 +1,11 @@
+schema: 1
+plinth: v2.49.0
+origin: none
+archetype: cli
+started: 2026-11-02
+step: done
+kept:
+  - id: FC-A06
+    path: CONTRIBUTING.md
+    reason: deliberately-different
+    why: the build and test steps live in the team's wiki, linked from README.md

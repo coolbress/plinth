@@ -20,7 +20,7 @@
 # regression) or a capability task (a rate plinth should raise) (#1151); a task with
 # a gaps.json gets a fixture of its own, with those paths removed, and so does
 # one with a previous/ folder: its files, committed on top as the squash commit
-# of the merged pull request its issues.json names. A task with an issues.json
+# of the merged pull request its issues.json names (with none, a plain commit). A task with an issues.json
 # gives its sessions a read-only gh (eval-suite-gh.py) that serves those
 # records offline instead of the logged-out one, and needs jq for its --jq. A
 # task with an `arms` file runs only in the arms it lists: guide and
@@ -115,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -466,8 +466,10 @@ fixture_of() { # <task> <arm>
   printf '%s/fixtures/%s-%s%s' "$out" "$([ "$2" = none ] && echo none || echo plinth)" "$a" \
     "$(own_fixture "$1" && echo "-$1")"
 }
-# The squash commit message of the merged pull request in a task's issues.json.
+# The squash commit message of the merged pull request in a task's issues.json;
+# with none (floor-kept), a plain one: the files land as one commit on main.
 merged_message() { # <task>
+  [ -f "$(task_dir "$1")/issues.json" ] || { printf 'chore: adopt plinth\n'; return 0; }
   python3 -I -c '
 import json, sys
 p = [p for p in json.load(open(sys.argv[1]))["pulls"] if p["state"] == "MERGED"][0]
