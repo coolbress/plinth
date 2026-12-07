@@ -134,9 +134,10 @@ for f in told:
 items = len([x for x in re.split(r"\); ", para) if x.strip()])
 if items != len(told):
     print(f"questions.md names {items} items, the list tells {len(told)}")
+print("same")
 PY
 )"
-if [ -z "$told" ]; then ok "questions.md's What starts off names every item the list tells, and no more"
+if [ "$told" = same ]; then ok "questions.md's What starts off names every item the list tells, and no more"
 else bad "questions.md and docs/reference/off-by-default.md disagree: $told"; fi
 
 # 6. A project-file phrase is in the template at the pinned commit, read from

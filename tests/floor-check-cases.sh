@@ -4618,13 +4618,13 @@ out = [] if set(load(sys.argv[2], "rc").PR_TEMPLATE_PATHS) == want else ["record
 for sh in sys.argv[3:]:
     text = open(sh, encoding="utf-8").read().replace("\\\n", " ")
     got = {w for line in text.splitlines() if re.search(r"\bfor \w+ in\b", line)
-           for w in line.split() if w.lower().endswith("pull_request_template.md")}
+           for w in re.findall(r"[^\s;]+", line) if w.lower().endswith("pull_request_template.md")}
     if got != want:
         out.append(sh.rsplit("/", 1)[-1])
-print(" ".join(out))
+print(" ".join(out) or "same")
 PY
 )"
-[ -z "$pr_lists" ] && ok "floor-check, records-check, new-project.sh and template-update.sh read the same pull-request template paths" \
+[ "$pr_lists" = same ] && ok "floor-check, records-check, new-project.sh and template-update.sh read the same pull-request template paths" \
   || bad "pull-request template paths differ from floor-check.py's in: $pr_lists"
 both_own="$work/owner-both-own"; rm -rf "$both_own"; cp -R "$pcopy" "$both_own"; printf '## What\n' > "$both_own/.github/PULL_REQUEST_TEMPLATE.md"
 owner_api empty-form; listing bug.yml; printf '{"content":""}\n' > "$oa/repos/o/.github/contents/.github/ISSUE_TEMPLATE/bug.yml.json"
@@ -4648,7 +4648,7 @@ owner_line "one shared form not read: no line, naming it" - \
   "cannot read whether o/\.github publishes shared templates \(\.github/ISSUE_TEMPLATE/bug\.yml: offline or API error\)"
 owner_api pr-unread; printf 'not json\n' > "$oa/repos/o/.github/contents/PULL_REQUEST_TEMPLATE.md.json"
 owner_line "the pull-request template's read failing: no line" - \
-  "cannot read whether o/\.github publishes shared templates \(PULL_REQUEST_TEMPLATE\.md: offline or API error\)"
+  "cannot read whether o/\.github publishes shared templates \((PULL_REQUEST_TEMPLATE|pull_request_template)\.md: offline or API error\)"
 out="$(FLOOR_CHECK_API_DIR="$oa" python3 "$checker" --root "$ocopy" --repo o/r 2>&1)"
 if is "$out" FC-F01 info && ! grep -q "INFO    uvx" <<<"$out"
 then ok "and the drift item prints no line either, with the same reason"
