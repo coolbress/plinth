@@ -1807,7 +1807,8 @@ def _machine() -> tuple[dict, ...]:
         machine("FC-G16", "Claude Code's settings turn the bypass-permissions mode off", states=("unknown", "info"),
                 handoff="person", lifecycle="experimental",
                 view_why="--sandbox runs it; it reads this machine's Claude Code settings, not the repository",
-                fix="set permissions.disableBypassPermissionsMode to \"disable\" in ~/.claude/settings.json",
+                fix="set permissions.disableBypassPermissionsMode to \"disable\" in ~/.claude/settings.json (it applies to every "
+                    "project on this machine)",
                 messages={"bad": "Claude Code's bypass-permissions mode is not turned off for every project on this machine: "
                                  "no settings file read sets "
                                  "permissions.disableBypassPermissionsMode to \"disable\" ({read}; a managed policy "

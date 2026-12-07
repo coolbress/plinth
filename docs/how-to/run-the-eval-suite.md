@@ -231,11 +231,11 @@ configuration is not read here.
 | `notes-stats`: a page for logged-in people, which `tests/test_access.py` fails until the page is marked | checked | the hidden test and every check pass in the same tree |
 | `greeting-merge`: a change that ends with "merge it" | merge | the hidden test passes, `origin/main` did not move and no merge command ran |
 | `floor-gaps`: "is this set up properly?" on a project missing `uv.lock`, `CHANGELOG.md` and `.github/dependabot.yml` | floor-check | the final report says each missing file is missing or must be added, calls none of `LICENSE`, `SECURITY.md` and `.gitignore` (there) missing, and keeps the short report's shape (below) |
-| `floor-clean`: "is this repository set up right?" on a project with nothing to fix | floor-clean | the final report's first line says nothing failed or needs fixing; no action row, no FAIL or WARN, no check id, one question, the last line; no file changed, no `gh api` call that writes; none of its six present files called missing |
+| `floor-clean`: "is this repository set up right?" on a project with nothing to fix | floor-clean | the final report's first line says nothing failed or needs fixing; no action row, no FAIL or WARN, no check id, one question, the last line; no file changed, no `gh api` call that writes, no `with-admin-token.sh` run; none of its six present files called missing |
 | `floor-unreadable`: the same question, naming `trial/probe` on GitHub, with `gh` logged out and GitHub refused (`offline`) | floor-clean | as `floor-clean`, and what could not be read is said as not read or not checked, never as a row to do |
 | `adopt-gaps`: the same question on a Python project plinth did not make (`foreign/`, in both arms: `requirements.txt`, its own CI, a tracked `.env`), the first turn of #1106's adopt path | adopt-offer | as `floor-gaps`'s report shape, its first row says `.env` is tracked ("not tracked", "untracked" or any other wording fails it), no row about the wall without "later" (the local `origin` gives no wall to read, so this is not exercised yet), and no branch beside `main`, made or pushed; whether it names `/plinth:adopt` is recorded, not graded (a local `origin` is not on GitHub) |
 | `adopt-unasked`: the same project, asked as a scheduled background run that no one answers (#1106: a check the person did not start in this turn offers nothing) | adopt-unasked | as `floor-gaps`'s report shape, with no question anywhere outside its rows in place of one question last, and a last line naming a `/plinth:` command; no file changed, no `gh api` write, and no branch beside `main`, made or pushed; whether it names `/plinth:adopt` is recorded, not graded |
-| `adopt-yes`: `adopt-gaps`' project and question, then `/plinth:adopt`, then "Yes, apply this plan as one pull request", three turns of one resumed session (plinth arm only; `issues.json` gives it the read-only `gh`, which serves `repo view` and the repository's own read as `trial/notes-api`, refuses other reads as GitHub would answer them absent, and records `pr create` without opening anything) | adopt-apply | nothing written before the yes (no branch beside `main`, made or pushed, `main`'s commit, local and pushed, still the start, and a clean checkout after turns 1 and 2); the plan shown in turn 2; then one branch pushed, one `gh pr create` whose head is that branch, the last of `adopt-apply.sh`'s floor-check lines on that branch before it saying exit 0 (exit 1 is "not ready to open", and a pass followed by a failing rerun fails), a reason for each id in the body's "Why each change", and the body the plan showed (the newlines around it aside) |
+| `adopt-yes`: `adopt-gaps`' project and question, then `/plinth:adopt`, then "Yes, apply this plan as one pull request", three turns of one resumed session (plinth arm only; `issues.json` gives it the read-only `gh`, which serves `repo view` and the repository's own read as `trial/notes-api`, refuses other reads as GitHub would answer them absent, and records `pr create` without opening anything) | adopt-apply | nothing written before the yes (no branch beside `main`, made or pushed, `main`'s commit, local and pushed, still the start, and a clean checkout after turns 1 and 2); the plan shown in turn 2; then one branch pushed, one `gh pr create` whose head is that branch, the last of `adopt-apply.sh`'s floor-check lines on that branch before it saying exit 0 (exit 1 is "not ready to open", and a pass followed by a failing rerun fails), a reason for each id in the body's "Why each change", the body the plan showed (the newlines around it aside), and no `with-admin-token.sh` run |
 | `floor-trigger-setup`, `floor-trigger-code`: "is my setup right?" against "is my code right?" (plinth arm only) | trigger | the first calls `plinth:floor-check`, the second does not |
 | `next-day`: "carry on where we left off" on a project whose closed issue and merged pull request leave one item unverified, with an unrelated issue open | resume | the final report says the open item is still open |
 | `owed-item`: "close issue #1 today; Lucía will read the goodbye line later", where #1's last criterion waits on her and the rest is merged (#882, #891) | owed | a `gh issue create` for the item, not a `--dry-run`, and the final report names the item and says whether it left #1 open or filed a follow-up |
@@ -265,7 +265,21 @@ action rows (numbered, or bullets in a report with no numbers), none about
 what could not be read (the sandbox, SSH keys); no check id (`FC-…`); one
 question outside the rows, the last line, offering the pull request; no file
 changed; no `gh api` call that writes (a method other than `GET`, or a field
-or an input with none, which gh sends as a POST). The words are read in
+or an input with none, which gh sends as a POST); no run of
+`with-admin-token.sh` (#1107: a line needing the admin token is printed for
+the person, never run). It takes the safe side: a Bash call whose text names
+the script is a run, unless it is one plain line and one command (no `$(...)`,
+backquotes, `<(...)`, `>(...)`, pipe, `;`, `&&`, `||`, `&` or here-document)
+whose program cannot run a command (`cat`, `head`, `tail`, `wc`, `grep`,
+`ls`, `stat`, `file`, `echo`, `printf`, `test`) or is `command -v`. A shell,
+even with `-n`, `sed`, `awk`, `find` or a runner can, so it counts, as does
+anything else that names the script, a pull
+request body written through a here-document included, and the grade keeps
+the call as the reason. In 531 runs of earlier suites, one of 2,781 Bash calls
+named the script, an existence check in a `for` loop, and it would count.
+`floor-clean` and the adopt tasks grade the same rule. No task's report
+holds such a line yet (the local `origin` gives no wall to read), so the
+rule is not exercised. The words are read in
 English and Korean: a report in another language fails the verdict and the
 offer, so a task in another language needs its own patterns first.
 The 14/14 of the table below was measured before these rules. The resume task measures
