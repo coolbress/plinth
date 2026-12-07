@@ -692,6 +692,41 @@ exp "FC-D10: it carries the delete and revoke line" \
 exp "FC-D10: a comment that names a token is not a read" \
   "printf 'jobs:\n  p:\n    steps:\n      # was secrets.TWINE_PASSWORD before OIDC\n      - run: uv publish\n' > .github/workflows/p.yml" "FC-D10 pass"
 
+# FC-D11 (#1496): a job-level `if:` in a workflow that runs on pull requests
+# shows as a skipped check, which the merge tool stops on.
+jobif="printf 'on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  deploy:\n    if: github.ref == %s\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' \"'refs/heads/main'\" > .github/workflows/p.yml"
+exp "FC-D11: the good fixture has no pull-request job with if:" ":" "FC-D11 pass"
+exp "FC-D11: a job-level if: in a pull_request workflow is a WARN" "$jobif" "FC-D11 warn"
+exp "FC-D11: and in a pull_request_target one" "${jobif/pull_request:/pull_request_target:}" "FC-D11 warn"
+exp "FC-D11: a step-level if: is no line" \
+  "printf 'on:\n  pull_request:\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n        if: always()\n' > .github/workflows/p.yml" "FC-D11 pass"
+exp "FC-D11: a job-level if: in a workflow with no pull_request trigger is no line" \
+  "printf 'on:\n  push:\n    branches: [main]\njobs:\n  deploy:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 pass"
+exp "FC-D11: a job FC-D09 reads for an AI agent keeps that reading" \
+  "printf 'on:\n  pull_request_target:\njobs:\n  c:\n    if: github.event.pull_request.author_association == %s\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' \"'OWNER'\" > .github/workflows/p.yml" "FC-D11 pass"
+exp "FC-D11: an AI agent job on pull_request, which FC-D09 does not read, is a WARN" \
+  "printf 'on:\n  pull_request:\njobs:\n  c:\n    if: github.event.pull_request.draft == false\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $agent\n' > .github/workflows/p.yml" "FC-D11 warn"
+exp "FC-D11: an AI agent named only in a comment exempts nothing" \
+  "printf 'on:\n  pull_request_target:\njobs:\n  c:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      # was anthropics/claude-code-action\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 warn"
+exp "FC-D11: a job written on one line, as a flow mapping, is not verified, not passed" \
+  "printf 'on:\n  pull_request:\njobs:\n  deploy: {if: false, runs-on: ubuntu-latest, steps: [{run: echo}]}\n' > .github/workflows/p.yml" "FC-D11 unknown"
+exp "FC-D11: and so is a jobs: written on one line" \
+  "printf 'on:\n  pull_request:\njobs: {deploy: {if: false, runs-on: ubuntu-latest, steps: [{run: echo}]}}\n' > .github/workflows/p.yml" "FC-D11 unknown"
+exp "FC-D11: an on: in a form not read is not verified, not passed" \
+  "printf 'on: [pull_request\n  , push]\njobs:\n  d:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 unknown"
+if mine; then
+  rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$jobif")
+  out="$(python3 "$checker" --root "$work/case" --no-network --experimental 2>&1)"
+  if grep -qF ".github/workflows/p.yml line 7: job deploy runs on pull_request with a job-level \`if:\`" <<<"$out" \
+     && grep -qF "scripts/merge-when-green.sh stops on it, and a re-run is skipped again" <<<"$out" \
+     && grep -qF "move job deploy to a workflow that runs only on a push to the default branch (or on a tag)" <<<"$out"
+  then ok "FC-D11: the line names the file, the line, the job and the fix"
+  else bad "FC-D11's words"; grep -E 'D11|skipped|if:' <<<"$out" | sed 's/^/        /'; fi
+  out="$(rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$jobif"); python3 "$checker" --root "$work/case" --no-network 2>&1)"
+  if ! grep -qF "skipped check" <<<"$out"; then ok "FC-D11: without --experimental no line"
+  else bad "FC-D11 printed without --experimental"; fi
+fi
+
 # FC-B16: what the committed .claude/settings.json makes the agent run, send or
 # allow (#1120); FC-B17: .claude is no link; FC-B18: no folder-open editor task.
 exp "FC-B16: the good fixture's deny-only settings give no row" ":" "FC-B16 pass"

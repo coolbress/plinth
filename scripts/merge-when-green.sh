@@ -297,6 +297,25 @@ latest_jq="$pending_def"'
 # Top-level inline comments with no reply, one line each, from the pull
 # request's comments as "<id>\t<in reply to>\t<path:line>\t<first line>".
 comments_jq='.[]|"\(.id)\t\(.in_reply_to_id // "")\t\(.path):\(.line // .original_line)\t\(.body|split("\n")[0])"'
+# not_green <prefix> <rows>: stop on checks that are not green. A skipped
+# check is not a pass (#707), so it stops too, but its own way (#1496): a
+# re-run is skipped again, since the job's `if:` is false on a pull request,
+# so the line says where the job goes instead. A failed one keeps its line.
+not_green() {
+  local prefix="$1" rows="$2" skipped others note
+  skipped="$(awk -F'\t' '$1 == "SKIPPED" {print $2}' <<<"$rows" | paste -sd, - | sed 's/,/, /g')"
+  others="$(awk -F'\t' '$1 != "SKIPPED"' <<<"$rows")"
+  note="skipped, not run: $skipped. A re-run is skipped again: the job's \`if:\` is false on a pull request. Move the job to a workflow that runs only on a push to the default branch (or on a tag), so a pull request has no check for it, then run this again."
+  [ -n "$skipped" ] || stop checks-red "$prefix" "$rows" \
+    "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again."
+  [ -n "$others" ] || stop checks-skipped "$prefix" "$rows" "$note"
+  # Beside a failure a skip may come from a job it `needs:` that failed, which
+  # fixing that one ends: the note is said as a condition here (#1496 review).
+  stop checks-red "$prefix" "$rows" \
+    "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again." \
+    "skipped, not run: $skipped. A job skipped because a job it needs failed runs once that one is fixed; one whose own \`if:\` is false on a pull request is skipped again on a re-run: move it to a workflow that runs only on a push to the default branch (or on a tag)."
+}
+
 unanswered() { awk -F'\t' '$2!=""{answered[$2]=1; next} {top[NR]=$0; id[NR]=$1} END{for (i in top) if (!(id[i] in answered)) print top[i]}'; }
 
 # -- what is already visible (#1264) -------------------------------------------
@@ -317,8 +336,7 @@ if [ "$only_round" = 0 ]; then
   if seen="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq" 2>/dev/null)"; then
     gate=""; [ "$plinth" = no ] || gate="ci / release-gate"
     red="$(awk -F'\t' -v gate="$gate" '$1 != "" && $1 !~ /^(SUCCESS|NEUTRAL|PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ && $2 != gate' <<<"$seen")"
-    [ -z "$red" ] || stop checks-red "before updating or waiting: checks not green on $head:" "$red" \
-      "Fix what failed, or re-run a check that failed on something the change does not touch, then run this again."
+    [ -z "$red" ] || not_green "before updating or waiting: checks not green on $head:" "$red"
   fi
   if seen="$(gh pr view "$pr" -R "$repo" --json mergeable --jq .mergeable 2>/dev/null)" && [ "$seen" = CONFLICTING ]; then
     stop conflict "before updating or waiting: $head has a merge conflict with its base branch. Resolve it in a new commit on the branch, then run this again."
@@ -661,7 +679,7 @@ fi
 if [ -n "$bad" ] && ! awk -F'\t' '$1 !~ /^(PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ {f = 1} END {exit !f}' <<<"$bad"; then
   stop checks-pending "checks not green:" "$bad"
 fi
-[ -z "$bad" ] || stop checks-red "checks not green:" "$bad"
+[ -z "$bad" ] || not_green "checks not green:" "$bad"
 if [ "$neutral_codeql" = dependabot ]; then
   echo "checks: $(($(wc -l <<<"$checks") - 1)) green, and CodeQL neutral on a Dependabot pull request with no analysis on its head: default setup does not analyse Dependabot's pull requests, and the push to the base branch runs the analysis, which this script waits for after the merge"
 else

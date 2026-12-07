@@ -214,6 +214,22 @@ setup red; printf '[{"name":"ci / install","state":"FAILURE"},{"name":"third-par
 run stop "a failed check"
 setup pending; printf '[{"name":"ci / install","state":"PENDING"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/checks.json"
 run stop "a check still pending"
+# A skipped check is not a pass (#1496): it still stops, and the stop says
+# why a re-run does not help and where the job goes instead.
+setup skipped; printf '[{"name":"ci / install","state":"SUCCESS"},{"name":"deploy / pages","state":"SKIPPED"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/checks.json"
+run stop "only a skipped check not green: stops"
+if grep -qxF "STOP: SKIPPED"$'\t'"deploy / pages" "$FX/out" && grep -qF "skipped, not run: deploy / pages" "$FX/out" \
+   && grep -qF "A re-run is skipped again" "$FX/out" && grep -qF "runs only on a push to the default branch (or on a tag)" "$FX/out" \
+   && ! grep -qF "Fix what failed" "$FX/out" && grep -qx "reason: checks-skipped" "$FX/out"
+then pass=$((pass+1)); echo "  PASS  stop  the skipped check named, a re-run said to be skipped again, the fix named"
+else fail=$((fail+1)); echo "  FAIL  stop  the skipped-only stop's words:"; sed 's/^/        /' "$FX/out"; fi
+setup skipred; printf '[{"name":"ci / install","state":"FAILURE"},{"name":"deploy / pages","state":"SKIPPED"},{"name":"third-party / review","state":"SUCCESS"}]' >"$FX/checks.json"
+run stop "a failed check and a skipped one: stops"
+if grep -qF "Fix what failed" "$FX/out" && grep -qF "skipped, not run: deploy / pages" "$FX/out" \
+   && grep -qF "runs once that one is fixed" "$FX/out" && grep -qF "is skipped again on a re-run" "$FX/out" \
+   && grep -qx "reason: checks-red" "$FX/out"
+then pass=$((pass+1)); echo "  PASS  stop  the failed check keeps its line, and the skipped one is named"
+else fail=$((fail+1)); echo "  FAIL  stop  the failed-and-skipped stop's words:"; sed 's/^/        /' "$FX/out"; fi
 setup none; printf '[]' >"$FX/checks.json"
 run stop "no checks at all"
 setup open
