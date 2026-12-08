@@ -735,7 +735,7 @@ printf '%s\n' '# Decisions in force' '' '- B. 2026-11-02, #24' '- G. 2026-10-01,
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "a pass names what it read" "PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (3 citations) says a later issue reversed or superseded it"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" --since 2026-12-01 2>&1)"
-has "with --since, a cited issue not updated in the window is not read, and said: never a pass" "INFO  decisions-page: 0 of 3 citations read and none asked about; 3 cite issues not updated since the window began, not read (--all reads them)"
+has "with --since, a cited issue not updated in the window is not read, and said: never a pass" "INFO  decisions-page: 0 of 3 citations read; 3 cite issues not updated since the window began, not read (--all reads them)"
 hasnt "with --since and citations not read, no pass" "PASS  decisions-page"
 rm "$droot/docs/reference/decisions-in-force.md"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"

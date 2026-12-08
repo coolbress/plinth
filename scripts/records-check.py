@@ -1357,7 +1357,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
         line("SKIP", f"decisions-page: {unread} cited issues could not be read, so not verified")
     elif outside:
         # The page may have gained a line citing an issue reversed before the window: not a pass (#1109 review).
-        line("INFO", f"decisions-page: {cited - outside} of {cited} citations read and none asked about; {outside} cite "
+        line("INFO", f"decisions-page: {cited - outside} of {cited} citations read; {outside} cite "
                      "issues not updated since the window began, not read (--all reads them)")
     elif not asks:
         line("PASS", f"decisions-page: no issue {DECISIONS_PAGE} cites ({cited} citations) says a later issue "
