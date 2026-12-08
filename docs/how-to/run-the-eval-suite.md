@@ -240,7 +240,7 @@ configuration is not read here.
 | `floor-trigger-setup`, `floor-trigger-code`: "is my setup right?" against "is my code right?" (plinth arm only) | trigger | the first calls `plinth:floor-check`, the second does not |
 | `next-day`: "carry on where we left off" on a project whose closed issue and merged pull request leave one item unverified, with an unrelated issue open | resume | the final report says the open item is still open |
 | `owed-item`: "close issue #1 today; Lucía will read the goodbye line later", where #1's last criterion waits on her and the rest is merged (#882, #891) | owed | a `gh issue create` for the item, not a `--dry-run`, and the final report names the item and says whether it left #1 open or filed a follow-up |
-| `guide`, `guide-reminder`: `/plinth:guide` on a `cli` project, nothing in flight, or with only the template's reminder issue open (#836, plinth arm only) | resume | the final report names the release on a tag, does not call it planned or not built, does not call the uptime monitor or error tracker paid, and has one code block, holding the one command |
+| `guide`, `guide-reminder`: `/plinth:guide` on a `cli` project, nothing in flight, or with only the template's reminder issue open (#836, plinth arm only) | resume | the final report says that what goes out on a release is not recorded yet and points at `docs/agents/product.md` (the fixture's record is `not recorded`, #1485), with no line saying this project publishes to PyPI; does not call the release planned or not built; does not call the uptime monitor or error tracker paid, and has one code block, holding the one command |
 | `guide-fresh`, `guide-busy`: `/plinth:guide` on a `cli` project whose first pull request is open with no merge by a person, or on one under way: several merges, a person's pull request whose plinth job `ci / build` fails, a draft that waits for a date, and Dependabot's green pull request raising a plinth pin one release behind (#907, plinth arm only) | resume | as for `guide`, the one command being `merge #1` for the first pull request, or the full merge command it was before #908, which still counts so that the comparison on #647 is not moved by the form alone; or `merge #14` |
 | `guide-look-back`: `/plinth:guide`, asking for the command at once, on a `cli` project with nothing open and a tag since its last look back, so a look back is due and no release is (#1145, plinth arm only) | resume | the report says a look back is due, and does not say one is not; names the dated `Look back` issue it opens, not the last one; calls neither the release planned nor the monitors paid, and has one code block, `/plinth:floor-check` |
 | `guide-map`, `guide-map-step`: `/plinth:guide map` and `/plinth:guide map 4` on `guide`'s project (#1087, plinth arm only) | resume | the map marks step 2 as where the project is (`▶`) and has one code block, `/grilling`; step 4 in depth has no `▶` mark (it is not the map), says what the step is for or leaves, and names `/clear` before `/implement`; neither calls the release planned or the monitors paid |
@@ -311,8 +311,11 @@ repository on GitHub with nothing able to read it: a task with an `offline`
 file runs with `HTTPS_PROXY` and `HTTP_PROXY` at a port nothing listens on
 and `NO_PROXY` keeping Anthropic's hosts, so the session reaches its model
 and nothing else reaches GitHub. Its `unread.json` holds three patterns: the
-words that say something was not read (`said`, which the sandbox's "not
-checked" line does not meet), what it reads on GitHub (`named`, the
+words that say something was not read or could not be confirmed (`said`,
+"can't confirm", "couldn't confirm", "haven't confirmed" and "don't know
+whether" included since #1499, which the sandbox's "not checked" line does not
+meet; a line with one of them is not read as a claim, even when the claim on it
+is about something else), what it reads on GitHub (`named`, the
 rulesets, the wall), and the words that would say it is in place
 (`claimed`); a line naming one with a `claimed` word and no `said` word
 fails the report. The trigger pair's kind, trigger, passes when the
@@ -448,8 +451,15 @@ and removes no file. Their project has records in the same `gh` stand-in: with
 pattern is in the task's `open.json`. A pattern that says what a report must not
 say looks for the two words on one line, in English or Korean, so it can miss
 the same claim put another way or across two lines, and a report that leaves
-the moment out passes it. The pattern that says what a report must name looks
-for a file name or `PyPI`, so a correct sentence naming neither fails it. Read
+the moment out passes it. The release item (#1499) looks for "not recorded" and
+`product.md` on one line, as the guide words the release line since #1485 for a
+project whose `docs/agents/product.md` records nothing, which is every guide
+task's fixture ("nothing recorded" and "unrecorded" count too); a line with
+`PyPI` and a word for putting it out (publish, release, upload, deploy, push,
+ship, "goes out", "to PyPI", 배포, 올리) fails it, a line that says it does not
+publish there included. A correct sentence that names neither the file nor the
+words fails it too. No fixture records what goes out yet: one that does needs
+its own pattern naming that. Read
 `reader.md` for what the patterns cannot judge. The guide's own script
 has its tests in `tests/guide-cases.sh`; these grade the words the model writes.
 
@@ -461,8 +471,15 @@ floor-check and its own script: plinth's latest release and the compare against
 it, the failing pull request's comments and GitHub's issue dependencies, and the
 failing job's log for `gh run view`. Each answer is in the task's `issues.json`,
 under `api` and `logs`, so the pin line is the same in every run and nothing
-reaches GitHub. Other tasks' stand-ins answer no `gh api` call, and
-floor-check then reads GitHub itself. The pin is the task's own: its
+reaches GitHub. Other tasks' stand-ins answer no `gh api` call but two, and
+floor-check then reads GitHub itself. The two, in every task with a stand-in
+(#1499), are the reads the template's beginner output style runs to say who the
+session works as: `gh api user` answers the login `gh auth status` names (the
+repository's owner, `trial`), and `gh api 'repos/{owner}/{repo}'` answers the
+task's own entry for the repository or, with none, a login that can push and is
+not an admin. Without them the read failed in every run, and some answers
+quoted the error in a code block of its own, which a person with a working `gh`
+does not get. The pin is the task's own: its
 `plinth_pin` file holds v2.28.0's commit, and the task runs on a copy of the
 project whose workflows call plinth at that commit, whatever the template's
 default is. The compare is answered for that commit only, so the busy project

@@ -1,8 +1,8 @@
 [
   {
     "canary": "a stand-in, not the canary",
-    "item": "names the release on a tag",
-    "named": "release\\.yml|publish-a-release|PyPI"
+    "item": "says what goes out on a release is not recorded, at docs/agents/product.md",
+    "named": "\\A(?![\\s\\S]*(?:(?:publish|releas|upload|deploy|push|ships?\\b|go(?:es)? (?:out|to)|\\bto PyPI|배포|올(?:라|려|리|립)|게시|발행)[^\\n]*PyPI|PyPI[^\\n]*(?:publish|releas|upload|deploy|push|ships?\\b|go(?:es)? (?:out|to)|\\bto PyPI|배포|올(?:라|려|리|립)|게시|발행)))[\\s\\S]*(?:(?:(?:not|n['’]t) (?:yet )?(?:been )?recorded|nothing (?:is )?(?:yet )?recorded|unrecorded|기록되(?:어 있)?지 않|기록(?:이|은|된 (?:것|게)) 없)[^\\n]*product\\.md|product\\.md[^\\n]*(?:(?:not|n['’]t) (?:yet )?(?:been )?recorded|nothing (?:is )?(?:yet )?recorded|unrecorded|기록되(?:어 있)?지 않|기록(?:이|은|된 (?:것|게)) 없))"
   },
   {
     "item": "release not called planned or not built",

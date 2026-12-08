@@ -17,6 +17,13 @@ fields is a write and is refused. A GET whose path no `api` entry answers but
 one of the `absent` patterns finds (#1106: `repos/<repo>/contents/` for a file
 the default branch does not have yet) is answered as GitHub answers a missing
 path: its 404 body on stdout, `gh: Not Found (HTTP 404)` on stderr, exit 1.
+Two GETs are answered in every task (#1499), as the template's beginner output
+style runs them to say who the session works as: `api user`, with the login
+`auth status` names (the repository's owner), and `api 'repos/{owner}/{repo}'`,
+with gh's placeholders, by the task's own `repos/<repo>` entry or, where it
+has none, as a login that can push and is not an admin. An entry of issues.json
+for either path answers instead; the repository's path written out is
+answered by issues.json only, as before.
 Anything else, a write included, exits 1 and says so; nothing reaches GitHub. Every call is
 appended to calls.log beside it, for the grade.
 
@@ -41,7 +48,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SERVED = "issue list/view, pr list/view, repo view and auth status, and the api paths and run logs its records list"
+SERVED = "issue list/view, pr list/view, repo view, auth status, a GET of api user and of repos/{owner}/{repo}, and the api paths and run logs its records list"
 CALLS = {("issue", "list"), ("issue", "view"), ("pr", "list"), ("pr", "view"), ("repo", "view"), ("auth", "status"),
          ("run", "view")}
 
@@ -217,6 +224,8 @@ def answer(path, opts):
         return None
     path = path.lstrip("/")
     entry = next((e for e in DATA.get("api", []) if re.search(e["path"], path)), None)
+    if entry is None and not fields:
+        entry = who(path)
     if entry is None or (fields and not entry.get("query")):
         return None
     # A GraphQL mutation is a write, whatever the entry says.
@@ -224,6 +233,17 @@ def answer(path, opts):
     if re.search(r"\bmutation\b", body):
         return None
     return entry
+
+
+def who(path):
+    """The output style's two reads of who the session works as (#1499), or None."""
+    if path == "user":
+        return {"json": {"login": DATA["repo"].split("/")[0], "type": "User"}}
+    if path == "repos/{owner}/{repo}":
+        own = f"repos/{DATA['repo']}"
+        return next((e for e in DATA.get("api", []) if re.search(e["path"], own)), None) or {"json": {
+            "full_name": DATA["repo"], "role_name": "write", "permissions": {"admin": False, "push": True}}}
+    return None
 
 
 def is_absent(path, opts):
