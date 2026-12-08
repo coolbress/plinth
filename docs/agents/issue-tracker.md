@@ -65,6 +65,16 @@ When a discussion or a review changes the conclusion, update the body. Keep the
 earlier reasoning and the reason it was corrected; a record that shows only the
 final answer cannot be argued with.
 
+When a later decision reverses an earlier one that others or later work
+already relied on (a merged change built on it, or a record older than the day
+before), the earlier record gets a dated line saying so, under its
+`## Decisions` (its `## Outcome` when it is closed): `- YYYY-MM-DD: reversed
+by #N (<what now holds>).` Reversing is fine; the record must say it. A
+decision made the same day or the day before, with nothing built on it, is
+rewritten as the current decision instead: the edit history keeps the earlier
+text. `/plinth:floor-check records` asks about a reversal the earlier record
+does not say.
+
 Distinguish **completed** from **cancelled**, **superseded**, and **moved to a
 follow-up** — closing is not one state. Distinguish an automated check from an
 agent review from a person's own use of the thing from something not run at all.

@@ -1880,6 +1880,9 @@ def _records() -> tuple[dict, ...]:
             messages={**msg, "notrun": "the records not read: {why}"}),
         rec("FC-R01", "no home path is in a record", states=("pass", "warn"),
             fix="edit the record so it names no home folder", messages=msg),
+        rec("FC-R02", "every reversal an issue states in the words read is said on the issue it reverses",
+            states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
+            fix="add a dated reversed-by line to the earlier issue's Decisions, or its ending when closed", messages=msg),
         rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review", "unknown"),
             handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
             messages=msg),
@@ -1921,7 +1924,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -2178,14 +2181,14 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R03", "FC-R04", "FC-R13", "FC-R18") and kind == "info":
+        if cid in ("FC-R02", "FC-R03", "FC-R04", "FC-R13", "FC-R18") and kind == "info":
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
         emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
              reason="not verified" if kind == "unknown" else None,
              reader=(None if kind != "review" else "the person, who knows whether AI made it" if cid == "FC-R13"
-                     else "the person, who knows whether the record says enough"))
+                     else "the person, who knows whether it is a reversal" if cid == "FC-R02" else "the person, who knows whether the record says enough"))
         last = cid
     rest_line(pending)
     # The next run starts where this one did, only when nothing in the window went unread:

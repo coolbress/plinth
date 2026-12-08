@@ -171,3 +171,4 @@ FC-G17 no MCP server in ~/.claude.json holds a secret in plain text
 FC-A31 no item plinth or the template retired is still carried
 FC-G18 the MCP servers ~/.claude.json starts with npx or uvx name an exact version
 FC-D11 no job in a pull-request workflow carries a job-level if:
+FC-R02 every reversal an issue states in the words read is said on the issue it reverses

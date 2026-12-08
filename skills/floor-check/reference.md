@@ -800,6 +800,7 @@ do. Each line it prints comes out as one result:
 | --- | --- |
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
+| FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting the line; experimental |
 | FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
@@ -855,7 +856,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R03, FC-R04, FC-R13, FC-R18, #1109):** judgement checks are `review`
+- **Questions (FC-R02, FC-R03, FC-R04, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -881,6 +882,21 @@ do. Each line it prints comes out as one result:
   with `_No response_` or `None`; otherwise each list item (or each line,
   when it has no list) that does not state `Default:` is one. Only open issues labelled `ready-for-agent` are read, and one whose
   labels were cut before that label is known leaves it not verified.
+  FC-R02 reads, in each issue in the window and outside code, a sentence
+  whose active verb reverses, supersedes, overturns or overrides a record
+  (or replaces one, with "decision" between the verb and the reference),
+  and takes the first `#N` after the verb in that sentence. A past
+  participle ("superseded by #N", "a replaced row"), a negation before the
+  verb, a link, another repository's reference and a pull request are not
+  one; other wordings are not read, so its pass covers only these. It asks
+  when the earlier issue has no line holding a reversal word (reversed,
+  superseded, replaced, narrowed) and that issue's number, unless the
+  earlier issue was made the same day as the later issue's last update or
+  the day before (decided 2026-11-25: such a decision is rewritten as the
+  current one, not marked). Whether a merged change was built on it is
+  not read: a later edit of the later issue can only add a question. An earlier issue outside the records read is read by
+  number, at most 20 in a run; one that could not be read leaves the check
+  not verified.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it
