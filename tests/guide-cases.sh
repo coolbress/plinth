@@ -2211,6 +2211,9 @@ for v in "not decided" "not recorded"; do
   [ "$(grep -cF 'what the project gives people, where it goes' <<<"$out")" = 1 ] && ok "  the question asked once, not again in note:" ||
     bad "$v at the first release: the question on $(grep -cF 'what the project gives people, where it goes' <<<"$out") lines"
 done
+out="$(MOCK_DIR="$work/product-first-not-decided" "$script" "$work/product-first-not-decided" map 2>&1)"
+grep '^note: ' <<<"$out" | grep -qF "; $ask" && ! grep -q '^ask first:' <<<"$out" &&
+  ok "  on map, where no ask first: is printed, the question stays in note:" || bad "not decided at the first release on map: $(grep -E '^(note|ask first):' <<<"$out")"
 d="$(first_rel product-first-differs)"; prod "$d" "a monthly report as a PDF file" "the team's shared drive"
 out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
 state "first release, a record naming another place than the kind: both in note:, which holds asked" "$d" \

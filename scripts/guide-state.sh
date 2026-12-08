@@ -1655,7 +1655,8 @@ elif [ -n "$release_due" ] && [ -z "$main_red" ]; then
   if [ -z "$tag" ] && [ -n "$pr_differs" ]; then
     product_said="docs/agents/product.md says $pr_gives goes to $pr_to, and the kind says $(product_said=""; release_said): which holds is the person's to say"
     first_ask="which of the two in note: holds"
-  elif [ -z "$tag" ] && [ -n "$product_ask" ]; then
+  elif [ -z "$tag" ] && [ -n "$product_ask" ] && [ -z "$map" ]; then
+    # On map no `ask first:` is printed: the question stays in note:.
     first_ask="what the project gives people, where it goes and for whom"; product_ask=""
   fi
   note="$(sed -n 's/^release due: yes: //p' <<<"$release_line"); $(release_said)${product_ask:+; $product_ask}"
