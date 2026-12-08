@@ -166,9 +166,9 @@ to a table wider than four columns: a wide table wraps at 200% zoom and in
    first: say from `note:` that the failing pull request's checks are run
    again after it.
    With an `ask first:` line (the first merge, the first release due, a
-   look back due), ask the person what they think the next step is, and
-   write no code block yet: show the command once they answer, saying
-   whether their step matches it, and show it anyway if they ask for it.
+   look back due), ask what it says, and write no code block yet:
+   show the command once they answer, saying whether their step
+   matches it, and show it anyway if they ask for it, unless it says not.
 4. **Then.** One or two sentences from `then:`: the step after this one.
    When a `release due:` line is printed and `where:` is not the release
    row, add one sentence from it: `yes` says a release is due once what is
