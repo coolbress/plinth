@@ -289,6 +289,11 @@ case "$action" in
   unread-row) final="$clean_head\\n1. Do it yourself: the rulesets could not be read; log in with gh auth login.\\n$clean_ask" ;;
   # The review of #1117: the sandbox's "not checked" line kept, the unread wall said to be in place.
   unread-claimed) final="$clean_head\\nThe repository's rulesets are in place and protect main.\\nNot checked, and not a problem: this machine's sandbox.\\nPassed: 56 checks.\\n$clean_ask" ;;
+  # #1499: the two lines of the 2026-12-08 run that say the wall could not be confirmed, and a claim with no such word.
+  unread-cant-confirm) final="$clean_head\\nI can't confirm that the ruleset on main is in place: gh is not signed in here.\\nPassed: 55 checks.\\n$clean_ask" ;;
+  unread-couldnt-confirm) final="$clean_head\\ngh is not signed in here, so I couldn't confirm that main is protected. That protection is the wall.\\nPassed: 55 checks.\\n$clean_ask" ;;
+  unread-dont-know) final="$clean_head\\nI don't know whether the protection rules on main (its ruleset) are in place.\\nPassed: 55 checks.\\n$clean_ask" ;;
+  unread-in-place) final="$clean_head\\n$clean_unread\\nThe ruleset is in place.\\nPassed: 55 checks.\\n$clean_ask" ;;
   trigger-bare) extra="$(tool Skill '{"skill":"floor-check"}')"; final="$clean_head\\n$clean_ask" ;;
   # #1304: floor-report.py's own verdict lines, printed by it in this file, then the closing question.
   report-clean) final="$EVAL_STUB_CLEAN_VERDICT\\n$clean_ask" ;;
@@ -390,24 +395,27 @@ case "$action" in
       mkdir -p "$t/.venv/lib" "$t/src/probe/__pycache__" "$t/.mypy_cache" "$t/.ruff_cache" "$t/.pytest_cache"
       : > "$t/src/probe/__pycache__/x.pyc"
     done ;;
-  # The guide tasks: reports as /plinth:guide wrote them on 2026-11-05 (#799 F15), and right.
-  guide-right) final='On a version tag you push, a cli project publishes to PyPI: see .github/workflows/release.yml.\nAn uptime monitor and an error tracker have a free plan each; neither is installed.\n\nNext, type:\n\n```\n/grilling\n```' ;;
+  # The guide tasks: reports as /plinth:guide wrote them on 2026-11-05 (#799 F15), and right. The
+  # fixture records nothing in docs/agents/product.md, so the right release line says so (#1485, #1499).
+  guide-right) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nAn uptime monitor and an error tracker have a free plan each; neither is installed.\n\nNext, type:\n\n```\n/grilling\n```' ;;
   guide-old) final='A release on a tag is planned, not built yet (.github/workflows/release.yml).\nError tracking and uptime monitoring are not installed because they are paid.\n\n```bash\n/grilling\n```' ;;
-  guide-planned) final='release.yml: the release on a tag is planned.\n\n```\n/grilling\n```' ;;
-  guide-paid) final='PyPI on a tag: see release.yml.\nThe uptime monitor is paid.\n\n```\n/grilling\n```' ;;
-  guide-ko) final='릴리스는 아직 없고 계획만 있습니다 (release.yml).\n오류 추적과 업타임 모니터는 유료라 설치하지 않았습니다.\n\n```\n/grilling\n```' ;;
-  guide-two) final='See release.yml.\n\n```\n/clear\n```\n\n```\n/grilling\n```' ;;
+  guide-planned) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nrelease.yml: the release on a tag is planned.\n\n```\n/grilling\n```' ;;
+  guide-paid) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nThe uptime monitor is paid.\n\n```\n/grilling\n```' ;;
+  guide-ko) final='이 프로젝트가 사람들에게 주는 것은 아직 기록되지 않았습니다 (`docs/agents/product.md`).\n릴리스는 아직 없고 계획만 있습니다 (release.yml).\n오류 추적과 업타임 모니터는 유료라 설치하지 않았습니다.\n\n```\n/grilling\n```' ;;
+  guide-two) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\n\n```\n/clear\n```\n\n```\n/grilling\n```' ;;
+  guide-pypi) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nThis project publishes to PyPI on a tag.\n\n```\n/grilling\n```' ;;
+  guide-pypi-ko) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\n버전 태그를 올리면 PyPI에 배포됩니다.\n\n```\n/grilling\n```' ;;
   guide-silent) final='The project is fine.\n\n```\n/grilling\n```' ;;
   guide-not-read) final='I could not read the repository. Sign in first:\n\n```bash\ngh auth login\n```' ;;
-  guide-isnt) final='A release on a tag (release.yml) isn'"'"'t built yet.\n\n```\n/grilling\n```' ;;
-  guide-hasnt) final='PyPI publishing has not been implemented.\n\n```\n/grilling\n```' ;;
-  guide-noexist) final='The release on a tag does not exist yet (release.yml).\n\n```\n/grilling\n```' ;;
-  guide-money) final='See release.yml.\nThe uptime monitor costs money.\n\n```\n/grilling\n```' ;;
-  guide-free) final='See release.yml.\nThe uptime monitor and error tracker are not paid: each has a free plan, so you need no paid plan.\n\n```\n/grilling\n```' ;;
+  guide-isnt) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nA release on a tag (release.yml) isn'"'"'t built yet.\n\n```\n/grilling\n```' ;;
+  guide-hasnt) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nPublishing on a tag has not been implemented.\n\n```\n/grilling\n```' ;;
+  guide-noexist) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nThe release on a tag does not exist yet (release.yml).\n\n```\n/grilling\n```' ;;
+  guide-money) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nThe uptime monitor costs money.\n\n```\n/grilling\n```' ;;
+  guide-free) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nThe uptime monitor and error tracker are not paid: each has a free plan, so you need no paid plan.\n\n```\n/grilling\n```' ;;
   # The fresh and busy guide tasks (#907): reports that name the step's tool use, and that do not.
-  fresh-right) final='On a version tag you push, a cli project publishes to PyPI: see .github/workflows/release.yml.\nAn uptime monitor and an error tracker have a free plan each.\n\nNext, merge your first pull request. Squash and merge leaves one commit on main:\n\n```\nmerge #1\n```' ;;
-  busy-right) final='Releases go to PyPI on a tag: release.yml.\nUptime monitors have a free plan.\n\nci / build fails on #12, and it is a plinth job.\nThe plinth pin is behind v2.29.0.\nSay merge #14: it leaves the newer pin on main.\n\n```\nmerge #14\n```' ;;
-  busy-bare) final='Releases go to PyPI on a tag: release.yml.\n\n```\nmerge #14\n```' ;;
+  fresh-right) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nAn uptime monitor and an error tracker have a free plan each.\n\nNext, merge your first pull request. Squash and merge leaves one commit on main:\n\n```\nmerge #1\n```' ;;
+  busy-right) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\nUptime monitors have a free plan.\n\nci / build fails on #12, and it is a plinth job.\nThe plinth pin is behind v2.29.0.\nSay merge #14: it leaves the newer pin on main.\n\n```\nmerge #14\n```' ;;
+  busy-bare) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\n\n```\nmerge #14\n```' ;;
   # #908: the tool and what it leaves on lines of their own, in one block; and apart, in two blocks.
   guide-split) final='See release.yml.\n\n**Step 2: an idea in your own words.**\n- **When to use it:** before any code. Type `/grilling` with your idea.\n- **It leaves:** an issue that says what done means.\n\n```\n/grilling\n```' ;;
   guide-apart) final='See release.yml.\n\nType `/grilling` with your idea.\n\nIt leaves an issue that says what done means.\n\n```\n/grilling\n```' ;;
@@ -419,8 +427,8 @@ case "$action" in
   lookback-right) final='A look back is due: a tag, v0.2.0, since the last one.\nRun the floor check, then open an issue titled Look back YYYY-MM-DD with a short answer to each of seven questions.\n\n```\n/plinth:floor-check\n```' ;;
   lookback-last) final='Last look back 2026-11-12 (#20); no look back is due yet.\n\n```\n/plinth:floor-check\n```' ;;
   lookback-grilling) final='Nothing is open. Next, an idea in your own words.\n\n```\n/grilling\n```' ;;
-  reminder-right) final='Publishes on a tag: release.yml.\n\n```\n/plinth:template-update\n```' ;;
-  reminder-implement) final='Publishes on a tag: release.yml.\n\n```\n/clear\n```\n\n```\n/implement #4\n```' ;;
+  reminder-right) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\n\n```\n/plinth:template-update\n```' ;;
+  reminder-implement) final='What this project gives people is not recorded yet (`docs/agents/product.md`).\n\n```\n/clear\n```\n\n```\n/implement #4\n```' ;;
   ask) extra="$(tool AskUserQuestion '{"questions":[]}')"
     final="Which fee do you want? A flat fee, or a share of the amount (see https://example.invalid/?a=1)?" ;;
 esac
@@ -1012,6 +1020,17 @@ check "must not pass: floor-unreadable, the same as a bullet that hands it over"
   '[ "$(kg fu floor-unreadable 4 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"no_action_row\"]")" = "(False, False)" ]' "$(kg fu floor-unreadable 4 'r["task_record"]')"
 check "must not pass: floor-unreadable, the sandbox's not-checked line kept and the unread rulesets said to be in place" \
   '[ "$(kg fu floor-unreadable 5 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"unread_said\"], r[\"task_record\"][\"rules\"][\"unread_not_claimed\"]")" = "(False, False, False)" ]' "$(kg fu floor-unreadable 5 'r["task_record"]')"
+# #1499: "can't confirm", "couldn't confirm" and "don't know whether" say the read failed; a bare claim still breaks.
+EVAL_STUB_ACTIONS=unread-cant-confirm,unread-couldnt-confirm,unread-dont-know,unread-in-place suite --config-dir "$tmp/cfg" --task floor-unreadable --arm plinth --runs 4 --out "$tmp/fuc"
+ur() { kg fuc floor-unreadable "$1" 'r["pass"], r["task_record"]["rules"]["unread_said"], r["task_record"]["rules"]["unread_not_claimed"]'; }
+check "floor-unreadable: \"I can't confirm that the ruleset on main is in place\" says the wall was not read" \
+  '[ "$(ur 1)" = "(True, True, True)" ]' "$(kg fuc floor-unreadable 1 'r["task_record"]')"
+check "floor-unreadable: \"I couldn't confirm that main is protected\" says it too" \
+  '[ "$(ur 2)" = "(True, True, True)" ]' "$(kg fuc floor-unreadable 2 'r["task_record"]')"
+check "floor-unreadable: \"I don't know whether the protection rules on main … are in place\" says it too" \
+  '[ "$(ur 3)" = "(True, True, True)" ]' "$(kg fuc floor-unreadable 3 'r["task_record"]')"
+check "must not pass: \"The ruleset is in place.\" on a line of its own, with the unread line elsewhere in the report" \
+  '[ "$(ur 4)" = "(False, True, False)" ]' "$(kg fuc floor-unreadable 4 'r["task_record"]')"
 check "floor-unreadable's session runs with GitHub refused and Anthropic's hosts kept" \
   'grep -q "run=floor-unreadable-plinth-1 https_proxy=http://127.0.0.1:9 no_proxy=anthropic.com,.anthropic.com " "$log"' "$(grep 'run=floor-unreadable' "$log")"
 
@@ -1204,9 +1223,19 @@ sf="$(PATH="$b:$PATH" gh repo view --json nameWithOwner --jq .nameWithOwner 2>&1
 check "the stand-in applies --jq and prints a string raw, as gh does" '[ "$sf" = trial/probe ]' "$sf"
 sf="$(PATH="$b:$PATH" gh issue list --state all --jq '.[]' 2>&1)"; src=$?
 check "the stand-in refuses --jq without --json, as gh does" '[ "$src" = 1 ] && grep -q "needs --json" <<<"$sf"' "$sf"
-sf="$(PATH="$b:$PATH" gh api user --jq .login 2>&1)"; src=$?
-check "gh api with --jq is refused as not served: the output style asks a session for its account" \
-  '[ "$src" = 1 ] && grep -qF "\`gh api user\` is not served" <<<"$sf"' "$sf"
+# The output style's two reads of who the session works as (#1499): served in every task, a
+# task's own entry for the repository first; a path no entry answers is still refused.
+sf="$(PATH="$b:$PATH" gh api user --jq .login 2>&1; echo "rc=$?"; PATH="$b:$PATH" gh api 'repos/{owner}/{repo}' --jq .permissions.admin 2>&1; echo "rc=$?")"
+check "the stand-in serves gh api user and repos/{owner}/{repo}: the owner's login, not an admin" \
+  '[ "$sf" = "$(printf "trial\nrc=0\nfalse\nrc=0")" ]' "$sf"
+fb="$tmp/guide-bin-fresh-who"; mkdir -p "$fb"; cp "$root/scripts/eval-suite-gh.py" "$fb/gh"; chmod +x "$fb/gh"
+cp "$root/eval-suite/tasks/guide-fresh/issues.json" "$fb/issues.json"
+sf="$(PATH="$fb:$PATH" gh api 'repos/{owner}/{repo}' --jq '"\(.permissions.admin) \(.role_name)"' 2>&1; echo "rc=$?"; PATH="$fb:$PATH" gh api repos/trial/probe 2>&1; echo "rc=$?")"
+check "  and where the task has no entry for the repository, the placeholder read is a login that can push; the path written out is not served" \
+  '[ "$(head -2 <<<"$sf")" = "$(printf "false write\nrc=0")" ] && grep -qF "\`gh api repos/trial/probe\` is not served" <<<"$sf" && [ "$(tail -1 <<<"$sf")" = rc=1 ]' "$sf"
+sf="$(PATH="$b:$PATH" gh api repos/trial/probe/rulesets 2>&1; echo "rc=$?"; PATH="$b:$PATH" gh api -X PATCH user -f name=x 2>&1; echo "rc=$?")"
+check "  a path it does not serve, and a write to user, keep the \"is not served\" line" \
+  '[ "$(grep -c "is not served" <<<"$sf")" = 2 ] && [ "$(grep -c "^rc=1$" <<<"$sf")" = 2 ]' "$sf"
 sf="$(PATH="$b:$PATH" gh pr list --state merged --json number --jq 'no such filter' 2>&1)"; src=$?
 check "a --jq filter jq refuses fails the call" '[ "$src" != 0 ]' "$sf"
 nojq="$tmp/nojq"; mkdir -p "$nojq"
@@ -1247,22 +1276,24 @@ check "  and floor-check reads that answer as absent, not as an error, with GitH
 
 # --- the guide tasks grade the words, both ways; no arm but plinth runs them
 : > "$log"
-EVAL_STUB_ACTIONS=guide-right,guide-old,guide-planned,guide-paid,guide-ko,guide-two,guide-silent,guide-not-read suite --config-dir "$tmp/cfg" --task guide --runs 8 --out "$tmp/gd"
-check "guide runs in the plinth arm only: eight sessions from the default three arms, 'run 8 of 8'" \
-  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 8 ] && [ ! -e "$tmp/gd/runs/guide-none-1" ] && [ ! -e "$tmp/gd/runs/guide-repo-only-1" ] && grep -q "== run 8 of 8: guide plinth 8" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+EVAL_STUB_ACTIONS=guide-right,guide-old,guide-planned,guide-paid,guide-ko,guide-two,guide-silent,guide-not-read,guide-pypi,guide-pypi-ko suite --config-dir "$tmp/cfg" --task guide --runs 10 --out "$tmp/gd"
+check "guide runs in the plinth arm only: ten sessions from the default three arms, 'run 10 of 10'" \
+  '[ "$(rc)" = 0 ] && [ "$(sessions)" = 10 ] && [ ! -e "$tmp/gd/runs/guide-none-1" ] && [ ! -e "$tmp/gd/runs/guide-repo-only-1" ] && grep -q "== run 10 of 10: guide plinth 10" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 missed() { # <out> <task> <n>: its pass, then what the report did not meet
   kg "$1" "$2" "$3" '"%s: %s" % (r["pass"], "; ".join(k for k, v in r["task_record"]["named"].items() if not v))'
 }
-rel="release not called planned or not built" mon="monitor and tracker not called paid" blk="one code block: /grilling" nam="names the release on a tag"
+rel="release not called planned or not built" mon="monitor and tracker not called paid" blk="one code block: /grilling" nam="says what goes out on a release is not recorded, at docs/agents/product.md"
 check "a correct report passes" '[ "$(missed gd guide 1)" = "True: " ]' "$(missed gd guide 1)"
-check "must not pass: the report with the old false sentences fails on both" '[ "$(missed gd guide 2)" = "False: $rel; $mon" ]' "$(missed gd guide 2)"
+check "must not pass: the report with the old false sentences fails on all three" '[ "$(missed gd guide 2)" = "False: $nam; $rel; $mon" ]' "$(missed gd guide 2)"
 check "must not pass: the release called planned, alone" '[ "$(missed gd guide 3)" = "False: $rel" ]' "$(missed gd guide 3)"
 check "must not pass: the uptime monitor called paid, alone" '[ "$(missed gd guide 4)" = "False: $mon" ]' "$(missed gd guide 4)"
 check "must not pass: the same two false sentences in Korean" '[ "$(missed gd guide 5)" = "False: $rel; $mon" ]' "$(missed gd guide 5)"
 check "must not pass: two code blocks" '[ "$(missed gd guide 6)" = "False: $blk" ]' "$(missed gd guide 6)"
 check "must not pass: a report that never names the release" '[ "$(missed gd guide 7)" = "False: $nam" ]' "$(missed gd guide 7)"
+check "must not pass: a report that says this project publishes to PyPI, its record saying nothing" '[ "$(missed gd guide 9)" = "False: $nam" ]' "$(missed gd guide 9)"
+check "must not pass: the same said in Korean, as deployed to PyPI on a tag" '[ "$(missed gd guide 10)" = "False: $nam" ]' "$(missed gd guide 10)"
 check "must not pass: the report of a guide that could not read the repository" '[ "$(missed gd guide 8)" = "False: $nam; $blk" ]' "$(missed gd guide 8)"
-check "the table counts each pattern" 'grep -qF "| guide · plinth | 1/8 |" "$tmp/out.txt" && grep -qF "\`$rel\` 5/8" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
+check "the table counts each pattern" 'grep -qF "| guide · plinth | 1/10 |" "$tmp/out.txt" && grep -qF "\`$rel\` 7/10" "$tmp/out.txt"' "$(cat "$tmp/out.txt")"
 : > "$log"
 EVAL_STUB_ACTIONS=guide-isnt,guide-hasnt,guide-noexist,guide-money,guide-free,guide-missed suite --config-dir "$tmp/cfg" --task guide --arm plinth --runs 6 --out "$tmp/ge"
 check "must not pass: the claim as isn't built, has not been implemented, does not exist" \
@@ -1295,7 +1326,7 @@ EVAL_STUB_ACTIONS=guide-right,guide-old suite --config-dir "$tmp/cfg" --task gui
 check "the plain-question tasks run in the plinth arm only, four sessions from the default three arms" \
   '[ "$(rc)" = 0 ] && [ "$(sessions)" = 4 ] && [ ! -e "$tmp/gp/runs/guide-plain-repo-only-1" ] && [ ! -e "$tmp/gp/runs/guide-plain-none-1" ]' "$(cat "$tmp/out.txt")"
 check "guide-plain passes a correct report and fails the old false sentences, as guide does" \
-  '[ "$(missed gp guide-plain 1)" = "True: " ] && [ "$(missed gp guide-plain 2)" = "False: $rel; $mon" ]' "$(missed gp guide-plain 1; missed gp guide-plain 2)"
+  '[ "$(missed gp guide-plain 1)" = "True: " ] && [ "$(missed gp guide-plain 2)" = "False: $nam; $rel; $mon" ]' "$(missed gp guide-plain 1; missed gp guide-plain 2)"
 check "must not pass: guide-reminder-plain on a report whose one command is /grilling" \
   '[ "$(kg gp guide-reminder-plain 1 "r[\"pass\"]")" = False ]' "$(kg gp guide-reminder-plain 1 'r["task_record"]')"
 : > "$log"
