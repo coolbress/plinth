@@ -121,9 +121,10 @@ Seven parts, in this order, in both modes: the one command comes before any
 history. Its code block opens within the first 16 lines that are not blank,
 so what comes before it stays short: part 1 in at most two lines, part 2 in
 at most two lines for each problem, and part 3's words above the block one
-sentence, two with a `checkout:` line. The decision report a merge asks for
-is not part of this answer: the agent gives it when the person says
-`merge #N`, before that merge, and never above the code block. The
+sentence, two with a `checkout:` line. The decision report a merge or a
+failure asks for is not part of this answer, and never above the code block:
+a failing check is part 2's two lines, and a merge's report comes when the
+person says `merge #N`, before that merge. The
 status of anything is one of four words, each beside its fixed-width symbol:
 `✓ done`, `… in progress`, `‖ waiting`, `✗ failed`. A symbol never stands
 alone, and no emoji stands in for one. There is no progress bar:

@@ -1,3 +1,3 @@
 ### Fixed
 
-- `/plinth:guide`'s answer opens its command's code block within the first 16 non-blank lines: the header and each blocking problem take at most two lines, the note goes below the block, and the decision report a merge asks for comes when the person says `merge #N`, not above the command (#1147).
+- `/plinth:guide` asks for its command's code block within the first 16 non-blank lines of the answer: the header and each blocking problem in at most two lines, the note below the block, and no decision report above it, for a merge or a failure; a merge's report comes when the person says `merge #N` (#1147). The eval runs that check it come with the release.
