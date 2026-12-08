@@ -96,15 +96,18 @@ choices): "What do you want to make? A sentence or two in your own words
 is enough; \"I don't know\" is an answer too." Keep the answer: the
 archetype's reason quotes it, the names translate it, the visibility
 reads it, and step 8 shortens it into the description and recommends
-the records language from it. With `--archetype=` given, steps 2, 3 and 4 are not asked.
+the records language from it. With `--archetype=` given, steps 2, 3 and 4 are not asked; `Gives`, below, still is.
 
 **Outside what plinth makes.** A description that is only a mobile app, a
 desktop app, a browser extension, or a web app with no server (a page that
 runs entirely in the browser) gets one sentence before `Gives` and before
 any kind is recommended: "plinth does not make `THAT`: it makes Python
 projects (a command, a package, a service, a model, a web app with a
-server, a page of charts)." Then ask whether to go on with the nearest kind
-plinth makes, or stop; stop creates nothing, and only a yes goes on.
+server, a page of charts)." Then ask, header `Outside`: **Go on as
+`KIND`** (Recommended when the description has a part plinth makes,
+naming it) or **Stop** (Recommended otherwise), each with one plain
+sentence; `KIND` is the nearest kind step 4 would recommend. Stop, no
+answer, or anything but Go on creates nothing.
 
 **What people get.** When there is no `--gives`, ask once, header `Gives`,
 right after the answer, or in its place with `--archetype=` given: "When it
@@ -124,8 +127,8 @@ table like any answer.
 
 Recommend the one the description comes closest to, quoting its words;
 when it gives no hint, **Nothing yet**, since nothing is guessed. Later:
-edit `docs/agents/product.md` in a pull request; while it says `not
-decided`, `/plinth:guide` asks it again before the first release.
+edit `docs/agents/product.md` in a pull request; before the first release
+`/plinth:guide` asks what it still leaves open, where it goes included.
 
 ## 3. Follow-ups
 
@@ -601,7 +604,7 @@ as written:
 | 7 | Description | The answer of step 8 | `--description=<line>` or `--no-description` |
 | 8 | Records language | The answer of step 8, named in English (`Japanese`, not `ja`) | `--records-language=<language>` |
 | 9 | Local folder | The answer of step 8, written out as an absolute path | `--dir=<path>` |
-| 10 | What people get | The answer of `Gives` (step 2), or "not asked: `not recorded`" | `--gives=command`, `--gives=link`, `--gives=file` or `--gives=not-decided`; none when not asked |
+| 10 | What people get | The answer of `Gives` (step 2), asked or taken from the description's words | `--gives=command`, `--gives=link`, `--gives=file` or `--gives=not-decided` |
 
 On GitLab.com leave out rows 5 and 6, and keep the other rows' numbers:
 the reviewer and the code of conduct are GitHub only.
@@ -673,7 +676,7 @@ numbered table, then: "Create `VISIBILITY` repository `owner/name`? Type 0
 to create it as shown, or the numbers of the rows to change,
 comma-separated." Do not number `Create` and `Change some` as choices in text:
 the numbers are the rows', and only 0 creates. "Stop" ends it, with nothing created. Each number asks its
-row's question in text, rows 1 to 3 going back to their question as
+row's question in text, rows 1 to 3 and 10 going back to their question as
 above; then the table again, the changed rows marked.
 
 Every row becomes a flag, a default included, as its Flag cell says, so

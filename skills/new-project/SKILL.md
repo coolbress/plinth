@@ -151,7 +151,8 @@ it before the first question. In order:
 
 1. **The host**, when there is no `--host`; then the preflight for it.
 2. **What to make**, when there is no `--archetype=`, in text; then **what
-   people get**, when there is no `--gives=` and the answer does not say.
+   people get**, when there is no `--gives=` and the answer does not say,
+   asked with `--archetype=` given too.
 3. **Follow-ups**, only when that answer leaves the archetype open.
 4. **The archetype recommendation**: the person always picks the kind.
    A schedule word with the computer off points to `cli` with
