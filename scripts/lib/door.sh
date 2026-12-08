@@ -157,6 +157,7 @@ template_pinned() {
 # with every value `not recorded`. gives_text <choice> prints the value the
 # record gets, or fails for a choice it does not know; `not-decided` is the
 # record's own `not decided`. Not given, the record stays as rendered.
+# shellcheck disable=SC2034 # read by both doors, which source this file
 gives_choices="command, link, file or not-decided"
 gives_text() {
   case "$1" in
