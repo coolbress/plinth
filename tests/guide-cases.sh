@@ -1553,6 +1553,21 @@ grep -qF 'one code block' <<<"$p3" && grep -qF '`command:`' <<<"$p3" &&
   ok "part 3 is the command, in the one code block" || bad "part 3 is not the command"
 grep -qF '`checkout:` line goes above it' <<<"$p3" && grep -qF 'nothing there is uncommitted' <<<"$p3" &&
   ok "part 3: a checkout: line goes above the next step, with its one sentence (#1408)" || bad "part 3 does not place the checkout: line"
+# The command block opens within the first 16 non-blank lines (#1147's eval
+# criterion): what comes before it is capped, and the decision report a merge
+# asks for is not part of this answer (guide-busy put both above the block).
+intro="$(awk '/^## Say it/{on=1} on && /^1\. \*\*/{exit} on' "$guide_md" | tr '\n' ' ' | tr -s ' ')"
+grep -qF 'opens within the first 16 lines that are not blank' <<<"$intro" &&
+  grep -qF 'part 1 in at most two lines' <<<"$intro" &&
+  ok "the code block opens within the first 16 non-blank lines, parts 1 and 2 capped (#1147)" ||
+  bad "the skill does not cap what comes before the code block"
+grep -qF 'at most two lines for each problem' <<<"$p2" && grep -qF 'after the code block' <<<"$p2" &&
+  ok "part 2: two lines for each problem, the rest after the code block (#1147)" || bad "part 2 is not capped"
+grep -qF 'The decision report' <<<"$intro" && grep -qF 'never above the code block' <<<"$intro" &&
+  ok "the decision report is not part of the answer, never above the code block (#1147)" ||
+  bad "the skill does not keep the decision report out of the answer"
+grep -qF '`note:` goes in words, below the block' <<<"$p3" &&
+  ok "part 3: note: in words below the block (#1147)" || bad "part 3 does not put note: below the block"
 grep -qF '`map <step>`' <<<"$p4" && grep -qF '`mode: focused`, no step is explained in depth' <<<"$p4" &&
   ok "part 4: the depth only in mode: full or on map <step>" || bad "part 4 does not hold the depth rule"
 grep -qF 'in one line, in both modes' <<<"$p5" && grep -qF 'not a paragraph each' <<<"$p5" &&

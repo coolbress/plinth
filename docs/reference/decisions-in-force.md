@@ -50,6 +50,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - The plain "what next" question goes to `/plinth:guide`. 2026-11-14, #920
 - The arsenal's "which tool now" row points to `/plinth:guide` alone. 2026-11-24, #1086
 - The answer opens with the next step, then open items and what is done so far (at most five record titles, verbatim); fixed status words, no progress bar. 2026-11-24, #1076 (decided; not built yet: #1076)
+- The guide's code block opens within the first 16 non-blank lines of its answer; the decision report a merge asks for is given when the person says `merge #N`, not in the guide's answer. 2026-12-08, #1147
 - A step's tools are shown in depth only before the first merge (`mode: full`); this partly reverses #908. 2026-11-24, #1076 (decided; not built yet: #1076)
 - `guide map` is one screen with one step in depth through `map <step>`, and off-by-default features have their own `features` view; this reverses #908 for `map`. 2026-11-24, #1087 (decided; not built yet: #1087)
 - After the first merge only the token step blocks; the uptime monitor and error tracker move after the first deploy. 2026-11-24, #1078

@@ -118,7 +118,12 @@ person's language, taken from that cell, never written in your own words.
 This is the default answer; `map`, `map <step>` and `features` are answered
 as "The map, one step, and what started off" below says.
 Seven parts, in this order, in both modes: the one command comes before any
-history. The
+history. Its code block opens within the first 16 lines that are not blank,
+so what comes before it stays short: part 1 in at most two lines, part 2 in
+at most two lines for each problem, and part 3's words above the block one
+sentence, two with a `checkout:` line. The decision report a merge asks for
+is not part of this answer: the agent gives it when the person says
+`merge #N`, before that merge, and never above the code block. The
 status of anything is one of four words, each beside its fixed-width symbol:
 `✓ done`, `… in progress`, `‖ waiting`, `✗ failed`. A symbol never stands
 alone, and no emoji stands in for one. There is no progress bar:
@@ -142,7 +147,10 @@ to a table wider than four columns: a wide table wraps at 200% zoom and in
    the comment or the log names one, and which of the two said it. When
    neither names one, or you could not read them, say the cause is
    not known yet; do not guess one. A failing `main ci:` line gives its
-   `gh run view` command in words, not a second code block.
+   `gh run view` command in words, not a second code block. All of it in
+   at most two lines for each problem: what failed and whose it is, then the
+   cause and which said it; anything more about it goes in part 4, after the
+   code block.
 3. **The one next step**: a `checkout:` line goes above it, with one
    sentence: switch back when nothing there is uncommitted, and work in a
    worktree. Then `next:`, and the command from `command:`,
@@ -151,7 +159,8 @@ to a table wider than four columns: a wide table wraps at 200% zoom and in
    for a command that comes later. A `before:` command is the one exception:
    it goes in its own block before it. Where `before: /clear` is printed,
    add one line: `/clear` clears this answer too, and typing
-   `/plinth:guide` again brings it back. `note:` goes in words. When
+   `/plinth:guide` again brings it back. `note:` goes in words, below the
+   block. When
    `command:` starts with `none:`, there is nothing to type: say what to
    open or read instead, from the `tool:` cell, and write no code block.
    `merge #N` is what the person says for that pull request: show it as
