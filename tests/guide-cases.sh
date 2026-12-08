@@ -1553,6 +1553,21 @@ grep -qF 'one code block' <<<"$p3" && grep -qF '`command:`' <<<"$p3" &&
   ok "part 3 is the command, in the one code block" || bad "part 3 is not the command"
 grep -qF '`checkout:` line goes above it' <<<"$p3" && grep -qF 'nothing there is uncommitted' <<<"$p3" &&
   ok "part 3: a checkout: line goes above the next step, with its one sentence (#1408)" || bad "part 3 does not place the checkout: line"
+# The command block opens within the first 16 non-blank lines (#1147's eval
+# criterion): what comes before it is capped, and the decision report a merge
+# asks for is not part of this answer (guide-busy put both above the block).
+intro="$(awk '/^## Say it/{on=1} on && /^1\. \*\*/{exit} on' "$guide_md" | tr '\n' ' ' | tr -s ' ')"
+grep -qF 'opens within the first 16 lines that are not blank' <<<"$intro" &&
+  grep -qF 'part 1 in at most two lines' <<<"$intro" &&
+  ok "the code block opens within the first 16 non-blank lines, parts 1 and 2 capped (#1147)" ||
+  bad "the skill does not cap what comes before the code block"
+grep -qF 'at most two lines for each problem' <<<"$p2" && grep -qF 'after the code block' <<<"$p2" &&
+  ok "part 2: two lines for each problem, the rest after the code block (#1147)" || bad "part 2 is not capped"
+grep -qF 'The decision report' <<<"$intro" && grep -qF 'never above the code block' <<<"$intro" &&
+  ok "the decision report is not part of the answer, never above the code block (#1147)" ||
+  bad "the skill does not keep the decision report out of the answer"
+grep -qF '`note:` goes in words, below the block' <<<"$p3" &&
+  ok "part 3: note: in words below the block (#1147)" || bad "part 3 does not put note: below the block"
 grep -qF '`map <step>`' <<<"$p4" && grep -qF '`mode: focused`, no step is explained in depth' <<<"$p4" &&
   ok "part 4: the depth only in mode: full or on map <step>" || bad "part 4 does not hold the depth rule"
 grep -qF 'in one line, in both modes' <<<"$p5" && grep -qF 'not a paragraph each' <<<"$p5" &&
@@ -2110,7 +2125,7 @@ prod() { # <dir> <gives> <goes to> [<for>]
     "$2" "$3" "${4:-not recorded}" > "$1/docs/agents/product.md"
 }
 rel_note="last tag v0.3.0 (2026-10-23); 3 merged since, 1 of them a feat: or fix: by a person"
-ask="before any tag command, ask the person what the project gives people, where it goes and for whom, and write the answers in docs/agents/product.md"
+ask="before any tag command, ask the person what the project gives people, where it goes and for whom; the next step is then a pull request that writes the answers in docs/agents/product.md, and the tag waits for it to merge"
 # A file to a shared drive: the release due's note and, off the release, the
 # release: line name them, and not PyPI (the table's row still does).
 no_pypi() { ! grep -E '^(note|release): ' <<<"$1" | grep -qF PyPI; }
@@ -2172,6 +2187,49 @@ prod "$d" "a PDF file" "a drive"; printf -- '- price: free\n' >> "$d/docs/agents
 sed -i.bak 's/^- release path: not recorded$/- release path: maybe/' "$d/docs/agents/product.md" && rm -f "$d/docs/agents/product.md.bak"
 state "a key and a state the reader does not know: named" "$d" \
   "product: gives: a PDF file; goes to: a drive; for: not recorded (docs/agents/product.md); items it does not know, not read: release path: maybe; price: free"
+# ── the record at the first release (#1475) ─────────────────────────────
+# No tag yet: a record not decided, not recorded, or naming another place
+# than the kind publishes to is the one thing `ask first:` asks, and the
+# next step is a pull request that writes the answer; one that matches, or
+# none, asks what it asked before.
+ask_tail="before the command, ask the person what they think the next step is; show the command once they answer, or at once if they ask for it"
+first_pr_ask="ask first: the first release due: before the command, show the person docs/agents/product.md and ask one thing"
+first_pr_then="once they answer, the next step is a pull request that writes the answer in docs/agents/product.md, and no tag command is shown before it merges"
+first_rel() { # <name> [<answers line>]: a repository at its first release due
+  local d; d="$(repo "$@")"; cp "$work/release-no-tag/merged.json" "$work/release-no-tag/history.json" "$d/"; echo "$d"
+}
+d="$(first_rel product-first-match)"; prod "$d" "a command-line tool" "PyPI, as a package"
+state "first release, a record that matches the kind (PyPI): asks what it asked before, nothing more" "$d" \
+  "ask first: the first release due: $ask_tail" "note: no tag yet; 2 merged since the first merge, 1 of them a feat: or fix: by a person; a command-line tool goes to PyPI, as a package (docs/agents/product.md)" \
+  "!$first_pr_ask"
+for v in "not decided" "not recorded"; do
+  d="$(first_rel "product-first-${v// /-}")"; prod "$d" "$v" "$v"
+  out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+  state "first release, a record that says $v: one question in ask first:, the next step a pull request" "$d" \
+    "$first_pr_ask: what the project gives people, where it goes and for whom; $first_pr_then" \
+    "note: no tag yet; 2 merged since the first merge, 1 of them a feat: or fix: by a person; what this project gives people is $v yet (docs/agents/product.md)"
+  [ "$(grep -cF 'what the project gives people, where it goes' <<<"$out")" = 1 ] && ok "  the question asked once, not again in note:" ||
+    bad "$v at the first release: the question on $(grep -cF 'what the project gives people, where it goes' <<<"$out") lines"
+done
+out="$(MOCK_DIR="$work/product-first-not-decided" "$script" "$work/product-first-not-decided" map 2>&1)"
+grep '^note: ' <<<"$out" | grep -qF "; $ask" && ! grep -q '^ask first:' <<<"$out" &&
+  ok "  on map, where no ask first: is printed, the question stays in note:" || bad "not decided at the first release on map: $(grep -E '^(note|ask first):' <<<"$out")"
+d="$(first_rel product-first-differs)"; prod "$d" "a monthly report as a PDF file" "the team's shared drive"
+out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+state "first release, a record naming another place than the kind: both in note:, which holds asked" "$d" \
+  "$first_pr_ask: which of the two in note: holds; $first_pr_then"
+n="$(grep '^note: ' <<<"$out")"
+grep -qF "docs/agents/product.md says a monthly report as a PDF file goes to the team's shared drive, and the kind says " <<<"$n" &&
+  grep -qF '`cli` and `library` publish to PyPI' <<<"$n" && grep -qF "which holds is the person's to say" <<<"$n" &&
+  [ "$(grep -c '^note: ' <<<"$out")" = 1 ] && ok "  both on the one note: line, neither picked" || bad "the differing record's note: $n"
+d="$(first_rel product-first-proprietary "$(printf 'archetype: cli\nlicense: Proprietary')")"; prod "$d" "a tool" "a GitHub release's files"
+state "first release, a Proprietary cli whose record names a GitHub release: matches" "$d" "ask first: the first release due: $ask_tail"
+d="$(first_rel product-first-backend 'archetype: backend')"; prod "$d" "an image" "PyPI"
+state "first release, a backend whose record names PyPI, not GHCR: differs" "$d" "$first_pr_ask: which of the two in note: holds; $first_pr_then"
+d="$(first_rel product-first-none)"
+state "first release, no record: as before" "$d" "ask first: the first release due: $ask_tail" "!docs/agents/product.md"
+state "a record naming another place after a tag: no question, its words only" "$work/product-drive" \
+  "!ask first:" "!which holds"
 # A web app goes out where it runs: its release lines stay.
 d="$(repo product-web 'archetype: web')"; prod "$d" "a site" "the web"
 base="$(MOCK_DIR="$work/release-web" "$script" "$work/release-web" 2>&1)"; out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"

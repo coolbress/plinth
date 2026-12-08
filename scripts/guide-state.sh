@@ -159,6 +159,7 @@ whys_full="$(why_full "A merged change to put out" && why_full "The project in u
 # back due, the person is asked to name the next step before the command is
 # shown; at every other state, and on map, nothing is asked.
 before=""; note=""; said_cmd=""; shown=""; where_cell=""; milestone=""
+ask_q="ask the person what they think the next step is; show the command once they answer, or at once if they ask for it"
 # show <row start>: that row goes in the table printed without map (#1060).
 show() { shown="$shown$(printf '%s\n' "$table" | awk -v p="| $1" 'index($0, p) == 1' | head -1)"$'\n'; }
 say() {
@@ -174,7 +175,7 @@ say() {
   said_cmd="$2"
   [ -z "$note" ] || echo "note: $note"
   # Not on map: its next command is the whole answer's one code block.
-  [ -z "$milestone" ] || [ -n "$map" ] || echo "ask first: $milestone: before the command, ask the person what they think the next step is; show the command once they answer, or at once if they ask for it"
+  [ -z "$milestone" ] || [ -n "$map" ] || echo "ask first: $milestone: before the command, $ask_q"
   after="${3:-$(sed -n 6p <<<"$cells")}"
   if [ "$after" != - ]; then
     after="$(row "$after")" || exit 1
@@ -197,6 +198,9 @@ folder_name="no repository yet"; hosting=""; prs_read=""; made=""; first_merged=
 behind_lines=""; bot_prs=""; choice=""
 # What the project's own record says goes out (#1473), set where it is read.
 product_said=""; product_ask=""
+# At the first release (#1475): the record's place when it differs from the
+# kind's, and the one question the `ask first:` line asks in place of its own.
+pr_differs=""; first_ask=""
 
 # cmds_of <How to use it cell>: what a map line says to type: each command in
 # backticks (a slash command, `merge #N`, `diagnose this: …`), not one said
@@ -530,10 +534,18 @@ if [ -e "$top/docs/agents/product.md" ] || [ -L "$top/docs/agents/product.md" ];
     if [ "$archetype" != web ] && [ "$archetype" != dashboard ]; then
       if [ "$pr_gives" = "not decided" ] || [ "$pr_to" = "not decided" ]; then pr_open="not decided yet"
       elif [ "$pr_gives" = "not recorded" ] || [ "$pr_to" = "not recorded" ]; then pr_open="not recorded yet"
-      else pr_open=""; product_said="$pr_gives goes to $pr_to (docs/agents/product.md)"; fi
+      else pr_open=""; product_said="$pr_gives goes to $pr_to (docs/agents/product.md)"
+        # Where the kind publishes on a tag (#1475): a goes to that does not
+        # name it differs, said at the first release; no kind, no comparison.
+        case "$archetype" in
+          cli|library) if [ "$(answer license)" = Proprietary ]; then kind_place="GitHub release"; else kind_place=PyPI; fi ;;
+          backend) kind_place=GHCR ;; data-ml) kind_place="GitHub release" ;; *) kind_place="" ;;
+        esac
+        [ -z "$kind_place" ] || grep -qiF -- "$kind_place" <<<"$pr_to" || pr_differs="$kind_place"
+      fi
       if [ -n "$pr_open" ]; then
         product_said="what this project gives people is $pr_open (docs/agents/product.md)"
-        product_ask="before any tag command, ask the person what the project gives people, where it goes and for whom, and write the answers in docs/agents/product.md"
+        product_ask="before any tag command, ask the person what the project gives people, where it goes and for whom; the next step is then a pull request that writes the answers in docs/agents/product.md, and the tag waits for it to merge"
       fi
     fi
   else
@@ -1638,8 +1650,18 @@ elif [ -n "$release_due" ] && [ -z "$main_red" ]; then
   # Nothing else open (#1077): the release row's How to use it cell, the part
   # for a project that is not a web app; what goes out for this archetype.
   how="$(row "A merged change to put out" | sed -n 4p)"
+  # The first release (#1475): a record not decided, or one whose place
+  # differs from the kind's, is the one thing the `ask first:` line asks.
+  if [ -z "$tag" ] && [ -n "$pr_differs" ]; then
+    product_said="docs/agents/product.md says $pr_gives goes to $pr_to, and the kind says $(product_said=""; release_said): which holds is the person's to say"
+    first_ask="which of the two in note: holds"
+  elif [ -z "$tag" ] && [ -n "$product_ask" ] && [ -z "$map" ]; then
+    # On map no `ask first:` is printed: the question stays in note:.
+    first_ask="what the project gives people, where it goes and for whom"; product_ask=""
+  fi
   note="$(sed -n 's/^release due: yes: //p' <<<"$release_line"); $(release_said)${product_ask:+; $product_ask}"
   [ -n "$tag" ] || milestone="the first release due"
+  [ -z "$first_ask" ] || ask_q="show the person docs/agents/product.md and ask one thing: $first_ask; once they answer, the next step is a pull request that writes the answer in docs/agents/product.md, and no tag command is shown before it merges"
   say "A merged change to put out" "none: ${how#*for the others, }"
 elif [ -n "$lookback_due" ] && [ -z "$main_red" ]; then
   # Nothing else open (#1145): the look back, opened by floor-check (question
