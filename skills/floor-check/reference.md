@@ -891,7 +891,9 @@ do. Each line it prints comes out as one result:
   verb, a link (its text too), another repository's reference and a pull request are not
   one; other wordings are not read, so its pass covers only these. It asks
   when the earlier issue has no line holding a reversal word (reversed,
-  superseded, replaced, narrowed) and that issue's number, unless the
+  superseded, replaced, narrowed) and that issue's number (inline code and a
+  link's text on that line are not read; a link to this repository's issue,
+  by its URL, is), unless the
   earlier issue was made the same day as the later issue's last update or
   the day before (decided 2026-11-25: such a decision is rewritten as the
   current one, not marked). Whether a merged change was built on it is
