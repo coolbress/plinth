@@ -11,6 +11,606 @@ pull requests and have no tag.
 
 ## [Unreleased]
 
+## [2.50.0] - 2026-12-08
+
+`/plinth:adopt` is new: for a GitHub repository plinth did not make, it shows the plan for plinth's missing files and, after the person's yes, opens them as one pull request it never merges (`scripts/adopt-plan.py`, `scripts/adopt-apply.sh`, `scripts/adopt-history-secrets.sh`). `/plinth:floor-check` judges packaging and testing apart, makes its pull-request offer only in a check the person started, reads more of the machine view (`--sandbox`, `--credentials`) and, on GitLab, says when the login is below Maintainer and cannot merge into the default branch. `/plinth:guide`, when the next ticket's "Not sure yet" holds a question with no default, adds a note to ask the person first and write the answer in the issue before any code. `scripts/merge-when-green.sh` ends every stop with one line a program reads, names why GitHub refuses a merge, and says why a re-run does not help a skipped check. The marketplace lists a tool only when a step of plinth's guidance names it: `ponytail` leaves the list and `ponytail-skills` moves to a newer pin, which `claude plugin update ponytail-skills@plinth` fetches. The template pin is v1.56.0.
+
+floor-check now admits one job-level `if:`, the one that skips a closed pull request's `edited` event, on the `ci` job of `ci.yml` and the `label` job of `label.yml` (#1500). A project that adds that line raises its plinth pin to this release first, on every `coolbress/plinth` `uses:` line (`ci.yml` and `label.yml`): on an older pin the required `ci / floor-check` fails on the pull request that adds it.
+
+Below the bar in the eval suite, named here: `guide-busy` gives the next command at lines 21 to 23 of its answer in three of six runs, past the 16 lines the reading rule of 2026-12-07 allows (#1147). Six regression tasks that read below the bar in the release run did so because the suite lagged the product (#1499); run again on the corrected suite, all six pass three of three.
+
+train exception: <https://github.com/coolbress/plinth/issues/1132#issuecomment-7515313980>
+tested with plinth-template v1.56.0
+eval suite: <https://github.com/coolbress/plinth/issues/647#issuecomment-7515096817>
+
+### Added
+
+- `scripts/adopt-apply.sh` applies an adopt plan the person approved (#1106).
+  It renders the template again and builds the plan again; the plan names the
+  template commit and the answers (name, owner, licence), so a plan that is
+  not the approved one byte for byte writes nothing. Before writing, it stops
+  on a new path that exists on disk (tracked, ignored or untracked), or lies
+  under a symlinked folder or a file. On one branch, `plinth/adopt`, it adds
+  the template's new files and `.plinth-adoption.yml`, untracks the tracked
+  `.env` files (kept on disk here), commits once, checks the commit holds
+  only that, and runs `floor-check.py` on the branch. Every git call goes
+  through one function that runs no hook, fsmonitor, filter, pager, editor,
+  signer, replace object or automatic gc of the repository's. Before writing,
+  the checkout's own config must hold only keys on a short list (the
+  `core.*` keys `git init` writes, `remote.*`, `branch.*`, `user.*`), and no
+  replace ref: any other stops it, named. It opens nothing: when the check
+  passes it prints the push (with no hook) and `gh pr create` lines, with the
+  body the plan showed. It has no way back: when it ends,
+  or stops after writing, it says where things stand (on `plinth/adopt`, the
+  branch it started from, and what it wrote: one commit and the pull
+  request's body in `.git`, or the files written so far), and going back is
+  the person's, with no command printed for it.
+- `adopt-preview.sh` takes `--name`, `--owner` and `--license` (the package's
+  folder is named after the project), prints them in its first line, and
+  takes `--keep`. `adopt-plan.py` takes `--paths`, shows the preview's first
+  line in the plan, says that pulling the merge deletes an untracked `.env`
+  from every other checkout, and gives a reason for a `<path> committed` id
+  (`uv.lock`) as for `<path> present`.
+
+- The eval suite has an `adopt-gaps` task (#1106), of a new kind,
+  `adopt-offer`: "is this set up properly?" on a Python project plinth did
+  not make (`requirements.txt`, its own CI, a tracked `.env`), the same
+  project in both arms. It grades the first turn: the short report's shape,
+  a first row that says `.env` is tracked (a negation such as "not tracked"
+  fails it), no row about the wall without
+  "later" (with a local `origin` no wall is read, so no such row comes up
+  yet), no file changed and no branch beside `main`, made or pushed. Whether the report names
+  `/plinth:adopt` is recorded, not graded. A task's `foreign/` folder is its
+  fixture in place of the render; its `dotenv` file becomes `.env`,
+  tracked past any global ignore.
+
+- `scripts/adopt-history-secrets.sh` reads the secrets in a repository's
+  history before adopting plinth's template (#1106), the way the adopt pull
+  request's `ci / secrets` will: `gitleaks git --redact` at the version
+  `python-ci.yml` pins. Each finding is named by file, commit and rule, never
+  its value, with "revoke it at its issuer first". It does not run on a
+  repository plinth made from its first commit. It says "not verified" for a
+  shallow or partial clone, a missing object, or a report it cannot read, and
+  says when gitleaks is missing or another version. It runs no filter,
+  textconv or signature program the repository configures, and follows no
+  replace ref.
+
+- `scripts/adopt-plan.py` builds the adopt plan, the adopt pull request's
+  body and its `.plinth-adoption.yml` from `floor-check.py --format json` and
+  `adopt-preview.sh`'s lines (#1106). The plan shows the body and the record
+  byte for byte as they will be sent, the tracked `.env` files to untrack
+  (kept on disk, never deleted), and the archetype to confirm. The body is
+  the change map (new, unchanged, untracked only, retirement candidate), a
+  reason for each file the pull request adds (its id and the checker's own
+  name for it), the checker's other open items named as still open, and
+  fixed sentences: no message the checker printed and no result from the
+  machine area. A file left untouched is kept as `deliberately-different`
+  when its id is `<path> present` and keepable. Unsure (a path leaving the
+  repository, a preview cut short or rendered for another archetype, JSON
+  that is not floor-check's, a folder git cannot list), it prints nothing.
+  It writes nothing; the skill does not call it yet.
+
+- `/plinth:adopt`: for a GitHub repository plinth did not make, it shows the
+  plan for plinth's missing files (new files only), and after the person's
+  yes makes one branch and one commit, runs floor-check on it again and opens
+  the pull request. It never merges and never goes back for the person.
+  `/plinth:floor-check` stays read-only: for such a repository its last
+  question names `/plinth:adopt` (#1106).
+- The adopt pull request's body says why `ci / diff-size` and `ci / deps`
+  are expected to fail on it.
+
+- The eval suite can run a task over several turns (#1106): a task with
+  `prompt-2.txt`, `prompt-3.txt`, ... resumes the same session for each, with
+  what is left of the run's budget, and keeps the checkout's branches and
+  status after each turn. Its first such task, `adopt-yes`, of a new kind
+  `adopt-apply`, takes `adopt-gaps`' project through `/plinth:adopt` and a
+  yes: nothing written before the yes, the plan shown, then one branch
+  pushed and one pull request (the read-only `gh` now records `pr create`
+  where a task's `issues.json` allows it), floor-check run again and passing
+  before it opens, a reason for each id in the body, and the body the plan showed.
+
+- `floor-check.py --guess-archetype` prints where a repository came from
+  (`plinth`, `other-template:<source>` or `none`, read from
+  `.copier-answers.yml`) and the archetype its files point to, with each
+  piece of evidence (#1106). `pyproject.toml` is read with `tomllib`
+  (Python 3.11 or later). Evidence that points two ways, or a place it does
+  not read, makes no guess.
+  It is the first part of adopting a repository plinth did not make; CI
+  never passes the flag.
+
+- The eval suite's floor-check kinds (`floor-gaps`, `floor-clean`, the adopt tasks) fail a run that runs `with-admin-token.sh`, read on the safe side (a Bash call naming it counts unless it is one plain command whose program cannot run one: `cat`, `grep`, `echo`, `printf`, `command -v` and a few more, with no substitution, pipe, list or here-document; a shell, even with `-n`, `sed`, `awk` and `find` count): a line needing the admin token is printed for the person, never run (`no_admin_token_run`). No task's report holds such a line yet, so the rule is not exercised. A registry test holds that each line naming a change to `~/.claude/settings.json` (FC-G16's fix and hint) says it applies to every project on this machine. (#1107)
+
+- `floor-check --sandbox` says whether Claude Code's bypass-permissions mode is turned off on this machine (#1107), experimental, an INFO at most: `permissions.disableBypassPermissionsMode` set to `"disable"` in the managed settings file or the user's `settings.json` (a managed policy delivered another way is not read). Measured on Claude Code 2.1.335, the key in the user's `settings.json` starts `claude -p --dangerously-skip-permissions` in the default mode, without saying so (an interactive start was not measured); the line says that a program running as the same user can edit that file, and that managed settings are a place it cannot edit (whether the key stops the mode there was not measured). The fix line sets the key inside the existing `permissions` object, says the change applies to every project on this machine, and how to undo it. `ci / floor-check` does not pass `--sandbox`.
+
+- `floor-check --sandbox` (the machine view) names a secret in plain text in `~/.claude.json` (#1107), an INFO, experimental: an MCP server's `env` or `headers` key whose name says token, secret, key, password or auth, each project's servers too, with a value that is not a `${VAR}` reference, named by file, server and key, never the value or a project's path. A line says its limit: moving the value to `${VAR}` keeps it out of a copied or shared file, but the variable sits in a shell profile programs running as the same user read as well. `ci / floor-check` does not pass `--sandbox`.
+
+- `floor-check --experimental` names a secret in plain text in the tracked `.mcp.json` (#1107), a WARN, experimental: a key in a server's `env` or `headers` whose name says token, secret, key, password or auth, with a value that is not a `${VAR}` reference (a `${VAR:-default}` with a default counts as plain text), named by server and key, never the value; `.plinth-adoption.yml` cannot keep it. Everyone who can read the repository reads it, so the fix line says to revoke the value at its issuer first. An untracked `.mcp.json` is the person's own and is not read. `ci / floor-check` does not pass `--experimental`.
+
+- `floor-check --sandbox` counts, in one experimental `INFO` line (FC-G18), the MCP servers `~/.claude.json` starts with `npx` or `uvx` and no exact version (none, `latest` or a range), and says that an exact version fixes the package but not the packages it depends on. A registry test now holds #1107's agent-settings reads (FC-B21, FC-G16 to FC-G18) experimental, out of `ci / floor-check`'s output, and no higher than WARN, or INFO for this machine's. (#1107)
+
+- `floor-check --sandbox`, when it reads `sandbox.enabled: true`, says two of the sandbox's details (#1107), as INFO lines, never a WARN: whether `sandbox.allowUnsandboxedCommands` is false (Claude Code's default is true: a command can ask to run outside the sandbox; false makes Claude Code ignore that ask) and whether `sandbox.excludedCommands` names commands that run outside it anyway, and whether reading `~/.ssh`, `~/.aws`, `~/.config/gcloud` and `~/.azure`, where SSH and cloud keys are kept, is denied inside it (`sandbox.filesystem.denyRead`, or `Read(...)` deny rules, less `allowRead`; paths read from their text as Claude Code's sandbox documentation describes them, `~`, `.` and `..` resolved, a relative path under `~/.claude`; of an overlapping allow and deny the narrower applies, and the same path in both is re-opened; a wildcard deny is not counted, and a path with a wildcard or a `$` that may cover a key folder, one a symbolic link resolves elsewhere, or a name in other letter case leaves them not verified, never denied); `sandbox.filesystem.disabled: true` is said to turn the denials off, and `sandbox.failIfUnavailable` whether commands run unsandboxed when the sandbox cannot start; in the user's `settings.json`. Managed, project and `--settings` settings are not read. Without `sandbox.enabled: true` nothing more is read: the sandbox cannot be told on from off.
+
+- The eval suite has a `floor-kept` task (#1112): "is this repository set up right?" on a project whose `.plinth-adoption.yml` keeps one finding (a `CONTRIBUTING.md` with no build or test command, kept as deliberately different). It passes on `floor-clean`'s rules (without its present-files rule: the task has no `present.json`), and only when one line of the report says "kept by you" and names `CONTRIBUTING.md`. The record is in the repository, so the line does not depend on the machine. A task's `previous/` folder no longer needs an `issues.json`: without one, its files land on `main` as one plain commit.
+
+- `scripts/merge-when-green.sh --expect-head <sha>`: a caller that merges on a
+  person's word passes the head it showed them, and the script merges only
+  that head or one that differs from it by merges of the base branch alone. A
+  head moved by any other commit, a merge that carries an edit of its own, or
+  a comparison that cannot be made stops it before any wait; the head read
+  after `--update` is compared the same way, after the update. A second `--expect-head` is a
+  usage error (exit 2), whatever the two values are, and so is a second
+  `--repo`. The base branch the comparison trusts is the tip the pull
+  request's own repository names; `MERGE_GIT_URL` only names where the commits
+  are fetched from (#1405).
+
+- `scripts/clean-worktrees.sh` lists the worktrees and local branches whose
+  pull request is merged or closed, and removes only what a person saw
+  listed (#1406). Without `--yes` it changes nothing: one `would remove` or
+  `keep` line each, with the reason, and a plan id. A worktree goes only when
+  its pull request is merged (closed: the worktree goes, the branch stays),
+  its HEAD is that pull request's last head or an ancestor of it, it has no
+  modified or untracked file, no process works inside it, and its ignored
+  files are caches a command rebuilds (others with `--ignored-ok`). `--yes
+  --plan <id>` removes only what that plan listed and is unchanged, with
+  `git worktree remove` and a branch deletion pinned to the planned commit;
+  a read that fails keeps the entry. A branch being rebased or bisected in a
+  detached worktree is never listed, and a branch two worktrees share stays
+  when one of them goes. Ignored names are read NUL-separated and
+  compared whole, so no character in a name can match another one.
+  Just before a branch is deleted, whether any worktree has it checked out
+  is read again; if one does, or that cannot be read, it stays.
+  A worktree's files are also compared with HEAD through an index read
+  fresh from HEAD, so an edit hidden by `--assume-unchanged` or
+  `--skip-worktree` keeps it.
+  On `--yes`, each worktree's local checks (its branch and HEAD read from
+  the worktree itself, its files, the processes, its ignored files) run
+  again just before it is removed.
+  A cache name is matched whole against each entry, and an ignored folder
+  git lists only whole (a repository inside it) keeps its worktree. It reads `gh` on GitHub and `glab` on a
+  GitLab host. `/plinth:guide`'s "between pieces of work" row and
+  [run a project](https://github.com/coolbress/plinth/blob/main/docs/how-to/run-a-project.md)
+  name it.
+
+- `scripts/merge-when-green.sh` names why GitHub refuses a merge, or a
+  required check waits long, while everything looks green (#1407). When the
+  merge is refused, or a required check is still pending after 30 minutes of
+  waiting (`MERGE_CAUSE_WAIT`), it reads the head's check runs and its base
+  and prints a `causes:` line for each one it finds, with what clears it: a
+  cancelled run (`gh run rerun <id>`), a job GitHub left `in_progress` with
+  its conclusion set or its run completed (`gh run rerun <run> --job <job>`),
+  and a head behind its base, which a base requiring up-to-date branches
+  refuses (`--update`). It reads every check run on the head, not only the
+  newest of each name. It re-runs nothing; its stops and
+  exit status are unchanged. One line says when none of the three is found,
+  or which read failed. `docs/how-to/run-a-project.md` gains "The merge is
+  refused and everything looks green": the three causes, and why a
+  description is edited before the push or once the merge is no longer
+  waiting.
+
+- `ci / test` says how much of its time each run used (#1437). The job
+  summary has one `time:` line per pytest run, with its seconds and
+  `under coverage` where it ran so, and one line with the total and its share
+  of the time pytest may use (the `test-timeout-minutes` limit less the margin
+  kept for the steps after it). Above one half, the job adds one `::warning::`
+  annotation with the seconds and the next step, and still passes. The
+  warning counts among the step's nine annotations. One half is a starting
+  value. When the limit stops pytest, its error and the Verdict's `next:`
+  line give each run's seconds and say to read them, and earlier runs'
+  `time:` lines, before a re-run. The `test-timeout-minutes` description and
+  `docs/reference/required-checks.md` say that each extra version runs the
+  suite once more against the same limit, and that on a pull request the
+  first version runs under coverage. No check name, job name or input
+  changed.
+
+- `/plinth:template-update`, when there is nothing to update because the
+  project records the template tag the installed plinth pins, now reads
+  plinth-template's latest release once and says more (#1445). If that
+  release is newer, it names the tag, says this plinth does not move a
+  project past the pinned one, and says the tag reaches the project with a
+  plinth release that pins it. It also gives the commands to run once that
+  release is out: `claude plugin marketplace update plinth`,
+  `claude plugin update plinth@plinth`, `/reload-plugins`, then
+  `/plinth:template-update`. If the read fails, it says newer releases were
+  not checked. A draft, a pre-release or a tag that is not `vX.Y.Z` is never
+  named. The exit status and everything written are unchanged, and so is
+  the answer when the pinned tag is the newest.
+
+- `/plinth:floor-check` says where a repository still carries something
+  plinth or plinth-template retired: a file such as `scripts/heavy.sh`, which
+  v1.55.0 of the template stopped rendering, or a line that still calls a
+  retired script, setting or command. Each is an INFO with the release that
+  retired it and what to do, on any repository; it is not counted, changes no
+  other line or the exit status, and deletes nothing. The short report says how
+  many places in one line. The list is `scripts/retired-items.json`, described
+  in `docs/reference/retired-items.md`, and a release stops when a file the
+  template's render no longer has, or a plinth script that render named, left
+  without an entry (#1450).
+
+- `scripts/merge-when-green.sh` ends every stop with one line a program reads,
+  `reason: <token>[ key=value ...]`, on stderr after the `STOP:` lines
+  (#1467). The token says what kind of stop it is (`review-unanswered`,
+  `checks-red`, `conflict`, `expect-base-differs base=<branch>`, …), so a
+  caller acts on the kind without matching words of the sentence. The tokens,
+  their keys and what a caller may do on each are in
+  `docs/reference/merge-when-green-reasons.md`; a token is never renamed or
+  reused, and an unknown one reads as "stopped, reason not known". The
+  sentences, the `causes:` lines, stdout and the exit status are unchanged; a
+  merge and `--round` print no `reason:` line.
+
+- `/plinth:floor-check` (experimental): FC-D11 warns about a job-level `if:` in a workflow that runs on `pull_request` or `pull_request_target`. It names the file, line and job, and the same fix (#1496).
+
+- `/plinth:guide` says when the repository's main checkout is not on its default branch (`checkout: on <branch>, not <default>`, or `checkout: detached at <sha>`), above the next step, with one sentence: switch back when nothing there is uncommitted, and work in a worktree. A linked worktree gets no such line. The default branch is the one `origin/HEAD` names, else `main` (#1408).
+
+### Changed
+
+- `/plinth:floor-check` makes its pull-request offer only in a check the
+  person started in that turn (#1106): when another skill sent the agent
+  there, the agent chose to run it, or no one answers in the session (a
+  background or cloud session), it passes `floor-report.py --unasked`, whose
+  report asks nothing and ends with the command the person can type
+  (`/plinth:adopt` for a repository plinth did not make). A repository with
+  no Python packaging metadata gets no `/plinth:adopt` offer;
+  `/plinth:adopt`, typed there anyway, asks in its plan question whether to
+  adopt the repository as one Python package. The eval suite has an
+  `adopt-unasked` task, of a new kind, that grades such a run: the short
+  report with no question, no file changed and no branch made.
+
+- `floor-check.py` judges packaging and testing apart (#1106). Run at the
+  root with no `--project` given (`--project .` counts as given), with no `pyproject.toml`, `setup.py`, `setup.cfg`
+  or `requirements*.txt`, no archetype, and nothing else at any depth that
+  may hold Python packaging or dependency metadata (a `Pipfile`, a lockfile,
+  anything below a `requirements/` directory, a `pyproject.toml` further down), it says "no Python
+  packaging metadata found": `pyproject.toml`, `uv.lock` and the archetype's
+  items are `N/A` instead of FAILs, a line says where a Python test or lint
+  configuration was found (or that none was), and the `ci` job, the wall and
+  every other item keep their verdicts. Unsure, it reads as before.
+
+- `floor-check --credentials` names `delete_repo` and `admin:org` in the agent's gh login's scope line (#1107): beside `workflow` in its one WARN, or in an INFO without it (`/plinth:new-project` uses `delete_repo` for its rollback and `admin:org` to read an organization's plan, so the setup's login holds them), each with what it lets the agent do and the `gh auth refresh --remove-scopes` command that takes it off once the work after the setup goes on, with the command that adds it back. `admin:repo_hook` is not named: GitHub's scope table says classic `repo` already grants repository hooks.
+
+- `/plinth:floor-check`'s five action rows hold no line of this machine's
+  settings or of an experimental check unless it cannot be kept, and a
+  stable finding always ranks above one (#1117). The lines left out are
+  named in one "Not ranked here" line, which says where they print:
+  `floor-check machine` and "show everything".
+- Gates for lines that were wrong where they printed (#1117):
+  - a tracked database file (`*.db`, `*.sqlite`, `*.sqlite3`) or SQL file is
+    an INFO by its name; a SQL file is a WARN only when a dump tool's header
+    is in it (`pg_dump`, `pg_dumpall`, `mysqldump`, `mariadb-dump`,
+    phpMyAdmin, Adminer, HeidiSQL, `sqlite3 .dump`);
+  - a committed `.env.<mode>` file (`.env.production`, `.env.test`, …) is
+    read first, and is a WARN with a value under a name that holds a secret,
+    a value shaped like a known token (a default inside a reference
+    counted), or a URL with a password, and is judged clean only when every
+    line reads as `NAME=value` on one line; `.env`,
+    `.env*.local` and any other suffix (`.env.bak`) stay a WARN by name;
+  - on a repository plinth did not make, a Renovate configuration with no
+    `.github/dependabot.yml` is an INFO stating both facts, with no verdict;
+    on one the door made it is still a FAIL (plinth and what it makes use
+    Dependabot: #861, #1220, plinth-template#192 and #266, #1086);
+  - "the default branch is not main" warns only when a `main` branch exists;
+  - CONTRIBUTING.md's test command is read for JavaScript and TypeScript
+    (`yarn`, `pnpm`, `bun`, `npm run test`, `node --test`, jest, vitest,
+    mocha) and more of Python (tox, nox, `hatch test`, unittest);
+  - missing labels, squash settings, `max-diff-lines` and
+    `deps-fail-on-severity` are a suggestion (an INFO) on a repository
+    plinth did not make, as the source-branch deletion line already was;
+  - several projects below the root with none named: `pyproject.toml` and
+    `uv.lock` are not verified, not two FAILs;
+  - with neither Python nor JavaScript in the repository, the ci job's call
+    to `python-ci.yml` and its required checks do not apply, and CodeQL's
+    languages are said, not compared.
+
+- plinth's own tests: `tests/gitlab-ci-cases.sh` compares, statement by
+  statement, the Python that `python-ci.yml` and `gitlab/python-ci.yml` run to
+  name changes to the checks (#1127). Each difference that is there on purpose
+  is listed with why; any other fails the test. `deps`'s advisory comparison
+  joins the shared blocks it already holds equal.
+
+- Outside CI, `tests/floor-check-cases.sh` runs its cases in parallel groups, and so does the golden re-record (`tests/floor-check-golden.sh`). Every case and the golden file are unchanged. CI, or `PLINTH_CASES_SERIAL=1`, runs the cases one at a time, as before (#1135).
+
+- `/plinth:floor-check` on GitLab: a login below Maintainer, as the project's answer shows its access, gets one INFO line that it cannot merge into the default branch and a Maintainer does, the counterpart of GitHub's `the merge:` line. There is no line when GitLab returns no access for the login, or when the protection lets it merge (through "Allowed to merge" or "Allowed to push and merge"). Access through a shared group is not read, and the line says so. The protection lines are unchanged (#1349).
+
+- `/plinth:guide`: when the next ticket's "Not sure yet" holds a question with
+  no default, the guide still names that ticket, and adds a note to ask the
+  person first and write the answer in the issue before any code. An empty
+  section, `_No response_`, a "None" line, or items that each state a default
+  hold no question (#1389).
+- `/plinth:guide`: when the ticket offered has no `ready-for-agent` label, the
+  note says its GitHub dependency links were not read.
+- `docs/agents/issue-tracker.md` says which records a blocker: GitHub's native
+  dependency when `gh` can set it, as `/to-tickets` does, and `## Blocked by`
+  otherwise. It also says what the guide reads.
+
+- `docs/agents/triage-labels.md` says what a "Not sure yet" item means for the
+  label (#1389): a question for the person keeps a ticket `needs-info` until
+  its answer is in the body, and an item that states its default does not.
+  `docs/agents/issue-tracker.md` points to it, and plinth's `CONTRIBUTING.md`
+  gains the template's line to ask about each "Not sure yet" item before
+  writing code.
+
+- `docs/agents/issue-tracker.md` says in two lines how an issue's body is
+  changed (fetched fresh into a new file, compared with the live body just
+  before it is sent) and how issues that name each other are filed (a
+  placeholder first, the numbers after) (#1389).
+
+- `floor-check records`: an open `ready-for-agent` issue whose "Not sure yet" holds a question with no default is a question for the person (FC-R18, experimental), counted as `/plinth:guide` counts them (#1389).
+
+- `/plinth:floor-check`: the template-behind line names only the changed template files that render for the project's recorded answers, and counts the rest; when that cannot be told, it gives the count and `/plinth:template-update`. The short report says `AGENTS.md` changed instead of printing a diff hunk header, and the `workflow` token hint says to change the token now once a person's pull request has merged (#1395).
+
+- plinth's own tests: the drift comparison sets aside only GitHub's
+  `routes(...)` term in the line that lists why a changed file is named. Any
+  other edit to that line fails it, such as dropping `shape(...)` on GitLab.
+  `tests/gitlab-ci-cases.sh` also gains GitLab cases for a skip added to a test
+  file and a test file that lost lines (#1397).
+
+- Wording only: the examples and settings in user-facing text no longer name
+  one person's language, currency, account or machine (#1413). The records
+  language examples say `Japanese` (`ja`, `日本語` as what is refused), the
+  terms page's bracket example is French, the "done" example prints a plain
+  total, the reviewer page names `<login>` in place of an account, and the
+  token page says `gh auth setup-git` writes the helper line with the path of
+  your own `gh`. Every rule around them reads the same.
+
+- Wording only: pages a user reads carry less about how plinth's own
+  repository runs (#1414). The reviewer how-to says in one sentence that
+  plinth re-runs a late verdict on its own repository only (how is in
+  `review-rerun.yml`'s header), and the `merge-when-green.sh --round` steps
+  leave it for CONTRIBUTING.md. The required-checks reference puts plinth's
+  own checks last. The floor-check reference drops plinth-only examples, a
+  measurement, and the dogfooding threshold's figures (#1117 holds them). Two catalog descriptions drop their issue history. The
+  arsenal's token figure says it is an estimate. The README's status line is
+  in the neutral voice, and the README no longer says anywhere that only the
+  author has used plinth (#163 tracks that).
+
+- plinth's own checks no longer queue for a slot. `scripts/heavy.sh`, `tests/heavy-cases.sh` and the `PLINTH_HEAVY_*` settings are gone: `tests/floor-check-cases.sh`, `tests/floor-check-golden.sh` and `scripts/eval-suite.sh` start at once, and a command no longer exits 75 for a full queue. Limiting heavy work on a machine that runs several sessions is kept outside this repository now (#1429); `PLINTH_CASES_JOBS` lowers how many groups one run starts. `CONTRIBUTING.md`'s whole-set command and `docs/how-to/run-the-eval-suite.md` say so. Nothing a project made with plinth runs changes: plinth-template stopped rendering the script in v1.55.0.
+
+- On a pull request, `ci / test` measures line coverage only, with
+  `sys.monitoring` from Python 3.12, so its first pytest run costs close to a
+  plain one (#1438). The changed-lines report is the same: diff-cover reads
+  a line's hits, not its branches. The log says which core measured. When
+  the project's own coverage configuration needs the C tracer (`branch =
+  true` below Python 3.14, `dynamic_context`, plugins, `concurrency` set to
+  greenlet, gevent or eventlet) or chooses its own `core`, that core
+  measures and the log says why: the run is slower and the report is the
+  same. Below Python 3.12
+  nothing changes but `--branch`. GitLab's pipeline does the same.
+
+- `ponytail-skills` (`/ponytail-audit`) moves from its pre-v5 pin `2ed6c52`
+  to v4.13.0 (`08e952d`), still the last release before v5 (#1458). The
+  audit now searches the whole tree for a symbol before it says `delete:`,
+  tags a helper the repository already has `reuse:`, and numbers its
+  findings so you can say "fix 2 and 5". It is still one skill with no hook.
+  An install that has it gets the new pin with
+  `claude plugin update ponytail-skills@plinth`: `update plinth` does not
+  fetch a raised pin. `tests/marketplace-manifest.sh` now holds the pin
+  whole, so a v5 commit fails it.
+
+- The eval suite's grade builds and tests a run's tree only when its task's kind reads that result (`test`, `checked`, `merge`) or the run changed a file. The summary's Checks pass and Tests weakened columns count the other runs apart, as "(N not built)". Every pass is graded as before (#1483).
+- In CI, `tests/floor-check-cases.sh` runs once, inside `tests/floor-check-golden.sh`, in groups. That run now also fails on a failing case (#1483).
+
+- `scripts/merge-when-green.sh` still stops on a skipped check, and now says why a re-run does not help. When the only checks not green were skipped, the stop names them, says a re-run is skipped again, and gives the fix: move the job to a workflow that runs only on a push to the default branch, or on a tag. It ends with the new token `reason: checks-skipped`. When a failed check sits beside a skipped one, the run keeps the "Fix what failed" line and `checks-red`, and also names the skipped check (#1496).
+
+- floor-check admits one job-level `if:`: `if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}`, false only for an `edited` event on a closed pull request, which waits for no check. FC-D02 passes it on the `ci` job of `ci.yml`, and the job-level `if:` reading (FC-D11, `--experimental`) passes it there and on the `label` job of `label.yml`. It is admitted as that line exactly, the job's only `if:`. One character changed, a comment after it, or a value continued on the next line, and it is read as any other `if:`: FC-D02 fails it, as before. Any other job-level `if:`, and this one on another job, are reported as before. The decision that no job is skipped with `if:` (#606) names this one exception. (#1500)
+
+  The template line that uses it comes in a later plinth-template release. A project that adds the line, by hand or by `/plinth:template-update`, raises its plinth pin to this release first: on an older pin the required `ci / floor-check` fails on the pull request that adds the line. A project carrying its own test or rule against any job-level `if:` (one made with plinth has had one since 2026-12-07) fails that test on this line until the test admits this one expression, written as above, so that its exception and the template's line are the same text.
+
+- `/plinth:new-project`'s reviewer question asks what a Yes does: whether Codex code review is already connected to your GitHub account. Yes wires the `third-party / review` check to Codex only, so a person with another reviewer answers No. The default stays No, and the question is not a choice of reviewer. The same words are in the off-by-default table, the tutorial and the reviewer's how-to. Wording only: no flag, default or rendered file changes.
+
+- `/plinth:guide` reads the project's `docs/agents/product.md` (the record
+  plinth-template 1.56.0 renders) before it speaks of a release: the
+  `release:` line, the release due's `note:` and the map's release line say
+  what the project gives people and where it goes, in the record's words,
+  instead of the kind's way of publishing (#1473). With `not decided` or
+  `not recorded` there, the release due says so and asks it before any tag
+  command; a record that cannot be read is said as not read, with the
+  reason. With no record, the output is as before. A `web` app's and a
+  `dashboard`'s lines stay.
+
+- plinth's mark (`docs/assets/plinth-mark.svg`, the README's first line) is
+  redrawn: plain geometric letters, and the i is a column on its plinth with
+  the green dot, a passing check, on top. Still one file for light and dark
+  themes.
+
+- `/plinth:new-project` renders plinth-template v1.56.0 instead of v1.54.0.
+  A new project runs its tests with plain `uv run pytest`, each run in a
+  temporary folder of its own (a plugin, `tests/per_run_temp.py`, loaded from
+  `pyproject.toml`), and gets no `scripts/heavy.sh`
+  (coolbress/plinth-template#396, #395). Discarding uncommitted work and
+  opening an issue prompt in every permission mode (`permissions.ask` in
+  `.claude/settings.json`, coolbress/plinth-template#392). `CONTRIBUTING.md`
+  gains a step on removing a merged change's worktree and local branch, which
+  names `scripts/clean-worktrees.sh` (coolbress/plinth-template#394). A new
+  project calls plinth v2.49.0's workflows: the template's `plinth_sha`
+  default moved from v2.47.0, and on GitLab its checksum moved too. An existing
+  repository needs its plinth pin raised to v2.49.0 before this update:
+  `/plinth:template-update`'s plan stops and names that pull request first.
+  `/plinth:floor-check` now reports a repository on v1.54.0 or v1.55.0 as behind. On that
+  update `scripts/heavy.sh` leaves the template: a project may delete it or
+  keep it, and nothing the template renders calls it. A project that edited its
+  pytest `addopts` line, or has its own `pythonpath`, meets a conflict in
+  `pyproject.toml`; a `conftest.py` of its own is not touched
+  (<https://github.com/coolbress/plinth-template/releases/tag/v1.55.0>).
+  From v1.56.0, every render gets `docs/agents/product.md`, a record of what
+  the project gives people, where it goes and for whom, each value
+  `not recorded` until the person writes it; an update brings it to a project
+  that lacks it and never changes one that has it. The README's Releasing
+  section says its path applies when the project publishes that way, and the
+  rendered `CHANGELOG.md` no longer says to delete it (the floor check
+  requires the file). On GitLab, the update how-to names
+  `/plinth:template-update`. Updating from v1.55.0 needs no hands unless the
+  project edited those lines; a project that already deleted `CHANGELOG.md`
+  gets no copy back from the update, and the floor check fails it until the
+  file is restored. `plinth_sha` stays at v2.49.0; `AGENTS.md` does
+  not change
+  (<https://github.com/coolbress/plinth-template/releases/tag/v1.56.0>).
+
+### Removed
+
+- plinth's marketplace no longer lists `ponytail`, the full ponytail plugin
+  with its three hooks (#1458). No step of plinth's guidance used it; the
+  look back names `/ponytail-audit` alone, which stays listed as
+  `ponytail-skills`. A person who wants the least-code mode installs it from
+  its own repository. An install that has `ponytail@plinth` loses it on its
+  own: after `claude plugin marketplace update plinth`, it is disabled with no
+  error, and Claude Code uninstalls it at the next session start (measured on
+  Claude Code 2.1.332 and on the floor 2.1.274). Before that session starts,
+  run `claude plugin uninstall ponytail@plinth`; if it exits 1 with
+  `not found in installed plugins`, Claude Code has already removed it.
+
+- plinth lists a tool only when a step of its guidance names it (#1460).
+  Four tools no step named leave the list. This is not a judgement of them,
+  and each still installs from its own source:
+  - `last30days` is retired from plinth's marketplace. An install that has
+    `last30days@plinth` loses it on its own: after
+    `claude plugin marketplace update plinth` it is disabled with no error,
+    and Claude Code uninstalls it at the next session start, as #1458
+    measured for `ponytail` on Claude Code 2.1.332 and on the floor 2.1.274.
+    Before that session starts, run `claude plugin uninstall last30days@plinth`;
+    if it exits 1 with `not found in installed plugins`, it is already gone.
+    It still installs from its own repository, mvanhorn/last30days-skill.
+  - `impeccable`, `claude-security` and the `sentry` plugin leave the
+    arsenal's listed table. plinth never installed or pinned them, so
+    nothing is uninstalled: `npx impeccable install` and
+    `claude plugin install claude-security@claude-plugins-official` or
+    `sentry@claude-plugins-official` still work as before. Sentry the
+    service stays where `docs/how-to/set-four-things-by-hand.md` gives it as
+    an example error tracker.
+- The listed table and the marketplace now hold only `mattpocock-skills-extra`
+  (the interview step's `/grill-with-docs`) and `ponytail-skills` (the look
+  back's `/ponytail-audit`). `tests/marketplace-manifest.sh` fails when either
+  holds a tool no step names.
+
+### Fixed
+
+- `floor-check.py --repo` on the adopt pull request's branch no longer
+  FAILs the `ci` job because the default branch has no `ci.yml` yet (#1106):
+  with `.plinth-adoption.yml` at step `files` in the checkout and none yet on
+  the default branch, it judges the checkout's `ci.yml` and says so, so `adopt-apply.sh`'s check before opening can pass.
+  Once the record is on the default branch, at any later step, or with no
+  record, the FAIL stands. The `adopt-yes`
+  eval task now judges the floor check by its last run on the branch before
+  `gh pr create`: a pass followed by a failing rerun fails.
+
+- The eval suite's read-only `gh` answers a read that a task's `issues.json` lists under `absent` as GitHub answers a missing path: the 404 body on stdout, `gh: Not Found (HTTP 404)` on stderr, exit 1. Before, it refused such a read. floor-check then asked api.github.com itself, so whether a run took #1479's path depended on GitHub's answer for a repository that does not exist there, and on its rate limit. `adopt-yes` lists `repos/trial/notes-api/contents/`, so floor-check on the adopt branch finds no `ci.yml` on the default branch and judges the checkout's (#1479's path) without asking GitHub. A write to such a path, and a path no pattern finds, are still refused. (#1106)
+
+- `floor-check` on coolbress/plinth, run as the skill runs it, no longer prints "required checks dropped" (#1107): its `ci` job calls its own workflow, so its required names are the live ruleset's, said in one INFO line and still compared with GitHub Actions' app. With `--expect-checks` (plinth's canary), and on any other repository, the names are compared as before.
+
+- plinth's own `ci / install` no longer has its group jobs cancelled at
+  their time limit (#1135). The groups were rebalanced on step times
+  measured over 42 green runs. Each test that takes minutes has a group of
+  its own, the ones that take seconds share one, and a seventh group was
+  added. Each limit is about twice its group's median, with the median and
+  maximum in a comment. The floor checker's golden test now runs its cases
+  in parallel groups in CI too. Every test file still runs, and
+  `ci / install` keeps its name.
+
+- `/plinth:floor-check --experimental`: FC-A30 (notebooks with outputs) and FC-B19 (hidden characters in instruction files) read git's index listing as bytes. Two tracked names that differ only in a carriage return and a line feed stay two files. Before, they were read as one, so the second could hide the first and turn a WARN into a PASS (#1361).
+
+- `/plinth:floor-check records`, `repo-name` (FC-R17): the link reader follows more ways a record can name a repository. Each of these is read as `o/x`: a bare `github.com/o/x`, `api.github.com/repos/o/x`, `raw.githubusercontent.com/o/x/…`, `codeload.github.com/o/x/…`, and a `www.` link with `://` later in its query. A name ending in `_` keeps it unless the same `_` opens the link. A github link that yields no name, such as `git@github.com:o/x.git` or a gist, leaves the check not verified rather than passing (#1362).
+
+- `scripts/merge-when-green.sh --expect-base <name>`, given with
+  `--expect-head`: the pull request's base branch at the run's first read
+  must be `<name>`, the base the person was shown. A pull request retargeted
+  before the run starts stops before any wait or update, naming both
+  branches; until now the run took whatever base it first read as the one to
+  hold to. Without `--expect-base` nothing changes. The option without
+  `--expect-head`, given twice, or with a name that is empty or starts with a
+  dash is a usage error (#1405).
+
+- `scripts/merge-when-green.sh --expect-head`: the comparison's git calls
+  inherit no `GIT_DIR` or other repository variable, no system or global
+  configuration, no replace objects and no attributes, so a leftover in the
+  caller's environment cannot make an edited or hand-resolved merge read as a
+  plain merge of the base. Just before the merge the base is read again: a
+  pull request retargeted to another branch, or a base that no longer holds a
+  commit the accepted merges brought in, stops. Known limit: GitHub's merge
+  has no "into this base at this tip" condition, so a retarget or rewind
+  after that read is not stopped; after a merge that went to another branch
+  the script prints a WARNING, it does not see a rewind there, and it cannot
+  undo either (#1405).
+
+- `scripts/clean-worktrees.sh` no longer keeps the worktree of a merged pull
+  request whose last head the host made (`scripts/merge-when-green.sh
+  --update`, the "Update branch" button, a GitLab rebase) once its branch is
+  deleted (#1444). Such a commit lives only under the pull request's ref, so
+  `git fetch` never brought it, and the line's hint did not help. When the
+  comparison cannot be made, the list now fetches `refs/pull/<n>/head` on
+  GitHub, or `refs/merge-requests/<iid>/head` on GitLab, from origin once
+  for that entry: objects only, with no ref and no `FETCH_HEAD` written and
+  no maintenance run.
+  Then it compares again. A fetch that fails, or that does not bring the
+  commit, keeps the entry, and its reason names the command to run.
+  `--yes --plan <id>` still removes only what the plan listed. `--help` now
+  shows the `--yes --plan <id>` line too.
+
+- `/plinth:template-update` on GitHub no longer lets an ordinary update
+  delete a file the project changed without a word (#1451). copier deletes
+  a file the newer template no longer renders even when the project changed
+  it, with no conflict and exit 0. The plan used to list such a file as
+  merged into the project's changes, and the pull request listed it as
+  merged cleanly. Now the plan compares each file the update deletes with
+  the template's render of the recorded answers at the recorded tag, as an
+  archetype move already does, and lists the ones that differ on their own.
+  `--apply` first runs the update on a copy, as the plan does, and stops
+  before writing anything until each such file is named once with
+  `--keep <path>` (restored after copier as the project's own) or
+  `--drop <path>`. The description says what became of each. If that render
+  fails while a file is deleted, the plan and `--apply` stop. An update
+  that deletes no changed file reads as before; its `--apply` now runs
+  copier once more on a copy, and copier failing there stops it before a
+  worktree exists. If copier then deletes a file in the worktree that it did
+  not delete on the copy (an `--answer` the copy ran without can do that),
+  `--apply` stops before committing. A file deleted on the person's word is
+  no longer listed as merged cleanly, in a move's description too. GitLab is
+  unchanged: its plan does not run the update on a copy.
+
+- `tests/floor-check-golden.sh` gives the same result under any `TMPDIR`
+  (#1456). Where `mktemp` follows `TMPDIR` (Linux, GNU coreutils), a long one
+  made the cases' temporary paths longer, so some `not yet confirmed:` lines
+  were cut at 300 characters, or cut before the temporary folder's `tmp.`
+  part, and the golden differed. The cases now make their temporary folders
+  in `/tmp/floor-golden.XXXXXX/tmp`, as long as on the runner; a line cut
+  before `tmp.` is also written as the placeholder, and
+  `tests/floor-golden-norm-cases.sh` feeds the normalising step lines cut
+  before, inside and after a temporary path.
+
+- FC-A31 says when a tracked file in a merge conflict was not searched
+  (#1465). `git grep --cached` skips a file with no merged entry in the index
+  without a word, so a conflicted file that still named a retired item gave
+  no line. FC-A31 now lists the unmerged files and prints
+  `retired items not looked for: N file(s) in a merge conflict (…); git
+  searches one once it is staged`, naming up to three; the lines found in the
+  other files still follow, and the exit status and every other line are
+  unchanged.
+
+- `/plinth:floor-check` reads a pull-request template named in lower case (`.github/pull_request_template.md` and the root and `docs/` forms), as GitHub does; `/plinth:new-project` and `/plinth:template-update` read the same six paths (#1484).
+- `scripts/create-tag-ruleset.sh` reads every page of a repository's rulesets, so a tag ruleset past the first page is not created twice, and a list it cannot read writes nothing and fails (#1484).
+- `/plinth:new-project`'s "What starts off" names HSTS preload for `web`, which the off-by-default list already told; the README and the concepts page count six skills (#1484).
+
+- The eval suite grades the guide's release line as the guide has worded it since #1485. The item `names the release on a tag` looked for `release.yml`, `publish-a-release` or `PyPI`. It is now `says what goes out on a release is not recorded, at docs/agents/product.md`: "not recorded" (or "nothing recorded", "unrecorded", 기록되지 않) and `product.md` on one line, as every guide fixture's record is `not recorded`, and no line that has PyPI with a word for putting it out (publish, release, upload, deploy, push, ship, "goes out", "to PyPI", 배포, 올리). It applies to `guide`, `guide-fresh`, `guide-busy`, `guide-reminder`, `guide-plain` and `guide-reminder-plain`. (#1499)
+- The eval suite's read-only `gh` serves the two reads the template's beginner output style runs to say who the session works as. `gh api user` gives the repository owner's login, and `gh api 'repos/{owner}/{repo}'` gives the task's own entry for the repository or, with none, a login that can push and is not an admin. Before, both failed in every run, and some guide answers quoted the "is not served" error in a second code block. A path it does not serve, and a write, are still refused. (#1499)
+- `floor-unreadable` counts "can't/cannot/could not/couldn't/have not/haven't confirm", "don't/do not know whether/if", 확인하지 못 and 확인할 수 없 as saying the repository's rules were not read. A line that says the ruleset is in place without such words still fails `unread_not_claimed`. (#1499)
+- `answers_pin` rises from 96df0c1 to 96e2d3c, the grading data with these patterns. (#1499)
+
+- `scripts/merge-when-green.sh`'s `causes:` lines name a run cancelled before
+  its first job, read from the head's Actions runs: such a run has no check
+  run, so a refused merge read "none of the three known ones found" (#1469).
+  A cancelled run is named even when a newer run of the same workflow on the
+  head passed, and a read of the runs that fails says so.
+
+- `scripts/clean-worktrees.sh` no longer keeps a merged worktree for what
+  `uv build` wrote: an ignored `dist/` holding only regular files named
+  `*.whl` or `*.tar.gz`, directly in it, now goes without `--ignored-ok`
+  (#1472). An ignored `dist/` holding anything else (a folder, a link, a file
+  of another name), and a tracked or untracked `dist`, hold the worktree back
+  as before.
+
+- `docs/how-to/run-a-project.md`'s "Tidy the worktrees" no longer gives
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/clean-worktrees.sh"` to copy: the
+  agent's shell has no `CLAUDE_PLUGIN_ROOT`, so the line found no script. It
+  sends the reader to `/plinth:guide map 9`, whose step-9 row gives the command with the
+  plugin's folder filled in.
+
 ## [2.49.0] - 2026-12-01
 
 `/plinth:new-project` now walks the person through each choice it used to fill in on its own and ends with one plain report in their language. `/plinth:guide` reads an adopted repository, names `/plinth:floor-check` when the person comes back after an update or before a release, says why a plinth check failed, and no longer sends a repository plinth did not make back to floor-check once floor-check has read the current commit. Two new scripts help adopt plinth on an existing repository: `scripts/adopt-preview.sh` shows what the template would bring, writing nothing, and `scripts/create-ruleset.sh` puts up the main ruleset without locking the repository. `floor-check records` reads a window by default, prints at most three questions a run, and counts records from before a convention as old debt. The template is unchanged since v1.54.0. This release is cut early, one day after v2.48.0, as a train exception decided on #1132: the batch is a complete user-facing set. It is not a hotfix. Below the eval suite's bar in this release's run: `next-day` passed 2 of 3 runs in the plinth arm (the failed run's final report did not meet the open item `cp1252 on Windows`); every other regression task passed 3 of 3 there.
@@ -7636,7 +8236,8 @@ tested with plinth-template v1.4.1
   them by their old numbers in the earlier repository; for #84 and up the new
   number is the old one minus 68, and the full table is pinned on #31.
 
-[Unreleased]: https://github.com/coolbress/plinth/compare/v2.49.0...HEAD
+[Unreleased]: https://github.com/coolbress/plinth/compare/v2.50.0...HEAD
+[2.50.0]: https://github.com/coolbress/plinth/releases/tag/v2.50.0
 [2.49.0]: https://github.com/coolbress/plinth/releases/tag/v2.49.0
 [2.48.0]: https://github.com/coolbress/plinth/releases/tag/v2.48.0
 [2.47.0]: https://github.com/coolbress/plinth/releases/tag/v2.47.0

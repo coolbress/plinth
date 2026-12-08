@@ -1,3 +1,0 @@
-### Added
-
-- `floor-check --sandbox` (the machine view) names a secret in plain text in `~/.claude.json` (#1107), an INFO, experimental: an MCP server's `env` or `headers` key whose name says token, secret, key, password or auth, each project's servers too, with a value that is not a `${VAR}` reference, named by file, server and key, never the value or a project's path. A line says its limit: moving the value to `${VAR}` keeps it out of a copied or shared file, but the variable sits in a shell profile programs running as the same user read as well. `ci / floor-check` does not pass `--sandbox`.
