@@ -651,6 +651,9 @@ issues = [
     issue(132, "## Decisions\n\n- Decided 2026-11-20: this reverses #131.\n"),
     issue(133, "## Decisions\n\n- 2026-11-20: reversed by [the later decision](https://github.com/o/r/issues/134).\n"),
     issue(134, "## Decisions\n\n- Decided 2026-11-20: this reverses #133.\n"),
+    # A link counts by its http(s) URL only: an in-page anchor or the link's title is not the record saying it.
+    issue(135, "## Decisions\n\n- 2026-11-20: reversed by [see](#136) and [see](https://github.com/x/y/issues/5 \"o/r#136\").\n"),
+    issue(136, "## Decisions\n\n- Decided 2026-11-20: this reverses #135.\n"),
 ]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -677,7 +680,8 @@ has "a sentence wrapped over two lines is read as one" "INFO  reversal: $U/issue
 has "a reversed-by line naming another repository whose name ends in o/r is asked about" "INFO  reversal: $U/issues/130 says it reverses $U/issues/129"
 has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
-has "it is counted on the last line" "unsure 0, reversal 7;"
+has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
+has "it is counted on the last line" "unsure 0, reversal 8;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
