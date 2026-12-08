@@ -225,7 +225,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, decisions-page 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -681,7 +681,7 @@ has "a reversed-by line naming another repository whose name ends in o/r is aske
 has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
 has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
-has "it is counted on the last line" "unsure 0, reversal 8;"
+has "it is counted on the last line" "unsure 0, reversal 8, decisions-page 0;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
@@ -695,6 +695,51 @@ out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plin
 has "a pass when every stated reversal is said" "PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 2>&1)"
 has "outside the window, nothing is judged and the check passes" "PASS  reversal:"
+# ---- FC-R05 (#1109): a decisions-page line citing a record that says, in a dated line
+# after the page line's date, that a later issue reversed it is a question quoting both;
+# another repository, a narrative, code, a line citing the later issue too, one dated
+# after, the not-built marker and prose outside a list are not.
+dapi="$work/dapi"; droot="$work/droot"; rm -rf "$droot"; cp -R "$plinthlike" "$droot"
+mkdir -p "$dapi/graphql" "$dapi/repos/o/r/issues" "$droot/docs/reference"
+python3 - "$dapi" <<'PY2'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "createdAt": "2026-09-01T00:00:00Z",
+            "updatedAt": "2026-11-20T00:00:00Z", "body": body, "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+rev = lambda m: f"## Decisions\n\n- Decided 2026-09-01: x.\n- 2026-11-01: reversed by {m} (y holds).\n"
+issues = [issue(10, rev("#11")), issue(12, rev("[#13](https://github.com/x/y/issues/13)")),
+          issue(14, "## Decisions\n\nOn 2026-09-17, #116 was superseded by #126.\n"), issue(15, rev("o/r#16")),
+          issue(17, "```\n- 2026-11-01: reversed by #18\n```\n"), issue(19, rev("#20")), issue(24, rev("#25")), issue(27, rev("#28"))]
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("repos/o/r/issues/21.json", {"html_url": f"{U}/issues/21", "created_at": "2026-09-01T00:00:00Z", "body": rev("#22")})
+PY2
+printf '%s\n' '# Decisions in force' '' 'Prose cites #10.' '' '- A. 2026-10-01, #10' '- B. 2026-11-02, #24' '- C. 2026-10-01, #12' \
+  '- D. 2026-10-01, #14' '- E. 2026-10-01, #15' '- F. 2026-10-01, #17' '- G. 2026-10-01, #19, #20' '- H. 2026-10-01, #21' \
+  '- I. 2026-10-01 (decided; not built yet: #27)' '- J. 2026-10-01, x/y#10' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" --questions 9 2>&1)"
+has "a page line citing a record reversed after the line's date is a question quoting both" "INFO  decisions-page: docs/reference/decisions-in-force.md line 5 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says \"- 2026-11-01: reversed by #11 (y holds).\": does the line still hold, or does it now cite #11?"
+has "this repository's qualified name counts" "line 9 (\"- E. 2026-10-01, #15\") cites $U/issues/15"
+has "a cited record past the records read is read by number" "line 12 (\"- H. 2026-10-01, #21\") cites $U/issues/21"
+for n in 12 14 17 19 24 27; do hasnt "issue $n: another repository, a narrative, code, both cited, dated after or a marker is not asked about" "cites $U/issues/$n,"; done
+hasnt "a judgement check is never a WARN" "WARN  decisions-page"
+has "it is counted on the last line" "reversal 0, decisions-page 3;"
+printf '{"__status": 502}' > "$dapi/repos/o/r/issues/21.json"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a cited record that could not be read: not verified" "SKIP  decisions-page: 1 cited issues could not be read, so not verified"
+printf '%s\n' '# Decisions in force' '' '- B. 2026-11-02, #24' '- G. 2026-10-01, #19, #20' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a pass names what it read" "PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (3 citations read) says a later issue reversed or superseded it"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" --since 2026-12-01 2>&1)"
+has "with --since, a cited issue not updated in the window is not read, and said" "(0 citations read) says a later issue reversed or superseded it, unless the line cites that one too; 3 cite issues not updated since the window began, not read"
+rm "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "no page: said, never a pass" "INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read"
+hasnt "no page is no pass" "PASS  decisions-page"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"
