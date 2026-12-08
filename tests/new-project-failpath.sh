@@ -2440,7 +2440,7 @@ then ok skill-order "readiness, then the host, then the free text, then the foll
 else bad skill-order "readiness ${ready_at:-none}, host ${host_at:-none}, free text ${make_at:-none}, follow-ups ${use_at:-none}, kind ${kind_at:-none} are not in that order"; fi
 flat="$(both | tr '\n' ' ' | tr -s ' ')"
 for phrase in 'With `--host` in the arguments the host is not asked' \
-              'With `--archetype=` given, steps 2, 3 and 4 are not asked.' \
+              'With `--archetype=` given, steps 2, 3 and 4 are not asked; `Gives`, below, still is.' \
               'only when the answer to step 2 leaves the archetype open' \
               'When the `Use` follow-up was asked, it is not asked again' \
               'the kinds below other than the one recommended' \
