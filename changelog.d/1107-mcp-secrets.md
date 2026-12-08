@@ -1,3 +1,0 @@
-### Added
-
-- `floor-check --experimental` names a secret in plain text in the tracked `.mcp.json` (#1107), a WARN, experimental: a key in a server's `env` or `headers` whose name says token, secret, key, password or auth, with a value that is not a `${VAR}` reference (a `${VAR:-default}` with a default counts as plain text), named by server and key, never the value; `.plinth-adoption.yml` cannot keep it. Everyone who can read the repository reads it, so the fix line says to revoke the value at its issuer first. An untracked `.mcp.json` is the person's own and is not read. `ci / floor-check` does not pass `--experimental`.

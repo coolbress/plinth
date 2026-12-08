@@ -1,3 +1,0 @@
-### Changed
-
-- `floor-check --credentials` names `delete_repo` and `admin:org` in the agent's gh login's scope line (#1107): beside `workflow` in its one WARN, or in an INFO without it (`/plinth:new-project` uses `delete_repo` for its rollback and `admin:org` to read an organization's plan, so the setup's login holds them), each with what it lets the agent do and the `gh auth refresh --remove-scopes` command that takes it off once the work after the setup goes on, with the command that adds it back. `admin:repo_hook` is not named: GitHub's scope table says classic `repo` already grants repository hooks.

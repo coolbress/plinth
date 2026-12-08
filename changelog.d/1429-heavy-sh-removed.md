@@ -1,3 +1,0 @@
-### Changed
-
-- plinth's own checks no longer queue for a slot. `scripts/heavy.sh`, `tests/heavy-cases.sh` and the `PLINTH_HEAVY_*` settings are gone: `tests/floor-check-cases.sh`, `tests/floor-check-golden.sh` and `scripts/eval-suite.sh` start at once, and a command no longer exits 75 for a full queue. Limiting heavy work on a machine that runs several sessions is kept outside this repository now (#1429); `PLINTH_CASES_JOBS` lowers how many groups one run starts. `CONTRIBUTING.md`'s whole-set command and `docs/how-to/run-the-eval-suite.md` say so. Nothing a project made with plinth runs changes: plinth-template stopped rendering the script in v1.55.0.
