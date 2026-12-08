@@ -642,6 +642,9 @@ issues = [
     issue(127, "## Decisions\n\nDecided 2026-11-20: this reverses [#100](https://github.com/x/y/issues/100).\n"),
     # A blank line, a heading or a new list item ends the sentence's unit.
     issue(128, "This reverses\n\n#100 is another paragraph.\n\n## It overturns\n#100 here.\n\n- It supersedes\n- #100, a list.\n"),
+    # A reversed-by line naming another repository whose name ends in this one's (other-o/r, xo/r) is not this record saying it (#1505 review).
+    issue(129, "## Decisions\n\n- 2026-11-20: reversed by other-o/r#130 and xo/r#130 (y holds).\n"),
+    issue(130, "## Decisions\n\n- Decided 2026-11-20: this reverses #129.\n"),
 ]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -665,7 +668,8 @@ hasnt "a pull request is not the record a decision is kept in" "issues/114 says"
 hasnt "a judgement check is never a WARN" "WARN  reversal"
 has "the base form, and a reversed-by line naming another repository's URL, is asked about" "INFO  reversal: $U/issues/124 says it reverses $U/issues/123"
 has "a sentence wrapped over two lines is read as one" "INFO  reversal: $U/issues/126 says it reverses $U/issues/100 (\"Decided 2026-11-20: this reverses the decision in #100.\")"
-has "it is counted on the last line" "unsure 0, reversal 5;"
+has "a reversed-by line naming another repository whose name ends in o/r is asked about" "INFO  reversal: $U/issues/130 says it reverses $U/issues/129"
+has "it is counted on the last line" "unsure 0, reversal 6;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
