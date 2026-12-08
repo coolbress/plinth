@@ -1128,13 +1128,34 @@ REVERSAL_READS = 20   # earlier records read one by one, past the window, in a r
 QUOTE = 160
 
 
+def prose_units(body: str) -> list[str]:
+    """A body's prose outside code, a paragraph or a list item to one string: Markdown's
+    soft line breaks joined (#1505 review), broken at a blank line, before and after a heading, a new
+    list item, a quote's start and a code block. Inline code and links are blanked as
+    refs() blanks them: a link's text is not a reference."""
+    units: list[list[str]] = []
+    last, heading = -1, False
+    for n, ln in outside_fences(body):
+        bare = ln.strip()
+        if not bare or heading or n != last + 1 or re.match(r"#{1,6}\s|(?:[-*+]|\d+[.)])\s|>", bare) or not units:
+            units.append([])
+        if bare:
+            units[-1].append(bare)
+        last, heading = n, bool(re.match(r"#{1,6}\s", bare))
+    out = []
+    for u in units:
+        text = INLINE_CODE.sub(" ", " ".join(u))
+        text = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", text)
+        out.append(re.sub(r"https?://\S+", " ", text))
+    return [t for t in out if t.strip()]
+
+
 def reversal_claims(body: str) -> list[tuple[int, str]]:
     """(the earlier issue's number, the sentence) for each sentence of a body that says
     it reverses an earlier record of this repository, outside code; one per number."""
     out: dict[int, str] = {}
     own = (audited or "").casefold()
-    for _, ln in outside_fences(body):
-        text = re.sub(r"https?://\S+", " ", INLINE_CODE.sub(" ", ln))
+    for text in prose_units(body):
         for m in REVERSES.finditer(text):
             if NEGATED.search(text[:m.start()]):
                 continue

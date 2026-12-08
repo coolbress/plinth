@@ -636,6 +636,12 @@ issues = [
     issue(123, "## Decisions\n\n- 2026-11-20: reversed by #9; see https://github.com/x/y/issues/124.\n"),
     issue(124, "## Decisions\n\n- We reverse #123.\n"),
     issue(125, "- [x] A resume without a folder, or the reverse, is refused (#100).\n"),
+    # A sentence soft-wrapped over two lines is one sentence (#1505 review).
+    issue(126, "## Decisions\n\nDecided 2026-11-20: this reverses the decision in\n#100.\n"),
+    # A link's text is not a reference: another repository's issue linked as [#100](url) (#1505 review).
+    issue(127, "## Decisions\n\nDecided 2026-11-20: this reverses [#100](https://github.com/x/y/issues/100).\n"),
+    # A blank line, a heading or a new list item ends the sentence's unit.
+    issue(128, "This reverses\n\n#100 is another paragraph.\n\n## It overturns\n#100 here.\n\n- It supersedes\n- #100, a list.\n"),
 ]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -652,13 +658,14 @@ hasnt "an earlier issue with its reversed-by line is not asked about" "issues/10
 hasnt "one made the day before is rewritten, not asked about" "issues/105 says"
 for n in 106 107 108 109 110; do hasnt "issue $n: a noun, a negation, a replace with no decision, code or the said line is no reversal" "issues/$n says"; done
 hasnt "another repository's issue is neither read nor asked about" "issues/112 says"
-for n in 115 116 117 118 121 122 125; do hasnt "issue $n: a past participle, or replaces with no decision before the reference, is no reversal" "issues/$n says"; done
+for n in 115 116 117 118 121 122 125 127 128; do hasnt "issue $n: a past participle, or replaces with no decision before the reference, is no reversal" "issues/$n says"; done
 [ "$(grep -c "reversal: $U/issues/119 says" <<<"$out")" = 1 ] && ok "two sentences reversing one issue are one question" || bad "issue 119 asked $(grep -c "issues/119 says" <<<"$out") times"
 hasnt "a said line naming o/r#N counts" "issues/113 says"
 hasnt "a pull request is not the record a decision is kept in" "issues/114 says"
 hasnt "a judgement check is never a WARN" "WARN  reversal"
 has "the base form, and a reversed-by line naming another repository's URL, is asked about" "INFO  reversal: $U/issues/124 says it reverses $U/issues/123"
-has "it is counted on the last line" "unsure 0, reversal 4;"
+has "a sentence wrapped over two lines is read as one" "INFO  reversal: $U/issues/126 says it reverses $U/issues/100 (\"Decided 2026-11-20: this reverses the decision in #100.\")"
+has "it is counted on the last line" "unsure 0, reversal 5;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"

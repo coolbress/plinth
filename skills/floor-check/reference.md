@@ -882,12 +882,13 @@ do. Each line it prints comes out as one result:
   with `_No response_` or `None`; otherwise each list item (or each line,
   when it has no list) that does not state `Default:` is one. Only open issues labelled `ready-for-agent` are read, and one whose
   labels were cut before that label is known leaves it not verified.
-  FC-R02 reads, in each issue in the window and outside code, a sentence
+  FC-R02 reads, in each issue in the window and outside code, with a
+  paragraph's or list item's wrapped lines joined, a sentence
   whose active verb reverses, supersedes, overturns or overrides a record
   (or replaces one, with "decision" between the verb and the reference),
   and takes the first `#N` after the verb in that sentence. A past
   participle ("superseded by #N", "a replaced row"), a negation before the
-  verb, a link, another repository's reference and a pull request are not
+  verb, a link (its text too), another repository's reference and a pull request are not
   one; other wordings are not read, so its pass covers only these. It asks
   when the earlier issue has no line holding a reversal word (reversed,
   superseded, replaced, narrowed) and that issue's number, unless the
