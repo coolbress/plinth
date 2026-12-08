@@ -10585,6 +10585,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
+      "area": "records"
+    },
+    {
       "id": "FC-R06",
       "name": "no bare #N in CHANGELOG.md follows another repository's reference",
       "area": "records"
@@ -13033,6 +13038,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R18",
       "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
+      "area": "records"
+    },
+    {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
       "area": "records"
     },
     {
@@ -60782,6 +60792,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "area": "records"
     },
     {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
+      "area": "records"
+    },
+    {
       "id": "FC-R06",
       "name": "no bare #N in CHANGELOG.md follows another repository's reference",
       "area": "records"
@@ -100174,6 +100189,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
+      "area": "records"
+    },
+    {
       "id": "FC-R06",
       "name": "no bare #N in CHANGELOG.md follows another repository's reference",
       "area": "records"
@@ -101956,6 +101976,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R18",
       "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
+      "area": "records"
+    },
+    {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
       "area": "records"
     },
     {
@@ -126578,6 +126603,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
+      "area": "records"
+    },
+    {
       "id": "FC-R06",
       "name": "no bare #N in CHANGELOG.md follows another repository's reference",
       "area": "records"
@@ -129234,6 +129264,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R18",
       "name": "no open issue ready for an agent holds a question with no default in Not sure yet",
+      "area": "records"
+    },
+    {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
       "area": "records"
     },
     {
@@ -132430,6 +132465,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "area": "records"
     },
     {
+      "id": "FC-R19",
+      "name": "no record says who did the work rather than what was done and decided",
+      "area": "records"
+    },
+    {
       "id": "FC-R06",
       "name": "no bare #N in CHANGELOG.md follows another repository's reference",
       "area": "records"
@@ -133648,6 +133688,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -133730,6 +133771,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -133819,6 +133861,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -133905,6 +133948,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -133993,6 +134037,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2, https://github.com/o/r/issues/103, https://github.com/o/r/issues/104 and more
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -134074,6 +134119,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   INFO  history: the edit history and the comments not read; --all reads them
@@ -134155,6 +134201,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
@@ -134236,6 +134283,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -134318,6 +134366,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   SKIP  ending: https://github.com/o/r/issues/1 not verified: its labels were cut at 20
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   SKIP  parent: 1 parents whose sub-issues were not all read not verified
@@ -134404,6 +134453,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  history: the edit history and the comments not read; --all reads them
@@ -134484,6 +134534,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   SKIP  unsure: 1 open issues whose labels were cut before ready-for-agent is known not verified
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -134517,6 +134568,181 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unsure: 1 open issues whose labels were cut before ready-for-agent is known not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  INFO  voice: for a person to read: 1 records say who did the work ("implementing session" 1); write what was done and decided instead (docs/agents/issue-tracker.md, What a record has to carry)
+  INFO    voice: https://github.com/o/r/issues/2 ("implementing session"); author not read
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+-- 13 failed, 8 not verified, 2 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  SKIP  issue record 3 on page 1 not verified: GitHub answered an error for it (Something went wrong.)
+  INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  INFO  voice: for a person to read: 1 records say who did the work ("implementing session" 1); write what was done and decided instead (docs/agents/issue-tracker.md, What a record has to carry)
+  INFO    voice: https://github.com/o/r/issues/2 ("implementing session"); author not read
+  SKIP  voice: 1 records not read, so what they say not verified
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  SKIP  parent: 1 records not read, so parents and children not all verified
+  SKIP  unticked: 1 records not read, so their criteria not verified
+  SKIP  unsure: 1 records not read, so their Not sure yet not verified
+  SKIP  reversal: 1 records not read, so reversals not all verified
+  INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  SKIP  repo-name: 1 records not read, so the names in them not verified
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  window kept: 7 not verified, so the next run reads from 2026-09-02T00:00:00Z again
+-- 13 failed, 15 not verified, 2 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: issue record 3 on page 1 not verified: GitHub answered an error for it (Something went wrong.); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: voice: 1 records not read, so what they say not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: unsure: 1 records not read, so their Not sure yet not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: reversal: 1 records not read, so reversals not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
@@ -134564,6 +134790,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -135387,6 +135614,25 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "keepable": true,
       "kept": null,
       "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R19",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "voice: no issue or pull-request body says who did the work",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no record says who did the work rather than what was done and decided",
+      "handoff": "person",
+      "fix": "write the fact or a dated decision in place of who did the work",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
       "view": "report",
       "ci_visible": false
     },
@@ -136238,7 +136484,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
     }
   ],
   "summary": {
-    "pass": 9,
+    "pass": 10,
     "fail": 13,
     "warn": 6,
     "unknown": 8,
@@ -136321,6 +136567,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -136398,6 +136645,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending
@@ -136464,6 +136712,7 @@ floor check: root=$WORK/rec-bare project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   SKIP  ending: not checked: convention not read (no file says which heading ends an issue; plinth's default is `## Outcome`, `## Decision` for a record, written in docs/agents/issue-tracker.md)
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -136542,6 +136791,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending
@@ -136616,6 +136866,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending
@@ -136754,6 +137005,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -136828,6 +137080,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -136906,6 +137159,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   INFO  ending: old debt: 1 completed issues from before the convention (2026-06-01), counted, not judged
   PASS  ending: every completed task or bug since the convention (2026-06-01) has an ending section (`outcome`, from AGENTS.md)
   INFO  unticked: old debt: 1 completed issues with criteria unticked from before the convention (2026-06-01), counted, not judged
@@ -136985,6 +137239,7 @@ floor check: root=$WORK/rec-moved project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   INFO  ending: old debt: 1 completed issues from before the convention (2026-06-01), counted, not judged
   PASS  ending: every completed task or bug since the convention (2026-06-01) has an ending section (`outcome`, from AGENTS.md)
   INFO  unticked: old debt: 1 completed issues with criteria unticked from before the convention (2026-06-01), counted, not judged
@@ -137064,6 +137319,7 @@ floor check: root=$WORK/rec-moved project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   INFO  ending: old debt: 1 completed issues from before the convention (2026-06-01), counted, not judged
   PASS  ending: every completed task or bug since the convention (2026-06-01) has an ending section (`outcome`, from AGENTS.md)
   INFO  unticked: old debt: 1 completed issues with criteria unticked from before the convention (2026-06-01), counted, not judged
@@ -137143,6 +137399,7 @@ floor check: root=$WORK/rec-emph project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   INFO  ending: old debt: 1 completed issues from before the convention (2026-06-01), counted, not judged
   PASS  ending: every completed task or bug since the convention (2026-06-01) has an ending section (`final outcome`, from AGENTS.md)
   INFO  unticked: old debt: 1 completed issues with criteria unticked from before the convention (2026-06-01), counted, not judged
@@ -137222,6 +137479,7 @@ floor check: root=$WORK/rec-shallow project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -137299,6 +137557,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending
@@ -137370,6 +137629,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -137444,6 +137704,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -137521,6 +137782,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending
@@ -137592,6 +137854,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
@@ -137668,6 +137931,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  SKIP  voice: 1 records not read, so what they say not verified
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
@@ -137679,8 +137943,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  repo-name: 1 records not read, so the names in them not verified
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  window kept: 4 not verified, so the next run reads from 2026-09-10T00:00:00Z again
--- 11 failed, 9 not verified, 2 left to /plinth:floor-check, 4 do not apply
+  INFO  window kept: 5 not verified, so the next run reads from 2026-09-10T00:00:00Z again
+-- 11 failed, 10 not verified, 2 left to /plinth:floor-check, 4 do not apply
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137699,6 +137963,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: voice: 1 records not read, so what they say not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137752,6 +138017,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  SKIP  voice: 1 records not read, so what they say not verified
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
@@ -137763,8 +138029,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  repo-name: 1 records not read, so the names in them not verified
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
--- 11 failed, 9 not verified, 2 left to /plinth:floor-check, 4 do not apply
+  INFO  window kept: 5 not verified, so the next run reads from 2026-09-02T00:00:00Z again
+-- 11 failed, 10 not verified, 2 left to /plinth:floor-check, 4 do not apply
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137783,6 +138049,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: voice: 1 records not read, so what they say not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137836,6 +138103,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  SKIP  voice: 1 records not read, so what they say not verified
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   SKIP  parent: 1 records not read, so parents and children not all verified
   SKIP  unticked: 1 records not read, so their criteria not verified
@@ -137847,8 +138115,8 @@ floor check: root=$WORK/rec-root project=.
   SKIP  repo-name: 1 records not read, so the names in them not verified
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  window kept: 4 not verified, so the next run reads from 2026-09-02T00:00:00Z again
--- 11 failed, 9 not verified, 2 left to /plinth:floor-check, 4 do not apply
+  INFO  window kept: 5 not verified, so the next run reads from 2026-09-02T00:00:00Z again
+-- 11 failed, 10 not verified, 2 left to /plinth:floor-check, 4 do not apply
 --- again with --verdicts: exit 1
 fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137867,6 +138135,7 @@ not yet confirmed: wall not checked (offline); run /plinth:floor-check where it 
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: pull request record 1 on page 1 not verified: GitHub answered an error for it (x); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: voice: 1 records not read, so what they say not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: 1 records not read, so parents and children not all verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: unticked: 1 records not read, so their criteria not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: repo-name: 1 records not read, so the names in them not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
@@ -137968,6 +138237,7 @@ floor check: root=$WORK/rec-gl project=.
   PASS  home-path: no home path in a body
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
   PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
   PASS  parent: every parent's state agrees with its children
   PASS  unticked: every completed issue's unticked criteria have a reason in its ending

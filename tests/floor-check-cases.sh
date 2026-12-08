@@ -6559,6 +6559,29 @@ PY
       && ok "--records: an open issue's labels cut before ready-for-agent is known is not verified" || bad "records unsure cut"
   fi
 done
+# FC-R19 (#1498): a body that says who did the work is for a person to read (info);
+# a record not read leaves it not verified.
+for how in say part; do
+  rm -rf "$work/rec-api4"; cp -R "$rapi" "$work/rec-api4"
+  python3 - "$work/rec-api4/graphql/issues-1.json" "$how" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[1]["body"] += "\nThe implementing session ran the tests.\n"
+if sys.argv[2] == "part":   # one record of the page could not be read
+    n.append(None)
+    d["errors"] = [{"type": "INTERNAL", "path": ["repository", "issues", "nodes", len(n) - 1], "message": "Something went wrong."}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+  rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api4" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+  if [ "$how" = say ]; then
+    is "$out" FC-R19 info && grep -q 'voice: for a person to read: 1 records say who did the work ("implementing session" 1)' <<<"$out" \
+      && grep -q 'voice: https://github.com/o/r/issues/2 ("implementing session")' <<<"$out" \
+      && ok "--records: a body saying \"the implementing session\" is FC-R19, for a person to read" || bad "records voice info"
+  else
+    is "$out" FC-R19 unknown && ! is "$out" FC-R19 pass \
+      && ok "--records: a record not read leaves FC-R19 not verified" || bad "records voice part"
+  fi
+done
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 is "$out" FC-R15 warn && grep -q 'hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read' <<<"$out" \
   && is "$out" FC-R15 info && grep -q 'hidden: 1 record carried HTML comments' <<<"$out" \
@@ -6590,7 +6613,7 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
-  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass && is "$out" FC-R18 pass && is "$out" FC-R02 pass \
+  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass && is "$out" FC-R18 pass && is "$out" FC-R02 pass && is "$out" FC-R19 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
 rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
 is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"

@@ -108,10 +108,24 @@ back, the name comes out of the record. Otherwise it is "a real project", with
 the conditions that matter, as for a test repository.
 
 Outside users read these records, so write them in the product's voice, not
-as a person's story. A decision reads "Decided: …", not "the owner decided";
-someone doing a task is "a maintainer" or the role they have, not a person
-the reader has to know; a circumstance is written as the condition it sets
-("no one outside the project has run it yet"), not as who could not do what.
+as a person's story. A record carries product facts and decisions. A decision
+is written without an actor and dated: "Decided 2026-12-08: …", not "the owner
+decided". No agent session, worker or coordinator appears as an actor ("the
+implementing session ran the tests", "the coordinating session"), and no
+delegation is told ("decided for the owner, who delegated the choice"): who
+handed what to whom is not a product fact. How independent a verification was
+is stated as a fact about it: "read by its author, not by a second review",
+"run before the pull request", "at the merge". Someone doing a task is "a
+maintainer" or the role they have, not a person the reader has to know; a
+circumstance is written as the condition it sets ("no one outside the project
+has run it yet"), not as who could not do what. A rule addressed to whoever
+does the work still names them, as the rules in this file about sessions and
+checkouts do: the rule is about narrating, in a record, who did it. A merged
+description and a commit message cannot be corrected afterwards, so this
+reaches the writer before the merge: `ci / pr-title` warns on a short list of
+such phrases in a pull request's description, and `/plinth:floor-check
+records` lists the issues and pull requests that hold them (FC-R19). Neither
+blocks anything.
 
 A filled-in section is not value and an edited file is not completion. Judge by
 what the record says happened, not by whether the headings are all present.

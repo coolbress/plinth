@@ -813,6 +813,7 @@ do. Each line it prints comes out as one result:
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
 | FC-R17 | a record naming a private repository of this owner while this one is public, or one that does not exist or is not visible to this login; experimental |
 | FC-R18 | an open `ready-for-agent` issue whose "Not sure yet" holds a question with no default (#1389): a question for the person, answer it in the issue or move it to `needs-info`; experimental |
+| FC-R19 | an issue or pull-request body, open or closed, that says who did the work rather than what was done and decided (#1498): a count per phrase and the first 5 records, for a person to read, never a WARN; experimental |
 
 - **The window (#1109):** `--since <date|commit>` judges only the records
   updated since then (a commit means its committer date), and leaves the
@@ -900,6 +901,16 @@ do. Each line it prints comes out as one result:
   not read: a later edit of the later issue can only add a question. An earlier issue outside the records read is read by
   number, at most 20 in a run; one that could not be read leaves the check
   not verified.
+- **Who did the work (FC-R19, #1498):** a short list of multi-word
+  phrases, read outside code and HTML comments and across line breaks, in
+  any case: "implementing session", "coordinating session", "merging
+  session", "for the owner, who", "delegated the choice". No single word
+  (session, worker, agent, owner) is read: in plinth's own records such a
+  pattern matched 174 of 620 issue bodies, nearly all a Claude Code session in
+  a rule, a process worker or a review line. `ci / pr-title` warns on the same
+  list in a pull request's description. It is the way to sweep records
+  already written once; it reports, and rewrites nothing. A pass only from a
+  whole read.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
   with or without the network. A bare `#N` is asked about only when it

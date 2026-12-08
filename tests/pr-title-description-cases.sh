@@ -357,5 +357,40 @@ nowarn "... and warning nothing"
 setup "$what It follows #457."$'\n\n'"$filled"$'\n\nPart of #12\n\n'"$by" ""
 echo 'raise SystemExit("boom")' >"$FX/temp/plinth-closing/description-fields.py"; run "a crashed fields script with a bare #457: the job still passes" 0
 
+echo "-- who did the work, narrated (#1498): a warning, never a red"
+voice() { setup "$what $1"$'\n\n'"$filled"$'\n\nPart of #12\n\n'"$by" ""; run "$2" 0; }
+novoice() { # <label>: no warning about who did the work, and the fields' two pass lines are there
+  if grep -q 'says who did the work' "$FX/out" "$FX/summary"; then no "$1: it warned about who did the work" "$FX/out" "$FX/summary"
+  else quiet "$1"; fi
+}
+for p in "implementing session" "coordinating session" "merging session" "for the owner, who" "delegated the choice"; do
+  voice "Here $p appears in the text." "\"$p\": the job passes"
+  if grep -qF "::warning::not yet confirmed: PR description says who did the work (\"$p\")" "$FX/out" \
+    && grep -qF -- "- not yet confirmed: PR description says who did the work (\"$p\")" "$FX/summary" \
+    && grep -qF 'issue-tracker.md#what-a-record-has-to-carry' "$FX/out"; then ok "... with one warning naming \"$p\" and where the rule is"
+  else no "no warning names \"$p\"" "$FX/out" "$FX/summary"; fi
+done
+voice "The implementing session ran the tests." "the issue's example sentence"
+grep -qF 'Write instead the fact ("run before the pull request")' "$FX/out" \
+  && ok "... and it says what to write instead" || no "the warning does not say what to write instead" "$FX/out"
+[ "$(grep -c '::warning::.*says who did the work' "$FX/out")" = 1 ] && ok "... once, not once per line" || no "not one warning" "$FX/out"
+voice "The Implementing"$'\n'"Session ran it, and the implementing session said so." "a phrase over a line break, in another case, twice"
+[ "$(grep -c '::warning::not yet confirmed: PR description says who did the work ("implementing session")' "$FX/out")" = 1 ] \
+  && ok "... one warning for the phrase, read across the line break" || no "the phrase over a line break" "$FX/out"
+voice "Decided 2026-12-08: the check stays advisory." "a dated decision with no actor"
+novoice "Decided 2026-12-08: …"
+voice "A trading session closes at 16:00; a Claude Code session never shares a checkout with another session." "\"session\" as a product term and in a rule"
+novoice "session as a product term"
+voice "The process worker drains the queue; the agent stops at the commit." "a process worker and a rule sentence"
+novoice "a process worker, the agent in a rule"
+voice "Labelled ready-for-agent; CLAUDE.md and AGENTS.md say so, as the owner asked in the issue." "a label, file names and \"the owner\""
+novoice "ready-for-agent, CLAUDE.md, AGENTS.md"
+voice "The rule names \`implementing session\` as a phrase to avoid."$'\n\n```\nthe coordinating session\n```' "inside a code span and a fenced block"
+novoice "a phrase in code"
+voice "<!-- the implementing session -->Nothing else." "inside an HTML comment"
+novoice "a phrase in an HTML comment"
+setup "$dependabot Ran by the implementing session." ""
+AUTHOR_TYPE=Bot run "a bot's description is read for it too, and passes" 0 'not yet confirmed: PR description says who did the work ("implementing session")'
+
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]
