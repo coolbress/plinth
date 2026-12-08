@@ -2185,7 +2185,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
         if cid in ("FC-R02", "FC-R03", "FC-R04", "FC-R05", "FC-R13", "FC-R18") and kind == "info" \
-                and not (cid == "FC-R05" and msg.startswith("decisions-page: no ")):
+                and (cid != "FC-R05" or "does the line still hold" in msg):
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"

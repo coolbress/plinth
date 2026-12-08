@@ -1289,7 +1289,8 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     """FC-R05 (`decisions-page`), a judgement check (#1109): a line of the decisions
     page (DECISIONS_PAGE, plinth's) citing an issue of this repository whose body
     says, in a dated line, that a later issue reversed or superseded it, while the
-    page line does not cite that later issue and is dated before that line. Only a person knows whether the line still holds (an issue may
+    page line does not cite that later issue and is dated before that line (the
+    same day is not asked: a line updated for the reversal carries its date). Only a person knows whether the line still holds (an issue may
     keep several decisions, and one reversed), so a question quoting both, never a
     failure. A cited issue outside the records read is read by number, at most
     REVERSAL_READS in a run; one that could not be read leaves the check not
@@ -1354,10 +1355,13 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
         line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified")
     elif unread:
         line("SKIP", f"decisions-page: {unread} cited issues could not be read, so not verified")
+    elif outside:
+        # The page may have gained a line citing an issue reversed before the window: not a pass (#1109 review).
+        line("INFO", f"decisions-page: {cited - outside} of {cited} citations read and none asked about; {outside} cite "
+                     "issues not updated since the window began, not read (--all reads them)")
     elif not asks:
-        line("PASS", f"decisions-page: no issue {DECISIONS_PAGE} cites ({cited - outside} citations read) says a "
-                     "later issue reversed or superseded it, unless the line cites that one too"
-                     + (f"; {outside} cite issues not updated since the window began, not read" if outside else ""))
+        line("PASS", f"decisions-page: no issue {DECISIONS_PAGE} cites ({cited} citations) says a later issue "
+                     "reversed or superseded it, unless the line cites that one too")
 
 
 def ask() -> None:

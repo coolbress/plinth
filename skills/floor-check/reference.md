@@ -913,8 +913,11 @@ do. Each line it prints comes out as one result:
   repository, that line's date is later than the page line's last date, and
   the page line does not cite that later issue. A narrative naming two other
   records, a line in code and another repository's issue are not read as
-  one. An issue may keep several decisions and only one be reversed, so this
-  is a question. Cited issues outside the records read are read by number, at
+  one; a reversal dated the same day as the page line is not asked about. An
+  issue may keep several decisions and only one be reversed, so this is a
+  question. In a window (`--since`, the default run), a cited issue not updated
+  in it is not read, and then the check says so and does not pass; `--all`
+  reads them. Cited issues outside the records read are read by number, at
   most 20 in a run; one that could not be read leaves the check not verified.
 - **Local reads (FC-R06, FC-R07, #1109):** CHANGELOG.md, outside code
   blocks, and `git tag --list`, read before anything else and on any host,
