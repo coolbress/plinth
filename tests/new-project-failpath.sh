@@ -299,6 +299,12 @@ printf 'name = "%s"\nlicense = "%s"\nauthors = [{ name = "%s" }]\n' "$pkg" "$pli
 printf 'name = "%s"\n' "$pkg" > "$dst/uv.lock"
 : > "$dst/src/$pkg/__init__.py"; printf 'name: CI\n' > "$dst/.github/workflows/ci.yml"
 printf '_commit: mock\n' > "$dst/.copier-answers.yml"
+# The record of what people get (coolbress/plinth-template#409), as the
+# template renders it; MOCK_NO_PRODUCT=1 plays a template from before it.
+if [ "${MOCK_NO_PRODUCT:-0}" != 1 ]; then
+  mkdir -p "$dst/docs/agents"
+  printf '# What this project gives people\n\n- gives: not recorded\n- goes to: not recorded\n- for: not recorded\n\n## Open decisions\n\n- release path: not recorded\n' > "$dst/docs/agents/product.md"
+fi
 # The reviewer's answer (#765): recorded, and its caller rendered, unless
 # MOCK_REVIEW_NORECORD=1 plays a template that took the answer and dropped it.
 case " $* " in *" third_party_review=true "*)
@@ -986,6 +992,23 @@ grep -qF -- '--data description=x' "$work/home-desc-unread/calls.log" \
 if grep -qxF 'gh repo create tester/probe --public --description x' "$work/home-desc-old-template/calls.log" && ! grep -qF -- '--data description=' "$work/home-desc-old-template/calls.log"
 then ok desc-old-template "a template that does not ask the description still gets it on the repository's page only, as before"
 else bad desc-old-template "the description was dropped or passed to a template that does not ask it"; fi
+echo "what people get goes into docs/agents/product.md (#1474)"
+for g in command:'a command people install and run' link:'a link people open in a browser' \
+         file:'a file or a document it makes' not-decided:'not decided'; do
+  run "gives-${g%%:*}" ok yes no "" -- probe "--gives=${g%%:*}"
+  rec="$work/home-gives-${g%%:*}/probe/docs/agents/product.md"
+  if grep -qxF -- "- gives: ${g#*:}" "$rec" && grep -qxF -- '- goes to: not recorded' "$rec" &&
+     "$real_git" -C "$work/home-gives-${g%%:*}/probe" show "$("$real_git" -C "$work/home-gives-${g%%:*}/probe" rev-list --max-parents=0 HEAD):docs/agents/product.md" 2>/dev/null | grep -qxF -- "- gives: ${g#*:}"
+  then ok "gives-${g%%:*}" "the record says gives: ${g#*:}, in the first commit, the other lines as rendered"
+  else bad "gives-${g%%:*}" "the record: $(grep '^- ' "$rec" 2>/dev/null | tr '\n' ' ')"; fi
+done
+run gives-none ok yes no "" -- probe
+grep -qxF -- '- gives: not recorded' "$work/home-gives-none/probe/docs/agents/product.md" \
+  && ok gives-none "not given, the record stays as rendered" || bad gives-none "the record changed with no --gives"
+run gives-unknown err no no "--gives is command, link, file or not-decided (got: app)" -- probe --gives=app
+run gives-empty err no no "--gives needs a value: command, link, file or not-decided" -- probe --gives=
+E="MOCK_NO_PRODUCT=1" run gives-no-record err no no "did not render docs/agents/product.md with one \`- gives: not recorded\` line, so --gives=file could not be written; nothing was created on GitHub" -- probe --gives=file
+E="MOCK_NO_PRODUCT=1" run gives-no-record-none ok yes no "" -- probe
 E="MOCK_FINE=1" run lang-rerun err no no "with-admin-token.sh" -- probe --records-language=Korean "--description=날씨 도구"
 if grep -qF -- "probe --records-language=Korean '--description=날씨 도구'" "$work/home-lang-rerun/out"
 then ok lang-rerun "the admin-token command the door prints carries the records language and the description"
@@ -2041,6 +2064,11 @@ if grep -qF -- '--data host=gitlab --data description=매일 아침 날씨를 �
 then ok gl-desc "the GitLab door passes the description and the records language to copier, and the description to the project"
 else bad gl-desc "the GitLab door did not pass them as given"; grep -E '^uvx|POST projects ' "$work/home-gl-desc/calls.log" | cut -c1-400 | sed 's/^/        /'; fi
 E="LC_ALL=C" gl_run gl-desc-long err no no "--description is one line of at most 350 characters (got 400)" -- probe --host gitlab "--description=$ko400"
+gl_run gl-gives ok yes no "" -- probe --host gitlab --gives=not-decided
+grep -qxF -- '- gives: not decided' "$work/home-gl-gives/probe/docs/agents/product.md" \
+  && ok gl-gives "on GitLab too, --gives=not-decided writes the record's not decided" || bad gl-gives "the GitLab record: $(grep '^- gives' "$work/home-gl-gives/probe/docs/agents/product.md" 2>&1)"
+gl_run gl-gives-unknown err no no "--gives is command, link, file or not-decided (got: app)" -- probe --host gitlab --gives=app
+E="MOCK_NO_PRODUCT=1" gl_run gl-gives-no-record err no no "so --gives=link could not be written; nothing was created on GitLab" -- probe --host gitlab --gives=link
 gl_run gl-lang-code err no no "--records-language= takes a language named in English" -- probe --host gitlab --records-language=ko
 gl_run gl-cum err no no "--custom-user-model is for --archetype=web, which is made on GitHub only" -- probe --host gitlab --custom-user-model
 # A cli's scheduled run is GitHub only (#1070): refused before anything is
@@ -2375,7 +2403,8 @@ done
 # Every choice the door takes as a flag has a screen before the table (#1369):
 # each flag its usage lists, but the modes and the stop-only --force-defaults,
 # is named in its own step's section: the host in step 1, the kind in step 4,
-# where it runs in step 5, the visibility in step 7, every other in step 8,
+# what people get in step 2, where it runs in step 5, the visibility in
+# step 7, every other in step 8,
 # the walk-through. A prose mention in another step does not count, so a
 # screen removed from step 8 fails here, as does a new flag with none. The
 # same read of a made-up flag must fail, so the case can fail at all.
@@ -2385,7 +2414,7 @@ if [ "$(grep -c . <<<"$usage_flags")" -ge 15 ]; then ok skill-walk "the door's u
 else bad skill-walk "the door's usage line was not read: $(tr '\n' ' ' <<<"$usage_flags")"; fi
 has_screen() {
   local step=8
-  case "$1" in --host) step=1 ;; --archetype) step=4 ;; --hosting) step=5 ;; --public|--private) step=7 ;; esac
+  case "$1" in --host) step=1 ;; --gives) step=2 ;; --archetype) step=4 ;; --hosting) step=5 ;; --public|--private) step=7 ;; esac
   grep -qE -- "\`$1(=|\`)" <<<"$(section "$step")"
 }
 if [ "$(section 8 | grep -c .)" -gt 50 ]; then ok skill-walk "step 8, the walk-through, is read as its own section"
