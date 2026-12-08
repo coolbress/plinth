@@ -645,6 +645,15 @@ issues = [
     # A reversed-by line naming another repository whose name ends in this one's (other-o/r, xo/r) is not this record saying it (#1505 review).
     issue(129, "## Decisions\n\n- 2026-11-20: reversed by other-o/r#130 and xo/r#130 (y holds).\n"),
     issue(130, "## Decisions\n\n- Decided 2026-11-20: this reverses #129.\n"),
+    # On the reversed-by line, a link's text and inline code are not this record saying it;
+    # a link to this repository's issue is (#1505 review).
+    issue(131, "## Decisions\n\n- 2026-11-20: reversed by [#132](https://github.com/x/y/issues/132). The words `reversed by #132` are an example.\n"),
+    issue(132, "## Decisions\n\n- Decided 2026-11-20: this reverses #131.\n"),
+    issue(133, "## Decisions\n\n- 2026-11-20: reversed by [the later decision](https://github.com/o/r/issues/134).\n"),
+    issue(134, "## Decisions\n\n- Decided 2026-11-20: this reverses #133.\n"),
+    # A link counts by its http(s) URL only: an in-page anchor or the link's title is not the record saying it.
+    issue(135, "## Decisions\n\n- 2026-11-20: reversed by [see](#136) and [see](https://github.com/x/y/issues/5 \"o/r#136\").\n"),
+    issue(136, "## Decisions\n\n- Decided 2026-11-20: this reverses #135.\n"),
 ]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -669,7 +678,10 @@ hasnt "a judgement check is never a WARN" "WARN  reversal"
 has "the base form, and a reversed-by line naming another repository's URL, is asked about" "INFO  reversal: $U/issues/124 says it reverses $U/issues/123"
 has "a sentence wrapped over two lines is read as one" "INFO  reversal: $U/issues/126 says it reverses $U/issues/100 (\"Decided 2026-11-20: this reverses the decision in #100.\")"
 has "a reversed-by line naming another repository whose name ends in o/r is asked about" "INFO  reversal: $U/issues/130 says it reverses $U/issues/129"
-has "it is counted on the last line" "unsure 0, reversal 6;"
+has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
+hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
+has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
+has "it is counted on the last line" "unsure 0, reversal 8;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
