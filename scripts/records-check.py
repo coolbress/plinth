@@ -1180,9 +1180,12 @@ def reversal_claims(body: str) -> list[tuple[int, str]]:
 def says_reversed(body: str, later: int) -> bool:
     """Whether a record says it was reversed by issue `later`: a line with a reversal
     word (reversed, superseded, replaced, narrowed, ...) that names it. A
-    qualified name starts at a boundary: other-o/r#N is another repository."""
+    qualified name starts at a boundary: other-o/r#N is another repository. Inline
+    code and a link's text are blanked, as refs() blanks them (#1505 review); a
+    link's URL stays, so a link to this repository's issue still says it."""
     name = re.escape(audited or "")
     for _, ln in outside_fences(body):
+        ln = re.sub(r"\[[^\]]*\]\(([^)]*)\)", r" \1 ", INLINE_CODE.sub(" ", ln))
         if REVERSED_BY.search(ln) and re.search(rf"(?<![\w/#])#{later}\b|(?<![\w./-]){name}#{later}\b|github\.com/{name}/issues/{later}\b", ln, re.IGNORECASE):
             return True
     return False
