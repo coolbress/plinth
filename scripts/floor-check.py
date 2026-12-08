@@ -3270,7 +3270,9 @@ def check_pr_job_if(root: Path) -> None:
     job running an AI agent action (a `uses:` line) in a workflow FC-D09 reads
     (`pull_request_target`) keeps FC-D09's reading of its `if:`. An `on:` or a
     YAML form not read leaves the file not verified, and so does a job (or
-    `jobs:`) written on one line, as a flow mapping."""
+    `jobs:`) written on one line, as a flow mapping. One `if:` is admitted
+    (#1500): CLOSED_EDITED_IF as written, the job's only `if:`, on one of
+    CLOSED_EDITED_JOBS."""
     files = workflow_files(root)
     if not files:
         emit("FC-D11", "info", "none")
@@ -3321,6 +3323,14 @@ def check_pr_job_if(root: Path) -> None:
                     and not ln.lstrip().startswith("-")}
             if "if" not in keys:
                 continue
+            k = keys["if"]
+            after = next((body[j] for j in range(k + 1, len(body)) if a + j in syntax), None)
+            # The job's only `if:`: a double-quoted key with an escape can spell a second one.
+            once = sum(1 for ln in body if (m := WF_KEY.match(ln)) and m.group(2) == "if" and len(m.group(1)) == child
+                       and not ln.lstrip().startswith("-")) == 1 \
+                and not any(re.match(r'^\s*(?:-\s+)?"[^"]*\\', ln) for ln in body)
+            if (rel, job) in CLOSED_EDITED_JOBS and once and closed_edited_if(body[k], after):
+                continue   # #1500's one admitted condition
             if d09 and any(a + k in syntax and (um := USES_LINE.match(ln)) and agent_action(um.group(2))
                            for k, ln in enumerate(body)):
                 continue   # FC-D09 reads this job's `if:`
@@ -4904,6 +4914,25 @@ PLINTH_OWN_CALLER = "./.github/workflows/plinth-ci.yml"
 # short while plain jobs report the `ci / <job>` names. A list of what is
 # allowed, not of what is not: each review round found one more (#332).
 CALLER_KEYS = {"uses", "with", "secrets", "permissions"}
+# The one job-level `if:` admitted (#1500): false only for an `edited` event on
+# a closed pull request, which waits for no check (reopening it sends
+# `reopened`, which runs everything on its head). Admitted as this line
+# exactly, after the indentation: one character different, a quote, a
+# comment, a trailing space or a value continued on the next line, and the
+# `if:` is read as any other (the decision in docs/reference/decisions-in-force.md).
+CLOSED_EDITED_IF = "if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}"
+# Where it is admitted: the `ci` job of ci.yml (FC-D02) and the `label` job of
+# label.yml, the template's two pull-request jobs (FC-D11).
+CLOSED_EDITED_JOBS = {(".github/workflows/ci.yml", "ci"), (".github/workflows/label.yml", "label")}
+
+
+def closed_edited_if(line: str, after: str | None) -> bool:
+    """Whether a job's `if:` line is CLOSED_EDITED_IF as written, `after`
+    being the next syntax line (None at the end): a deeper one would continue
+    the value, which is then not the one read here."""
+    indent = len(line) - len(line.lstrip(" "))
+    deeper = after is not None and len(after) - len(after.lstrip()) > indent
+    return line[indent:] == CLOSED_EDITED_IF and not deeper
 # One `key:` line: a plain or quoted key, then nothing but an optional comment
 # (a mapping follows) or a value.
 KEY_LINE = re.compile(r"""^\s*([A-Za-z_][\w-]*|'[^']*'|"[^"]*")\s*:(?:\s+(.*?))?\s*$""")
@@ -4991,7 +5020,7 @@ def caller_job(text: str) -> tuple[str, str, dict[str, str | None]]:
     if not job:
         return "missing", "the `ci` job is empty", {}
     inner = job[0][0]
-    uses, gates, withs = [], [], 0
+    uses, gates, withs, ifs, admitted = [], [], 0, 0, False
     inputs: dict[str, str | None] = {}
     for k, (indent, line) in enumerate(job):
         if indent != inner:
@@ -4999,6 +5028,9 @@ def caller_job(text: str) -> tuple[str, str, dict[str, str | None]]:
         kv = key_line(line)
         if kv is None:
             return "unread", f"a key of the ci job is written in a form this checker does not read: {line.strip()}", {}
+        if kv[0] == "if":
+            ifs += 1
+            admitted = closed_edited_if(line, job[k + 1][1] if k + 1 < len(job) else None)
         if kv[0] not in CALLER_KEYS:
             gates.append(f"{kv[0]}:")
         if kv[0] == "with":
@@ -5017,6 +5049,8 @@ def caller_job(text: str) -> tuple[str, str, dict[str, str | None]]:
         return "unread", "the ci job has more than one uses key", {}
     if withs > 1:
         return "unread", "the ci job has more than one with key", {}
+    if ifs == 1 and admitted:
+        gates.remove("if:")   # #1500's one admitted condition, the job's only if:
     if not uses:
         return "missing", "the `ci` job calls no reusable workflow; it runs its own steps", {}
     if gates:
