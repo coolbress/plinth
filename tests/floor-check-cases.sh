@@ -714,6 +714,26 @@ exp "FC-D11: and so is a jobs: written on one line" \
   "printf 'on:\n  pull_request:\njobs: {deploy: {if: false, runs-on: ubuntu-latest, steps: [{run: echo}]}}\n' > .github/workflows/p.yml" "FC-D11 unknown"
 exp "FC-D11: an on: in a form not read is not verified, not passed" \
   "printf 'on: [pull_request\n  , push]\njobs:\n  d:\n    if: true\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n' > .github/workflows/p.yml" "FC-D11 unknown"
+# #1500: the one admitted job-level `if:`, false only for `edited` on a closed pull request,
+# passes as written on the ci job and on label.yml's label job; one character changed, a
+# comment after it, a second `if:`, another job or another file, and it is read as before.
+closed_if='${{ !(github.event.action == '"'"'edited'"'"' && github.event.pull_request.state == '"'"'closed'"'"') }}'
+closed_if_x="${closed_if/state ==/state !=}"
+label_yml() { printf 'name: PR label\non:\n  pull_request:\n    types: [opened, edited, reopened, synchronize]\njobs:\n  %s:\n    if: %s\n    uses: coolbress/plinth/.github/workflows/pr-label.yml@%s\n' "$1" "$2" "$sha40" > .github/workflows/label.yml; }
+ci_yml() { printf 'name: CI\non:\n  pull_request:\n    types: [opened, synchronize, reopened, edited]\njobs:\n  %s:\n    if: %s\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@%s # v1.0.0\n    permissions:\n      contents: read\n' "$1" "$2" "$sha40" > .github/workflows/ci.yml; }
+exp "FC-D11: #1500's closed-edited if: on label.yml's label job passes" 'label_yml label "$closed_if"' "FC-D11 pass"
+exp "FC-D11: and on ci.yml's ci job" 'ci_yml ci "$closed_if"' "FC-D11 pass"
+exp "must not pass: FC-D11, the same line with one character changed on label.yml's job" 'label_yml label "$closed_if_x"' "FC-D11 warn"
+exp "must not pass: FC-D11, the same line with one character changed on the ci job" 'ci_yml ci "$closed_if_x"' "FC-D11 warn"
+exp "must not pass: FC-D11, the line with a comment after it" 'label_yml label "$closed_if # closed"' "FC-D11 warn"
+exp "must not pass: FC-D11, the line on another job of label.yml" 'label_yml tag "$closed_if"' "FC-D11 warn"
+exp "must not pass: FC-D11, the line on a job of another workflow" 'label_yml label "$closed_if"; mv .github/workflows/label.yml .github/workflows/p.yml' "FC-D11 warn"
+exp "must not pass: FC-D11, another if: on the job beside it" \
+  'label_yml label "$closed_if"; printf "    if: github.event.pull_request.state == %s\n" "'"'"'open'"'"'" >> .github/workflows/label.yml' "FC-D11 warn"
+exp "must not pass: FC-D11, a double-quoted key with an escape beside it, which can spell a second if" \
+  'label_yml label "$closed_if"; printf "    \"\\\\x69f\": false\n" >> .github/workflows/label.yml' "FC-D11 warn"
+exp "must not pass: FC-D11, the issue's example, state == 'open', on the ci job" \
+  'ci_yml ci "github.event.pull_request.state == '"'"'open'"'"'"' "FC-D11 warn"
 if mine; then
   rm -rf "$work/case"; cp -R "$good" "$work/case"; (cd "$work/case" && eval "$jobif")
   out="$(python3 "$checker" --root "$work/case" --no-network --experimental 2>&1)"
@@ -4817,6 +4837,16 @@ caller "plinth's workflow pinned to a branch is a FAIL" \
 caller "a ci job with an if: condition is a FAIL: it can be skipped" \
   "$(printf "jobs:\n  ci:\n    if: github.head_ref == 'bootstrap'\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@%s\n" "$sha40")" \
   "FAIL  .*ci job.*if:.*skipped"
+# #1500: the ci job's one admitted if:, as written, passes; one character changed, a
+# comment after it, a value continued on the next line, or a second if: is a FAIL as before.
+d02_if() { printf 'name: CI\non:\n  pull_request:\njobs:\n  ci:\n    if: %s\n%s    uses: coolbress/plinth/.github/workflows/python-ci.yml@%s # v1.0.0\n    permissions:\n      contents: read\n' "$1" "${2:-}" "$sha40"; }
+caller "a ci job with #1500's closed-edited if: passes" "$(d02_if "$closed_if")" "FC-D02 pass"
+caller "must not pass: the same if: with one character changed is a FAIL" "$(d02_if "$closed_if_x")" "FAIL  .*ci job.*if:.*skipped"
+caller "must not pass: the if: with a comment after it is a FAIL" "$(d02_if "$closed_if # closed")" "FAIL  .*ci job.*if:.*skipped"
+caller "must not pass: the if: continued on the next line is a FAIL" "$(d02_if "$closed_if" "      || true
+")" "FAIL  .*ci job.*if:.*skipped"
+caller "must not pass: a second if: beside it is a FAIL" "$(d02_if "$closed_if" "    if: true
+")" "FAIL  .*ci job.*if: and if:.*skipped"
 caller "a ci job with needs: is a FAIL: it is skipped with what it needs" \
   "$(printf 'jobs:\n  gate:\n    if: false\n    runs-on: x\n    steps:\n      - run: "true"\n  ci:\n    needs: gate\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@%s\n' "$sha40")" \
   "FC-D02 fail"
