@@ -1,0 +1,3 @@
+### Changed
+
+- `/plinth:guide`, at the first release (no tag yet), shows the project's `docs/agents/product.md` and asks one thing when it says `not decided` or `not recorded`, or when the place it names is not where the project's kind publishes on a tag (PyPI, GHCR, a GitHub release): its `ask first:` line asks that in place of "what is the next step", and the next step is a pull request that writes the answer to the record, before any tag command. A record naming another place is said beside the kind's on one line, and neither is picked. A record that matches, or none, asks what it asked before; on `map`, the question stays in the note. After a tag, a `not decided` record's note now names that pull request (#1475).
