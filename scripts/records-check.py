@@ -1293,6 +1293,132 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
         line("PASS", "reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N")
 
 
+DECISIONS_PAGE = "docs/reference/decisions-in-force.md"
+# "reversed by #M" and its kin, past participles: the record says a later one replaced it.
+SAYS_REPLACED = re.compile(r"\b(?:reversed|superseded|replaced|overturned|overridden)\b[^.;\n]*?\bby\b\s*"
+                           r"(?:\[[^\]]*\]\(\s*https?://[^\s)]*/issues/(\d+)[^)]*\)|https?://\S*?/issues/(\d+)\b|"
+                           r"(?<![\w&/#.\-])(?:([A-Za-z0-9][A-Za-z0-9\-]*/[\w.\-]+))?#(\d+)\b)", re.IGNORECASE)
+NOT_BUILT = re.compile(r"\(decided; not built yet:[^)]*\)")
+# A citation's own date on the decisions page: "YYYY-MM-DD, #N" or "YYYY-MM-DD, owner/name#N".
+CITED_ON = re.compile(r"\b(\d{4}-\d\d-\d\d),\s*(?:([A-Za-z0-9][A-Za-z0-9\-]*/[\w.\-]+))?#(\d+)\b")
+# The dated line docs/agents/issue-tracker.md gives: `- YYYY-MM-DD: reversed by #N (...)`, or "Decided YYYY-MM-DD: ...".
+DATED = re.compile(r"\s*(?:[-*+]\s+)?(?:Decided\s+)?(\d{4}-\d\d-\d\d)\b", re.IGNORECASE)
+
+
+def replaced_by(body: str) -> list[tuple[int, str, str]]:
+    """(the later issue's number, the line, its date) for each dated line of a record,
+    outside code, saying a later issue of this repository reversed or superseded
+    it. Only the dated form is read: a narrative naming two other records
+    ("#116 was superseded by #126") is not this record saying it."""
+    out: list[tuple[int, str, str]] = []
+    own = (audited or "").casefold()
+    for _, ln in outside_fences(body):
+        dated = DATED.match(ln)
+        if not dated:
+            continue
+        bare = INLINE_CODE.sub(" ", ln)
+        for m in SAYS_REPLACED.finditer(bare):
+            url_n = m.group(1) or m.group(2)
+            if url_n:
+                if not re.search(rf"github\.com/{re.escape(audited or '')}/issues/{url_n}\b", m.group(0), re.IGNORECASE):
+                    continue   # a link or URL to another repository
+                n = int(url_n)
+            elif m.group(3) is not None and m.group(3).casefold() != own:
+                continue
+            else:
+                n = int(m.group(4))
+            q = ln.strip()
+            out.append((n, q if len(q) <= QUOTE else q[:QUOTE - 3] + "...", dated.group(1)))
+    return out
+
+
+def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judged: set[str] | None = None) -> None:
+    """FC-R05 (`decisions-page`), a judgement check (#1109): a line of the decisions
+    page (DECISIONS_PAGE, plinth's) citing an issue of this repository whose body
+    says, in a dated line, that a later issue reversed or superseded it, while the
+    page line does not cite that later issue and the citation's own date (the one
+    written right before it, "YYYY-MM-DD, #N") is before that line (the same day is
+    not asked: a line updated for the reversal carries its date; a citation with
+    no date of its own is asked about). Only a person knows whether the line still holds (an issue may
+    keep several decisions, and one reversed), so a question quoting both, never a
+    failure. A cited issue outside the records read is read by number, at most
+    REVERSAL_READS in a run; one that could not be read, a 404 or 410 included,
+    leaves the check not verified. With --since (`judged`, the window's urls), a cited issue not
+    updated in the window is not read: a reversed-by line added to it would
+    have updated it. The
+    `(decided; not built yet: #N)` marker names the issue building
+    it, not the record: scripts/stale-decision-markers.sh reads it."""
+    page = root / DECISIONS_PAGE
+    if not page.is_file():
+        line("INFO", f"decisions-page: no {DECISIONS_PAGE} in this checkout, so no decisions page read")
+        return
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        line("SKIP", f"decisions-page: {DECISIONS_PAGE} could not be read ({err.__class__.__name__}), so not verified")
+        return
+    own = (audited or "").casefold()
+    by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
+    asks: list[tuple[str, str]] = []
+    unread = reads = cited = outside = 0
+    asked: set[int] = set()
+    for n_line, ln in outside_fences(text):
+        if not re.match(r"\s*[-*+]\s", ln):
+            continue
+        nums = {n for r, n in refs(NOT_BUILT.sub(" ", ln)) if r is None or r.casefold() == own}
+        dates: dict[int, list[str]] = {}
+        for d in CITED_ON.finditer(INLINE_CODE.sub(" ", ln)):
+            if d.group(2) is None or d.group(2).casefold() == own:
+                dates.setdefault(int(d.group(3)), []).append(d.group(1))
+        for n in sorted(nums):
+            cited += 1
+            e = by_num.get(n)
+            if judged is not None and (e is None or e.get("url") not in judged):
+                outside += 1
+                continue
+            if e is None:
+                if reads >= REVERSAL_READS:
+                    unread += 1
+                    continue
+                reads += 1
+                status, data = rest(f"repos/{audited}/issues/{n}")
+                # A 404 or 410 is not read either: FC-R12 reads references in record bodies only,
+                # and resolve() leaves a 404 at or below the highest number not verified (#1510 review).
+                if status != 200 or not isinstance(data, dict):
+                    unread += 1
+                    continue
+                if "pull_request" in data:
+                    continue   # a pull request is not the record a decision is kept in
+                e = {"number": n, "url": data.get("html_url"), "body": clean(data.get("body") or "")[0]}
+                by_num[n] = e
+            # A citation dated on or after the reversal was written knowing it. Its date is the one
+            # written right before it ("2026-11-25, #N"), never another date in the line's prose
+            # ("look again on 2027-05-25", #1510 review); a citation with none is asked about.
+            when = max(dates.get(n) or [""])
+            later = [(m, q) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in nums and d > when]
+            if not later or n in asked:
+                continue
+            asked.add(n)
+            m, q = later[0]
+            quote = ln.strip()
+            quote = quote if len(quote) <= QUOTE else quote[:QUOTE - 3] + "..."
+            asks.append(("decisions-page", (f"decisions-page: {DECISIONS_PAGE} line {n_line} (\"{quote}\") cites "
+                                            f"{e.get('url')}, which says \"{q}\": does the line still hold, or does "
+                                            f"it now cite #{m}?")))
+    ASKS.extend(asks)
+    if records_unread:
+        line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified")
+    elif unread:
+        line("SKIP", f"decisions-page: {unread} cited issues could not be read, so not verified")
+    elif outside:
+        # The page may have gained a line citing an issue reversed before the window: not a pass (#1109 review).
+        line("INFO", f"decisions-page: {cited - outside} of {cited} citations read; {outside} cite "
+                     "issues not updated since the window began, not read (--all reads them)")
+    elif not asks:
+        line("PASS", f"decisions-page: no issue {DECISIONS_PAGE} cites ({cited} citations) says a later issue "
+                     "reversed or superseded it, unless the line cites that one too")
+
+
 def ask() -> None:
     """The run's questions, taken in turn from each check, so every check with a
     question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
@@ -1609,6 +1735,7 @@ def check(root: Path, repo: str) -> None:
                len(issues_unread) + len(pulls_unread))
     not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     reversals(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
+    decisions_page(root, read_issues, len(issues_unread), {str(i.get("url")) for i in issues} if since else None)
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1725,7 +1852,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

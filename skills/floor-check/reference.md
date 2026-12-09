@@ -803,6 +803,7 @@ do. Each line it prints comes out as one result:
 | FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting the line; experimental |
 | FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
+| FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
@@ -857,7 +858,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R02, FC-R03, FC-R04, FC-R13, FC-R18, #1109):** judgement checks are `review`
+- **Questions (FC-R02, FC-R03, FC-R04, FC-R05, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -901,6 +902,26 @@ do. Each line it prints comes out as one result:
   not read: a later edit of the later issue can only add a question. An earlier issue outside the records read is read by
   number, at most 20 in a run; one that could not be read leaves the check
   not verified.
+  FC-R05 reads `docs/reference/decisions-in-force.md` in the checkout, plinth's
+  decisions page; with no such file it says so and does not pass. Each list
+  item's `#N` and `<this repository>#N` are cited records, outside code and
+  links; the `(decided; not built yet: #N)` marker names the issue building
+  the decision, not its record, and is left to
+  `scripts/stale-decision-markers.sh`. A cited issue is asked about when one
+  of its lines starts with a date (`- YYYY-MM-DD:` or `Decided YYYY-MM-DD:`,
+  the form docs/agents/issue-tracker.md gives) and says it was reversed,
+  superseded, replaced, overturned or overridden by an issue of this
+  repository, that line's date is later than the citation's own date (the
+  one written right before it, `YYYY-MM-DD, #N`; a citation with none is
+  asked about, and a later date in the line's prose is not its date), and
+  the page line does not cite that later issue. A narrative naming two other
+  records, a line in code and another repository's issue are not read as
+  one; a reversal dated the same day as the citation is not asked about. An
+  issue may keep several decisions and only one be reversed, so this is a
+  question. In a window (`--since`, the default run), a cited issue not updated
+  in it is not read, and then the check says so and does not pass; `--all`
+  reads them. Cited issues outside the records read are read by number, at
+  most 20 in a run; one that could not be read leaves the check not verified.
 - **Who did the work (FC-R19, #1498):** a short list of multi-word
   phrases, read outside code and HTML comments and across line breaks, in
   any case: "implementing session", "coordinating session", "merging

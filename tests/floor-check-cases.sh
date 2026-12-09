@@ -6525,6 +6525,28 @@ printf '{"__status": 502}' > "$work/rec-api3/repos/o/r/issues/7.json"
 rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
 is "$out" FC-R02 unknown && ! is "$out" FC-R02 pass \
   && ok "--records: a reversed issue that could not be read is FC-R02 not verified, never a pass" || bad "records reversal unread"
+# FC-R05 (#1109): a decisions-page line citing a record that says, after the line's date,
+# a later issue reversed it is a question (review); dated after it, a pass; a cited
+# record not read, not verified; no page, a line that says so (info), never a pass.
+is "$out" FC-R05 info && ! is "$out" FC-R05 pass \
+  && ok "--records with no decisions page: FC-R05 says so, never a pass" || bad "records decisions-page none"
+rm -rf "$work/rroot5"; cp -R "$rroot" "$work/rroot5"; mkdir -p "$work/rroot5/docs/reference"
+python3 - "$work/rec-api3/graphql/issues-1.json" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[0]["body"] += "\n## Decisions\n\n- 2026-11-01: reversed by #2 (y holds).\n"
+json.dump(d, open(sys.argv[1], "w"))
+PY2
+# A cited issue past the records read is read by number only with --all: in a window, one
+# a reversed-by line was added to was updated, so it is in the window.
+for page in "- A decision. 2026-10-01, #1|review|" "- A decision. 2026-11-02, #1|pass|" "- A decision. 2026-10-01, #7|unknown|--all"; do
+  flag="${page##*|}"; page="${page%|*}"
+  printf '# Decisions in force\n\n%s\n' "${page%|*}" > "$work/rroot5/docs/reference/decisions-in-force.md"
+  rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$work/rroot5" --no-network --repo o/r --records ${flag:+"$flag"} 2>&1)"
+  want="${page#*|}"; others="review pass unknown"; others="${others/$want/}"
+  fine=1; for o in $others; do ! is "$out" FC-R05 "$o" || fine=0; done
+  is "$out" FC-R05 "$want" && [ "$fine" = 1 ] && ok "--records: decisions page '${page%|*}' is FC-R05 $want" || bad "records decisions-page $want"
+done
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
