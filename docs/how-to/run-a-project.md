@@ -291,8 +291,8 @@ if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 
 - **Order:** raise the project's plinth pin to v2.50.0 or later first, then
   add the line, by hand or with `/plinth:template-update`. On an older pin
   the required `ci / floor-check` fails the pull request that adds it. A
-  project's own test or rule against any job-level `if:` (one made with plinth
-  has such a test) fails on this line until it admits this exact text.
+  project that carries its own test or rule against any job-level `if:`
+  fails it on this line until that test admits this exact text.
 - **What it skips:** only those two jobs. The `image` job of a `backend`,
   `data-ml` or `web` project still runs on such an edit (decided 2026-12-09,
   #1500). For a closed pull request's `edited` event GitHub reads the
