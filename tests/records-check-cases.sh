@@ -226,7 +226,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0, same-work 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0, same-work 0, resolved 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -830,7 +830,7 @@ has "two open issues sharing most title words are a question" "INFO  same-work: 
 has "a name only inside an HTML comment links nothing a reader sees" "INFO  same-work: $U/issues/13 "
 for n in 5 7 9 11; do hasnt "issue $n: one names the other, a parent, one title pattern or a shared prefix is not asked" "same-work: $U/issues/$n "; done
 hasnt "a judgement check is never a WARN" "WARN  same-work"
-has "it is counted on the last line" "same-work 2;"
+has "it is counted on the last line" "same-work 2, resolved 0;"
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
 has "in a window, a pair with one issue updated in it is asked" "INFO  same-work: $U/issues/1 "
 hasnt "in a window, a pair with neither updated in it is not" "same-work: $U/issues/13 "
@@ -875,6 +875,79 @@ rm "$sapi/graphql/open-1.json"
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "open issues not read: not verified, the rest of the run goes on" "SKIP  same-work: the open issues of o/r could not be read (page 1: no answer), so not verified"
 has "the rest of the run goes on" "PASS  home-path"
+# ---- FC-R10 (#1109): an open issue with every acceptance criterion ticked, or with a merged
+# pull request that closes it, is a question ("is it done?"); one that says why it stays open,
+# one with a criterion left, a pull request not merged and ticks outside the criteria are not.
+tapi="$work/tapi"; mkdir -p "$tapi/graphql"
+python3 - "$tapi" <<'PY2'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def o(n, title, body="", prs=(), total=None, at="2026-11-20T00:00:00Z"):
+    nodes = [{"url": f"{U}/pull/{p}", "merged": m} for p, m in prs]
+    return {"number": n, "url": f"{U}/issues/{n}", "title": title, "updatedAt": at, "body": body, "parent": None,
+            "closedByPullRequestsReferences": {"totalCount": len(nodes) if total is None else total, "nodes": nodes}}
+crit = lambda *boxes: "## What to build\n\nx\n\n## Acceptance criteria\n\n" + "".join(f"- [{b}] c{i}\n" for i, b in enumerate(boxes))
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", []))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/open-1.json", conn("issues", [
+    o(1, "Ship the look back", crit("x", "X"), at="2026-12-05T00:00:00Z"),
+    o(2, "Speed up the slow tests", crit("x", " "), prs=[(8, False), (9, True)]),
+    o(3, "Make the suite faster", crit("x", "x") + "\n## Progress\n\nThe criteria are met; it stays open until the mark is reached.\n"),
+    o(4, "Measure the window", "## What to build\n\n- [x] a\n- [x] b\n\n## Acceptance criteria\n\n- [ ] c\n"),
+    o(5, "Draft a line per record", crit("x", " ")),
+    o(6, "Apply one record", crit(" "), prs=[(10, False)]),
+    o(7, "Name the rewind command", crit("x") + "\n<!-- stays open for now -->\n"),
+    o(8, "Read the story", "## Acceptance criteria\n\n```\n- [x] c\n```\n"),
+    o(11, "Rename the guide block", "no criteria")]))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
+has "an open issue with every criterion ticked is a question" "INFO  resolved: $U/issues/1 (\"Ship the look back\") is open with every one of its 2 acceptance criteria ticked: is it done? Close it with its ending, or write why it stays open"
+has "an open issue with a merged closing pull request is a question, naming it" "INFO  resolved: $U/issues/2 (\"Speed up the slow tests\") is open while $U/pull/9, merged, says it closes it: is it done?"
+has "a reason to stay open only inside an HTML comment says nothing a reader sees" "INFO  resolved: $U/issues/7 "
+for n in 3 4 5 6 8 11; do hasnt "issue $n: a reason to stay open, a criterion left, ticks outside the criteria or in code, a pull request not merged, or no criteria is not asked" "resolved: $U/issues/$n "; done
+hasnt "a judgement check is never a WARN" "WARN  resolved"
+hasnt "a question is no pass" "PASS  resolved"
+has "it is counted on the last line" "resolved 3;"
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
+has "in a window, an issue updated in it is asked" "INFO  resolved: $U/issues/1 "
+hasnt "in a window, an issue not updated in it is not" "resolved: $U/issues/2 "
+has "in a window, the issues left out are counted, never a pass" "INFO  resolved: 2 open issues with every acceptance criterion ticked or a merged pull request that closes it, not updated since the window began, not asked (--all asks them)"
+hasnt "in a window, no pass" "PASS  resolved"
+python3 - "$tapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [x for x in n if x["number"] in (3, 4, 5, 6, 8, 11)]
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a pass names how many open issues it read" "PASS  resolved: no open issue (6 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open"
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$work" 2>&1)"
+has "with no criteria heading read, the pass says so" "PASS  resolved: no open issue (6 read) has a merged pull request that closes it, unless it says why it stays open (criteria not read: no file names an acceptance-criteria heading)"
+python3 - "$tapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+n[3]["closedByPullRequestsReferences"]["totalCount"] = 7   # issue 6: a merged one may be past the first page
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "linked pull requests not all read, none merged: not verified" "SKIP  resolved: 1 open issues not read, so not verified"
+hasnt "linked pull requests not all read is no pass" "PASS  resolved"
+python3 - "$tapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+n[3]["closedByPullRequestsReferences"]["totalCount"] = 1
+del n[2]["closedByPullRequestsReferences"]   # issue 5: its linked pull requests not in the answer
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "linked pull requests missing from the answer: not verified" "SKIP  resolved: 1 open issues not read, so not verified"
+rm "$tapi/graphql/open-1.json"
+out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "open issues not read: not verified" "SKIP  resolved: the open issues of o/r could not be read (page 1: no answer), so not verified"
+hasnt "open issues not read: no pass" "PASS  resolved"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"

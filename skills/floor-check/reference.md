@@ -807,6 +807,7 @@ do. Each line it prints comes out as one result:
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R08 | two open issues whose titles share most of their words, unless one names the other or is its parent: a question for the person, "are they the same work?"; experimental |
+| FC-R10 | an open issue with every acceptance criterion ticked, or with a merged pull request GitHub links as closing it, unless it says why it stays open: a question for the person, "is it done?"; experimental |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); with `--all` only |
@@ -859,7 +860,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R02, FC-R03, FC-R04, FC-R05, FC-R08, FC-R13, FC-R18, #1109):** judgement checks are `review`
+- **Questions (FC-R02, FC-R03, FC-R04, FC-R05, FC-R08, FC-R10, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -942,6 +943,21 @@ do. Each line it prints comes out as one result:
   about. Only the person knows whether it is the same work, and closing one
   as a duplicate is theirs, one at a time. A list not read whole is not
   verified.
+- **Work that may be done (FC-R10, #1109):** the same list of open issues,
+  with the first 5 pull requests GitHub links as closing each. An open issue
+  is asked about when every item under its acceptance-criteria heading is
+  ticked, or when one of those pull requests is merged. Not asked: an issue
+  whose body says why it stays open, in FC-R03's words ("stays open", "left
+  open", outside code and HTML comments). Commits that mention an issue are
+  not read: a `Part of #N` line names work still open, and on the open
+  issues of 2026-12-09 that sign matched 9 in plinth and 12 in
+  coolbress/nexusbt. Measured the same day: no open issue in either has a
+  merged closing pull request; 3 in plinth and 1 in coolbress/nexusbt have
+  every criterion ticked, and the coolbress/nexusbt one says why it stays
+  open, so 3 are asked about. In a window, an issue not updated in it is
+  counted in an INFO line, never a pass. Only the person knows whether the
+  work is done; an issue whose linked pull requests were not all read, none
+  of the first merged, is not verified.
 - **Who did the work (FC-R19, #1498):** a short list of multi-word
   phrases, read outside code and HTML comments and across line breaks, in
   any case: "implementing session", "coordinating session", "merging

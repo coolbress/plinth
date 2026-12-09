@@ -1889,6 +1889,9 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R08", "no two open issues share most of their title words, unless one names the other or is its parent",
             states=("pass", "review", "unknown", "info"), handoff="person", lifecycle="experimental",
             fix="close one as a duplicate of the other, or name the other (#N) in one and say how it differs", messages=msg),
+        rec("FC-R10", "no open issue has every acceptance criterion ticked or a merged pull request that closes it, "
+            "unless it says why it stays open", states=("pass", "review", "unknown", "info"), handoff="person",
+            lifecycle="experimental", fix="close the issue with its ending, or write why it stays open", messages=msg),
         rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review", "unknown"),
             handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
             messages=msg),
@@ -1933,7 +1936,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "decisions-page": "FC-R05", "same-work": "FC-R08", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "decisions-page": "FC-R05", "same-work": "FC-R08", "resolved": "FC-R10", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -2190,9 +2193,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         elif cid is None:
             cid = "FC-R12" if "reference" in msg else "FC-R00"
         # A judgement check's question is the person's to answer (#1109): review, reader person.
-        if cid in ("FC-R02", "FC-R03", "FC-R04", "FC-R05", "FC-R08", "FC-R13", "FC-R18") and kind == "info" \
+        if cid in ("FC-R02", "FC-R03", "FC-R04", "FC-R05", "FC-R08", "FC-R10", "FC-R13", "FC-R18") and kind == "info" \
                 and (cid != "FC-R05" or "does the line still hold" in msg) \
-                and (cid != "FC-R08" or "are they the same work" in msg):
+                and (cid != "FC-R08" or "are they the same work" in msg) \
+                and (cid != "FC-R10" or "is it done?" in msg):
             kind = "review"
         if kind not in REGISTRY[cid]["states"]:
             kind = "unknown" if "unknown" in REGISTRY[cid]["states"] else "info"
@@ -2201,7 +2205,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
              reader=(None if kind != "review" else "the person, who knows whether AI made it" if cid == "FC-R13"
                      else "the person, who knows whether it is a reversal" if cid == "FC-R02"
                      else "the person, who knows whether the line still holds" if cid == "FC-R05"
-                     else "the person, who knows whether it is the same work" if cid == "FC-R08" else "the person, who knows whether the record says enough"))
+                     else "the person, who knows whether it is the same work" if cid == "FC-R08"
+                     else "the person, who knows whether the work is done" if cid == "FC-R10" else "the person, who knows whether the record says enough"))
         last = cid
     rest_line(pending)
     # The next run starts where this one did, only when nothing in the window went unread:

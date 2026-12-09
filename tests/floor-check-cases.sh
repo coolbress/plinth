@@ -6573,6 +6573,27 @@ PY2
 rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --since 2026-12-01 2>&1)"
 is "$out" FC-R08 info && ! is "$out" FC-R08 pass && ! is "$out" FC-R08 review \
   && ok "--records in a window: a pair left out is FC-R08 info, never a pass or a question" || bad "records same-work window"
+# FC-R10 (#1109): an open issue a merged pull request closes is a question (review); one that
+# says why it stays open, a pass; the open issues not read, not verified; in a window, an
+# issue not updated in it is counted (info), never a pass or a question.
+cp "$work/rec-api3/graphql/open-1.json" "$work/rec-open-kept.json"
+for case in "merged|2026-11-20|review|--all" "stays open|2026-11-20|pass|--all" "|2026-11-20|unknown|--all" "merged|2026-11-20|info|--since 2026-12-01"; do
+  IFS='|' read -r body at want flags <<<"$case"; rm -f "$work/rec-api3/graphql/open-1.json"
+  [ "$want" = unknown ] || python3 - "$work/rec-api3/graphql/open-1.json" "$body" "$at" <<'PY2'
+import json, sys
+body = "It stays open until the mark is reached." if sys.argv[2] == "stays open" else ""
+nodes = [{"number": 40, "url": "https://github.com/o/r/issues/40", "title": "Speed up the slow tests", "updatedAt": sys.argv[3],
+          "body": body, "parent": None,
+          "closedByPullRequestsReferences": {"totalCount": 1, "nodes": [{"url": "https://github.com/o/r/pull/41", "merged": True}]}}]
+json.dump({"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}, open(sys.argv[1], "w"))
+PY2
+  # shellcheck disable=SC2086  # flags is one or two words, split on purpose
+  rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records $flags 2>&1)"
+  others="review pass unknown info"; others="${others/$want/}"
+  fine=1; for o in $others; do ! is "$out" FC-R10 "$o" || fine=0; done
+  is "$out" FC-R10 "$want" && [ "$fine" = 1 ] && ok "--records: an open issue '${body:-not read}' ($flags) is FC-R10 $want" || bad "records resolved $want"
+done
+mv "$work/rec-open-kept.json" "$work/rec-api3/graphql/open-1.json"   # the runs below read FC-R08's window pair
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
