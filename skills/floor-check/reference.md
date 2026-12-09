@@ -906,7 +906,8 @@ do. Each line it prints comes out as one result:
   decisions page; with no such file it says so and does not pass. Each list
   item's `#N` and `<this repository>#N` are cited records, outside code,
   HTML comments and links (an issue or a date inside a comment is not on
-  the line); the `(decided; not built yet: #N)` marker names the issue building
+  the line; a line outside code on the page as written or once comments are
+  removed is read, so removing a comment hides no line); the `(decided; not built yet: #N)` marker names the issue building
   the decision, not its record, and is left to
   `scripts/stale-decision-markers.sh`. A cited issue is asked about when one
   of its lines starts with a date (`- YYYY-MM-DD:` or `Decided YYYY-MM-DD:`,

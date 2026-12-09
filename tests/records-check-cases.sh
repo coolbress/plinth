@@ -750,6 +750,16 @@ has "a date inside an HTML comment is not the citation's date" "line 4 (\"- E.  
 has "a later issue cited only in inline code does not count as cited" "line 5 (\"- H. 2026-10-01, #34 \`#36\`\") cites $U/issues/34, which says"
 hasnt "an issue cited only inside an HTML comment is not a citation" "cites $U/issues/24,"
 has "only the citations a reader sees are counted" "decisions-page 3;"
+# Removing a comment opens no fence the page does not have: `<!-- x -->` before three backticks
+# is an HTML block on the page, and the list after it is read (#1513 review).
+printf '%s\n' '# Decisions in force' '' '<!-- x -->```' '' '- A. 2026-10-01, #10' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a fence that only removing a comment would open hides no line" "line 5 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says"
+hasnt "a fence that only removing a comment would open is no pass" "PASS  decisions-page"
+# A fence marker inside a comment opens no code block either (#1319): the list after it is read.
+printf '%s\n' '# Decisions in force' '' '<!--' '```' '-->' '- A. 2026-10-01, #10' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a fence marker inside a comment hides no line" "line 6 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says"
 # A cited issue past the records read that answers 404 or 410 was not read either: not a pass (#1510 review).
 # FC-R12 reads references in record bodies only, so a page-only citation is nobody else's.
 printf '{"__status": 404}' > "$dapi/repos/o/r/issues/30.json"; printf '{"__status": 410}' > "$dapi/repos/o/r/issues/31.json"
