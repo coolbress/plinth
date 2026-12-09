@@ -38,7 +38,8 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - Questions come host first (each host's readiness shown), then what the project is, then name and visibility; every answer stays a flag. 2026-11-24, #1067
 - Every answer is shown in one table before anything is created; only the rows picked are asked again. 2026-11-24, #1068
 - Choices that change the wall are offered: required ones asked, tuning values not asked. 2026-11-02, #765
-- Every choice the door takes as a flag is shown before the table, related choices two to a screen, each with a plain explanation, its options, the recommendation with its reason and how to change it later; the records language is one of them, and no "take every recommendation" shortcut is offered. 2026-12-01, #1369 (decided; not built yet: #1369)
+- Every choice the door takes as a flag is shown before the table, related choices two to a screen, each with a plain explanation, its options, the recommendation with its reason and how to change it later; the records language is one of them, and no "take every recommendation" shortcut is offered. 2026-12-01, #1369 (decided; not built yet: #1474)
+- What people get when the project is done is asked once after the description, only when it does not say (`--gives`), and written to the project's `docs/agents/product.md`; "nothing yet" writes `not decided`, and nothing is guessed without saying so. 2026-12-05, #1474 (decided; not built yet: #1474)
 - What a new project starts with turned off is told at the end and in the guide, not asked. 2026-11-02, #763
 - On a private repository the door reads Code Security and Secret Protection and never turns them on; a paid charge is a person's decision. 2026-10-02, #350
 - new-project says how long it runs, and the agent waits for that run instead of starting another. 2026-11-13, #919
@@ -146,6 +147,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 ## Template and archetypes
 
 - plinth and plinth-template stay separate repositories. 2026-11-18, #953. Reconsider when Copier filters a repository's tags by a prefix (copier-org/copier#2119) or reads a template from a subdirectory of a repository (copier-org/copier#1571), when the template is given plinth's version number, or when cross-repository incidents continue after the pinned `canary-template` render; look again on 2027-05-25, with no scheduled watcher. 2026-11-25, #1132
+- plinth makes Python projects: a mobile app, a desktop app, a browser extension or a web app with no server is outside what it makes, and new-project says so in one sentence before any kind is recommended; no new kind is added for them. 2026-12-09, #1474
 - Web is Django on its LTS, and Render is the one hosting path built (about $13 a month, no free Postgres, no spending cap promised). 2026-10-20, #604
 - Other hosts are listed with the date they were read; no second host is built until a stated condition is met. 2026-10-27, #639
 - One new archetype, dashboard (#1069), and three options on existing archetypes, in this order: a scheduled run on `cli` (#1070), calling Claude on `cli`, `dashboard` and `backend` (#1071), and a Render background worker on `backend` for bots (#1072). 2026-11-25, #1069 (decided; not built yet: #1069, #1070, #1071, #1072)

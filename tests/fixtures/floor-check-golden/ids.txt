@@ -165,6 +165,7 @@ FC-R03 every parent's state agrees with its sub-issues
 FC-R04 every completed issue's unticked criteria have a reason in its ending
 FC-C30 the packaging items do not apply without Python packaging metadata
 FC-R18 no open issue ready for an agent holds a question with no default in Not sure yet
+FC-R19 no record says who did the work rather than what was done and decided
 FC-G16 Claude Code's settings turn the bypass-permissions mode off
 FC-B21 the tracked .mcp.json holds no secret in plain text
 FC-G17 no MCP server in ~/.claude.json holds a secret in plain text

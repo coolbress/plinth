@@ -292,7 +292,7 @@ names = ("LINK_LINE = ", "TRAILER = ", "def closing_position(", "def own_paragra
 if os.environ.get("FIELDS"):
     names = ("COMMENT = ", "FENCE = ", "HEADING = ", "CHECKED = ", "REVIEW = ", "ENDING = ", "KINDS = ", "REVIEW_FORM = ", "HOW = ",
              "def unfenced(", "def bare(", "def checked_text(", "def review_values(", "def review_filled(", "def field_lines(",
-             "CODE_SPAN = ", "LINKS = ", "BARE = ", "def unknown_numbers(")
+             "CODE_SPAN = ", "LINKS = ", "BARE = ", "def unknown_numbers(", "VOICE = ", "VOICE_HOW = ", "def voice_lines(")
 fails = [s for s in names if not block(py, s) or block(py, s) != block(gl, s)]
 print("\n".join(f"{s.strip()} differs from {sys.argv[1].rsplit('/', 1)[-1]}" for s in fails)); sys.exit(1 if fails else 0)
 PY
@@ -521,6 +521,13 @@ fields $'## What I checked myself:\n\nRan make check: 12 passed.' 'Review: third
 expect "a heading with a colon and a named third-party review: two pass lines" 0 "pass: MR description, says what the person checked themselves" "pass: MR description, says which review ran"
 desc "$what It is the second of the two fixes #65 decided."$'\n\n'"$checked"$'\n\nReview: fresh-context\n\n'"$by"
 expect "a red closing check still writes the fields' lines" 1 "fail: MR description, merging it would close" "pass: MR description, says which review ran"
+# Who did the work, narrated (#1498): the same warning on a merge request, never a red.
+fields "$checked"$'\n\nThe merging session ran it.' 'Review: fresh-context'
+expect "\"merging session\": warns naming it, and the job passes" 0 \
+  "not yet confirmed: MR description says who did the work (\"merging session\")" "issue-tracker.md#what-a-record-has-to-carry"
+fields "$checked"$'\n\nDecided 2026-12-08: the check stays advisory; a trading session is a product term.' 'Review: fresh-context'
+expect "a dated decision and \"session\" alone: the job passes" 0 "pass: MR description, says which review ran"
+refuse "... and no warning about who did the work" "says who did the work"
 desc "${what:0:20}" true
 refuse "an unread description writes no field line" "says which review ran"
 

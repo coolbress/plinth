@@ -319,6 +319,10 @@ you can type instead:
 - `--records-language=<language>`: the language the project's issues, pull
   requests and documents are written in, named in English (`<language>`, such as `Japanese`);
   English when not given.
+- `--gives=command|link|file|not-decided`: what people get when the
+  project is done, written into its `docs/agents/product.md`;
+  `not-decided` writes `not decided`, and with none given the file says
+  `not recorded`.
 - `--no-custom-user-model`, for `web` only: start with Django's `auth.User`
   instead of the project's own `accounts.User`, which a new `web` project
   gets without being asked.
