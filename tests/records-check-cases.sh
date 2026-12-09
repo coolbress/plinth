@@ -901,20 +901,24 @@ w("graphql/open-1.json", conn("issues", [
     o(6, "Apply one record", crit(" "), prs=[(10, False)]),
     o(7, "Name the rewind command", crit("x") + "\n<!-- stays open for now -->\n"),
     o(8, "Read the story", "## Acceptance criteria\n\n```\n- [x] c\n```\n"),
-    o(11, "Rename the guide block", "no criteria")]))
+    o(11, "Rename the guide block", "no criteria"),
+    o(12, "Plant the fixture", crit("x") + "\n```\nThe fixture stays open\n```\n"),
+    o(13, "Plant the inline fixture", crit("x") + "\nThe flag `stays open` is a name.\n")]))
 PY2
 out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
 has "an open issue with every criterion ticked is a question" "INFO  resolved: $U/issues/1 (\"Ship the look back\") is open with every one of its 2 acceptance criteria ticked: is it done? Close it with its ending, or write why it stays open"
 has "an open issue with a merged closing pull request is a question, naming it" "INFO  resolved: $U/issues/2 (\"Speed up the slow tests\") is open while $U/pull/9, merged, says it closes it: is it done?"
 has "a reason to stay open only inside an HTML comment says nothing a reader sees" "INFO  resolved: $U/issues/7 "
+has "a reason to stay open only inside a code block is no reason (#1518 review)" "INFO  resolved: $U/issues/12 "
+has "a reason to stay open only inside inline code is no reason" "INFO  resolved: $U/issues/13 "
 for n in 3 4 5 6 8 11; do hasnt "issue $n: a reason to stay open, a criterion left, ticks outside the criteria or in code, a pull request not merged, or no criteria is not asked" "resolved: $U/issues/$n "; done
 hasnt "a judgement check is never a WARN" "WARN  resolved"
 hasnt "a question is no pass" "PASS  resolved"
-has "it is counted on the last line" "resolved 3;"
+has "it is counted on the last line" "resolved 5;"
 out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
 has "in a window, an issue updated in it is asked" "INFO  resolved: $U/issues/1 "
 hasnt "in a window, an issue not updated in it is not" "resolved: $U/issues/2 "
-has "in a window, the issues left out are counted, never a pass" "INFO  resolved: 2 open issues with every acceptance criterion ticked or a merged pull request that closes it, not updated since the window began, not asked (--all asks them)"
+has "in a window, the issues left out are counted, never a pass" "INFO  resolved: 4 open issues with every acceptance criterion ticked or a merged pull request that closes it, not updated since the window began, not asked (--all asks them)"
 hasnt "in a window, no pass" "PASS  resolved"
 python3 - "$tapi/graphql/open-1.json" <<'PY2'
 import json, sys

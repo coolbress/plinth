@@ -1538,7 +1538,8 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
     merged pull request GitHub links as closing it. Only a person knows whether
     it is done (a criterion may be ticked ahead, a pull request may have done
     part), so a question, never a failure. Not asked: an issue whose body says
-    why it stays open (FC-R03's words, outside code and HTML comments). With
+    why it stays open (FC-R03's words, in prose: outside code blocks, inline
+    code and HTML comments). With
     --since, an issue not updated in the window is counted, never a pass. A
     list not read whole, or an issue whose linked pull requests were not all
     read and none of the first merged, is not verified. Commits that mention
@@ -1553,7 +1554,10 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
     outside = 0
     for i in issues:
         body = clean(i.get("body") or "")[0]
-        if STAYS_OPEN.search(body):
+        # The reason is read in prose only: words in a code block or inline code are an
+        # example or a name, not the issue saying why it stays open (#1518 review).
+        prose = "\n".join(INLINE_CODE.sub(" ", ln) for _, ln in outside_fences(body))
+        if STAYS_OPEN.search(prose):
             continue
         prs = i.get("closedByPullRequestsReferences")
         got_prs = prs.get("nodes") if isinstance(prs, dict) else None

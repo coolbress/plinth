@@ -948,7 +948,7 @@ do. Each line it prints comes out as one result:
   is asked about when every item under its acceptance-criteria heading is
   ticked, or when one of those pull requests is merged. Not asked: an issue
   whose body says why it stays open, in FC-R03's words ("stays open", "left
-  open", outside code and HTML comments). Commits that mention an issue are
+  open", outside code blocks, inline code and HTML comments). Commits that mention an issue are
   not read: a `Part of #N` line names work still open, and on the open
   issues of 2026-12-09 that sign matched 9 in plinth and 12 in
   coolbress/nexusbt. Measured the same day: no open issue in either has a
