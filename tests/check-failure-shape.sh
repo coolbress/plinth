@@ -268,6 +268,15 @@ grep -qx -- '- fail: pytest on .python-version' "$rt/summary" && ok "the summary
 [ "$(grep -n '^fail: pytest on .python-version$' "$out" | cut -d: -f1)" -lt "$(grep -n '^failed: ' "$out" | cut -d: -f1)" ] 2>/dev/null \
   && ok "the summary's lines are in the log too, above the block" || bad "the log lacks the summary's lines" "$(cat "$out")"
 
+# --durations=15 (#1519): pytest prints the list between the failures and
+# the short summary; the same test and annotation are read through it.
+pre pytest durations; test_verdict x PYTEST=failure; out="$rt/out"
+grep -qx 'failed: pytest on .python-version: tests/test_app.py::test_add_negative failed' "$out" \
+  && grep -qx '::error file=tests/test_app.py,line=10::FAILED tests/test_app.py::test_add_negative - assert -2 == -3' "$out" \
+  && [ "$(grep -c '^::error file=' "$out")" = 1 ] \
+  && ok "the slowest-durations list in the log: the same failed: line and one annotation" || bad "the durations list changed what Verdict reads" "$(cat "$out")"
+shape "a log with the slowest-durations list" "$out" "$rc"
+
 pre pytest many; test_verdict x PYTEST=failure; out="$rt/out"
 if [ "$(grep -c '^::error file=tests/test_many.py,line=[0-9]*::FAILED ' "$out")" = 9 ] \
    && grep -qx '::notice::showing 9 of 12 failed tests; every one is in the pytest step'"'"'s log' "$out"; then ok "twelve failures: nine annotations and one showing 9 of 12"
