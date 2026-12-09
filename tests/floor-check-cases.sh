@@ -6506,6 +6506,25 @@ grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run re
   && grep -q '1970-01-01T00:00:00Z' "$rstate" \
   && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
 cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
+# FC-R02 (#1109): an issue saying it reverses an earlier one that does not say so is
+# a question (review), read by the person who knows whether it is a reversal.
+rm -rf "$work/rec-api3"; cp -R "$rapi" "$work/rec-api3"
+python3 - "$work/rec-api3/graphql/issues-1.json" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+n[0]["createdAt"] = "2026-09-01T00:00:00Z"
+n[1]["body"] += "\n## Decisions\n\n- Decided 2026-11-01: this reverses the decision in #1.\n"
+json.dump(d, open(sys.argv[1], "w"))
+PY2
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R02 review && ! is "$out" FC-R02 pass && grep -q 'reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1' <<<"$out" \
+  && ok "--records: an unsaid reversal is FC-R02 review, never a pass" || bad "records reversal review"
+# The earlier issue is past the records read and could not be read by number: not verified.
+sed -i.bak 's/reverses the decision in #1\./reverses the decision in #7./' "$work/rec-api3/graphql/issues-1.json"
+printf '{"__status": 502}' > "$work/rec-api3/repos/o/r/issues/7.json"
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+is "$out" FC-R02 unknown && ! is "$out" FC-R02 pass \
+  && ok "--records: a reversed issue that could not be read is FC-R02 not verified, never a pass" || bad "records reversal unread"
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"
@@ -6571,7 +6590,7 @@ is "$out" FC-R11 unknown && is "$out" FC-R13 unknown && is "$out" FC-R14 unknown
 recs no
 rec "$rroot" --all
 is "$out" FC-R01 pass && is "$out" FC-R11 pass && is "$out" FC-R12 pass && is "$out" FC-R13 pass && is "$out" FC-R15 pass && is "$out" FC-R16 pass \
-  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass && is "$out" FC-R18 pass \
+  && is "$out" FC-R03 pass && is "$out" FC-R04 pass && is "$out" FC-R17 pass && is "$out" FC-R18 pass && is "$out" FC-R02 pass \
   && ok "--records on clean records: each rule passes" || bad "records clean"
 rm "$rapi/graphql/history-pulls-1.json" "$rapi/repos/o/r.json"; rec "$rroot" --all
 is "$out" FC-R17 unknown && ok "--records: whether the repository is public not read is FC-R17 not verified" || bad "records repo-name unknown"

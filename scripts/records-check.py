@@ -66,6 +66,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -256,7 +257,7 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
 
 ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state stateReason updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
+nodes{number url state stateReason createdAt updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
 parent{number url state} subIssues(first:50){totalCount nodes{number url state}}}}}}"""
 ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
@@ -1111,6 +1112,142 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
         line("PASS", f"unsure: no open {READY_LABEL} issue holds a question with no default in Not sure yet")
 
 
+# FC-R02 (#1109): a later record's own words that it reverses an earlier one: an active verb,
+# then the first reference after it in that sentence. A past participle ("superseded by #N",
+# "a replaced bar", "Order reversed") says this record was the one reversed, or is an
+# adjective: read on real records (2026-12-08), those were most of a looser rule's questions.
+# "replaces" counts only when "decision" stands between it and the reference.
+REVERSES = re.compile(r"\b(?:revers(?:e|es|ing)|supersed(?:es|ing)|overturn(?:s|ing)|overrid(?:es|ing)"
+                      r"|(?P<rep>replac(?:es|ing)))\b", re.IGNORECASE)
+# The earlier record's own line, read generously: a reversal word and the later issue's
+# number on one line, in any order ("reversed for `map` ... (#1087)", "narrowed by #1076").
+REVERSED_BY = re.compile(r"\b(?:revers|supersed|replac|overturn|overrid|narrow)\w*", re.IGNORECASE)
+NEGATED = re.compile(r"\b(?:not|never|nothing|no)\b(?:\s+\w+){0,2}\s*$|n't\s*$", re.IGNORECASE)
+SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")
+REVERSAL_READS = 20   # earlier records read one by one, past the window, in a run
+QUOTE = 160
+
+
+def prose_units(body: str) -> list[str]:
+    """A body's prose outside code, a paragraph or a list item to one string: Markdown's
+    soft line breaks joined (#1505 review), broken at a blank line, before and after a heading, a new
+    list item, a quote's start and a code block. Inline code and links are blanked as
+    refs() blanks them: a link's text is not a reference."""
+    units: list[list[str]] = []
+    last, heading = -1, False
+    for n, ln in outside_fences(body):
+        bare = ln.strip()
+        if not bare or heading or n != last + 1 or re.match(r"#{1,6}\s|(?:[-*+]|\d+[.)])\s|>", bare) or not units:
+            units.append([])
+        if bare:
+            units[-1].append(bare)
+        last, heading = n, bool(re.match(r"#{1,6}\s", bare))
+    out = []
+    for u in units:
+        text = INLINE_CODE.sub(" ", " ".join(u))
+        text = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", text)
+        out.append(re.sub(r"https?://\S+", " ", text))
+    return [t for t in out if t.strip()]
+
+
+def reversal_claims(body: str) -> list[tuple[int, str]]:
+    """(the earlier issue's number, the sentence) for each sentence of a body that says
+    it reverses an earlier record of this repository, outside code; one per number."""
+    out: dict[int, str] = {}
+    own = (audited or "").casefold()
+    for text in prose_units(body):
+        for m in REVERSES.finditer(text):
+            if NEGATED.search(text[:m.start()]):
+                continue
+            if m.group(0).lower() == "reverse" and re.search(r"\b(?:the|a|in|its|their)\s+$", text[:m.start()], re.IGNORECASE):
+                continue   # the noun: "or the reverse"
+            after = text[m.end():]
+            end = SENTENCE_END.search(after)
+            ref = REF.search(after[:end.start() if end else len(after)])
+            if not ref or (ref.group(1) is not None and ref.group(1).casefold() != own):
+                continue
+            if m.group("rep") and not re.search(r"\bdecision", after[:ref.start()], re.IGNORECASE):
+                continue
+            starts = [x.end() for x in SENTENCE_END.finditer(text[:m.start()])]
+            stop = m.end() + ref.end() + len(after[ref.end():]) - len(re.sub(r"^[^\s,;:]*", "", after[ref.end():]))
+            quote = text[starts[-1] if starts else 0:stop].strip()
+            if len(quote) > QUOTE:
+                quote = "..." + quote[-(QUOTE - 3):]
+            out.setdefault(int(ref.group(2)), quote)
+    return list(out.items())
+
+
+def says_reversed(body: str, later: int) -> bool:
+    """Whether a record says it was reversed by issue `later`: a line with a reversal
+    word (reversed, superseded, replaced, narrowed, ...) that names it. A
+    qualified name starts at a boundary: other-o/r#N is another repository. Inline
+    code and a link's text are blanked, as refs() blanks them (#1505 review); a
+    link's http(s) URL stays, so a link to this repository's issue still says it;
+    an in-page anchor or the link's title does not."""
+    name = re.escape(audited or "")
+    for _, ln in outside_fences(body):
+        ln = re.sub(r"\[[^\]]*\]\(\s*(https?://[^\s)]+)?[^)]*\)", lambda m: f" {m.group(1) or ''} ", INLINE_CODE.sub(" ", ln))
+        if REVERSED_BY.search(ln) and re.search(rf"(?<![\w/#])#{later}\b|(?<![\w./-]){name}#{later}\b|github\.com/{name}/issues/{later}\b", ln, re.IGNORECASE):
+            return True
+    return False
+
+
+def reversals(issues: list[dict], judged: set[str] | None = None, records_unread: int = 0) -> None:
+    """FC-R02 (`reversal`), a judgement check (#1109): an issue that says it reverses
+    an earlier issue of this repository whose body does not say so. Decided
+    2026-11-25: the reversal line is for a decision others may have relied on, so
+    an earlier record made the same day or the day before is not asked about (it
+    is rewritten as the current decision). Only a person knows whether it is a
+    reversal, so a question that quotes the line, never a failure. An earlier
+    record outside the records read is read by number, at most REVERSAL_READS
+    in a run; one that could not be read leaves the check not verified."""
+    by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
+    asks: list[tuple[str, str]] = []
+    unread = reads = 0
+    for i in issues:
+        if not isinstance(i.get("number"), int) or (judged is not None and i.get("url") not in judged):
+            continue
+        for n, ln in reversal_claims(i.get("body") or ""):
+            if n == i["number"]:
+                continue
+            e = by_num.get(n)
+            if e is None:
+                if reads >= REVERSAL_READS:
+                    unread += 1
+                    continue
+                reads += 1
+                status, data = rest(f"repos/{audited}/issues/{n}")
+                if status in (404, 410):
+                    continue   # a reference to nothing: FC-R12's
+                if status != 200 or not isinstance(data, dict):
+                    unread += 1
+                    continue
+                if "pull_request" in data:
+                    continue   # a pull request is not the record a decision is kept in
+                e = {"number": n, "url": data.get("html_url"), "createdAt": data.get("created_at"),
+                     "body": clean(data.get("body") or "")[0]}
+                by_num[n] = e
+            if says_reversed(e.get("body") or "", i["number"]):
+                continue
+            made, later = str(e.get("createdAt") or "")[:10], str(i.get("updatedAt") or "")[:10]
+            try:
+                if date.fromisoformat(made) >= date.fromisoformat(later) - timedelta(days=1):
+                    continue   # made the same day or the day before: rewritten, not marked
+            except ValueError:
+                pass   # a date not known: asked about
+            quote = ln
+            asks.append(("reversal", (f"reversal: {i.get('url')} says it reverses {e.get('url')} "
+                                      f"(\"{quote}\"), and {e.get('url')} does not say so: add a dated "
+                                      f"\"reversed by #{i['number']}\" line to it, or is it not a reversal?{by(i)}")))
+    ASKS.extend(asks)
+    if records_unread:
+        line("SKIP", f"reversal: {records_unread} records not read, so reversals not all verified")
+    elif unread:
+        line("SKIP", f"reversal: {unread} reversed issues could not be read, so not verified")
+    elif not asks:
+        line("PASS", "reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N")
+
+
 def ask() -> None:
     """The run's questions, taken in turn from each check, so every check with a
     question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
@@ -1425,6 +1562,7 @@ def check(root: Path, repo: str) -> None:
     continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None,
                len(issues_unread) + len(pulls_unread))
     not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
+    reversals(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1541,7 +1679,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

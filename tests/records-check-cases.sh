@@ -225,7 +225,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -590,6 +590,111 @@ PY
 out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "labels cut before ready-for-agent is known: not verified" "SKIP  unsure: 1 open issues whose labels were cut before ready-for-agent is known not verified"
 hasnt "and no pass" "PASS  unsure"
+# ---- FC-R02 (#1109): an issue that says it reverses an earlier one whose body
+# does not say so is a question that quotes the line; the earlier record's own
+# "reversed by" line, one made the same day or the day before, a noun, a
+# negation, a "replaces" with no decision, code and another repository are not.
+rapi="$work/rapi"; mkdir -p "$rapi/graphql" "$rapi/repos/o/r/issues"
+python3 - "$rapi" <<'PY2'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body, made="2026-10-01T00:00:00Z", when="2026-11-20T00:00:00Z"):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "createdAt": made,
+            "updatedAt": when, "body": body, "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+issues = [
+    issue(100, "## Decisions\n\n- Decided 2026-10-01: a package without the field is read as older.\n"),
+    issue(101, "## Decisions\n\n- C5 reverses the decision of 2026-10-01 (#100): today it is rejected.\n"),
+    issue(102, "## Decisions\n\n- Decided 2026-10-01: x.\n- 2026-11-20: reversed by #103 (y holds).\n"),
+    issue(103, "## Decisions\n\n- Decided 2026-11-20: this supersedes #102.\n"),
+    issue(104, "## Decisions\n\n- Decided 2026-11-19: x.\n", made="2026-11-19T10:00:00Z"),
+    issue(105, "## Decisions\n\n- Decided 2026-11-20: this reverses #104, decided yesterday.\n"),
+    issue(106, "Either a then b, or the reverse; see #100.\n"),
+    issue(107, "This does not reverse #100.\n"),
+    issue(108, "This script replaces #100's loop.\n"),
+    issue(109, "The form `reverses #100` is one line.\n"),
+    issue(110, "- 2026-11-20: reversed by #100 (it holds).\n"),
+    issue(111, "## Decisions\n\n- Decided 2026-11-20: this overrides the decision in #200.\n"),
+    issue(112, "## Decisions\n\n- Decided 2026-11-20: this reverses x/y#5.\n"),
+    issue(113, "## Decisions\n\n- Decided 2026-11-20: this replaces the decision in #201.\n"),
+    issue(114, "## Decisions\n\n- This supersedes #300.\n"),
+    # Past participles, read on real records: this record is the one reversed, or an adjective.
+    issue(115, "**Superseded, 2026-09-17**, by #100 (the body under the template's headings).\n"),
+    issue(116, "A superseded row in #100 is counted as missing.\n"),
+    issue(117, "Order reversed: this lands before #100.\n"),
+    # "replaces" with "decision" only after the reference is not a reversal.
+    issue(118, "This replaces two special cases with one rule (#100 Decisions 1 stays as written).\n"),
+    # Two sentences naming one earlier issue: one question.
+    issue(119, "## Decisions\n\n- It overturns #100's order.\n- Decided 2026-11-20: this reverses #100 again.\n"),
+    # The earlier record says it in its own order (a real record's form): no question.
+    issue(120, "## Decisions\n\n- 2026-11-24: reversed for `map`: it is one screen now (#121). Narrowed by #122.\n"),
+    issue(121, "## Decisions\n\n- Decided 2026-11-24: this reverses #120's depth for map.\n"),
+    issue(122, "## Decisions\n\n- Decided 2026-11-24: this partly reverses #120.\n"),
+    # Another repository's URL with the same number is not the earlier record saying it.
+    issue(123, "## Decisions\n\n- 2026-11-20: reversed by #9; see https://github.com/x/y/issues/124.\n"),
+    issue(124, "## Decisions\n\n- We reverse #123.\n"),
+    issue(125, "- [x] A resume without a folder, or the reverse, is refused (#100).\n"),
+    # A sentence soft-wrapped over two lines is one sentence (#1505 review).
+    issue(126, "## Decisions\n\nDecided 2026-11-20: this reverses the decision in\n#100.\n"),
+    # A link's text is not a reference: another repository's issue linked as [#100](url) (#1505 review).
+    issue(127, "## Decisions\n\nDecided 2026-11-20: this reverses [#100](https://github.com/x/y/issues/100).\n"),
+    # A blank line, a heading or a new list item ends the sentence's unit.
+    issue(128, "This reverses\n\n#100 is another paragraph.\n\n## It overturns\n#100 here.\n\n- It supersedes\n- #100, a list.\n"),
+    # A reversed-by line naming another repository whose name ends in this one's (other-o/r, xo/r) is not this record saying it (#1505 review).
+    issue(129, "## Decisions\n\n- 2026-11-20: reversed by other-o/r#130 and xo/r#130 (y holds).\n"),
+    issue(130, "## Decisions\n\n- Decided 2026-11-20: this reverses #129.\n"),
+    # On the reversed-by line, a link's text and inline code are not this record saying it;
+    # a link to this repository's issue is (#1505 review).
+    issue(131, "## Decisions\n\n- 2026-11-20: reversed by [#132](https://github.com/x/y/issues/132). The words `reversed by #132` are an example.\n"),
+    issue(132, "## Decisions\n\n- Decided 2026-11-20: this reverses #131.\n"),
+    issue(133, "## Decisions\n\n- 2026-11-20: reversed by [the later decision](https://github.com/o/r/issues/134).\n"),
+    issue(134, "## Decisions\n\n- Decided 2026-11-20: this reverses #133.\n"),
+    # A link counts by its http(s) URL only: an in-page anchor or the link's title is not the record saying it.
+    issue(135, "## Decisions\n\n- 2026-11-20: reversed by [see](#136) and [see](https://github.com/x/y/issues/5 \"o/r#136\").\n"),
+    issue(136, "## Decisions\n\n- Decided 2026-11-20: this reverses #135.\n"),
+]
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+# Earlier records past the issues read, read by number: one not said, one said, a pull request.
+w("repos/o/r/issues/200.json", {"html_url": f"{U}/issues/200", "created_at": "2026-09-01T00:00:00Z", "body": "Decided: x.\n"})
+w("repos/o/r/issues/201.json", {"html_url": f"{U}/issues/201", "created_at": "2026-09-01T00:00:00Z",
+                                "body": "Decided: x.\n\n- 2026-11-20: superseded by o/r#113 (y).\n"})
+w("repos/o/r/issues/300.json", {"html_url": f"{U}/pull/300", "created_at": "2026-09-01T00:00:00Z", "body": "x", "pull_request": {}})
+PY2
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
+has "a reversal the earlier issue does not say is a question quoting the line" "INFO  reversal: $U/issues/101 says it reverses $U/issues/100 (\"- C5 reverses the decision of 2026-10-01 (#100)\"), and $U/issues/100 does not say so"
+has "an earlier issue past the records read is read by number" "INFO  reversal: $U/issues/111 says it reverses $U/issues/200"
+hasnt "an earlier issue with its reversed-by line is not asked about" "issues/103 says"
+hasnt "one made the day before is rewritten, not asked about" "issues/105 says"
+for n in 106 107 108 109 110; do hasnt "issue $n: a noun, a negation, a replace with no decision, code or the said line is no reversal" "issues/$n says"; done
+hasnt "another repository's issue is neither read nor asked about" "issues/112 says"
+for n in 115 116 117 118 121 122 125 127 128; do hasnt "issue $n: a past participle, or replaces with no decision before the reference, is no reversal" "issues/$n says"; done
+[ "$(grep -c "reversal: $U/issues/119 says" <<<"$out")" = 1 ] && ok "two sentences reversing one issue are one question" || bad "issue 119 asked $(grep -c "issues/119 says" <<<"$out") times"
+hasnt "a said line naming o/r#N counts" "issues/113 says"
+hasnt "a pull request is not the record a decision is kept in" "issues/114 says"
+hasnt "a judgement check is never a WARN" "WARN  reversal"
+has "the base form, and a reversed-by line naming another repository's URL, is asked about" "INFO  reversal: $U/issues/124 says it reverses $U/issues/123"
+has "a sentence wrapped over two lines is read as one" "INFO  reversal: $U/issues/126 says it reverses $U/issues/100 (\"Decided 2026-11-20: this reverses the decision in #100.\")"
+has "a reversed-by line naming another repository whose name ends in o/r is asked about" "INFO  reversal: $U/issues/130 says it reverses $U/issues/129"
+has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
+hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
+has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
+has "it is counted on the last line" "unsure 0, reversal 8;"
+printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
+python3 - "$rapi" <<'PY2'
+import json, sys
+p = f"{sys.argv[1]}/graphql/issues-1.json"; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [x for x in n if x["number"] in (102, 103, 104, 105, 106)]
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a pass when every stated reversal is said" "PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 2>&1)"
+has "outside the window, nothing is judged and the check passes" "PASS  reversal:"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"
