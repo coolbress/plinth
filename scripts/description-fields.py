@@ -17,6 +17,10 @@ pull request's author) the two fields give one `pass:` line instead (#1141).
 With the third argument, GitHub's answer for the newest issue and pull request,
 it also prints a `not yet confirmed:` line for each bare `#N` above the highest
 of them (#826): a reference to another repository written without its name.
+
+It also prints a `not yet confirmed:` line for each phrase in VOICE the
+description holds outside code (#1498): a record says what was done and
+decided, not which session, worker or coordinator did it.
 """
 import json
 import os
@@ -50,6 +54,19 @@ QUOTE = 20 - (len(AT) - len("main"))
 CODE_SPAN = re.compile(r"(`+).*?\1")
 LINKS = re.compile(r"!?\[[^\]]*\]\([^)]*\)|!?\[[^\]]*\]\[[^\]]*\]|^\s{0,3}\[[^\]]+\]:\s.*|<[a-z][a-z0-9+.-]*:[^>\s]*>|https?://\S+", re.IGNORECASE)
 BARE = re.compile(r"(?<![\w/#!&.-])([#!])(\d+)\b")
+# Who did the work, narrated (#1498): multi-word phrases only, each with what
+# to write instead. A single word (session, worker, agent, owner) matched mostly
+# a Claude Code session in a rule, a process worker or a review line.
+# FC-R19 in /plinth:floor-check records reads the same list
+# (the records check's cases compare them).
+VOICE = (
+    ("implementing session", 'the fact ("run before the pull request")'),
+    ("coordinating session", '"Decided <date>: …"'),
+    ("merging session", 'the fact ("at the merge")'),
+    ("for the owner, who", '"Decided <date>: …"'),
+    ("delegated the choice", '"Decided <date>: …"'),
+)
+VOICE_HOW = f"https://github.com/coolbress/plinth/blob/{AT}/docs/agents/issue-tracker.md#what-a-record-has-to-carry"
 
 
 def unfenced(body):
@@ -137,6 +154,17 @@ def unknown_numbers(body, highest, what):
     return out
 
 
+def voice_lines(body, what):
+    """One line for each phrase that says who did the work (#1498), read
+    outside code and HTML comments and across line breaks."""
+    text = "\n".join(CODE_SPAN.sub(" ", line) for line, fenced in unfenced(body or "") if not fenced)
+    return [f'not yet confirmed: {what} description says who did the work ("{phrase}"). Why: a record says what was'
+            f" done, not who did it. Write instead {instead}"
+            f" ({VOICE_HOW})."
+            for phrase, instead in VOICE
+            if re.search(r"\b" + r"\s+".join(map(re.escape, phrase.split())) + r"\b", text, re.IGNORECASE)]
+
+
 def github_highest(path):
     """The highest number GitHub's answer gives: issues and pull requests share one count."""
     with open(path, encoding="utf-8") as f:
@@ -163,6 +191,8 @@ if __name__ == "__main__":
                   "do not apply: a bot wrote this pull request")]
     else:
         lines = field_lines(body, sys.argv[1])
+    # Who did the work, narrated (#1498): a warning, never a red; a bot's description too.
+    lines += voice_lines(body, sys.argv[1])
     # The bare numbers: never the fields' verdict, never a red. Unread, the
     # log says why and nothing is warned.
     if len(sys.argv) == 4:

@@ -225,7 +225,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -277,7 +277,7 @@ run --root "$plinthlike"
 [ "$rc" = 0 ] && ok "a page with one record's error still runs to the end" || bad "partial page: exit $rc: $out"
 has "the four records read are counted" "o/r: 12 issues and 4 pull requests read"
 has "the record with an error is a SKIP, named" "SKIP  pull request record 5 on page 1 not verified: GitHub answered an error for it (Something went wrong.)"
-has "and counted as not verified" "; 0 rules not checked; 9 not verified"
+has "and counted as not verified (FC-R19's line for the unread records among them)" "; 0 rules not checked; 10 not verified"
 cp "$api/pulls-whole.json" "$api/graphql/pulls-1.json"
 run --root "$plinthlike"
 [ "$rc" = 2 ] && grep -q "could not run: the pulls of o/r could not be read (page 1: Something went wrong.)" <<<"$out" \
@@ -681,7 +681,7 @@ has "a reversed-by line naming another repository whose name ends in o/r is aske
 has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
 has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
-has "it is counted on the last line" "unsure 0, reversal 8;"
+has "it is counted on the last line" "unsure 0, reversal 8, voice 0;"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
@@ -902,6 +902,53 @@ python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import
 printf '# Agents\n\nClosing an issue writes its ending into the body: `## R\xc3\xa9sultat`.\n' >"$spell/AGENTS.md"
 python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; sys.exit(not any("unsure" in x for x in r))' \
   && ok "--conventions marks a name outside ASCII unsure, so its rule gets no cut-off" || bad "conventions unsure"
+
+# ---- FC-R19 (#1498): a body that says who did the work, for a person to read.
+# Multi-word phrases only; the false positives a single word would bring are pinned here.
+vapi="$work/vapi"; mkdir -p "$vapi/graphql"
+python3 - "$vapi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body, state="OPEN"):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": state, "stateReason": None if state == "OPEN" else "COMPLETED",
+            "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None if state == "OPEN" else "2026-11-01T00:00:00Z",
+            "body": body, "labels": {"totalCount": 0, "nodes": []}, "parent": None, "subIssues": {"totalCount": 0, "nodes": []}}
+issues = [
+    issue(200, "The coordinating session decided it.\n"),
+    issue(201, "Decided for the owner, who\ndelegated the choice.\n", state="CLOSED"),   # closed, over a line break
+    issue(202, "Decided 2026-12-08: the check stays advisory.\n"),
+    issue(203, "A trading session closes at 16:00. A Claude Code session never shares a checkout with another session.\n"),
+    issue(204, "The process worker drains the queue; the agent stops at the commit.\n"),
+    issue(205, "Labelled ready-for-agent; CLAUDE.md and AGENTS.md say so.\n\nReview: fresh-context\n"),
+    issue(206, "The rule names `implementing session`.\n\n```\nthe merging session\n```\n<!-- the coordinating session -->\n"),
+] + [issue(210 + i, "The implementing session ran it.\n") for i in range(6)]
+pulls = [{"number": 220, "url": f"{U}/pull/220", "state": "MERGED", "merged": True, "updatedAt": "2026-11-01T00:00:00Z",
+          "body": "The merging session merged it.\n\nAssisted-by: Claude:x\n", "mergeCommit": {"message": "x"}}]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", pulls))
+w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": []}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
+PY
+out="$(RECORDS_CHECK_API_DIR="$vapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "the records that say who did the work are counted, with each phrase's count" \
+  'INFO  voice: for a person to read: 9 records say who did the work ("implementing session" 6, "coordinating session" 1, "merging session" 1, "for the owner, who" 1, "delegated the choice" 1)'
+has "a closed issue is read, and a phrase over a line break" "$U/issues/201 (\"for the owner, who\", \"delegated the choice\")"
+has "the open issue too" "$U/issues/200 (\"coordinating session\")"
+has "only the first five records are listed, the rest counted" "voice: and 4 more"
+for n in 202 203 204 205 206; do hasnt "issue $n is not reported (a dated decision, a session or worker as a term, a label, file names, a review line, code, a comment)" "$U/issues/$n "; done
+has "the summary line counts the rule" ", voice 9;"
+has "a pull request's body is read: its phrase is counted, the fenced one is not" '"merging session" 1,'
+out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "with no such phrase it passes" "PASS  voice: no issue or pull-request body says who did the work"
+python3 - "$checker" "$root/scripts/description-fields.py" <<'PY' && ok "FC-R19's phrases are description-fields.py's VOICE, and none is a single word" || bad "FC-R19's phrase list differs from description-fields.py's, or holds a single word"
+import importlib.util, sys
+def load(p):
+    s = importlib.util.spec_from_file_location(p.rsplit("/", 1)[-1].replace("-", "_")[:-3], p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+r, d = load(sys.argv[1]), load(sys.argv[2])
+sys.exit(not (r.VOICE == d.VOICE and all(len(p.split()) > 1 for p, _ in r.VOICE)))
+PY
 
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"
