@@ -1426,6 +1426,30 @@ lacks ¦ the skill no longer says "header `Defaults`" ¦ skill+questions ¦ head
 lacks ¦ the skill no longer says "Use the recommended defaults?" ¦ skill+questions ¦ Use the recommended defaults?
 lacks ¦ the skill no longer says "| Customize |" ¦ skill+questions ¦ | Customize |
 lacks ¦ the skill no longer says "It never names the host or the visibility." ¦ skill+questions ¦ It never names the host or the visibility.
+-- ¦ what people get, and what plinth does not make (#1474)
+has ¦ the Gives question ¦ questions ¦ header `Gives`, right after the answer, or in its place with `--archetype=` given: "When it is done, what do people get?"
+has ¦ Gives is not asked when the description says it ¦ questions ¦ Not asked when the answer already says it
+has ¦ the choice taken from the description is said ¦ questions ¦ take the choice from its words, say so in one line, and it shows in the table like any answer
+has ¦ Gives: a command ¦ questions ¦ | A command they install and run | They type it in a terminal, or a program runs it (`--gives=command`). |
+has ¦ Gives: a link ¦ questions ¦ | A link they open in a browser | A page or a site at an address (`--gives=link`). |
+has ¦ Gives: a file ¦ questions ¦ | A file or a document it makes | A report, a spreadsheet, a PDF or another file it makes and hands over (`--gives=file`). |
+has ¦ Gives: nothing yet writes not decided ¦ questions ¦ | Nothing yet | Only you run it, or it is not decided: the record says `not decided` (`--gives=not-decided`). |
+has ¦ Gives recommends with a reason, and guesses nothing ¦ questions ¦ Recommend the one the description comes closest to, quoting its words; when it gives no hint, **Nothing yet**, since nothing is guessed.
+has ¦ Gives says how to change it later ¦ questions ¦ Later: edit `docs/agents/product.md` in a pull request; before the first release `/plinth:guide` asks what it still leaves open
+has ¦ the skill's order names what people get ¦ skills/new-project/SKILL.md ¦ then **what people get**, when there is no `--gives=` and the answer does not say, asked with `--archetype=` given too.
+has ¦ what plinth does not make: the four ¦ questions ¦ A description that is only a mobile app, a desktop app, a browser extension, or a web app with no server
+has ¦ what plinth does not make: the sentence ¦ questions ¦ "plinth does not make `THAT`: it makes Python projects
+has ¦ what plinth does not make: only Go on goes on ¦ questions ¦ Stop, no answer, or anything but Go on creates nothing.
+has ¦ what plinth does not make: a screen of its own ¦ questions ¦ header `Outside`: **Go on as `KIND`**
+has ¦ Gives is asked with --archetype= given too ¦ questions ¦ With `--archetype=` given, steps 2, 3 and 4 are not asked; `Gives`, below, still is.
+has ¦ row 10 goes back to Gives in text mode ¦ table ¦ rows 1 to 3 and 10 going back to their question
+order ¦ what plinth does not make is said before Gives ¦ questions ¦ Outside what plinth makes\. ¦ When it is done, what do people get
+order ¦ what plinth does not make is said before any kind is recommended ¦ questions ¦ Outside what plinth makes\. ¦ ## 4\. The archetype recommendation
+has ¦ the recommendation adds a line when the answer differs from the kind ¦ questions ¦ When the `Gives` answer differs from what the kind gives
+has ¦ the differing line keeps the answer and picks the kind the person picked ¦ questions ¦ plinth makes it as `ARCHETYPE`; how it reaches people is decided later, and the record keeps your answer.
+has ¦ nothing yet adds no differing line ¦ questions ¦ **Nothing yet** adds no line.
+has ¦ the table has a row for what people get ¦ table ¦ | 10 | What people get |
+has ¦ the table's Change says what people get is typed into Other ¦ table ¦ host or what people get, type it into Other.
 -- ¦ the ending (#1369): one plain report, the lines a person searches for kept verbatim
 has ¦ a finished run ends in one plain report ¦ skills/new-project/SKILL.md ¦ one plain report in the person's language, not the script's lines with a gloss of each
 has ¦ stops, warning:, not verified: and the rerun command stay verbatim ¦ skills/new-project/SKILL.md ¦ Every stop, every `warning:`, `not verified:` and `not raised:` line, a rollback's lines, the command to run again, and every line that says what the person must do or never do

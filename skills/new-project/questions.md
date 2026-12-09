@@ -96,7 +96,39 @@ choices): "What do you want to make? A sentence or two in your own words
 is enough; \"I don't know\" is an answer too." Keep the answer: the
 archetype's reason quotes it, the names translate it, the visibility
 reads it, and step 8 shortens it into the description and recommends
-the records language from it. With `--archetype=` given, steps 2, 3 and 4 are not asked.
+the records language from it. With `--archetype=` given, steps 2, 3 and 4 are not asked; `Gives`, below, still is.
+
+**Outside what plinth makes.** A description that is only a mobile app, a
+desktop app, a browser extension, or a web app with no server (a page that
+runs entirely in the browser) gets one sentence before `Gives` and before
+any kind is recommended: "plinth does not make `THAT`: it makes Python
+projects (a command, a package, a service, a model, a web app with a
+server, a page of charts)." Then ask, header `Outside`: **Go on as
+`KIND`** (Recommended when the description has a part plinth makes,
+naming it) or **Stop** (Recommended otherwise), each with one plain
+sentence; `KIND` is the nearest kind step 4 would recommend. Stop, no
+answer, or anything but Go on creates nothing.
+
+**What people get.** When there is no `--gives`, ask once, header `Gives`,
+right after the answer, or in its place with `--archetype=` given: "When it
+is done, what do people get?" One plain sentence before it: the answer goes
+into the project's `docs/agents/product.md`, which says what the project
+gives people, and the guide reads it before the first release. Not asked
+when the answer already says it ("a command", "a website", "a weekly PDF"):
+take the choice from its words, say so in one line, and it shows in the
+table like any answer.
+
+| Label | Description |
+| --- | --- |
+| A command they install and run | They type it in a terminal, or a program runs it (`--gives=command`). |
+| A link they open in a browser | A page or a site at an address (`--gives=link`). |
+| A file or a document it makes | A report, a spreadsheet, a PDF or another file it makes and hands over (`--gives=file`). |
+| Nothing yet | Only you run it, or it is not decided: the record says `not decided` (`--gives=not-decided`). |
+
+Recommend the one the description comes closest to, quoting its words;
+when it gives no hint, **Nothing yet**, since nothing is guessed. Later:
+edit `docs/agents/product.md` in a pull request; before the first release
+`/plinth:guide` asks what it still leaves open, where it goes included.
 
 ## 3. Follow-ups
 
@@ -151,6 +183,13 @@ Asked with header `Kind`: "I recommend `ARCHETYPE`:
 quoting the person's words from step 2; take `MAKES` and `NOT` from the
 table below, as written there. Never choose for them in silence: the
 person always picks.
+
+When the `Gives` answer differs from what the kind gives (`cli`: a
+command; `web`, `dashboard` and `backend`: a link; `library`: code others
+import; `data-ml`: a model; **A file** matches none), add one line: "You
+said people get `GIVES`; a `ARCHETYPE` project gives `KIND GIVES`. plinth
+makes it as `ARCHETYPE`; how it reaches people is decided later, and the
+record keeps your answer." **Nothing yet** adds no line.
 
 | Label | Description |
 | --- | --- |
@@ -565,6 +604,7 @@ as written:
 | 7 | Description | The answer of step 8 | `--description=<line>` or `--no-description` |
 | 8 | Records language | The answer of step 8, named in English (`Japanese`, not `ja`) | `--records-language=<language>` |
 | 9 | Local folder | The answer of step 8, written out as an absolute path | `--dir=<path>` |
+| 10 | What people get | The answer of `Gives` (step 2), asked or taken from the description's words | `--gives=command`, `--gives=link`, `--gives=file` or `--gives=not-decided` |
 
 On GitLab.com leave out rows 5 and 6, and keep the other rows' numbers:
 the reviewer and the code of conduct are GitHub only.
@@ -585,8 +625,8 @@ Ask, header `Create`: "Create it with these answers?"
 you sure": the label says what happens, and choosing it runs the script.
 
 **Change some** asks one question, header `Change`, a multi-select:
-"Which do you want to change? To change the visibility, the kind or the
-host, type it into Other." Its choices are groups of rows:
+"Which do you want to change? To change the visibility, the kind, the
+host or what people get, type it into Other." Its choices are groups of rows:
 
 | Label | Rows |
 | --- | --- |
@@ -609,10 +649,11 @@ the row's value first as **Keep `VALUE`**:
   left out when the owner's applies; a code of conduct turned on asks
   its report contact before the table returns.
 
-The visibility, the kind and the host are changed by what is typed into
-Other ("make it private"), which goes back to that question: step 7, step
-4 (and step 5 for `web` or `dashboard`, and the kind's options), or step 1
-with its preflight and the name's check again. A visibility changed this
+The visibility, the kind, the host and what people get are changed by
+what is typed into Other ("make it private"), which goes back to that
+question: step 7, step 4 (and step 5 for `web` or `dashboard`, and the
+kind's options), step 1 with its preflight and the name's check again, or
+`Gives`. A visibility changed this
 way asks the license and the records language again, each with the new
 recommendation first. A host
 changed this way drops or adds the rows only GitHub carries. "Stop" ends
@@ -635,7 +676,7 @@ numbered table, then: "Create `VISIBILITY` repository `owner/name`? Type 0
 to create it as shown, or the numbers of the rows to change,
 comma-separated." Do not number `Create` and `Change some` as choices in text:
 the numbers are the rows', and only 0 creates. "Stop" ends it, with nothing created. Each number asks its
-row's question in text, rows 1 to 3 going back to their question as
+row's question in text, rows 1 to 3 and 10 going back to their question as
 above; then the table again, the changed rows marked.
 
 Every row becomes a flag, a default included, as its Flag cell says, so

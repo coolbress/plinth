@@ -37,8 +37,11 @@ READS_GUIDE_MAX_BYTES = 19500
 # the worker's cost in the prerequisites, said at ask time for the same reason.
 # Raised for the walk-through (#1369): each choice's plain explanation, its
 # recommendation and how to change it later are what the agent says on that
-# choice's screen; the door takes flags and holds none of it.
-READS_NEW_PROJECT_MAX_BYTES = 60000
+# choice's screen; the door takes flags and holds none of it. Raised for
+# what people get (#1474): the `Gives` screen, the sentence for what plinth
+# does not make and the line when the answer differs from the kind are said
+# at ask time; the door holds only the flag and the record it writes.
+READS_NEW_PROJECT_MAX_BYTES = 63000
 READS_TEMPLATE_UPDATE_MAX_BYTES = 26500
 
 # Each shipped skill's description, read on every turn to choose a skill.
