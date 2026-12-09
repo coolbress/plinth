@@ -50,7 +50,7 @@ body:
     id: docs-disagree
     attributes:
       label: 5. Where the documents disagree with the code
-      description: Where the README, `AGENTS.md` or `docs/how-to` say something the code no longer does.
+      description: Where the README (its Releasing section included), `AGENTS.md` or `docs/how-to` say something the code no longer does, and whether `docs/agents/product.md` still says what the project gives people and where it goes.
     validations:
       required: true
 

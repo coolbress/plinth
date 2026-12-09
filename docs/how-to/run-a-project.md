@@ -277,6 +277,44 @@ failed check the stop is `checks-red` and names the skipped one too.
 `/plinth:floor-check` names such a job before the first pull request meets it
 (FC-D11).
 
+#### An edit to a closed pull request runs CI
+
+GitHub sends `edited` for a merged or closed pull request too, and a project's
+`ci.yml` and `label.yml` ran in full on each such edit, for no one. From
+plinth-template v1.57.0, the `ci` job of `ci.yml` and the `label` job of
+`label.yml` carry one line, the only job-level `if:` plinth admits:
+
+```yaml
+if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}
+```
+
+- **Order:** raise the project's plinth pin to v2.50.0 or later first, then
+  add the line, by hand or with `/plinth:template-update`. On an older pin
+  the required `ci / floor-check` fails the pull request that adds it. A
+  project that carries its own test or rule against any job-level `if:`
+  fails it on this line until that test admits this exact text.
+- **What it skips:** only those two jobs. The `image` job of a `backend`,
+  `data-ml` or `web` project still runs on such an edit (decided 2026-12-09,
+  #1500). For a closed pull request's `edited` event GitHub reads the
+  workflow at that pull request's head, so the line acts only on pull
+  requests whose head already carries it.
+- **Correcting many older descriptions:** an edit to a pull request merged
+  before the line arrived still runs everything. Disable the two workflows
+  first, with no pull request open, make the edits, and enable them after:
+
+  ```bash
+  gh workflow disable ci.yml && gh workflow disable label.yml
+  # edit the descriptions
+  gh workflow enable ci.yml && gh workflow enable label.yml
+  ```
+
+  Measured on 70 and on 189 merged pull requests: no run started. Not measured: a
+  push to a pull request while they are disabled, which would start no checks.
+- **Reopened after an edit:** a pull request edited while closed and then
+  reopened with no new commit shows a skipped `ci` check beside the passing
+  `ci / <job>` ones, and `scripts/merge-when-green.sh` stops with
+  `checks-skipped` on it until a new commit gives it a new head.
+
 ### 7. When something breaks
 
 - **Where you are:** an error or wrong behaviour.

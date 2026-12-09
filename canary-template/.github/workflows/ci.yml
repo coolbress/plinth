@@ -44,7 +44,18 @@ permissions:
 
 jobs:
   ci:
-    uses: coolbress/plinth/.github/workflows/python-ci.yml@05cd5d63e4f2e31698e307531a3313bf63b56c9e
+    # GitHub sends `edited` for a merged or closed pull request too, and each
+    # one ran the whole CI on its old head, for no one: nothing waits on a
+    # closed pull request's checks. This line is false only for that event,
+    # and true for a push, a review and every event on an open pull request.
+    # Reopening sends `reopened`, which runs everything on the head. It skips
+    # this job only: a plain job beside it, such as `image`, still runs. A
+    # closed pull request's `edited` event reads the workflow at its head, so
+    # an edit to one merged before this line arrived runs everything. plinth's
+    # floor-check admits this exact line and no other `if:` here, from v2.50.0
+    # (plinth #1500); no job is otherwise skipped with `if:` (plinth #606).
+    if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}
+    uses: coolbress/plinth/.github/workflows/python-ci.yml@b27fdb1eef0b4444be78d072bff7f1dbdd3b2a1f
     with:
       # The Python versions CI tests. CI tests the lowest supported version
       # and one newer version that takes bug fixes. The lowest is
