@@ -859,18 +859,26 @@ def has_trailer(text: str | None, keys: set[str]) -> bool:
                for ln in text.splitlines())
 
 
-def unticked_criteria(body: str, names: set[str]) -> list[int]:
-    """Line numbers of `- [ ]` items under a criteria heading, to the next
-    heading of the same or a higher level."""
+def criteria_boxes(body: str, names: set[str]) -> list[tuple[int, bool]]:
+    """The `- [ ]` and `- [x]` items under a criteria heading, to the next
+    heading of the same or a higher level: (line number, ticked)."""
     lines = dict(outside_fences(body))
     hs = headings(body)
-    out: list[int] = []
+    out: list[tuple[int, bool]] = []
     for idx, (ln, level, text) in enumerate(hs):
         if not named(text, names):
             continue
         end = next((h[0] for h in hs[idx + 1:] if h[1] <= level), max(lines, default=0) + 1)
-        out += [i for i in range(ln + 1, end) if i in lines and re.match(r"^\s*[-*+]\s+\[ \]", lines[i])]
+        for i in range(ln + 1, end):
+            box = re.match(r"^\s*[-*+]\s+\[([ xX])\]", lines.get(i, ""))
+            if box:
+                out.append((i, box.group(1) != " "))
     return out
+
+
+def unticked_criteria(body: str, names: set[str]) -> list[int]:
+    """Line numbers of `- [ ]` items under a criteria heading."""
+    return [i for i, ticked in criteria_boxes(body, names) if not ticked]
 
 
 def section(body: str, names: set[str]) -> str:
@@ -1436,10 +1444,15 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                      "reversed or superseded it, unless the page cites that one too")
 
 
-# FC-R08 (#1109): every open issue, read apart from the window, for two that may be the same work.
+# FC-R08 and FC-R10 (#1109): every open issue, read once apart from the window, for two that
+# may be the same work and for one that may be done. The pull requests GitHub links as closing
+# an issue, the first CLOSERS: one merged among them is enough to ask.
+CLOSERS = 5
 OPEN_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title updatedAt body parent{number}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+nodes{number url title updatedAt body parent{number}
+closedByPullRequestsReferences(first:CLOSERS){totalCount nodes{url merged}}}}}}""".replace(
+    "first:PAGE", f"first:{PAGE}").replace("first:CLOSERS", f"first:{CLOSERS}")
 # A conventional prefix ("feat(x): ", "Record: ") says what kind of ticket, not what work.
 TITLE_PREFIX = re.compile(r"^\s*[\w-]+(?:\([^)]*\))?!?:\s+")
 TITLE_STOP = frozenset({"the", "and", "for", "with", "from", "that", "this", "when", "not", "its", "into", "than",
@@ -1457,7 +1470,17 @@ def title_words(title: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]", t.casefold()) if len(w) > 2 and w not in TITLE_STOP and not w.isdigit()}
 
 
-def same_work(owner: str, name: str) -> None:
+def read_open(owner: str, name: str) -> tuple[list[dict], list[str], str | None]:
+    """Every open issue, for FC-R08 and FC-R10: (nodes, notes on those not read, why
+    the list could not be read at all)."""
+    try:
+        nodes, unread = read_all("open", "issues", OPEN_Q, owner, name)
+    except CannotRun as err:
+        return [], [], str(err).rsplit(" could not be read ", 1)[-1]   # "(page N: why)"
+    return nodes, unread, None
+
+
+def same_work(owner: str, name: str, got: tuple[list[dict], list[str], str | None]) -> None:
     """FC-R08 (`same-work`), a judgement check (#1109): two open issues whose
     titles share most of their words may be the same work. Only a person knows,
     and closing one as a duplicate is theirs, one at a time: a question, never a
@@ -1467,11 +1490,10 @@ def same_work(owner: str, name: str) -> None:
     never a pass. Not asked: a pair where one names
     the other in its body, or is the other's parent, since a person linked them
     already. A list not read whole is not verified."""
-    try:
-        nodes, unread = read_all("open", "issues", OPEN_Q, owner, name)
-    except CannotRun as err:
-        detail = str(err).rsplit(" could not be read ", 1)[-1]   # "(page N: why)"
-        line("SKIP", f"same-work: the open issues of {owner}/{name} could not be read {detail}, so not verified")
+    nodes, unread, why = got
+    unread = list(unread)
+    if why:
+        line("SKIP", f"same-work: the open issues of {owner}/{name} could not be read {why}, so not verified")
         return
     own = f"{owner}/{name}".casefold()
     issues = [n for n in nodes if isinstance(n.get("number"), int) and isinstance(n.get("title"), str)]
@@ -1507,6 +1529,69 @@ def same_work(owner: str, name: str) -> None:
     elif not pairs:
         line("PASS", f"same-work: no two open issues ({len(issues)} read) share most of their title words, "
                      "unless one names the other or is its parent")
+
+
+def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None], names: set[str]) -> None:
+    """FC-R10 (`resolved`), a judgement check (#1109): an open issue the work
+    may already have done, by either of two signs in its own record: every
+    acceptance criterion ticked (under the heading the conventions name), or a
+    merged pull request GitHub links as closing it. Only a person knows whether
+    it is done (a criterion may be ticked ahead, a pull request may have done
+    part), so a question, never a failure. Not asked: an issue whose body says
+    why it stays open (FC-R03's words, in prose: outside code blocks, inline
+    code and HTML comments). With
+    --since, an issue not updated in the window is counted, never a pass. A
+    list not read whole, or an issue whose linked pull requests were not all
+    read and none of the first merged, is not verified. Commits that mention
+    an issue are not read: `Part of #N` names work still open."""
+    nodes, unread, why = got
+    if why:
+        line("SKIP", f"resolved: the open issues of {owner}/{name} could not be read {why}, so not verified")
+        return
+    issues = [n for n in nodes if isinstance(n.get("number"), int)]
+    missed = len(unread) + len(nodes) - len(issues)
+    asks: list[tuple[str, str]] = []
+    outside = 0
+    for i in issues:
+        body = clean(i.get("body") or "")[0]
+        # The reason is read in prose only: words in a code block or inline code are an
+        # example or a name, not the issue saying why it stays open (#1518 review).
+        prose = "\n".join(INLINE_CODE.sub(" ", ln) for _, ln in outside_fences(body))
+        if STAYS_OPEN.search(prose):
+            continue
+        prs = i.get("closedByPullRequestsReferences")
+        got_prs = prs.get("nodes") if isinstance(prs, dict) else None
+        if not isinstance(got_prs, list):
+            missed += 1   # its linked pull requests not read: not verified
+            continue
+        merged = [p for p in got_prs if isinstance(p, dict) and p.get("merged") is True]
+        boxes = criteria_boxes(body, names) if names else []
+        if merged:
+            sign = f"while {merged[0].get('url')}, merged, says it closes it"
+        elif boxes and all(t for _, t in boxes):
+            sign = f"with every one of its {len(boxes)} acceptance criteria ticked"
+        else:
+            total = prs.get("totalCount") if isinstance(prs, dict) else None
+            if (total or 0) > len(got_prs) or any(not isinstance(p, dict) for p in got_prs):
+                missed += 1   # a merged one may be among those not read
+            continue
+        if since and not (isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since):
+            outside += 1   # asked in an earlier run, or by --all: said, never a pass
+            continue
+        title = str(i.get("title") or "")
+        asks.append(("resolved", (f"resolved: {i.get('url')} (\"{title[:QUOTE]}\") is open {sign}: is it done? "
+                                  "Close it with its ending, or write why it stays open")))
+    ASKS.extend(asks)
+    crit = "every acceptance criterion ticked or " if names else ""
+    if missed:
+        line("SKIP", f"resolved: {missed} open issues not read, so not verified")
+    elif outside:
+        line("INFO", f"resolved: {outside} open issues with {crit}a merged pull request that closes it, not updated "
+                     "since the window began, not asked (--all asks them)")
+    elif not asks:
+        line("PASS", f"resolved: no open issue ({len(issues)} read) has {crit}a merged pull request that closes it, "
+                     "unless it says why it stays open"
+                     + ("" if names else " (criteria not read: no file names an acceptance-criteria heading)"))
 
 
 def ask() -> None:
@@ -1826,7 +1911,9 @@ def check(root: Path, repo: str) -> None:
     not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     reversals(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     decisions_page(root, read_issues, len(issues_unread), {str(i.get("url")) for i in issues} if since else None)
-    same_work(owner, name)
+    opened = read_open(owner, name)
+    same_work(owner, name, opened)
+    resolved(owner, name, opened, criteria_convention(conv)[0])
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1943,7 +2030,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page", "same-work")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page", "same-work", "resolved")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")
