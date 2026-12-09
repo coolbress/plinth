@@ -134863,6 +134863,82 @@ not yet confirmed: same-work: the open issues of o/r could not be read (page 1: 
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
 not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records --since 2026-12-01
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 0 issues and 0 pull requests updated since 2026-12-01
+  PASS  hidden: no invisible character or HTML comment in a body
+  PASS  home-path: no home path in a body
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  PASS  parent: every parent's state agrees with its children
+  PASS  unticked: every completed issue's unticked criteria have a reason in its ending
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  INFO  same-work: 1 pairs of open issues sharing most of their title words, neither updated since the window began, not asked (--all asks them)
+  INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
+-- 13 failed, 7 not verified
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -136363,7 +136439,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "area": "records",
       "name": "no two open issues share most of their title words, unless one names the other or is its parent",
       "handoff": "person",
-      "fix": "close one as a duplicate of the other, or say in one how it differs",
+      "fix": "close one as a duplicate of the other, or name the other (#N) in one and say how it differs",
       "keepable": true,
       "kept": null,
       "lifecycle": "experimental",

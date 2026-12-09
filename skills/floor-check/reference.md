@@ -932,7 +932,9 @@ do. Each line it prints comes out as one result:
   words and bare numbers are left out. Not asked: a pair where one names the
   other in its body (outside code and HTML comments) or is its parent, since
   a person linked them already. In a window, a pair is asked about only when
-  one of the two was updated in it. Measured 2026-12-09 on the open issues:
+  one of the two was updated in it; the pairs left are counted in an INFO
+  line, never a pass, and `--all` asks them. To stop the question, close one
+  as a duplicate, or name the other (`#N`) in one. Measured 2026-12-09 on the open issues:
   at 0.3, one title pattern holding two pieces of work was asked; at 0.4,
   neither plinth (46 open) nor coolbress/nexusbt (66 open) has a pair to ask
   about. Only the person knows whether it is the same work, and closing one

@@ -6563,6 +6563,16 @@ PY2
   fine=1; for o in $others; do ! is "$out" FC-R08 "$o" || fine=0; done
   is "$out" FC-R08 "$want" && [ "$fine" = 1 ] && ok "--records: open issues '${title:-not read}' are FC-R08 $want" || bad "records same-work $want"
 done
+# In a window, a pair neither of whose issues was updated in it is counted (info), never a pass or a question.
+python3 - "$work/rec-api3/graphql/open-1.json" <<'PY2'
+import json, sys
+o = lambda n, t: {"number": n, "url": f"https://github.com/o/r/issues/{n}", "title": t, "updatedAt": "2026-11-20T00:00:00Z", "body": "", "parent": None}
+nodes = [o(40, "Check a few numbers of each accounting golden case by hand"), o(41, "Check a few numbers of each backtest golden case by hand")]
+json.dump({"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}, open(sys.argv[1], "w"))
+PY2
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --since 2026-12-01 2>&1)"
+is "$out" FC-R08 info && ! is "$out" FC-R08 pass && ! is "$out" FC-R08 review \
+  && ok "--records in a window: a pair left out is FC-R08 info, never a pass or a question" || bad "records same-work window"
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).
 rm -rf "$work/rec-api2"; cp -R "$rapi" "$work/rec-api2"

@@ -816,6 +816,17 @@ has "it is counted on the last line" "same-work 2;"
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
 has "in a window, a pair with one issue updated in it is asked" "INFO  same-work: $U/issues/1 "
 hasnt "in a window, a pair with neither updated in it is not" "same-work: $U/issues/13 "
+has "in a window, a pair left out is counted, never a pass" "INFO  same-work: 1 pairs of open issues sharing most of their title words, neither updated since the window began, not asked (--all asks them)"
+python3 - "$sapi/graphql/open-1.json" "$work/sapi-only-13.json" <<'PY2'
+import json, shutil, sys
+shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [x for x in n if x["number"] in (13, 14)]
+json.dump(d, open(sys.argv[1], "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 2>&1)"
+has "in a window with only pairs left out: an INFO" "INFO  same-work: 1 pairs of open issues"
+hasnt "in a window with only pairs left out: no pass" "PASS  same-work"
+cp "$work/sapi-only-13.json" "$sapi/graphql/open-1.json"
 python3 - "$sapi/graphql/open-1.json" <<'PY2'
 import json, sys
 p = sys.argv[1]; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
@@ -833,6 +844,14 @@ json.dump(d, open(p, "w"))
 PY2
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an open issue GitHub answered with an error: not verified" "SKIP  same-work: 1 open issues not read, so not verified"
+python3 - "$sapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d.pop("errors")
+d["data"]["repository"]["issues"]["nodes"][0] = {"number": 5, "url": "https://github.com/o/r/issues/5", "updatedAt": "2026-11-20T00:00:00Z"}
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "an open issue with no title: not verified" "SKIP  same-work: 1 open issues not read, so not verified"
 hasnt "an open issue not read is no pass" "PASS  same-work"
 rm "$sapi/graphql/open-1.json"
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"

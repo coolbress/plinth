@@ -1459,7 +1459,8 @@ def same_work(owner: str, name: str) -> None:
     and closing one as a duplicate is theirs, one at a time: a question, never a
     failure. Every open issue is read (a cheap list: number, title, body,
     parent), whatever the window; with --since, a pair is asked about only
-    when one of the two was updated in it. Not asked: a pair where one names
+    when one of the two was updated in it, and the pairs left are counted,
+    never a pass. Not asked: a pair where one names
     the other in its body, or is the other's parent, since a person linked them
     already. A list not read whole is not verified."""
     try:
@@ -1470,20 +1471,23 @@ def same_work(owner: str, name: str) -> None:
         return
     own = f"{owner}/{name}".casefold()
     issues = [n for n in nodes if isinstance(n.get("number"), int) and isinstance(n.get("title"), str)]
+    unread += [f"#{n.get('number')} with no title" for n in nodes if n not in issues]
     words = {i["number"]: title_words(i["title"]) for i in issues}
     names = {i["number"]: {n for r, n in refs(clean(i.get("body") or "")[0]) if r is None or r.casefold() == own}
              for i in issues}
     parent = {i["number"]: (i.get("parent") or {}).get("number") for i in issues}
     pairs: list[tuple[float, int, dict, dict]] = []
+    outside = 0
     for x, a in enumerate(issues):
         for b in issues[x + 1:]:
             na, nb = a["number"], b["number"]
-            if since and not any(isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since for i in (a, b)):
-                continue
             shared = words[na] & words[nb]
             if len(shared) < SAME_WORK_SHARED or len(shared) / len(words[na] | words[nb]) < SAME_WORK_RATIO:
                 continue
             if nb in names[na] or na in names[nb] or parent[na] == nb or parent[nb] == na:
+                continue
+            if since and not any(isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since for i in (a, b)):
+                outside += 1   # asked in an earlier run, or by --all: said, never a pass (#1109 review)
                 continue
             pairs.append((len(shared) / len(words[na] | words[nb]), len(shared), a, b))
     pairs.sort(key=lambda p: (-p[0], p[2]["number"], p[3]["number"]))
@@ -1493,6 +1497,9 @@ def same_work(owner: str, name: str) -> None:
                                    "same work? Closing one as a duplicate is yours, one at a time")))
     if unread:
         line("SKIP", f"same-work: {len(unread)} open issues not read, so not verified")
+    elif outside:
+        line("INFO", f"same-work: {outside} pairs of open issues sharing most of their title words, neither updated "
+                     "since the window began, not asked (--all asks them)")
     elif not pairs:
         line("PASS", f"same-work: no two open issues ({len(issues)} read) share most of their title words, "
                      "unless one names the other or is its parent")
