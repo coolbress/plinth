@@ -801,7 +801,7 @@ do. Each line it prints comes out as one result:
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
 | FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting the line; experimental |
-| FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
+| FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open, outside code; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |

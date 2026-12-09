@@ -898,6 +898,13 @@ REASON = re.compile(r"\bunticked\b|\bnot (?:met|done|built|ticked|measured|verif
                     r"|\bdeferred\b|\bleft (?:for|to|out|open|as)\b|\binstead\b|\bskipped\b|\bout of scope\b"
                     r"|\bcancel(?:l)?ed\b|\bsuperseded\b|\bdropped\b", re.IGNORECASE)
 MAX_QUESTIONS = 3
+
+
+def says_stays_open(body: str) -> bool:
+    """A record's own words for staying open (FC-R03, FC-R10), read in prose only:
+    words in a code block or inline code are an example or a name, not the record
+    saying why it stays open (#1518 review). The body comes without HTML comments."""
+    return bool(STAYS_OPEN.search("\n".join(INLINE_CODE.sub(" ", ln) for _, ln in outside_fences(body))))
 # A convention rule's cut-off (#1109): the time its text entered the repository, which
 # floor-check reads with `git log -S` (this script runs no git) and passes as --cutoff.
 # A record closed or merged before it is old debt, one line; with no cut-off every record
@@ -979,7 +986,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
     questions for the person, never failures, at most MAX_QUESTIONS printed in
     a run and the rest counted in one line. FC-R03: an open issue whose every
-    child is closed, unless it says why it stays open; a closed issue with a
+    child is closed, unless it says why it stays open (in prose, outside code); a closed issue with a
     child still open that its ending does not name as a follow-up. Children are
     GitHub's sub-issues (a list read whole) and the issues whose `## Parent`
     section names it, taken from every issue read; only a parent that is, or
@@ -1022,7 +1029,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
             continue
         states = list(children.values())
         if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) \
-                and not STAYS_OPEN.search(parent.get("body") or ""):
+                and not says_stays_open(parent.get("body") or ""):
             asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
                                     "children is closed: close it with its ending, or write why it stays open?")))
         if parent.get("state") == "CLOSED":
@@ -1554,10 +1561,7 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
     outside = 0
     for i in issues:
         body = clean(i.get("body") or "")[0]
-        # The reason is read in prose only: words in a code block or inline code are an
-        # example or a name, not the issue saying why it stays open (#1518 review).
-        prose = "\n".join(INLINE_CODE.sub(" ", ln) for _, ln in outside_fences(body))
-        if STAYS_OPEN.search(prose):
+        if says_stays_open(body):
             continue
         prs = i.get("closedByPullRequestsReferences")
         got_prs = prs.get("nodes") if isinstance(prs, dict) else None

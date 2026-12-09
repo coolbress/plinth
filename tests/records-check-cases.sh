@@ -431,6 +431,30 @@ has "a closed parent with a sub-issue open is a question" "INFO  parent: $U/issu
 has "the questions stop at three a run, the rest counted" "INFO  questions: 3 more for a later run (at most 3 a run)"
 has "each check with a question shows one: the unticked criteria are not crowded out by parents" "INFO  unticked: $U/issues/"
 hasnt "a judgement check is never a WARN" "WARN  parent:"
+# A parent's reason to stay open is read in prose only, as FC-R10's is (#1518 review): words in a
+# code block or inline code are an example or a name, not the parent saying why it stays open.
+papi="$work/papi"; mkdir -p "$papi/graphql"
+python3 - "$papi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, body, kid):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-01T00:00:00Z",
+            "body": body, "labels": {"totalCount": 1, "nodes": [{"name": "task"}]}, "parent": None,
+            "subIssues": {"totalCount": 1, "nodes": [{"number": kid, "url": f"{U}/issues/{kid}", "state": "CLOSED"}]}}
+issues = [issue(90, "## What to build\n\n```\nThe fixture stays open\n```\n", 91),
+          issue(92, "## What to build\n\nThe flag `stays open` is a name.\n", 93),
+          issue(94, "## What to build\n\nIt stays open until the release.\n", 95)]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/open-1.json", conn("issues", []))
+PY
+out="$(RECORDS_CHECK_API_DIR="$papi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
+has "a parent's reason to stay open only inside a code block is no reason" "INFO  parent: $U/issues/90 is open and every one of its 1 children is closed"
+has "a parent's reason to stay open only inside inline code is no reason" "INFO  parent: $U/issues/92 is open and every one of its 1 children is closed"
+hasnt "a parent's reason to stay open in prose still holds" "issues/94 is open"
 out="$(RECORDS_CHECK_API_DIR="$capi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1 | sed -n '/questions:/!p')"
 python3 - "$capi" <<'PY'
 import json, sys
