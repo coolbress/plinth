@@ -1293,8 +1293,8 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     same day is not asked: a line updated for the reversal carries its date). Only a person knows whether the line still holds (an issue may
     keep several decisions, and one reversed), so a question quoting both, never a
     failure. A cited issue outside the records read is read by number, at most
-    REVERSAL_READS in a run; one that could not be read leaves the check not
-    verified. With --since (`judged`, the window's urls), a cited issue not
+    REVERSAL_READS in a run; one that could not be read, a 404 or 410 included,
+    leaves the check not verified. With --since (`judged`, the window's urls), a cited issue not
     updated in the window is not read: a reversed-by line added to it would
     have updated it. The
     `(decided; not built yet: #N)` marker names the issue building
@@ -1329,8 +1329,8 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                     continue
                 reads += 1
                 status, data = rest(f"repos/{audited}/issues/{n}")
-                if status in (404, 410):
-                    continue   # a reference to nothing: FC-R12's
+                # A 404 or 410 is not read either: FC-R12 reads references in record bodies only,
+                # and resolve() leaves a 404 at or below the highest number not verified (#1510 review).
                 if status != 200 or not isinstance(data, dict):
                     unread += 1
                     continue

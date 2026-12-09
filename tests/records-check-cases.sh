@@ -717,6 +717,7 @@ issues = [issue(10, rev("#11")), issue(12, rev("[#13](https://github.com/x/y/iss
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
 w("repos/o/r/issues/21.json", {"html_url": f"{U}/issues/21", "created_at": "2026-09-01T00:00:00Z", "body": rev("#22")})
+w("repos/o/r/issues/20.json", {"html_url": f"{U}/issues/20", "created_at": "2026-11-01T00:00:00Z", "body": "## Decisions\n\n- Decided 2026-11-01: y.\n"})
 PY2
 printf '%s\n' '# Decisions in force' '' 'Prose cites #10.' '' '- A. 2026-10-01, #10' '- B. 2026-11-02, #24' '- C. 2026-10-01, #12' \
   '- D. 2026-10-01, #14' '- E. 2026-10-01, #15' '- F. 2026-10-01, #17' '- G. 2026-10-01, #19, #20' '- H. 2026-10-01, #21' \
@@ -731,6 +732,13 @@ has "it is counted on the last line" "reversal 0, decisions-page 3;"
 printf '{"__status": 502}' > "$dapi/repos/o/r/issues/21.json"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "a cited record that could not be read: not verified" "SKIP  decisions-page: 1 cited issues could not be read, so not verified"
+# A cited issue past the records read that answers 404 or 410 was not read either: not a pass (#1510 review).
+# FC-R12 reads references in record bodies only, so a page-only citation is nobody else's.
+printf '{"__status": 404}' > "$dapi/repos/o/r/issues/30.json"; printf '{"__status": 410}' > "$dapi/repos/o/r/issues/31.json"
+printf '%s\n' '# Decisions in force' '' '- K. 2026-10-01, #30' '- L. 2026-10-01, #31' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a cited issue answering 404 or 410: not verified" "SKIP  decisions-page: 2 cited issues could not be read, so not verified"
+hasnt "a cited issue answering 404 or 410 is no pass" "PASS  decisions-page"
 printf '%s\n' '# Decisions in force' '' '- B. 2026-11-02, #24' '- G. 2026-10-01, #19, #20' > "$droot/docs/reference/decisions-in-force.md"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "a pass names what it read" "PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (3 citations) says a later issue reversed or superseded it"
