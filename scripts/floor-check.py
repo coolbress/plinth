@@ -1892,6 +1892,9 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R18", "no open issue ready for an agent holds a question with no default in Not sure yet",
             states=("pass", "review", "unknown"), handoff="person", lifecycle="experimental",
             fix="write each answer or default in the issue, or move it to needs-info", messages=msg),
+        rec("FC-R19", "no record says who did the work rather than what was done and decided",
+            states=("pass", "info", "unknown"), handoff="person", lifecycle="experimental",
+            fix="write the fact or a dated decision in place of who did the work", messages=msg),
         rec("FC-R06", "no bare #N in CHANGELOG.md follows another repository's reference",
             states=("pass", "review", "info"), handoff="person", lifecycle="experimental", hosts=("github", "gitlab"),
             needs=("files",), fix="write the repository in front of the number (owner/name#N)", messages=msg),
@@ -1924,7 +1927,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 

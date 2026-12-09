@@ -1,7 +1,7 @@
 ---
 name: new-project
 description: Create a new GitHub repository with required checks already enforced (with --host gitlab, a GitLab.com project with its wall). User-invoked only; creates a remote repository, and if a step that raises the wall fails, deletes it when the token can or names it when it cannot.
-argument-hint: "[<owner>/]<name> [--archetype=cli|library|backend|data-ml|web|dashboard] [--hosting=render|railway|digitalocean|fly|vps|home|local] [--private|--public] [--host=github|gitlab] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language in English>] [--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--license=mit|apache-2.0|proprietary] [--dir=<path>]; what is not given is asked"
+argument-hint: "[<owner>/]<name> [--archetype=cli|library|backend|data-ml|web|dashboard] [--hosting=render|railway|digitalocean|fly|vps|home|local] [--private|--public] [--host=github|gitlab] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language in English>] [--gives=command|link|file|not-decided] [--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--license=mit|apache-2.0|proprietary] [--dir=<path>]; what is not given is asked"
 disable-model-invocation: true
 ---
 
@@ -150,7 +150,9 @@ reasons, are in `${CLAUDE_PLUGIN_ROOT}/skills/new-project/questions.md`: read
 it before the first question. In order:
 
 1. **The host**, when there is no `--host`; then the preflight for it.
-2. **What to make**, when there is no `--archetype=`, in text.
+2. **What to make**, when there is no `--archetype=`, in text; then **what
+   people get**, when there is no `--gives=` and the answer does not say,
+   asked with `--archetype=` given too.
 3. **Follow-ups**, only when that answer leaves the archetype open.
 4. **The archetype recommendation**: the person always picks the kind.
    A schedule word with the computer off points to `cli` with

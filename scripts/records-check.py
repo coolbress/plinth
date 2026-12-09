@@ -79,6 +79,21 @@ INVISIBLE = re.compile("[\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\U0
 CODE_OR_COMMENT = re.compile(r"`[^`\n]*`|<!--")
 OUTSIDE = {"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
 NEAR = int(LIMIT * 0.9)
+# FC-R19 (#1498): a body that says who did the work, not what was done and
+# decided. Multi-word phrases only, each with what to write instead: a broad
+# pattern on single words (session, worker, agent, owner) matched 174 of 620 of
+# plinth's issue bodies, nearly all a Claude Code session in a rule, a process
+# worker or a review line. `ci / pr-title` warns on the same list in a pull
+# request's description (the records check's cases compare them).
+VOICE = (
+    ("implementing session", 'the fact ("run before the pull request")'),
+    ("coordinating session", '"Decided <date>: …"'),
+    ("merging session", 'the fact ("at the merge")'),
+    ("for the owner, who", '"Decided <date>: …"'),
+    ("delegated the choice", '"Decided <date>: …"'),
+)
+VOICE_SHOWN = 5
+INLINE_CODE = re.compile(r"(`+).*?\1")
 PAGE = 20
 # The edit history (#1231): records per page, revisions per record, comments per record.
 HISTORY_PAGE, EDITS, COMMENTS = 25, 20, 50
@@ -1079,6 +1094,36 @@ def open_questions(body: str) -> int:
     return sum(not NS_DEFAULT.search(ln) for ln in items)
 
 
+def voice_phrases(body: str) -> list[str]:
+    """The VOICE phrases a body holds outside code, read across line breaks (#1498)."""
+    text = "\n".join(INLINE_CODE.sub(" ", ln) for _, ln in outside_fences(body))
+    return [phrase for phrase, _ in VOICE
+            if re.search(r"\b" + r"\s+".join(map(re.escape, phrase.split())) + r"\b", text, re.IGNORECASE)]
+
+
+def voice(items: list[tuple[dict, str]], records_unread: int = 0) -> None:
+    """FC-R19 (`voice`): the records whose body says who did the work, open or
+    closed, for a person to read (#1498). It never judges: a phrase can be
+    quoted on purpose. A count per phrase and the first VOICE_SHOWN records."""
+    found = [(x, voice_phrases(x.get("body") or "")) for x, _ in items]
+    found = [(x, ps) for x, ps in found if ps]
+    if found:
+        per = ", ".join(f'"{phrase}" {sum(phrase in ps for _, ps in found)}' for phrase, _ in VOICE
+                        if any(phrase in ps for _, ps in found))
+        line("INFO", f"voice: for a person to read: {len(found)} records say who did the work ({per}); write what "
+                     "was done and decided instead (docs/agents/issue-tracker.md, What a record has to carry)", "voice")
+        for x, ps in found[:VOICE_SHOWN]:
+            shown = ", ".join(f'"{p}"' for p in ps)
+            line("INFO", f"  voice: {x.get('url')} ({shown}){by(x)}")
+        if len(found) > VOICE_SHOWN:
+            line("INFO", f"  voice: and {len(found) - VOICE_SHOWN} more")
+    counts["voice"] = len(found)   # records, not lines
+    if records_unread:
+        line("SKIP", f"voice: {records_unread} records not read, so what they say not verified")
+    elif not found:
+        line("PASS", "voice: no issue or pull-request body says who did the work")
+
+
 def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread: int = 0) -> None:
     """FC-R18 (`unsure`), a judgement check (#1389): an open `ready-for-agent`
     issue whose "Not sure yet" holds a question with no default. The rule
@@ -1516,6 +1561,7 @@ def check(root: Path, repo: str) -> None:
     if not big:
         line("PASS", f"body-size: every body under 90% of {LIMIT}, in characters and in UTF-8 bytes")
     resolve(repo.casefold(), refs_by_repo, known)
+    voice(items, len(issues_unread) + len(pulls_unread))
 
     # Conventions.
     conv = read_conventions(root, owner)
@@ -1679,7 +1725,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")
