@@ -82,7 +82,7 @@ jobs:
       floor-check-required-checks: "ci / install, ci / tools, ci / docs, ci / release-gate"
 
   canary-template:
-    name: canary-template (plinth-template v1.57.0 at bc3cfb2)
+    name: canary-template (plinth-template v1.58.0 at 0b762a1)
     uses: ./.github/workflows/python-ci-text.yml
     permissions:
       contents: read

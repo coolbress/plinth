@@ -424,6 +424,11 @@ repositories in the accounts it reached
   "Template update available: …". What to type for it is
   `/plinth:template-update`. A repository made before the merge ruleset gets
   [the command that adds it](give-the-agent-its-own-account.md#a-repository-made-before-the-merge-ruleset).
+  A project rendered before plinth-template v1.58.0 receives the rule on
+  writing issues and pull requests in the product's voice (its
+  `docs/agents/issue-tracker.md`, "Public records": dated decisions with no
+  actor, no agent session as an actor) through `/plinth:template-update`,
+  with the plinth release that pins v1.58.0 or later.
   A look back is due, and `/plinth:guide` says so, at whichever comes first
   since the last issue titled `Look back …` (or since the first merge): a
   version tag pushed, 10 `feat:` pull requests merged, or 30 days with at
