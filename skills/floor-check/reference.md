@@ -806,6 +806,7 @@ do. Each line it prints comes out as one result:
 | FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
+| FC-R08 | two open issues whose titles share most of their words, unless one names the other or is its parent: a question for the person, "are they the same work?"; experimental |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
 | FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); with `--all` only |
@@ -858,7 +859,7 @@ do. Each line it prints comes out as one result:
   reference rule shows such a repository as "a repository of this owner".
   The owner's own `.github` that does not exist is an INFO. Other owners'
   repositories are counted, never read.
-- **Questions (FC-R02, FC-R03, FC-R04, FC-R05, FC-R13, FC-R18, #1109):** judgement checks are `review`
+- **Questions (FC-R02, FC-R03, FC-R04, FC-R05, FC-R08, FC-R13, FC-R18, #1109):** judgement checks are `review`
   for the person, never a WARN or a FAIL. A `floor-check records` run
   prints at most 3 questions in all: when the records are read, CHANGELOG.md
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
@@ -924,6 +925,21 @@ do. Each line it prints comes out as one result:
   in it is not read, and then the check says so and does not pass; `--all`
   reads them. Cited issues outside the records read are read by number, at
   most 20 in a run; one that could not be read leaves the check not verified.
+- **The same work (FC-R08, #1109):** every open issue is read in one cheap
+  list (number, title, body, parent), whatever the window. Two are asked about
+  when their titles share at least 3 words and at least 0.4 of the words
+  either holds, after a conventional prefix (`feat(x):`, `Record:`), short
+  words and bare numbers are left out. Not asked: a pair where one names the
+  other in its body (outside code and HTML comments) or is its parent, since
+  a person linked them already. In a window, a pair is asked about only when
+  one of the two was updated in it; the pairs left are counted in an INFO
+  line, never a pass, and `--all` asks them. To stop the question, close one
+  as a duplicate, or name the other (`#N`) in one. Measured 2026-12-09 on the open issues:
+  at 0.3, one title pattern holding two pieces of work was asked; at 0.4,
+  neither plinth (46 open) nor coolbress/nexusbt (66 open) has a pair to ask
+  about. Only the person knows whether it is the same work, and closing one
+  as a duplicate is theirs, one at a time. A list not read whole is not
+  verified.
 - **Who did the work (FC-R19, #1498):** a short list of multi-word
   phrases, read outside code and HTML comments and across line breaks, in
   any case: "implementing session", "coordinating session", "merging

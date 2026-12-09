@@ -1432,6 +1432,79 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                      "reversed or superseded it, unless the line cites that one too")
 
 
+# FC-R08 (#1109): every open issue, read apart from the window, for two that may be the same work.
+OPEN_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
+issues(first:PAGE,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
+nodes{number url title updatedAt body parent{number}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+# A conventional prefix ("feat(x): ", "Record: ") says what kind of ticket, not what work.
+TITLE_PREFIX = re.compile(r"^\s*[\w-]+(?:\([^)]*\))?!?:\s+")
+TITLE_STOP = frozenset({"the", "and", "for", "with", "from", "that", "this", "when", "not", "its", "into", "than",
+                        "then", "each", "one", "are", "was", "has", "have", "what", "which", "who", "how", "why",
+                        "does", "all", "any", "can"})
+SAME_WORK_SHARED = 3      # title words both titles hold, at least
+# Of the words either holds. Measured on the open issues 2026-12-09: at 0.3, nexusbt's "Close the
+# four gaps the session runner of #918 left" and "Close the gaps the thin backtest of #919 left"
+# were asked, one title pattern and two pieces of work; at 0.4 they are not.
+SAME_WORK_RATIO = 0.4
+
+
+def title_words(title: str) -> set[str]:
+    t = TITLE_PREFIX.sub("", title or "")
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]", t.casefold()) if len(w) > 2 and w not in TITLE_STOP and not w.isdigit()}
+
+
+def same_work(owner: str, name: str) -> None:
+    """FC-R08 (`same-work`), a judgement check (#1109): two open issues whose
+    titles share most of their words may be the same work. Only a person knows,
+    and closing one as a duplicate is theirs, one at a time: a question, never a
+    failure. Every open issue is read (a cheap list: number, title, body,
+    parent), whatever the window; with --since, a pair is asked about only
+    when one of the two was updated in it, and the pairs left are counted,
+    never a pass. Not asked: a pair where one names
+    the other in its body, or is the other's parent, since a person linked them
+    already. A list not read whole is not verified."""
+    try:
+        nodes, unread = read_all("open", "issues", OPEN_Q, owner, name)
+    except CannotRun as err:
+        detail = str(err).rsplit(" could not be read ", 1)[-1]   # "(page N: why)"
+        line("SKIP", f"same-work: the open issues of {owner}/{name} could not be read {detail}, so not verified")
+        return
+    own = f"{owner}/{name}".casefold()
+    issues = [n for n in nodes if isinstance(n.get("number"), int) and isinstance(n.get("title"), str)]
+    unread += [f"#{n.get('number')} with no title" for n in nodes if n not in issues]
+    words = {i["number"]: title_words(i["title"]) for i in issues}
+    names = {i["number"]: {n for r, n in refs(clean(i.get("body") or "")[0]) if r is None or r.casefold() == own}
+             for i in issues}
+    parent = {i["number"]: (i.get("parent") or {}).get("number") for i in issues}
+    pairs: list[tuple[float, int, dict, dict]] = []
+    outside = 0
+    for x, a in enumerate(issues):
+        for b in issues[x + 1:]:
+            na, nb = a["number"], b["number"]
+            shared = words[na] & words[nb]
+            if len(shared) < SAME_WORK_SHARED or len(shared) / len(words[na] | words[nb]) < SAME_WORK_RATIO:
+                continue
+            if nb in names[na] or na in names[nb] or parent[na] == nb or parent[nb] == na:
+                continue
+            if since and not any(isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since for i in (a, b)):
+                outside += 1   # asked in an earlier run, or by --all: said, never a pass (#1109 review)
+                continue
+            pairs.append((len(shared) / len(words[na] | words[nb]), len(shared), a, b))
+    pairs.sort(key=lambda p: (-p[0], p[2]["number"], p[3]["number"]))
+    for _, k, a, b in pairs:
+        ASKS.append(("same-work", (f"same-work: {a.get('url')} (\"{a['title'][:QUOTE]}\") and {b.get('url')} "
+                                   f"(\"{b['title'][:QUOTE]}\") are both open and share {k} title words: are they the "
+                                   "same work? Closing one as a duplicate is yours, one at a time")))
+    if unread:
+        line("SKIP", f"same-work: {len(unread)} open issues not read, so not verified")
+    elif outside:
+        line("INFO", f"same-work: {outside} pairs of open issues sharing most of their title words, neither updated "
+                     "since the window began, not asked (--all asks them)")
+    elif not pairs:
+        line("PASS", f"same-work: no two open issues ({len(issues)} read) share most of their title words, "
+                     "unless one names the other or is its parent")
+
+
 def ask() -> None:
     """The run's questions, taken in turn from each check, so every check with a
     question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
@@ -1749,6 +1822,7 @@ def check(root: Path, repo: str) -> None:
     not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     reversals(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     decisions_page(root, read_issues, len(issues_unread), {str(i.get("url")) for i in issues} if since else None)
+    same_work(owner, name)
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1865,7 +1939,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page", "same-work")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

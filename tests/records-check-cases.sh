@@ -69,6 +69,7 @@ def conn(field, nodes, nxt):
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", page1, True))
 w("graphql/issues-2.json", conn("issues", page2, False))
+w("graphql/open-1.json", conn("issues", [], False))   # FC-R08's open issues, apart below
 w("graphql/pulls-1.json", conn("pullRequests", pulls, False))
 # The edit history (#1231): a live revision with a home path, a deleted one, one equal to
 # the current body (FC-R01's), a comment with one, revisions past a page, a record outside the list.
@@ -225,7 +226,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0, same-work 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -681,7 +682,7 @@ has "a reversed-by line naming another repository whose name ends in o/r is aske
 has "a reversed-by line whose reference is only a link's text or inline code is asked about" "INFO  reversal: $U/issues/132 says it reverses $U/issues/131"
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
 has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
-has "it is counted on the last line" "unsure 0, reversal 8, voice 0, decisions-page 0;"
+has "it is counted on the last line" "unsure 0, reversal 8, voice 0, decisions-page 0, same-work"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
@@ -735,7 +736,7 @@ hasnt "a judgement check is never a WARN" "WARN  decisions-page"
 has "a citation's own date is read, not a later date in the line's prose" "line 15 (\"- M. Look again on 2027-05-25. 2026-11-25, #32\") cites $U/issues/32"
 has "a citation with no date of its own is asked about" "line 16 (\"- N. 2026-12-30, #19; see #34.\") cites $U/issues/34"
 hasnt "a citation dated after the reversal is not asked about" "cites $U/issues/19,"
-has "it is counted on the last line" "reversal 0, voice 0, decisions-page 5;"
+has "it is counted on the last line" "reversal 0, voice 0, decisions-page 5, same-work"
 printf '{"__status": 502}' > "$dapi/repos/o/r/issues/21.json"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "a cited record that could not be read: not verified" "SKIP  decisions-page: 1 cited issues could not be read, so not verified"
@@ -749,7 +750,7 @@ has "a later issue cited only inside an HTML comment does not count as cited" "l
 has "a date inside an HTML comment is not the citation's date" "line 4 (\"- E.  2026-10-01, #15\") cites $U/issues/15, which says"
 has "a later issue cited only in inline code does not count as cited" "line 5 (\"- H. 2026-10-01, #34 \`#36\`\") cites $U/issues/34, which says"
 hasnt "an issue cited only inside an HTML comment is not a citation" "cites $U/issues/24,"
-has "only the citations a reader sees are counted" "decisions-page 3;"
+has "only the citations a reader sees are counted" "decisions-page 3, same-work"
 # Removing a comment opens no fence the page does not have: `<!-- x -->` before three backticks
 # is an HTML block on the page, and the list after it is read (#1513 review).
 printf '%s\n' '# Decisions in force' '' '<!-- x -->```' '' '- A. 2026-10-01, #10' > "$droot/docs/reference/decisions-in-force.md"
@@ -777,6 +778,85 @@ rm "$droot/docs/reference/decisions-in-force.md"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "no page: said, never a pass" "INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read"
 hasnt "no page is no pass" "PASS  decisions-page"
+# ---- FC-R08 (#1109): two open issues whose titles share most of their words are a question
+# ("are they the same work?"); a pair where one names the other or is its parent, one title
+# pattern holding two pieces of work, and a conventional prefix are not.
+sapi="$work/sapi"; mkdir -p "$sapi/graphql"
+python3 - "$sapi" <<'PY2'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def o(n, title, body="", parent=None, at="2026-11-20T00:00:00Z"):
+    return {"number": n, "url": f"{U}/issues/{n}", "title": title, "updatedAt": at, "body": body,
+            "parent": {"number": parent} if parent else None}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", []))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/open-1.json", conn("issues", [
+    o(1, "Check a few numbers of each accounting golden case by hand"),
+    o(2, "Check a few numbers of each backtest golden case by hand", at="2026-12-05T00:00:00Z"),
+    o(5, "Show failing tests in the merge request with a link"),
+    o(6, "ci: show failing tests in the pull request with a link", "The GitHub side of #5."),
+    o(7, "Measure the records window on real projects"),
+    o(8, "Measure the records window on real projects with --all", parent=7),
+    o(9, "Close the four gaps the session runner of #918 left"),
+    o(10, "Close the gaps the thin backtest of #919 left"),
+    o(11, "feat(records): drafts a line for each record"),
+    o(12, "feat(records): applies an approved line to one record"),
+    o(13, "Rename the guide command block", "<!-- like #14 -->"),
+    o(14, "Rename the guide command block again")]))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
+has "two open issues sharing most title words are a question" "INFO  same-work: $U/issues/1 (\"Check a few numbers of each accounting golden case by hand\") and $U/issues/2 (\"Check a few numbers of each backtest golden case by hand\") are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time"
+has "a name only inside an HTML comment links nothing a reader sees" "INFO  same-work: $U/issues/13 "
+for n in 5 7 9 11; do hasnt "issue $n: one names the other, a parent, one title pattern or a shared prefix is not asked" "same-work: $U/issues/$n "; done
+hasnt "a judgement check is never a WARN" "WARN  same-work"
+has "it is counted on the last line" "same-work 2;"
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
+has "in a window, a pair with one issue updated in it is asked" "INFO  same-work: $U/issues/1 "
+hasnt "in a window, a pair with neither updated in it is not" "same-work: $U/issues/13 "
+has "in a window, a pair left out is counted, never a pass" "INFO  same-work: 1 pairs of open issues sharing most of their title words, neither updated since the window began, not asked (--all asks them)"
+python3 - "$sapi/graphql/open-1.json" "$work/sapi-only-13.json" <<'PY2'
+import json, shutil, sys
+shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [x for x in n if x["number"] in (13, 14)]
+json.dump(d, open(sys.argv[1], "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 2>&1)"
+has "in a window with only pairs left out: an INFO" "INFO  same-work: 1 pairs of open issues"
+hasnt "in a window with only pairs left out: no pass" "PASS  same-work"
+cp "$work/sapi-only-13.json" "$sapi/graphql/open-1.json"
+python3 - "$sapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [x for x in n if x["number"] in (5, 6, 7, 8, 9, 10)]
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "a pass names how many open issues it read" "PASS  same-work: no two open issues (6 read) share most of their title words, unless one names the other or is its parent"
+python3 - "$sapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["errors"] = [{"message": "Something went wrong", "path": ["repository", "issues", "nodes", 0]}]
+d["data"]["repository"]["issues"]["nodes"][0] = None
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "an open issue GitHub answered with an error: not verified" "SKIP  same-work: 1 open issues not read, so not verified"
+python3 - "$sapi/graphql/open-1.json" <<'PY2'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d.pop("errors")
+d["data"]["repository"]["issues"]["nodes"][0] = {"number": 5, "url": "https://github.com/o/r/issues/5", "updatedAt": "2026-11-20T00:00:00Z"}
+json.dump(d, open(p, "w"))
+PY2
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "an open issue with no title: not verified" "SKIP  same-work: 1 open issues not read, so not verified"
+hasnt "an open issue not read is no pass" "PASS  same-work"
+rm "$sapi/graphql/open-1.json"
+out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "open issues not read: not verified, the rest of the run goes on" "SKIP  same-work: the open issues of o/r could not be read (page 1: no answer), so not verified"
+has "the rest of the run goes on" "PASS  home-path"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"
@@ -1020,7 +1100,7 @@ has "a closed issue is read, and a phrase over a line break" "$U/issues/201 (\"f
 has "the open issue too" "$U/issues/200 (\"coordinating session\")"
 has "only the first five records are listed, the rest counted" "voice: and 4 more"
 for n in 202 203 204 205 206; do hasnt "issue $n is not reported (a dated decision, a session or worker as a term, a label, file names, a review line, code, a comment)" "$U/issues/$n "; done
-has "the summary line counts the rule" ", voice 9, decisions-page 0;"
+has "the summary line counts the rule" ", voice 9, decisions-page 0, same-work"
 has "a pull request's body is read: its phrase is counted, the fenced one is not" '"merging session" 1,'
 out="$(RECORDS_CHECK_API_DIR="$uapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "with no such phrase it passes" "PASS  voice: no issue or pull-request body says who did the work"
