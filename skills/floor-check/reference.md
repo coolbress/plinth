@@ -917,7 +917,9 @@ do. Each line it prints comes out as one result:
   repository, that line's date is later than the citation's own date (the
   one written right before it, `YYYY-MM-DD, #N`; a citation with none is
   asked about, and a later date in the line's prose is not its date), and
-  the page line does not cite that later issue. A narrative naming two other
+  no line of the page cites that later issue (a line citing it may be about
+  another of the record's decisions, and then an out-of-date line is not
+  asked about: Decided 2026-12-09 on #1109). A narrative naming two other
   records, a line in code and another repository's issue are not read as
   one; a reversal dated the same day as the citation is not asked about. An
   issue may keep several decisions and only one be reversed, so this is a

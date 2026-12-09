@@ -1336,7 +1336,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     """FC-R05 (`decisions-page`), a judgement check (#1109): a line of the decisions
     page (DECISIONS_PAGE, plinth's) citing an issue of this repository whose body
     says, in a dated line, that a later issue reversed or superseded it, while the
-    page line does not cite that later issue and the citation's own date (the one
+    page does not cite that later issue on any line and the citation's own date (the one
     written right before it, "YYYY-MM-DD, #N") is before that line (the same day is
     not asked: a line updated for the reversal carries its date; a citation with
     no date of its own is asked about). Only a person knows whether the line still holds (an issue may
@@ -1375,6 +1375,10 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     for n, _ in outside_fences(raw):
         if n <= len(kept):
             shown.setdefault(n, kept[n - 1])
+    # Every issue of this repository the page cites, on any line read: a line whose cited record
+    # was reversed by one the page cites elsewhere is not asked about (Decided 2026-12-09 on #1109;
+    # measured on plinth's page, each of the 8 lines asked about was such a line).
+    on_page = {n for _, pl in shown.items() for r, n in refs(NOT_BUILT.sub(" ", pl)) if r is None or r.casefold() == own}
     for n_line, ln in sorted(shown.items()):
         if not re.match(r"\s*[-*+]\s", ln):
             continue
@@ -1408,7 +1412,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
             # written right before it ("2026-11-25, #N"), never another date in the line's prose
             # ("look again on 2027-05-25", #1510 review); a citation with none is asked about.
             when = max(dates.get(n) or [""])
-            later = [(m, q) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in nums and d > when]
+            later = [(m, q) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in on_page and d > when]
             if not later or n in asked:
                 continue
             asked.add(n)
@@ -1429,7 +1433,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                      "issues not updated since the window began, not read (--all reads them)")
     elif not asks:
         line("PASS", f"decisions-page: no issue {DECISIONS_PAGE} cites ({cited} citations) says a later issue "
-                     "reversed or superseded it, unless the line cites that one too")
+                     "reversed or superseded it, unless the page cites that one too")
 
 
 # FC-R08 (#1109): every open issue, read apart from the window, for two that may be the same work.

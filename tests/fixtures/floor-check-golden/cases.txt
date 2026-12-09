@@ -134470,7 +134470,7 @@ floor check: root=$WORK/rroot5 project=.
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
-  PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (1 citations) says a later issue reversed or superseded it, unless the line cites that one too
+  PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (1 citations) says a later issue reversed or superseded it, unless the page cites that one too
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
