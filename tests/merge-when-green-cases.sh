@@ -234,9 +234,9 @@ else fail=$((fail+1)); echo "  FAIL  stop  the failed-and-skipped stop's words:"
 # the edit's run skipped the calling job `ci` (its one admitted `if:`), and
 # the `reopened` run then ran every `ci / <job>` on the same head. The later
 # run of the calling job speaks for it; without one, the skip still stops.
-skip_ci='{"name":"ci","state":"SKIPPED","startedAt":"2026-12-08T10:00:00Z","completedAt":"2026-12-08T10:00:00Z"}'
-before='{"name":"ci / install","state":"SUCCESS","startedAt":"2026-12-08T09:00:00Z","completedAt":"2026-12-08T09:03:00Z"}'
-after='{"name":"ci / install","state":"SUCCESS","startedAt":"2026-12-08T10:05:00Z","completedAt":"2026-12-08T10:08:00Z"}'
+skip_ci='{"name":"ci","workflow":"CI","state":"SKIPPED","startedAt":"2026-12-08T10:00:00Z","completedAt":"2026-12-08T10:00:00Z"}'
+before='{"name":"ci / install","workflow":"CI","state":"SUCCESS","startedAt":"2026-12-08T09:00:00Z","completedAt":"2026-12-08T09:03:00Z"}'
+after='{"name":"ci / install","workflow":"CI","state":"SUCCESS","startedAt":"2026-12-08T10:05:00Z","completedAt":"2026-12-08T10:08:00Z"}'
 review='{"name":"third-party / review","state":"SUCCESS"}'
 setup reopened; printf '[%s,%s,%s,%s]' "$skip_ci" "$before" "$after" "$review" >"$FX/checks.json"
 run merge "a skipped calling job ci, then a later run of its ci / <job> checks, all green (#1500)"
@@ -258,8 +258,14 @@ reason "zero time on the skip: checks-skipped" "reason: checks-skipped"
 setup skip-othername; printf '[%s,%s,%s]' "$skip_ci" "${after//ci \/ install/ci-text \/ install}" "$review" >"$FX/checks.json"
 run stop "a skipped ci beside a later check of another caller whose name starts with ci"
 reason "another caller's check: checks-skipped" "reason: checks-skipped"
+setup skip-otherworkflow; printf '[%s,%s,%s]' "${skip_ci/\"CI\"/\"deploy\"}" "$after" "$review" >"$FX/checks.json"
+run stop "a skipped ci of one workflow beside a later ci / <job> of another workflow"
+reason "another workflow's check: checks-skipped" "reason: checks-skipped"
+setup skip-noworkflow; printf '[%s,%s,%s]' "${skip_ci/\"workflow\":\"CI\",/}" "$after" "$review" >"$FX/checks.json"
+run stop "a skipped calling job ci with no workflow name"
+reason "no workflow on the skip: checks-skipped" "reason: checks-skipped"
 # The reopened run still queued when the script first reads: it waits, then merges.
-setup reopened-wait; printf '[%s,%s,{"name":"ci / install","state":"QUEUED"},%s]' "$skip_ci" "$before" "$review" >"$FX/pending.json"; echo 2 >"$FX/pending_reads"
+setup reopened-wait; printf '[%s,%s,{"name":"ci / install","workflow":"CI","state":"QUEUED"},%s]' "$skip_ci" "$before" "$review" >"$FX/pending.json"; echo 2 >"$FX/pending_reads"
 printf '[%s,%s,%s,%s]' "$skip_ci" "$before" "$after" "$review" >"$FX/checks.json"
 run merge "a skipped calling job ci while the reopened run is still queued: waits, then merges"
 setup none; printf '[]' >"$FX/checks.json"
@@ -880,7 +886,7 @@ for r in comments checks mergeable; do
   run merge "the pre-check cannot read the $r: no stop, it goes on as before" --update
   case "$r" in
     comments) read_pat='^api --paginate repos/o/r/pulls/7/comments'; used="$FX/comments_fail_once" ;;
-    checks) read_pat='^pr checks 7 -R o/r --json name,state,startedAt,completedAt'; used="$FX/checks_fail_once" ;;
+    checks) read_pat='^pr checks 7 -R o/r --json name,state,startedAt,completedAt,workflow'; used="$FX/checks_fail_once" ;;
     mergeable) read_pat='^pr view 7 -R o/r --json mergeable'; used="" ;;
   esac
   first="$(grep -n -m1 "$read_pat" "$FX/calls" | cut -d: -f1)"; upd_at="$(grep -n -m1 'update-branch' "$FX/calls" | cut -d: -f1)"
