@@ -230,6 +230,38 @@ if grep -qF "Fix what failed" "$FX/out" && grep -qF "skipped, not run: deploy / 
    && grep -qx "reason: checks-red" "$FX/out"
 then pass=$((pass+1)); echo "  PASS  stop  the failed check keeps its line, and the skipped one is named"
 else fail=$((fail+1)); echo "  FAIL  stop  the failed-and-skipped stop's words:"; sed 's/^/        /' "$FX/out"; fi
+# A pull request edited while closed, then reopened with no new commit (#1500):
+# the edit's run skipped the calling job `ci` (its one admitted `if:`), and
+# the `reopened` run then ran every `ci / <job>` on the same head. The later
+# run of the calling job speaks for it; without one, the skip still stops.
+skip_ci='{"name":"ci","state":"SKIPPED","startedAt":"2026-12-08T10:00:00Z","completedAt":"2026-12-08T10:00:00Z"}'
+before='{"name":"ci / install","state":"SUCCESS","startedAt":"2026-12-08T09:00:00Z","completedAt":"2026-12-08T09:03:00Z"}'
+after='{"name":"ci / install","state":"SUCCESS","startedAt":"2026-12-08T10:05:00Z","completedAt":"2026-12-08T10:08:00Z"}'
+review='{"name":"third-party / review","state":"SUCCESS"}'
+setup reopened; printf '[%s,%s,%s,%s]' "$skip_ci" "$before" "$after" "$review" >"$FX/checks.json"
+run merge "a skipped calling job ci, then a later run of its ci / <job> checks, all green (#1500)"
+if grep -qF "ci: skipped at 2026-12-08T10:00:00Z, then run again by a later ci / <job> run" "$FX/out"
+then pass=$((pass+1)); echo "  PASS  merge  the skipped calling job is named, with the run that speaks for it"
+else fail=$((fail+1)); echo "  FAIL  merge  the skipped calling job's line:"; sed 's/^/        /' "$FX/out"; fi
+setup reopened-red; printf '[%s,%s,%s,%s]' "$skip_ci" "$before" "${after/SUCCESS/FAILURE}" "$review" >"$FX/checks.json"
+run stop "a skipped calling job ci whose later ci / <job> run failed"
+reason "the later run failed: checks-red" "reason: checks-red"
+setup closed-only; printf '[%s,%s,%s]' "$skip_ci" "$before" "$review" >"$FX/checks.json"
+run stop "a skipped calling job ci with only earlier ci / <job> checks (#1500)"
+reason "no later run: checks-skipped" "reason: checks-skipped"
+setup skip-notime; printf '[{"name":"ci","state":"SKIPPED"},%s,%s]' "$after" "$review" >"$FX/checks.json"
+run stop "a skipped calling job ci with no time to compare"
+reason "no time on the skip: checks-skipped" "reason: checks-skipped"
+setup skip-zerotime; printf '[%s,%s,%s]' "${skip_ci//2026-12-08T10:00:00Z/0001-01-01T00:00:00Z}" "$after" "$review" >"$FX/checks.json"
+run stop "a skipped calling job ci whose time is GitHub's zero time"
+reason "zero time on the skip: checks-skipped" "reason: checks-skipped"
+setup skip-othername; printf '[%s,%s,%s]' "$skip_ci" "${after//ci \/ install/ci-text \/ install}" "$review" >"$FX/checks.json"
+run stop "a skipped ci beside a later check of another caller whose name starts with ci"
+reason "another caller's check: checks-skipped" "reason: checks-skipped"
+# The reopened run still queued when the script first reads: it waits, then merges.
+setup reopened-wait; printf '[%s,%s,{"name":"ci / install","state":"QUEUED"},%s]' "$skip_ci" "$before" "$review" >"$FX/pending.json"; echo 2 >"$FX/pending_reads"
+printf '[%s,%s,%s,%s]' "$skip_ci" "$before" "$after" "$review" >"$FX/checks.json"
+run merge "a skipped calling job ci while the reopened run is still queued: waits, then merges"
 setup none; printf '[]' >"$FX/checks.json"
 run stop "no checks at all"
 setup open
