@@ -928,7 +928,7 @@ do. Each line it prints comes out as one result:
 - **The same work (FC-R08, #1109):** every open issue is read in one cheap
   list (number, title, body, parent), whatever the window. Two are asked about
   when their titles share at least 3 words and at least 0.4 of the words
-  either holds, after a conventional prefix (`feat(x): `, `Record: `), short
+  either holds, after a conventional prefix (`feat(x):`, `Record:`), short
   words and bare numbers are left out. Not asked: a pair where one names the
   other in its body (outside code and HTML comments) or is its parent, since
   a person linked them already. In a window, a pair is asked about only when
