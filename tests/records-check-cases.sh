@@ -713,7 +713,10 @@ w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 rev = lambda m: f"## Decisions\n\n- Decided 2026-09-01: x.\n- 2026-11-01: reversed by {m} (y holds).\n"
 issues = [issue(10, rev("#11")), issue(12, rev("[#13](https://github.com/x/y/issues/13)")),
           issue(14, "## Decisions\n\nOn 2026-09-17, #116 was superseded by #126.\n"), issue(15, rev("o/r#16")),
-          issue(17, "```\n- 2026-11-01: reversed by #18\n```\n"), issue(19, rev("#20")), issue(24, rev("#25")), issue(27, rev("#28"))]
+          issue(17, "```\n- 2026-11-01: reversed by #18\n```\n"), issue(19, rev("#20")), issue(24, rev("#25")), issue(27, rev("#28")),
+          # A reversal after the citation's own date, on a line holding a later date in its prose (#1510 review);
+          # a citation with no date of its own is asked about.
+          issue(32, "## Decisions\n\n- 2026-12-08: reversed by #35 (y holds).\n"), issue(34, rev("#36"))]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
 w("repos/o/r/issues/21.json", {"html_url": f"{U}/issues/21", "created_at": "2026-09-01T00:00:00Z", "body": rev("#22")})
@@ -721,14 +724,18 @@ w("repos/o/r/issues/20.json", {"html_url": f"{U}/issues/20", "created_at": "2026
 PY2
 printf '%s\n' '# Decisions in force' '' 'Prose cites #10.' '' '- A. 2026-10-01, #10' '- B. 2026-11-02, #24' '- C. 2026-10-01, #12' \
   '- D. 2026-10-01, #14' '- E. 2026-10-01, #15' '- F. 2026-10-01, #17' '- G. 2026-10-01, #19, #20' '- H. 2026-10-01, #21' \
-  '- I. 2026-10-01 (decided; not built yet: #27)' '- J. 2026-10-01, x/y#10' > "$droot/docs/reference/decisions-in-force.md"
+  '- I. 2026-10-01 (decided; not built yet: #27)' '- J. 2026-10-01, x/y#10' \
+  '- M. Look again on 2027-05-25. 2026-11-25, #32' '- N. 2026-12-30, #19; see #34.' > "$droot/docs/reference/decisions-in-force.md"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" --questions 9 2>&1)"
 has "a page line citing a record reversed after the line's date is a question quoting both" "INFO  decisions-page: docs/reference/decisions-in-force.md line 5 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says \"- 2026-11-01: reversed by #11 (y holds).\": does the line still hold, or does it now cite #11?"
 has "this repository's qualified name counts" "line 9 (\"- E. 2026-10-01, #15\") cites $U/issues/15"
 has "a cited record past the records read is read by number" "line 12 (\"- H. 2026-10-01, #21\") cites $U/issues/21"
 for n in 12 14 17 19 24 27; do hasnt "issue $n: another repository, a narrative, code, both cited, dated after or a marker is not asked about" "cites $U/issues/$n,"; done
 hasnt "a judgement check is never a WARN" "WARN  decisions-page"
-has "it is counted on the last line" "reversal 0, decisions-page 3;"
+has "a citation's own date is read, not a later date in the line's prose" "line 15 (\"- M. Look again on 2027-05-25. 2026-11-25, #32\") cites $U/issues/32"
+has "a citation with no date of its own is asked about" "line 16 (\"- N. 2026-12-30, #19; see #34.\") cites $U/issues/34"
+hasnt "a citation dated after the reversal is not asked about" "cites $U/issues/19,"
+has "it is counted on the last line" "reversal 0, decisions-page 5;"
 printf '{"__status": 502}' > "$dapi/repos/o/r/issues/21.json"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
 has "a cited record that could not be read: not verified" "SKIP  decisions-page: 1 cited issues could not be read, so not verified"

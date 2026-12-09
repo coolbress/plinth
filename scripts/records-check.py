@@ -1254,6 +1254,8 @@ SAYS_REPLACED = re.compile(r"\b(?:reversed|superseded|replaced|overturned|overri
                            r"(?:\[[^\]]*\]\(\s*https?://[^\s)]*/issues/(\d+)[^)]*\)|https?://\S*?/issues/(\d+)\b|"
                            r"(?<![\w&/#.\-])(?:([A-Za-z0-9][A-Za-z0-9\-]*/[\w.\-]+))?#(\d+)\b)", re.IGNORECASE)
 NOT_BUILT = re.compile(r"\(decided; not built yet:[^)]*\)")
+# A citation's own date on the decisions page: "YYYY-MM-DD, #N" or "YYYY-MM-DD, owner/name#N".
+CITED_ON = re.compile(r"\b(\d{4}-\d\d-\d\d),\s*(?:([A-Za-z0-9][A-Za-z0-9\-]*/[\w.\-]+))?#(\d+)\b")
 # The dated line docs/agents/issue-tracker.md gives: `- YYYY-MM-DD: reversed by #N (...)`, or "Decided YYYY-MM-DD: ...".
 DATED = re.compile(r"\s*(?:[-*+]\s+)?(?:Decided\s+)?(\d{4}-\d\d-\d\d)\b", re.IGNORECASE)
 
@@ -1289,8 +1291,10 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     """FC-R05 (`decisions-page`), a judgement check (#1109): a line of the decisions
     page (DECISIONS_PAGE, plinth's) citing an issue of this repository whose body
     says, in a dated line, that a later issue reversed or superseded it, while the
-    page line does not cite that later issue and is dated before that line (the
-    same day is not asked: a line updated for the reversal carries its date). Only a person knows whether the line still holds (an issue may
+    page line does not cite that later issue and the citation's own date (the one
+    written right before it, "YYYY-MM-DD, #N") is before that line (the same day is
+    not asked: a line updated for the reversal carries its date; a citation with
+    no date of its own is asked about). Only a person knows whether the line still holds (an issue may
     keep several decisions, and one reversed), so a question quoting both, never a
     failure. A cited issue outside the records read is read by number, at most
     REVERSAL_READS in a run; one that could not be read, a 404 or 410 included,
@@ -1317,6 +1321,10 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
         if not re.match(r"\s*[-*+]\s", ln):
             continue
         nums = {n for r, n in refs(NOT_BUILT.sub(" ", ln)) if r is None or r.casefold() == own}
+        dates: dict[int, list[str]] = {}
+        for d in CITED_ON.finditer(INLINE_CODE.sub(" ", ln)):
+            if d.group(2) is None or d.group(2).casefold() == own:
+                dates.setdefault(int(d.group(3)), []).append(d.group(1))
         for n in sorted(nums):
             cited += 1
             e = by_num.get(n)
@@ -1338,8 +1346,10 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                     continue   # a pull request is not the record a decision is kept in
                 e = {"number": n, "url": data.get("html_url"), "body": clean(data.get("body") or "")[0]}
                 by_num[n] = e
-            # A page line dated on or after the reversal was written knowing it.
-            when = max(re.findall(r"\b\d{4}-\d\d-\d\d\b", ln) or [""])
+            # A citation dated on or after the reversal was written knowing it. Its date is the one
+            # written right before it ("2026-11-25, #N"), never another date in the line's prose
+            # ("look again on 2027-05-25", #1510 review); a citation with none is asked about.
+            when = max(dates.get(n) or [""])
             later = [(m, q) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in nums and d > when]
             if not later or n in asked:
                 continue

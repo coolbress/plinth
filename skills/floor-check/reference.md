@@ -803,7 +803,7 @@ do. Each line it prints comes out as one result:
 | FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting the line; experimental |
 | FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
-| FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the page line's date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
+| FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
@@ -910,10 +910,12 @@ do. Each line it prints comes out as one result:
   of its lines starts with a date (`- YYYY-MM-DD:` or `Decided YYYY-MM-DD:`,
   the form docs/agents/issue-tracker.md gives) and says it was reversed,
   superseded, replaced, overturned or overridden by an issue of this
-  repository, that line's date is later than the page line's last date, and
+  repository, that line's date is later than the citation's own date (the
+  one written right before it, `YYYY-MM-DD, #N`; a citation with none is
+  asked about, and a later date in the line's prose is not its date), and
   the page line does not cite that later issue. A narrative naming two other
   records, a line in code and another repository's issue are not read as
-  one; a reversal dated the same day as the page line is not asked about. An
+  one; a reversal dated the same day as the citation is not asked about. An
   issue may keep several decisions and only one be reversed, so this is a
   question. In a window (`--since`, the default run), a cited issue not updated
   in it is not read, and then the check says so and does not pass; `--all`
