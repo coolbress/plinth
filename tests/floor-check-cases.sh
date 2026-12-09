@@ -6452,6 +6452,7 @@ pulls = [{"number": 3, "url": f"{U}/pull/3", "state": "MERGED", "merged": True, 
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", pulls))
+w("graphql/open-1.json", conn("issues", []))   # FC-R08's open issues
 import os
 os.makedirs(f"{api}/repos/o", exist_ok=True)
 w("repos/o/r.json", {"private": False})
@@ -6546,6 +6547,21 @@ for page in "- A decision. 2026-10-01, #1|review|" "- A decision. 2026-11-02, #1
   want="${page#*|}"; others="review pass unknown"; others="${others/$want/}"
   fine=1; for o in $others; do ! is "$out" FC-R05 "$o" || fine=0; done
   is "$out" FC-R05 "$want" && [ "$fine" = 1 ] && ok "--records: decisions page '${page%|*}' is FC-R05 $want" || bad "records decisions-page $want"
+done
+# FC-R08 (#1109): two open issues whose titles share most of their words are a question
+# (review); none, a pass; the open issues not read, not verified.
+for pair in "Check a few numbers of each backtest golden case by hand|review" "Rename the guide command block|pass" "|unknown"; do
+  want="${pair#*|}"; title="${pair%|*}"; rm -f "$work/rec-api3/graphql/open-1.json"
+  [ "$want" = unknown ] || python3 - "$work/rec-api3/graphql/open-1.json" "$title" <<'PY2'
+import json, sys
+o = lambda n, t: {"number": n, "url": f"https://github.com/o/r/issues/{n}", "title": t, "updatedAt": "2026-11-20T00:00:00Z", "body": "", "parent": None}
+nodes = [o(40, "Check a few numbers of each accounting golden case by hand"), o(41, sys.argv[2])]
+json.dump({"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}, open(sys.argv[1], "w"))
+PY2
+  rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records --all 2>&1)"
+  others="review pass unknown"; others="${others/$want/}"
+  fine=1; for o in $others; do ! is "$out" FC-R08 "$o" || fine=0; done
+  is "$out" FC-R08 "$want" && [ "$fine" = 1 ] && ok "--records: open issues '${title:-not read}' are FC-R08 $want" || bad "records same-work $want"
 done
 rec "$rroot" --all   # back to the defect fixture's own run for the lines below
 # A parent with more sub-issues than a page holds is not verified, and the run goes on (#1331 review).

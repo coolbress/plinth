@@ -10575,6 +10575,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -13033,6 +13038,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R05",
       "name": "no decisions-page line cites a record that says, after the line's date, a later issue reversed it",
+      "area": "records"
+    },
+    {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
       "area": "records"
     },
     {
@@ -60792,6 +60802,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "area": "records"
     },
     {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -100194,6 +100209,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -101986,6 +102006,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R05",
       "name": "no decisions-page line cites a record that says, after the line's date, a later issue reversed it",
+      "area": "records"
+    },
+    {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
       "area": "records"
     },
     {
@@ -126618,6 +126643,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -129284,6 +129314,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R05",
       "name": "no decisions-page line cites a record that says, after the line's date, a later issue reversed it",
+      "area": "records"
+    },
+    {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
       "area": "records"
     },
     {
@@ -132490,6 +132525,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "area": "records"
     },
     {
+      "id": "FC-R08",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -133733,6 +133773,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -133817,6 +133858,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -133908,6 +133950,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -133996,6 +134039,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134086,6 +134130,7 @@ floor check: root=$WORK/rec-cap project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134168,6 +134213,7 @@ floor check: root=$WORK/rec-root project=.
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134252,6 +134298,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134336,6 +134383,7 @@ floor check: root=$WORK/rroot5 project=.
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134423,6 +134471,7 @@ floor check: root=$WORK/rroot5 project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (1 citations) says a later issue reversed or superseded it, unless the line cites that one too
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134507,6 +134556,7 @@ floor check: root=$WORK/rroot5 project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   SKIP  decisions-page: 1 cited issues could not be read, so not verified
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134588,6 +134638,274 @@ floor check: root=$WORK/rec-root project=.
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
   WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
   PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  SKIP  #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  SKIP  reversal: 1 reversed issues could not be read, so not verified
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
+  INFO    https://github.com/o/r/issues/1 line 7; author not read
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand") and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand") are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time
+  INFO  questions: 1 more for a later run (at most 3 a run)
+  INFO  window kept: 2 not verified, so the next run reads every record again
+-- 13 failed, 10 not verified, 3 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand") and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand") are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records --all
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: every record (--all); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  SKIP  #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  SKIP  reversal: 1 reversed issues could not be read, so not verified
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (2 read) share most of their title words, unless one names the other or is its parent
+  INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
+  INFO    https://github.com/o/r/issues/1 line 7; author not read
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+  INFO  window kept: 2 not verified, so the next run reads every record again
+-- 13 failed, 10 not verified, 3 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records --all
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: every record (--all); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  SKIP  #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  SKIP  reversal: 1 reversed issues could not be read, so not verified
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  SKIP  same-work: the open issues of o/r could not be read (page 1: no answer), so not verified
+  INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
+  INFO    https://github.com/o/r/issues/1 line 7; author not read
+  WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+  INFO  trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read
+  INFO  window kept: 3 not verified, so the next run reads every record again
+-- 13 failed, 11 not verified, 3 left to /plinth:floor-check
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: tracked dotenv files not verified (git could not list the tracked files of --root); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: pyproject.toml missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock missing: CI runs `uv sync --locked`; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: no archetype (no .copier-answers.yml, no --archetype); conditional items skipped; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: #7 not verified: status 502 at or below the highest number, 3, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: same-work: the open issues of o/r could not be read (page 1: no answer), so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it made without AI?; author not read; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records --all
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  SKIP  tracked dotenv files not verified (git could not list the tracked files of --root)
+  INFO  retired items not looked for: git could not search the tracked files
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  FAIL  pyproject.toml missing
+  FAIL  uv.lock missing: CI runs `uv sync --locked`
+  SKIP  no archetype (no .copier-answers.yml, no --archetype); conditional items skipped
+  SKIP  the ci job not verified: no .github/workflows/ci.yml in the checkout, and the default branch was not read (--no-network)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: every record (--all); --all reads every record
+  INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  o/r: 2 issues and 1 pull requests read
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
   WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
   SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
   PASS  voice: no issue or pull-request body says who did the work
@@ -134595,6 +134913,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134682,6 +135001,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134766,6 +135086,7 @@ floor check: root=$WORK/rec-root project=.
   WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134849,6 +135170,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  unsure: 1 open issues whose labels were cut before ready-for-agent is known not verified
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134933,6 +135255,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135019,6 +135342,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  unsure: 1 records not read, so their Not sure yet not verified
   SKIP  reversal: 1 records not read, so reversals not all verified
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135108,6 +135432,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -136027,6 +136352,25 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "ci_visible": false
     },
     {
+      "id": "FC-R08",
+      "state": "pass",
+      "shown": "PASS",
+      "message": "same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "no two open issues share most of their title words, unless one names the other or is its parent",
+      "handoff": "person",
+      "fix": "close one as a duplicate of the other, or say in one how it differs",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
       "id": "FC-R14",
       "state": "info",
       "shown": "INFO",
@@ -136817,7 +137161,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
     }
   ],
   "summary": {
-    "pass": 10,
+    "pass": 11,
     "fail": 13,
     "warn": 6,
     "unknown": 8,
@@ -136905,6 +137249,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -136986,6 +137331,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
@@ -137052,6 +137398,7 @@ floor check: root=$WORK/rec-bare project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -137134,6 +137481,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   PASS  history: no home path in a live revision or a conversation comment (review comments not read)
@@ -137210,6 +137558,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   SKIP  history: not verified: the history-pulls of o/r could not be read (page 1: no answer)
@@ -137348,6 +137697,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -137424,6 +137774,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -137507,6 +137858,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -137588,6 +137940,7 @@ floor check: root=$WORK/rec-moved project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from AGENTS.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -137669,6 +138022,7 @@ floor check: root=$WORK/rec-moved project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from AGENTS.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -137750,6 +138104,7 @@ floor check: root=$WORK/rec-emph project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -137828,6 +138183,7 @@ floor check: root=$WORK/rec-shallow project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -137909,6 +138265,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply
@@ -137980,6 +138337,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138056,6 +138414,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -138137,6 +138496,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply
@@ -138208,6 +138568,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138288,6 +138649,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138375,6 +138737,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138462,6 +138825,7 @@ floor check: root=$WORK/rec-root project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138597,6 +138961,7 @@ floor check: root=$WORK/rec-gl project=.
   PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
   PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply
