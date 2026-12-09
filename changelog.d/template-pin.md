@@ -1,0 +1,3 @@
+### Changed
+
+- `/plinth:new-project` renders plinth-template v1.57.0 instead of v1.56.0. A new project's `ci.yml` `ci` job and `label.yml` `label` job carry the one `if:` line that skips them on an edit to a merged or closed pull request (#1500), and question 5 of its look-back form names the README's Releasing section and `docs/agents/product.md` (#1475). A new project's workflows call plinth v2.50.0 (b27fdb1) instead of v2.49.0. `/plinth:floor-check` now reports a repository on v1.56.0 as behind. An existing repository raises its plinth pin to v2.50.0 or later before `/plinth:template-update` takes this release: until then the update's plan stops and names the pull request that raises the pin.

@@ -13,7 +13,8 @@
 #      value, and adds only working-directory, max-diff-lines: 0 (the render
 #      is generated, not reviewed line by line) and floor-check-required-checks
 #      (plinth's own ruleset, as `canary` passes it). Its name says the tag and
-#      the commit it was rendered from.
+#      the commit it was rendered from. The rendered caller's closed-edited
+#      `if:` (#1500) is the one key it leaves out.
 #   3. canary-web/Dockerfile's FROM lines are the pinned template's
 #      template/Dockerfile.jinja's, in order: copied by hand at a pin raise
 #      (#975).
@@ -116,7 +117,15 @@ for k in sorted(set(extra) - {"working-directory", "max-diff-lines", "floor-chec
     problems.append(f"canary-template passes {k}, which the rendered caller does not")
 for k in sorted(set(mine) - {"uses", "name", "permissions", "with"}):
     problems.append(f"canary-template has {k}:, which the rendered caller does not")
+# The rendered caller's one admitted `if:` (#1500) is false only for an
+# `edited` event on a closed pull request. ci.yml does not listen to `edited`
+# (#1133), so the line could never be false there, and floor-check admits it
+# on the `ci` and `label` jobs only: canary-template leaves it out. Any other
+# `if:`, even this one with a character changed, still fails.
+CLOSED_EDITED = "${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}"
 for k in sorted(set(theirs) - {"uses", "permissions", "with"}):
+    if k == "if" and theirs[k] == CLOSED_EDITED and k not in mine:
+        continue
     if mine.get(k) != theirs[k]:
         problems.append(f"the rendered caller has {k}: {theirs[k]!r}; canary-template has {mine.get(k)!r}")
 print("\n".join(problems))
@@ -181,6 +190,24 @@ printf '    secrets: inherit\n' >>"$work/rendered.yml"
 if out="$(mirror "$work/good.yml" "$work/rendered.yml" "$tag" "$sha")"; then bad "a rendered caller with a key the job lacks (secrets:) passes"
 else ok "a rendered caller with a key the job lacks fails ($(head -1 <<<"$out"))"; fi
 perl -ni -e 'print unless /^    secrets: inherit$/' "$work/rendered.yml"
+# The rendered caller's closed-edited line (#1500) is left out of the job;
+# the same line with one character changed, or carried by the job, fails.
+closed_edited="if: \${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}"
+cp "$work/rendered.yml" "$work/plain.yml"
+caller_if() { # <if line> <what it shows> <pass|fail> [job file]
+  IFLINE="$1" perl -pe 's/^(    uses: coolbress.*)$/    $ENV{IFLINE}\n$1/' "$work/plain.yml" >"$work/rendered.yml"
+  if out="$(mirror "${4:-$work/good.yml}" "$work/rendered.yml" "$tag" "$sha")"; then
+    if [ "$3" = pass ]; then ok "$2 passes"; else bad "$2 passes"; fi
+  elif [ "$3" = pass ]; then bad "$2 fails: $out"
+  else ok "$2 fails ($(head -1 <<<"$out"))"; fi
+}
+caller_if "$closed_edited" "a rendered caller with the closed-edited if: the job leaves out" pass
+caller_if "${closed_edited/closed/open}" "a rendered caller with that if: one word changed" fail
+caller_if "${closed_edited/==/!=}" "a rendered caller with that if: one operator changed" fail
+good >"$work/carries.yml"
+IFLINE="$closed_edited" perl -pi -e 's/^(    uses: \.\/.*)$/$1\n    $ENV{IFLINE}/ if $. > 3' "$work/carries.yml"
+caller_if "$closed_edited" "a job that carries the closed-edited if: itself" fail "$work/carries.yml"
+cp "$work/plain.yml" "$work/rendered.yml"
 grep -v '^  canary-template:' "$work/good.yml" | sed '/^    name: canary-template/,$d' >"$work/none.yml"
 if out="$(mirror "$work/none.yml" "$work/rendered.yml" "$tag" "$sha")"; then bad "no canary-template job passes"
 else ok "no canary-template job fails ($out)"; fi
