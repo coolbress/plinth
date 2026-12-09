@@ -751,6 +751,24 @@ has "a date inside an HTML comment is not the citation's date" "line 4 (\"- E.  
 has "a later issue cited only in inline code does not count as cited" "line 5 (\"- H. 2026-10-01, #34 \`#36\`\") cites $U/issues/34, which says"
 hasnt "an issue cited only inside an HTML comment is not a citation" "cites $U/issues/24,"
 has "only the citations a reader sees are counted" "decisions-page 3, same-work"
+# Another line of the page citing the record that reversed the cited one: not asked about
+# (Decided 2026-12-09 on #1109). The same page without that line asks; a citation inside an
+# HTML comment or the not-built marker is not that line.
+printf '%s\n' '# Decisions in force' '' '- A. 2026-10-01, #10' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "without another line citing the later record, the line is asked about" "line 3 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says"
+printf '%s\n' '# Decisions in force' '' '- A. 2026-10-01, #10' '- Z. Y holds now. 2026-11-01, #11' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+hasnt "another line citing the later record: not asked about" "cites $U/issues/10,"
+printf '%s\n' '# Decisions in force' '' '- G. 2026-10-01, #19' '- Z. Y holds now. 2026-11-01, #20' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "with every cited record read and the later one cited on another line, the check passes" "PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (2 citations)"
+printf '%s\n' '# Decisions in force' '' '- A. 2026-10-01, #10' 'Y holds now (#11).' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+hasnt "a prose line of the page citing it counts too" "cites $U/issues/10,"
+printf '%s\n' '# Decisions in force' '' '- A. 2026-10-01, #10' '- Z. Y holds now. <!-- #11 -->' '- Y. 2026-10-01 (decided; not built yet: #11)' > "$droot/docs/reference/decisions-in-force.md"
+out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" 2>&1)"
+has "a later record named only in a comment or the not-built marker is not cited: asked" "line 3 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says"
 # Removing a comment opens no fence the page does not have: `<!-- x -->` before three backticks
 # is an HTML block on the page, and the list after it is read (#1513 review).
 printf '%s\n' '# Decisions in force' '' '<!-- x -->```' '' '- A. 2026-10-01, #10' > "$droot/docs/reference/decisions-in-force.md"
