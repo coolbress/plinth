@@ -151,3 +151,28 @@ template_pinned() {
     "  the tag moved after this plinth was released; nothing was created" \
     "  fix: none here; report it at https://github.com/coolbress/plinth/issues"
 }
+
+# What people get (#1474): --gives=<choice>, written into the render's
+# docs/agents/product.md, the record coolbress/plinth-template#409 renders
+# with every value `not recorded`. gives_text <choice> prints the value the
+# record gets, or fails for a choice it does not know; `not-decided` is the
+# record's own `not decided`. Not given, the record stays as rendered.
+# shellcheck disable=SC2034 # read by both doors, which source this file
+gives_choices="command, link, file or not-decided"
+gives_text() {
+  case "$1" in
+    command)     echo "a command people install and run" ;;
+    link)        echo "a link people open in a browser" ;;
+    file)        echo "a file or a document it makes" ;;
+    not-decided) echo "not decided" ;;
+    *) return 1 ;;
+  esac
+}
+# gives_write <dir> <value>: the record's one `- gives: not recorded` line
+# becomes `- gives: <value>`. Fails, changing nothing, when the render has no
+# record or not exactly that one line: the answer would be lost.
+gives_write() {
+  local f="$1/docs/agents/product.md"
+  [ -f "$f" ] && [ "$(grep -cx -- '- gives: not recorded' "$f")" = 1 ] || return 1
+  awk -v v="$2" '$0 == "- gives: not recorded" { print "- gives: " v; next } { print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+}

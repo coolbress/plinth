@@ -6,6 +6,7 @@
 #                  [--code-of-conduct=<contact>|--no-code-of-conduct]
 #                  [--description=<one line>|--no-description]
 #                  [--records-language=<language in English>]
+#                  [--gives=command|link|file|not-decided]
 #                  [--custom-user-model|--no-custom-user-model]   (web only)
 #                  [--scheduled-run|--no-scheduled-run]   (cli only)
 #                  [--calls-claude|--no-calls-claude]   (cli, dashboard, backend)
@@ -48,6 +49,9 @@
 # messages, render.yaml with the token as a secret, and a page each on
 # connecting Discord, Slack or Telegram (coolbress/plinth-template#376-#378).
 # The token is never asked: it goes into Render.
+# --gives=command|link|file|not-decided (#1474) writes what people get into
+# the render's docs/agents/product.md (coolbress/plinth-template#409), whose
+# values are otherwise `not recorded`; not-decided writes `not decided`.
 # --code-of-conduct renders the Contributor
 # Covenant 3.0 naming <contact> for reports, unless the owner's `.github`
 # publishes a code of conduct, which then applies instead (#772). --third-party-review renders the caller of the `third-party /
@@ -251,9 +255,9 @@ case "$host" in
   *)      echo "--host is github or gitlab (got: $host)" >&2; exit 2 ;;
 esac
 
-usage="usage: new-project.sh [<owner>/]<name> [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--custom-user-model|--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--force-defaults] [--host=github|gitlab] [--hosting=<place>] [--preflight] [--check] [--readiness] [--where]"
+usage="usage: new-project.sh [<owner>/]<name> [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--third-party-review|--no-third-party-review] [--code-of-conduct=<contact>|--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--gives=command|link|file|not-decided] [--custom-user-model|--no-custom-user-model] [--scheduled-run|--no-scheduled-run] [--calls-claude|--no-calls-claude] [--render-worker|--no-render-worker] [--force-defaults] [--host=github|gitlab] [--hosting=<place>] [--preflight] [--check] [--readiness] [--where]"
 preflight=0; target=""; lic=mit; arch=cli; dir=""; private=0; force_defaults=0; place=""; review=0; review_said=""; said_public=0
-coc=0; coc_contact=""; coc_said=""; desc=""; desc_said=""; lang=""; cum=""; cum_said=""; sched=0; sched_said=""; claude=0; claude_said=""; worker=0; worker_said=""
+coc=0; coc_contact=""; coc_said=""; desc=""; desc_said=""; lang=""; cum=""; cum_said=""; sched=0; sched_said=""; claude=0; claude_said=""; worker=0; worker_said=""; unset gives
 for a in "$@"; do case "$a" in
   --code-of-conduct=*)  coc=1; coc_contact="${a#*=}"; coc_said="$coc_said+" ;;
   --code-of-conduct)    echo "--code-of-conduct needs the address reports go to: --code-of-conduct=<email or web page>"$'\n'"$usage" >&2; exit 2 ;;
@@ -261,6 +265,7 @@ for a in "$@"; do case "$a" in
   --description=*)      desc="${a#*=}"; desc_said="$desc_said+" ;;
   --no-description)     desc=""; desc_said="$desc_said-" ;;
   --records-language=*) lang="${a#*=}" ;;
+  --gives=*)            gives="${a#*=}" ;;
   --custom-user-model)    cum=1; cum_said="$cum_said+" ;;
   --no-custom-user-model) cum=0; cum_said="$cum_said-" ;;
   --scheduled-run)        sched=1; sched_said="$sched_said+" ;;
@@ -306,6 +311,11 @@ if [ "$coc" = 1 ] && { [ -z "${coc_contact//[[:space:]]/}" ] || [[ "$coc_contact
 # shellcheck source=scripts/lib/door.sh
 . "$here/lib/door.sh"
 answers_fit "$usage" "$desc" "$lang"
+# What people get (#1474): one of the four, or not given.
+gives_value=""
+if [ -n "${gives+x}" ] && [ -n "$gives" ]; then
+  gives_value="$(gives_text "$gives")" || { echo "--gives is $gives_choices (got: $gives)"$'\n'"$usage" >&2; exit 2; }
+elif [ -n "${gives+x}" ]; then echo "--gives needs a value: $gives_choices"$'\n'"$usage" >&2; exit 2; fi
 # sq: an argument as one shell word, for every command printed to be pasted.
 # shellcheck source=scripts/lib/shell-word.sh
 . "$here/lib/shell-word.sh"
@@ -927,6 +937,11 @@ if [ "$worker" = 1 ] && ! grep -qx 'render_worker: true' "$dir/.copier-answers.y
 fi
 if [ "$coc" = 1 ] && ! [ -s "$dir/CODE_OF_CONDUCT.md" ]; then
   echo "the template did not render CODE_OF_CONDUCT.md although a code of conduct was asked for" >&2
+  exit 1
+fi
+# What people get goes into the record before the first commit (#1474).
+if [ -n "$gives_value" ] && ! gives_write "$dir" "$gives_value"; then
+  echo "the template did not render docs/agents/product.md with one \`- gives: not recorded\` line, so --gives=$gives could not be written; nothing was created on GitHub" >&2
   exit 1
 fi
 # Create only now: everything above is local, so a refusal there leaves

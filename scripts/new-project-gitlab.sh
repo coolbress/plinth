@@ -60,8 +60,8 @@ git_floor="${PLINTH_DOOR_GIT_FLOOR:?run it as new-project.sh <name> --host gitla
 glab_floor="1.122.0"
 gitlab="gitlab.com"
 
-usage="usage: new-project.sh [<namespace>/]<name> --host gitlab [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--no-third-party-review] [--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--hosting=local] [--no-scheduled-run] [--no-calls-claude] [--no-render-worker] [--preflight] [--check]"
-gl_place=""; preflight=0; check=0; target=""; lic=mit; arch=cli; dir=""; visibility=private; vis_said=""; desc=""; desc_said=""; lang=""; no_sched=0; no_claude=0; no_worker=0
+usage="usage: new-project.sh [<namespace>/]<name> --host gitlab [--license=<spdx>] [--archetype=<a>] [--dir=<path>] [--private|--public] [--no-third-party-review] [--no-code-of-conduct] [--description=<one line>|--no-description] [--records-language=<language>] [--gives=command|link|file|not-decided] [--hosting=local] [--no-scheduled-run] [--no-calls-claude] [--no-render-worker] [--preflight] [--check]"
+gl_place=""; preflight=0; check=0; target=""; lic=mit; arch=cli; dir=""; visibility=private; vis_said=""; desc=""; desc_said=""; lang=""; no_sched=0; no_claude=0; no_worker=0; unset gives
 for a in "$@"; do case "$a" in
   --preflight)   preflight=1 ;;
   --check)       check=1 ;;
@@ -79,6 +79,7 @@ for a in "$@"; do case "$a" in
   --description=*)      desc="${a#*=}"; desc_said="$desc_said+" ;;
   --no-description)     desc=""; desc_said="$desc_said-" ;;
   --records-language=*) lang="${a#*=}" ;;
+  --gives=*)            gives="${a#*=}" ;;
   # The code of conduct is asked and rendered on GitHub only for now (#772);
   # saying no to it is what GitLab gets.
   --no-code-of-conduct) ;;
@@ -111,6 +112,11 @@ esac; done
 case "$vis_said" in *+*-*|*-*+*) echo "--private and --public: choose one"$'\n'"$usage" >&2; exit 2 ;; esac
 case "$desc_said" in *+*-*|*-*+*) echo "--description and --no-description: choose one"$'\n'"$usage" >&2; exit 2 ;; esac
 answers_fit "$usage" "$desc" "$lang"
+# What people get (#1474): one of the four, or not given.
+gives_value=""
+if [ -n "${gives+x}" ] && [ -n "$gives" ]; then
+  gives_value="$(gives_text "$gives")" || { echo "--gives is $gives_choices (got: $gives)"$'\n'"$usage" >&2; exit 2; }
+elif [ -n "${gives+x}" ]; then echo "--gives needs a value: $gives_choices"$'\n'"$usage" >&2; exit 2; fi
 [ "$no_sched" = 0 ] || [ "$arch" = cli ] || { echo "--no-scheduled-run is for --archetype=cli only"$'\n'"$usage" >&2; exit 2; }
 case "$arch" in cli|dashboard|backend) ;; *) [ "$no_claude" = 0 ] || { echo "--no-calls-claude is for --archetype=cli, dashboard or backend only"$'\n'"$usage" >&2; exit 2; } ;; esac
 [ "$no_worker" = 0 ] || [ "$arch" = backend ] || { echo "--no-render-worker is for --archetype=backend only"$'\n'"$usage" >&2; exit 2; }
@@ -366,6 +372,11 @@ copier_pinned "$here/.." env -u GH_TOKEN -u GITHUB_TOKEN -u GITLAB_TOKEN -u GITL
   --data "host=gitlab" ${desc:+--data "description=$desc"} ${lang:+--data "records_language=$lang"} \
   --vcs-ref "$template_sha" "gh:$template_repo" "$dir" < /dev/null
 rm -rf "$dir/.git"
+# What people get goes into the record before the first commit (#1474).
+if [ -n "$gives_value" ] && ! gives_write "$dir" "$gives_value"; then
+  echo "the template did not render docs/agents/product.md with one \`- gives: not recorded\` line, so --gives=$gives could not be written; nothing was created on GitLab" >&2
+  exit 1
+fi
 git init -q -b main "$dir"
 git -C "$dir" remote add origin "$url.git"
 git -C "$dir" add -A
