@@ -290,10 +290,25 @@ fi
 # started last speaks for the name (not the one finished last: overlapping runs
 # can finish out of order), and an unfinished one, if any, holds it (#363).
 pending_def='def pending: .state | IN("PENDING", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED", "EXPECTED");'
+#
+# A skipped calling job is answered by a later run of its own jobs (#1500):
+# an `edited` event on a closed pull request skips the job `ci` (or `label`)
+# that calls a reusable workflow, which leaves one check named `ci`, skipped,
+# on the head; reopening the pull request runs every `ci / <job>` again on
+# that head but reports no check named `ci`. So a skipped check N whose time
+# is known reads RERUN when a check named "N / <job>" on the head started
+# after it, or is still pending, in the same workflow (another workflow may
+# have a calling job of the same name); the `ci / <job>` checks themselves are
+# judged as every other. With no such check, no time to compare or no workflow
+# name, it stays SKIPPED.
 latest_jq="$pending_def"'
-  group_by(.name)
-  | map(if any(.[]; pending) then (map(select(pending)) | .[0]) else max_by(.startedAt // .completedAt // "") end)
-  | .[] | "\(.state)\t\(.name)"'
+  def at: (.startedAt // .completedAt // "") | if startswith("0001-") then "" else . end;
+  [group_by(.name)[]
+   | if any(.[]; pending) then (map(select(pending)) | .[0]) else max_by(.startedAt // .completedAt // "") end] as $l
+  | $l[]
+  | if .state == "SKIPPED" and (at as $s | .name as $n | (.workflow // "") as $w | $s != "" and $w != ""
+        and any($l[]; (.name | startswith($n + " / ")) and .workflow == $w and (pending or ((.startedAt // "") > $s))))
+    then "RERUN\t\(.name)\t\(at)" else "\(.state)\t\(.name)" end'
 # Top-level inline comments with no reply, one line each, from the pull
 # request's comments as "<id>\t<in reply to>\t<path:line>\t<first line>".
 comments_jq='.[]|"\(.id)\t\(.in_reply_to_id // "")\t\(.path):\(.line // .original_line)\t\(.body|split("\n")[0])"'
@@ -333,9 +348,9 @@ if [ "$only_round" = 0 ]; then
     open="$(unanswered <<<"$seen")"
     [ -z "$open" ] || stop review-unanswered "before updating or waiting: inline comments with no reply (fix, answer or move each, and reply):" "$open"
   fi
-  if seen="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq" 2>/dev/null)"; then
+  if seen="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt,workflow --jq "$latest_jq" 2>/dev/null)"; then
     gate=""; [ "$plinth" = no ] || gate="ci / release-gate"
-    red="$(awk -F'\t' -v gate="$gate" '$1 != "" && $1 !~ /^(SUCCESS|NEUTRAL|PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ && $2 != gate' <<<"$seen")"
+    red="$(awk -F'\t' -v gate="$gate" '$1 != "" && $1 !~ /^(SUCCESS|RERUN|NEUTRAL|PENDING|QUEUED|IN_PROGRESS|WAITING|REQUESTED|EXPECTED)$/ && $2 != gate' <<<"$seen")"
     [ -z "$red" ] || not_green "before updating or waiting: checks not green on $head:" "$red"
   fi
   if seen="$(gh pr view "$pr" -R "$repo" --json mergeable --jq .mergeable 2>/dev/null)" && [ "$seen" = CONFLICTING ]; then
@@ -645,8 +660,14 @@ done
 # One line per check name. A name can carry several runs on the head: a
 # review that lands after the review check gave up starts a new run that
 # passes beside the failed one (#369, #363).
-checks="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt --jq "$latest_jq")" || stop not-readable "cannot read the checks"
+checks="$(gh pr checks "$pr" -R "$repo" --json name,state,startedAt,completedAt,workflow --jq "$latest_jq")" || stop not-readable "cannot read the checks"
 [ -n "$checks" ] || stop no-checks "no checks reported on $head"
+# A skipped calling job a later run answered (#1500) is said, and is no check of its own.
+rerun="$(awk -F'\t' '$1=="RERUN"' <<<"$checks")"
+[ -z "$rerun" ] || while IFS=$'\t' read -r _ name at; do
+  echo "checks: $name: skipped at $at, then run again by a later $name / <job> run on this head, whose checks speak for it"
+done <<<"$rerun"
+checks="$(awk -F'\t' '$1!="RERUN"' <<<"$checks")"
 bad="$(awk -F'\t' '$1!="SUCCESS"' <<<"$checks")"
 # A neutral `CodeQL` (#872): code scanning could not compare this pull
 # request's alerts with the base branch's, usually because no analysis ran

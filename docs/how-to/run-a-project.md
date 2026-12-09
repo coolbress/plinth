@@ -275,7 +275,11 @@ skipped again. Move the job to a workflow that runs only on a push to the
 default branch (or on a tag), so a pull request has no check for it. Beside a
 failed check the stop is `checks-red` and names the skipped one too.
 `/plinth:floor-check` names such a job before the first pull request meets it
-(FC-D11).
+(FC-D11). A skipped calling job `<name>` (`ci`, `label`) followed by a
+`<name> / <job>` check of the same workflow on the same head, started later
+or still pending, is not a stop: it was run again,
+which [an edit to a closed pull request](#an-edit-to-a-closed-pull-request-runs-ci)
+and reopening it leave.
 
 #### An edit to a closed pull request runs CI
 
@@ -311,9 +315,14 @@ if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 
   Measured on 70 and on 189 merged pull requests: no run started. Not measured: a
   push to a pull request while they are disabled, which would start no checks.
 - **Reopened after an edit:** a pull request edited while closed and then
-  reopened with no new commit shows a skipped `ci` check beside the passing
-  `ci / <job>` ones, and `scripts/merge-when-green.sh` stops with
-  `checks-skipped` on it until a new commit gives it a new head.
+  reopened with no new commit shows a skipped `ci` check beside the
+  `ci / <job>` ones the `reopened` run reports on the same head.
+  `scripts/merge-when-green.sh` reads a skipped `ci` that a `ci / <job>` check
+  of the same workflow on the head, started later or still pending, answers
+  as run again, says so in one line, and judges
+  those `ci / <job>` checks as every other; it stops with `checks-skipped`
+  only when no such check exists or the skip has no time or workflow
+  name to compare.
 
 ### 7. When something breaks
 
