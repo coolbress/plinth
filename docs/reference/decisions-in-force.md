@@ -88,7 +88,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 
 - Check names are a contract: renaming a check name, job, workflow input or secret is a MAJOR change. 2026-09-03, #27
 - No job is skipped with `if:`; a check that does not apply reports a pass that says so. 2026-10-20, #606
-- One job-level `if:` is the exception: on the `ci` job of `ci.yml` and the `label` job of `label.yml`, exactly `if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}`. It is false only for an `edited` event on a closed pull request, which waits for no check; reopening it sends `reopened`, which runs everything on its head. floor-check admits this line as written and no other. 2026-12-08, #1500 (decided; not built yet: #1500)
+- One job-level `if:` is the exception: on the `ci` job of `ci.yml` and the `label` job of `label.yml`, exactly `if: ${{ !(github.event.action == 'edited' && github.event.pull_request.state == 'closed') }}`. It is false only for an `edited` event on a closed pull request, which waits for no check; reopening it sends `reopened`, which runs everything on its head. floor-check admits this line as written and no other. 2026-12-08, #1500
 - A command that could not run is unverified, never a substitute PASS. 2026-09-03, #28
 - "Not yet confirmed" never turns a check red or neutral; each standard reports pass, fail or not yet confirmed. 2026-10-08, #405
 - The third-party reviewer is opt-in and the default review is fresh-context; no CI review runs on a subscription token, and none is ever a required check. 2026-11-04, #812
