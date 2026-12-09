@@ -127,19 +127,19 @@ step = job.split("- name: Install coverage", 1)[1].split("\n      - ", 1)[0]
 sys.exit(not re.search(r"^        if: \$\{\{ github\.event\.pull_request \}\}$", step, re.M))
 PY
 fresh; started 5; KEEP=1 run pytest LIMIT=10 COV=skipped
-if [ "$rc" = 0 ] && grep -qx "uv run pytest" "$rt/uv.log" && ! grep -q coverage "$rt/uv.log"; then ok "a push (coverage not installed) runs plain pytest"
+if [ "$rc" = 0 ] && grep -qx "uv run pytest --durations=15" "$rt/uv.log" && ! grep -q coverage "$rt/uv.log"; then ok "a push (coverage not installed) runs plain pytest, its 15 slowest tests listed (#1519)"
 else bad "a push did not run plain pytest (exit $rc)" "$out"$'\n'"$(cat "$rt/uv.log")"; fi
 run changed PR= COV=skipped PYTEST=success
 grep -qx "pass: changed lines ran under the tests, does not apply (not a pull request)" "$rt/changed.verdict" \
   && ok "a push: the changed-lines line still reads does not apply" || bad "a push: the changed-lines line changed" "$(cat "$rt/changed.verdict" 2>&1)"
 fresh; started 5; KEEP=1 run pytest LIMIT=10 COV=success
-if [ "$rc" = 0 ] && grep -q "uv run --no-sync coverage run --source=. -m pytest" "$rt/uv.log"; then ok "a pull request runs pytest under coverage, as before"
+if [ "$rc" = 0 ] && grep -qx "uv run --no-sync coverage run --source=. -m pytest --durations=15" "$rt/uv.log"; then ok "a pull request runs pytest under coverage, its 15 slowest tests listed (#1519)"
 else bad "a pull request did not run pytest under coverage (exit $rc)" "$out"$'\n'"$(cat "$rt/uv.log")"; fi
 
 echo "-- the time limit"
 for v in 1 2; do
   fresh; started 5; KEEP=1 run pytest LIMIT="$v" COV=skipped
-  if [ "$rc" = 0 ] && grep -qx "uv run pytest" "$rt/uv.log"; then ok "a $v-minute limit still runs pytest (the margin is a fifth of it)"
+  if [ "$rc" = 0 ] && grep -qx "uv run pytest --durations=15" "$rt/uv.log"; then ok "a $v-minute limit still runs pytest (the margin is a fifth of it)"
   else bad "a $v-minute limit ran no pytest (exit $rc)" "$out"; fi
 done
 verdict() { KEEP=1 run Verdict SYNC=success PYTEST="$1" EXTRA="${2:-skipped}" VERSIONS="${3:-}" WEB=false PG=skipped LIMIT=1 LIMIT_OUTCOME=success; }
@@ -216,7 +216,7 @@ else bad "two versions' time lines" "$summary"; fi
 timed skipped 26
 w="$(printf '%s\n' "$out" | grep '^::warning::' || true)"; w="${w//%25/%}"
 case "$w" in
-  "::warning::time: pytest used "*"% of the 48 s it may use"*"more than one half"*"pytest on .python-version "*" s"*"uv run pytest --durations=20"*"an extra version runs the suite once more"*"under coverage"*)
+  "::warning::time: pytest used "*"% of the 48 s it may use"*"more than one half"*"pytest on .python-version "*" s"*"step's log lists its 15 slowest tests"*"an extra version runs the suite once more"*"under coverage"*)
     [ "$warns" = 1 ] && [ "$rc" = 0 ] && printf '%s\n' "$summary" | grep -qF -- "- ${w#::warning::}" \
       && ok "above one half: one warning annotation with the seconds and the next step, the same line in the summary, the step passes" \
       || bad "above one half (warnings $warns, exit $rc)" "$summary"$'\n'"$out" ;;
