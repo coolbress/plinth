@@ -807,6 +807,7 @@ do. Each line it prints comes out as one result:
 | FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R08 | two open issues whose titles share most of their words, unless one names the other or is its parent: a question for the person, "are they the same work?"; experimental |
+| FC-R09 | the project story, first, as INFO lines; a decision the last story showed that no longer holds: an INFO when its record says a later issue reversed it, a WARN when its Decided line is gone with nothing saying so; an anchor commit no longer an ancestor of main, an INFO; experimental |
 | FC-R10 | an open issue with every acceptance criterion ticked, or with a merged pull request GitHub links as closing it, unless it says why it stays open: a question for the person, "is it done?"; experimental |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
@@ -958,6 +959,51 @@ do. Each line it prints comes out as one result:
   counted in an INFO line, never a pass. Only the person knows whether the
   work is done; an issue whose linked pull requests were not all read, none
   of the first merged, is not verified.
+- **The project story (FC-R09, #1109):** printed first, before the checks,
+  in chat only: five parts, each line quoted from a record and citing it,
+  never a summary of the README. At most 10 lines (purpose 1, direction 2,
+  decisions 3, open threads 2, recent changes 2); `--story all` gives the
+  whole story, up to 40 (1, 10, 17, 10, 2).
+  - Purpose: the repository's About line, else the title of its oldest
+    spec issue read.
+  - Direction: open issues that hold sub-issues (with how many are
+    closed) or carry `spec` or a `wayfinder:` label other than
+    `wayfinder:task`, last updated first.
+  - Decisions in force: each `Decided YYYY-MM-DD:` line, outside code, of
+    the issues read (the window's, or every one with `--all`) and every
+    open issue, newest first, unless its record has a dated reversed-by
+    line of its day or later, or the Decided line says in itself that a
+    later issue reversed it (an issue that keeps several decisions loses
+    them all from the story then: the story leaves out, it never asserts). A line
+    wrapped onto the next ones is read whole; it is shown as its first
+    sentence, cut at a word to 140 characters with `...` (measured
+    2026-12-09, plinth's Decided lines run to 224 characters at the
+    median and 1,735 at most). The story quotes records even where a
+    decisions page exists (Decided 2026-12-10 on #1109).
+  - Open threads: open issues waiting on a person, last updated first:
+    `needs-info`, a question with no default in Not sure yet (counted as
+    `/plinth:guide` counts it), or a blocker that is still open, read as
+    `/plinth:guide` reads it: a Blocked by section that does not open with
+    "None", or a first line `Blocked by: #N`.
+  - Recent changes: counts only, never the events `/plinth:guide` lists:
+    pull requests merged by title kind, and issues closed, since the
+    anchor commit and its date. The anchor is main's head at the last
+    run (the state file), else main's last commit 90 days back (its first
+    when younger); main is `origin/HEAD`, or the checkout's `HEAD`. In a
+    window that starts later, the counts start at the window, and the line
+    says so.
+- The state file keeps only the anchor's SHA and the ids of the decisions
+  the story showed (`#N@YYYY-MM-DD`). The next run re-checks those first
+  (FC-R09): a later dated reversed-by line on the record is an INFO, the
+  documented way to change a decision; the Decided line gone with no such
+  line, or the record gone, is a WARN that says to restore the line or
+  write the reversing one; an anchor that is no longer an ancestor of
+  main is an INFO, and the counts start 90 days back. A decision that left
+  the story is not kept. A record outside the read is read by number, at
+  most 10 in a run; one not read leaves FC-R09 not verified and is kept
+  for the next run. With no
+  earlier story there is nothing to re-check, and the line says so. The
+  decisions page's own citations are FC-R05's.
 - **Who did the work (FC-R19, #1498):** a short list of multi-word
   phrases, read outside code and HTML comments and across line breaks, in
   any case: "implementing session", "coordinating session", "merging

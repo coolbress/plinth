@@ -10585,6 +10585,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -13053,6 +13058,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R10",
       "name": "no open issue has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open",
+      "area": "records"
+    },
+    {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
       "area": "records"
     },
     {
@@ -60822,6 +60832,11 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
       "area": "records"
     },
     {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -100234,6 +100249,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -102036,6 +102056,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R10",
       "name": "no open issue has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open",
+      "area": "records"
+    },
+    {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
       "area": "records"
     },
     {
@@ -126678,6 +126703,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
       "area": "records"
     },
     {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -129354,6 +129384,11 @@ not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it
     {
       "id": "FC-R10",
       "name": "no open issue has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open",
+      "area": "records"
+    },
+    {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
       "area": "records"
     },
     {
@@ -132570,6 +132605,11 @@ not yet confirmed: worktree $WORK/leftovers/wt-dirty (wt-dirty): its pull reques
       "area": "records"
     },
     {
+      "id": "FC-R09",
+      "name": "every decision the last project story showed still holds",
+      "area": "records"
+    },
+    {
       "id": "FC-R03",
       "name": "every parent's state agrees with its sub-issues",
       "area": "records"
@@ -133800,7 +133840,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -133815,6 +133862,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -133886,7 +133934,14 @@ floor check: root=$WORK/rec-cap project=.
   INFO  tags: git's tags not read
   INFO  changelog: [Unreleased] names #2 right after o/x#...: is it o/x#2?
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -133901,6 +133956,7 @@ floor check: root=$WORK/rec-cap project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -133972,7 +134028,14 @@ floor check: root=$WORK/rec-cap project=.
   INFO  tags: git's tags not read
   INFO  changelog: [Unreleased] names #2 right after o/x#...: is it o/x#2?
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 5 issues and 1 pull requests read
   INFO  judged: 5 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -133994,6 +134057,7 @@ floor check: root=$WORK/rec-cap project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134063,7 +134127,14 @@ floor check: root=$WORK/rec-cap project=.
   INFO  tags: git's tags not read
   INFO  changelog: [Unreleased] names #2 right after o/x#...: is it o/x#2?
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 5 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   WARN  hidden: https://github.com/o/r/issues/103: 1 invisible character removed before judging; author not read
@@ -134084,6 +134155,7 @@ floor check: root=$WORK/rec-cap project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134155,7 +134227,14 @@ floor check: root=$WORK/rec-cap project=.
   INFO  tags: git's tags not read
   INFO  changelog: [Unreleased] names #2 right after o/x#...: is it o/x#2?
   INFO  window: every record again: the last run left questions or records for this one (the state file); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 5 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   WARN  hidden: https://github.com/o/r/issues/103: 1 invisible character removed before judging; author not read
@@ -134176,6 +134255,7 @@ floor check: root=$WORK/rec-cap project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/103, https://github.com/o/r/issues/104, https://github.com/o/r/issues/105 and more, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134245,7 +134325,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -134260,6 +134347,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134329,7 +134417,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -134346,6 +134441,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134416,7 +134512,14 @@ floor check: root=$WORK/rroot5 project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -134432,6 +134535,7 @@ floor check: root=$WORK/rroot5 project=.
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134504,7 +134608,14 @@ floor check: root=$WORK/rroot5 project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -134521,6 +134632,7 @@ floor check: root=$WORK/rroot5 project=.
   PASS  decisions-page: no issue docs/reference/decisions-in-force.md cites (1 citations) says a later issue reversed or superseded it, unless the page cites that one too
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -134591,7 +134703,14 @@ floor check: root=$WORK/rroot5 project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -134607,6 +134726,7 @@ floor check: root=$WORK/rroot5 project=.
   SKIP  decisions-page: 1 cited issues could not be read, so not verified
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134682,7 +134802,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -134697,6 +134824,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   SKIP  resolved: 2 open issues not read, so not verified
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134773,7 +134901,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -134789,6 +134924,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (2 read) share most of their title words, unless one names the other or is its parent
   SKIP  resolved: 2 open issues not read, so not verified
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134864,7 +135000,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: not read: the open issues were not read
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: not read: the open issues were not read
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -134880,6 +135023,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   SKIP  same-work: the open issues of o/r could not be read (page 1: no answer), so not verified
   SKIP  resolved: the open issues of o/r could not be read (page 1: no answer), so not verified
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -134956,7 +135100,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-12-01
   PASS  hidden: no invisible character or HTML comment in a body
@@ -134972,6 +135123,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   INFO  same-work: 1 pairs of open issues sharing most of their title words, neither updated since the window began, not asked (--all asks them)
   SKIP  resolved: 2 open issues not read, so not verified
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 8 not verified
@@ -135034,7 +135186,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135049,6 +135208,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  reversal: 1 reversed issues could not be read, so not verified
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (1 read) share most of their title words, unless one names the other or is its parent
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -135124,7 +135284,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135140,6 +135307,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (1 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (1 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -135214,7 +135382,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: not read: the open issues were not read
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: not read: the open issues were not read
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135230,6 +135405,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   SKIP  same-work: the open issues of o/r could not be read (page 1: no answer), so not verified
   SKIP  resolved: the open issues of o/r could not be read (page 1: no answer), so not verified
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -135306,7 +135482,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-12-01
   PASS  hidden: no invisible character or HTML comment in a body
@@ -135322,6 +135505,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (1 read) share most of their title words, unless one names the other or is its parent
   INFO  resolved: 1 open issues with every acceptance criterion ticked or a merged pull request that closes it, not updated since the window began, not asked (--all asks them)
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
@@ -135383,7 +135567,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135398,6 +135589,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -135469,7 +135661,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135487,6 +135686,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -135558,7 +135758,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -135573,6 +135780,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135642,7 +135850,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -135658,6 +135873,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135727,7 +135943,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -135744,6 +135967,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135811,7 +136035,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   SKIP  issue record 3 on page 1 not verified: GitHub answered an error for it (Something went wrong.)
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
@@ -135832,6 +136063,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -135908,7 +136140,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -135923,6 +136162,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -136598,6 +136838,25 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "id": "FC-R00",
       "state": "info",
       "shown": "INFO",
+      "message": "story: this checkout's main not read, so no recent changes",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "the records were read",
+      "handoff": "agent",
+      "fix": "",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R00",
+      "state": "info",
+      "shown": "INFO",
       "message": "old debt: this checkout's history is shallow or not read, so every record is judged",
       "reason": null,
       "cannot_be_read_here": false,
@@ -136610,6 +136869,120 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "keepable": true,
       "kept": null,
       "lifecycle": "stable",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  purpose: none recorded",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  direction: none recorded",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  decision: none recorded",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  open thread: none recorded",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "  recent changes: not read: no anchor commit",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
       "view": "report",
       "ci_visible": false
     },
@@ -136873,6 +137246,25 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
       "name": "no open issue has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open",
       "handoff": "person",
       "fix": "close the issue with its ending, or write why it stays open",
+      "keepable": true,
+      "kept": null,
+      "lifecycle": "experimental",
+      "view": "report",
+      "ci_visible": false
+    },
+    {
+      "id": "FC-R09",
+      "state": "info",
+      "shown": "INFO",
+      "message": "story: no earlier story on this machine, so no line re-checked",
+      "reason": null,
+      "cannot_be_read_here": false,
+      "reader": null,
+      "key": "line",
+      "area": "records",
+      "name": "every decision the last project story showed still holds",
+      "handoff": "person",
+      "fix": "restore the record's Decided line, or add a dated reversed-by line to it",
       "keepable": true,
       "kept": null,
       "lifecycle": "experimental",
@@ -137676,7 +138068,7 @@ not yet confirmed: trailer: https://github.com/o/r/pull/3: no trailer: was it ma
     "unknown": 8,
     "review": 3,
     "not_applicable": 0,
-    "info": 14,
+    "info": 22,
     "cannot_be_read_here": 0
   },
   "exit": 1,
@@ -137744,7 +138136,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -137760,6 +138159,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -137827,7 +138227,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-12-01
   PASS  hidden: no invisible character or HTML comment in a body
@@ -137843,6 +138250,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 13 failed, 7 not verified
@@ -137896,7 +138304,14 @@ floor check: root=$WORK/rec-bare project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -137911,6 +138326,7 @@ floor check: root=$WORK/rec-bare project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has a merged pull request that closes it, unless it says why it stays open (criteria not read: no file names an acceptance-criteria heading)
+  INFO  story: no earlier story on this machine, so no line re-checked
   SKIP  trailer: not checked: convention not read (no file names an AI trailer; plinth's default is `Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)
   SKIP  criteria: not checked: convention not read (no file names an acceptance-criteria heading; plinth's default is `## Acceptance criteria`, in the task form)
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -137980,7 +138396,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
@@ -137995,6 +138418,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   PASS  history: no home path in a live revision or a conversation comment (review comments not read)
@@ -138058,7 +138482,14 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
+  INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
   PASS  hidden: no invisible character or HTML comment in a body
   PASS  home-path: no home path in a body
@@ -138073,6 +138504,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   PASS  trailer: every merged pull request carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 0 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   SKIP  history: not verified: the history-pulls of o/r could not be read (page 1: no answer)
@@ -138198,6 +138630,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -138213,6 +138652,340 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
+  INFO  history: the edit history and the comments not read; --all reads them
+  WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
+  INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
+  INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
+  INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
+-- 11 failed, 5 not verified, 2 left to /plinth:floor-check, 4 do not apply
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
+not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
+=== --root $WORK/rec-root --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  PASS  no dotenv file is tracked (3 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  INFO  no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or requirements*.txt here): the packaging items do not apply; the documents, the agent settings, the ci job, the wall and the machine are read as for any repository
+  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before
+  N/A   pyproject.toml does not apply: no Python packaging metadata is here, so there is no package for it to describe
+  N/A   uv.lock does not apply: it locks a package's dependencies, and no Python packaging metadata is here
+  N/A   the archetype's items (container image, .env.example, JSON logs, release workflow) do not apply: they belong to plinth's Python archetypes, each of which builds a package
+  N/A   the ci job's call to coolbress/plinth/.github/workflows/python-ci.yml does not apply: its lint, typecheck, test and build jobs start with `uv sync --locked`, which fails without a pyproject.toml, and no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated since the last run, 2026-11-15T00:00:00Z; --all reads every record
+  INFO  story: the last story's anchor abababab is not an ancestor of this checkout's HEAD (a rewritten history, or not in this checkout), so recent changes start 90 days back
+  INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
+  PASS  hidden: no invisible character or HTML comment in a body
+  PASS  home-path: no home path in a body
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  PASS  parent: every parent's state agrees with its children
+  PASS  unticked: every completed issue's unticked criteria have a reason in its ending
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
+  PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  WARN  story: the decision #2@2026-10-01 the last story showed no longer holds (https://github.com/o/r/issues/2): its "Decided 2026-10-01" line is gone and no line says a later issue reversed it: restore the line, or add a dated reversed-by line; it leaves the story
+  INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
+-- 11 failed, 4 not verified, 4 do not apply
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-root --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  PASS  no dotenv file is tracked (3 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  INFO  no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or requirements*.txt here): the packaging items do not apply; the documents, the agent settings, the ci job, the wall and the machine are read as for any repository
+  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before
+  N/A   pyproject.toml does not apply: no Python packaging metadata is here, so there is no package for it to describe
+  N/A   uv.lock does not apply: it locks a package's dependencies, and no Python packaging metadata is here
+  N/A   the archetype's items (container image, .env.example, JSON logs, release workflow) do not apply: they belong to plinth's Python archetypes, each of which builds a package
+  N/A   the ci job's call to coolbress/plinth/.github/workflows/python-ci.yml does not apply: its lint, typecheck, test and build jobs start with `uv sync --locked`, which fails without a pyproject.toml, and no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated since the last run, 2026-11-15T00:00:00Z; --all reads every record
+  INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 3 of 3 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: kept. (#5, 2026-10-01)
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
+  PASS  hidden: no invisible character or HTML comment in a body
+  PASS  home-path: no home path in a body
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  PASS  parent: every parent's state agrees with its children
+  PASS  unticked: every completed issue's unticked criteria have a reason in its ending
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
+  PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  PASS  story: every decision the last story showed still holds (1 re-checked)
+  INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
+-- 11 failed, 4 not verified, 4 do not apply
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-root --no-network --repo o/r --records
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  PASS  no dotenv file is tracked (3 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  INFO  no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or requirements*.txt here): the packaging items do not apply; the documents, the agent settings, the ci job, the wall and the machine are read as for any repository
+  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before
+  N/A   pyproject.toml does not apply: no Python packaging metadata is here, so there is no package for it to describe
+  N/A   uv.lock does not apply: it locks a package's dependencies, and no Python packaging metadata is here
+  N/A   the archetype's items (container image, .env.example, JSON logs, release workflow) do not apply: they belong to plinth's Python archetypes, each of which builds a package
+  N/A   the ci job's call to coolbress/plinth/.github/workflows/python-ci.yml does not apply: its lint, typecheck, test and build jobs start with `uv sync --locked`, which fails without a pyproject.toml, and no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated since the last run, 2026-11-15T00:00:00Z; --all reads every record
+  INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
+  PASS  hidden: no invisible character or HTML comment in a body
+  PASS  home-path: no home path in a body
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  PASS  ref: every #N and owner/repo#N read resolves, or is not verified above
+  PASS  voice: no issue or pull-request body says who did the work
+  PASS  ending: every completed task or bug has an ending section (`outcome`, from AGENTS.md)
+  PASS  parent: every parent's state agrees with its children
+  PASS  unticked: every completed issue's unticked criteria have a reason in its ending
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
+  PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  SKIP  story: 1 decisions the last story showed could not be re-checked, so not verified
+  INFO  history: the edit history and the comments not read; --all reads them
+  PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
+  INFO  window kept: 1 not verified, so the next run reads from 2026-11-15T00:00:00Z again
+-- 11 failed, 5 not verified, 4 do not apply
+--- again with --verdicts: exit 1
+fail: LICENSE missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: README.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CHANGELOG.md missing or empty; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no build or test command; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md has no pull request flow; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: CONTRIBUTING.md looks like a stub (2 lines); run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: SECURITY.md not local; inheritance not verified (offline or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: task.yml lacks ['description:']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: no usable issue template (local): every file found is missing what GitHub needs to offer it; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .github/dependabot.yml missing: pins age silently; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .claude/settings.json missing; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: template drift not verified (no .copier-answers.yml: not made by the door); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: story: 1 decisions the last story showed could not be re-checked, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/rec-root --no-network --repo o/r --records --story all
+--- exit 1
+--- stdout
+floor check: root=$WORK/rec-root project=.
+  FAIL  LICENSE missing or empty
+  FAIL  README.md missing or empty
+  FAIL  CHANGELOG.md missing or empty
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  FAIL  CONTRIBUTING.md has no build or test command
+  FAIL  CONTRIBUTING.md has no pull request flow
+  FAIL  CONTRIBUTING.md looks like a stub (2 lines)
+  SKIP  SECURITY.md not local; inheritance not verified (offline or API error)
+  PASS  issue templates found (local): task.yml
+  FAIL  task.yml lacks ['description:']
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  FAIL  no usable issue template (local): every file found is missing what GitHub needs to offer it
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  FAIL  .github/dependabot.yml missing: pins age silently
+  FAIL  .gitattributes missing
+  FAIL  .claude/settings.json missing
+  PASS  relative links in 2 markdown files resolve
+  PASS  no dotenv file is tracked (3 tracked files read; names only, not contents or history)
+  INFO  no workflow file under .github/workflows: no action pin to check
+  SKIP  template drift not verified (no .copier-answers.yml: not made by the door)
+  INFO  no Python packaging metadata found (no pyproject.toml, setup.py, setup.cfg or requirements*.txt here): the packaging items do not apply; the documents, the agent settings, the ci job, the wall and the machine are read as for any repository
+  INFO    no Python test or lint configuration found (a pytest, ruff, mypy or pyright configuration, or a CI step that runs one); the ci job is judged as before
+  N/A   pyproject.toml does not apply: no Python packaging metadata is here, so there is no package for it to describe
+  N/A   uv.lock does not apply: it locks a package's dependencies, and no Python packaging metadata is here
+  N/A   the archetype's items (container image, .env.example, JSON logs, release workflow) do not apply: they belong to plinth's Python archetypes, each of which builds a package
+  N/A   the ci job's call to coolbress/plinth/.github/workflows/python-ci.yml does not apply: its lint, typecheck, test and build jobs start with `uv sync --locked`, which fails without a pyproject.toml, and no Python or JavaScript was found in this repository (no packaging file, no tracked .py file, no Python test or lint configuration, no package.json)
+  INFO  wall expectation: checks [], merge methods ['squash']
+  SKIP  wall not checked (offline)
+  SKIP  labels not verified (offline, not logged in, or API error)
+  INFO  no CHANGELOG.md: not read
+  INFO  no CHANGELOG.md: not read
+  INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
+  INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO  o/r: 2 issues and 1 pull requests read
+  INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
+  WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
+  INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
+  WARN  home-path: https://github.com/o/r/issues/2 line 1: a home path (/Users/<name>); author not read
+  PASS  body-size: every body under 90% of 65536, in characters and in UTF-8 bytes
+  WARN  ref: #900 resolves to nothing (404, above o/r's highest number, 3), referenced in https://github.com/o/r/issues/2
+  SKIP  x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2
+  PASS  voice: no issue or pull-request body says who did the work
+  WARN  ending: https://github.com/o/r/issues/1 closed completed with no ending section (`outcome`, from AGENTS.md); author not read
+  PASS  unsure: no open ready-for-agent issue holds a question with no default in Not sure yet
+  PASS  reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N
+  INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
+  PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
+  PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138277,6 +139050,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138291,6 +139071,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -138359,6 +139140,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138376,6 +139164,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -138442,6 +139231,13 @@ floor check: root=$WORK/rec-moved project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (AGENTS.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138459,6 +139255,7 @@ floor check: root=$WORK/rec-moved project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from AGENTS.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -138525,6 +139322,13 @@ floor check: root=$WORK/rec-moved project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (AGENTS.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138542,6 +139346,7 @@ floor check: root=$WORK/rec-moved project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from AGENTS.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -138608,6 +139413,13 @@ floor check: root=$WORK/rec-emph project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 0e6e1c56 (2026-08-01): 0 pull requests merged
+  INFO    recent changes: since 0e6e1c56 (2026-08-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138625,6 +139437,7 @@ floor check: root=$WORK/rec-emph project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  trailer: old debt: 1 merged pull requests with no trailer from before the convention (2026-06-01), counted, not judged
   PASS  trailer: every merged pull request since the convention (2026-06-01) carries one (assisted-by, from CONTRIBUTING.md)
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
@@ -138691,6 +139504,13 @@ floor check: root=$WORK/rec-shallow project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138705,6 +139525,7 @@ floor check: root=$WORK/rec-shallow project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -138773,6 +139594,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since the last run, 2026-11-15T00:00:00Z; --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
   PASS  hidden: no invisible character or HTML comment in a body
@@ -138788,6 +139616,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply
@@ -138846,6 +139675,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -138861,6 +139697,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -138925,6 +139762,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: every record (--all); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 pull requests merged
+  INFO    recent changes: since 53c4185e (2026-06-01): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
   INFO  hidden: 1 record carried HTML comments, removed before judging (a template leaves them too)
@@ -138939,6 +139783,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml); whether each ending says why is not judged
   INFO    https://github.com/o/r/issues/1 line 7; author not read
   WARN  history: https://github.com/o/r/issues/2 revision of 2026-10-01: a home path (/Users/<name>); a person deletes it in the web UI (the edited menu, Delete revision); author not read
@@ -139007,6 +139852,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since 2026-11-29 (--since; the state file is left as it is); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-11-29, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-11-29, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-29
   PASS  hidden: no invisible character or HTML comment in a body
@@ -139022,6 +139874,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply
@@ -139080,6 +139933,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -139095,6 +139955,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -139159,6 +140020,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since the last run, 2026-09-10T00:00:00Z; --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-10, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-10, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-10
@@ -139177,6 +140045,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -139248,6 +140117,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-02
@@ -139266,6 +140142,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -139337,6 +140214,13 @@ floor check: root=$WORK/rec-root project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated since the last run, 2026-09-02T00:00:00Z; --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-02
@@ -139355,6 +140239,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   WARN  repo-name: a private repository of this owner is named in https://github.com/o/r/issues/2, which anyone can read; its name is not printed here: open those records to see it
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
@@ -139477,6 +140362,13 @@ floor check: root=$WORK/rec-gl project=.
   INFO  no CHANGELOG.md: not read
   INFO  window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
+  INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
+  INFO    purpose: none recorded
+  INFO    direction: none recorded
+  INFO    decision: none recorded
+  INFO    open thread: none recorded
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   PASS  hidden: no invisible character or HTML comment in a body
@@ -139492,6 +140384,7 @@ floor check: root=$WORK/rec-gl project=.
   INFO  decisions-page: no docs/reference/decisions-in-force.md in this checkout, so no decisions page read
   PASS  same-work: no two open issues (0 read) share most of their title words, unless one names the other or is its parent
   PASS  resolved: no open issue (0 read) has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+  INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
 -- 11 failed, 4 not verified, 4 do not apply

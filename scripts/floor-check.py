@@ -1892,6 +1892,9 @@ def _records() -> tuple[dict, ...]:
         rec("FC-R10", "no open issue has every acceptance criterion ticked or a merged pull request that closes it, "
             "unless it says why it stays open", states=("pass", "review", "unknown", "info"), handoff="person",
             lifecycle="experimental", fix="close the issue with its ending, or write why it stays open", messages=msg),
+        rec("FC-R09", "every decision the last project story showed still holds", states=("pass", "warn", "info", "unknown"),
+            handoff="person", lifecycle="experimental",
+            fix="restore the record's Decided line, or add a dated reversed-by line to it", messages=msg),
         rec("FC-R03", "every parent's state agrees with its sub-issues", states=("pass", "review", "unknown"),
             handoff="person", lifecycle="experimental", fix="close the parent with its ending, or write why it stays open",
             messages=msg),
@@ -1936,7 +1939,7 @@ def _records() -> tuple[dict, ...]:
 
 # records-check.py's rule names, and the id each comes out as.
 RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
-                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "decisions-page": "FC-R05", "same-work": "FC-R08", "resolved": "FC-R10", "questions": "FC-R00", "old-debt": "FC-R00",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "decisions-page": "FC-R05", "same-work": "FC-R08", "resolved": "FC-R10", "story": "FC-R09", "questions": "FC-R00", "old-debt": "FC-R00",
                 "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
 RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
 
@@ -2132,7 +2135,54 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
     return len(asks) + min(len(refs), left), max(0, len(refs) - left)
 
 
-def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool) -> None:
+def story_anchor(root: Path, prev: str | None) -> tuple[list[str], str | None]:
+    """The commit the story's recent changes start from (#1109): the last run's head of
+    this checkout's main when it is still an ancestor of it, else the last commit of main
+    90 days ago (its first commit when it is younger). An anchor that is no longer an
+    ancestor (a rewritten history, or one not fetched here) is FC-R09's INFO. Returns
+    records-check's --anchor args and main's head now, the next run's anchor; none when
+    main is not read."""
+    def run(*args: str) -> subprocess.CompletedProcess | None:
+        try:
+            return git(root, *args, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    ref = head = None
+    for cand in ("refs/remotes/origin/HEAD", "HEAD"):
+        r = run("rev-parse", "--verify", "--quiet", f"{cand}^{{commit}}")
+        if r is not None and r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", r.stdout.strip()):
+            ref, head = cand, r.stdout.strip()
+            break
+    if ref is None or head is None:
+        emit("FC-R00", "info", "line", {"msg": "story: this checkout's main not read, so no recent changes"})
+        return [], None
+    where = "main (origin/HEAD)" if ref.startswith("refs/remotes") else "this checkout's HEAD"
+    sha = None
+    if prev:
+        r = run("merge-base", "--is-ancestor", prev, ref)
+        if r is not None and r.returncode == 0:
+            sha = prev
+        else:
+            emit("FC-R09", "info", "line", {"msg": f"story: the last story's anchor {prev[:8]} is not an ancestor of "
+                                                   f"{where} (a rewritten history, or not in this checkout), so recent "
+                                                   "changes start 90 days back"})
+    if sha is None:
+        start = (today() - datetime.timedelta(days=90)).isoformat()
+        r = run("rev-list", "-1", f"--before={start}T00:00:00Z", ref)
+        sha = r.stdout.strip() if r is not None and r.returncode == 0 else ""
+        if not sha:
+            r = run("rev-list", "--max-parents=0", ref)
+            sha = r.stdout.split()[-1] if r is not None and r.returncode == 0 and r.stdout.split() else ""
+    r = run("show", "-s", "--format=%ct", sha) if sha else None
+    if r is None or r.returncode != 0 or not r.stdout.strip().isdigit():
+        emit("FC-R00", "info", "line", {"msg": "story: the anchor commit not read, so no recent changes"})
+        return [], head
+    at = datetime.datetime.fromtimestamp(int(r.stdout.strip()), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return ["--anchor", f"{sha}={at}"], head
+
+
+def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool,
+                  story: str = "short") -> None:
     """`floor-check records` (#1108): run scripts/records-check.py on the
     repository's records and give each line it prints as an FC-R result.
     It reads the window --since names (a date or a commit), or every record
@@ -2166,8 +2216,20 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     base = [sys.executable, str(Path(__file__).resolve().parent / "records-check.py"), "--root", str(root),
             "--repo", repo, "--host", host]
+    # The story (#1109): its anchor and the decisions the last run showed, from the state file.
+    try:
+        prev = json.loads(records_state_path(repo).read_text())
+        prev = prev.get("story") if isinstance(prev, dict) and prev.get("repo") == repo else None
+    except (OSError, ValueError):
+        prev = None
+    prev = prev if isinstance(prev, dict) else {}
+    was_anchor = prev.get("anchor") if isinstance(prev.get("anchor"), str) \
+        and re.fullmatch(r"[0-9a-f]{40,64}", prev["anchor"]) else None
+    was = [x for x in prev.get("lines") or [] if isinstance(x, str) and re.fullmatch(r"#\d+@\d{4}-\d\d-\d\d(?:\.\d+)?", x)]
+    anchor_args, head = story_anchor(root, was_anchor)
     cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
-        + (["--all"] if every else []) + (["--since", since] if since else [])
+        + (["--all"] if every else []) + (["--since", since] if since else []) + anchor_args \
+        + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
@@ -2179,8 +2241,16 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
         return
     last, pending = "FC-R00", 0
-    for x in doc.get("results") or []:
-        msg, kind = str(x.get("msg", "")), RECORD_STATES.get(x.get("kind"), "info")
+    # The story comes first (#1109): its line and the lines under it, before the checks.
+    results = [x for x in doc.get("results") or [] if isinstance(x, dict)]
+    top = next((k for k, x in enumerate(results) if str(x.get("msg", "")).startswith("story: the project")), None)
+    if top is not None:
+        end = top + 1
+        while end < len(results) and str(results[end].get("msg", "")).startswith("  "):
+            end += 1
+        results = results[top:end] + results[:top] + results[end:]
+    for x in results:
+        msg, kind = str(x.get("msg", "")), RECORD_STATES.get(str(x.get("kind")), "info")
         m = re.match(r"questions: (\d+) more for a later run", msg)
         if m:
             pending = int(m.group(1))   # records-check's deferred questions, counted with the CHANGELOG's below
@@ -2229,7 +2299,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
-        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when}) + "\n")
+        told = doc.get("story") if isinstance(doc.get("story"), dict) else None
+        keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None
+        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when,
+                                     **({"story": keep} if keep else {})}) + "\n")
     except OSError as e:
         emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
                                                "the same default window"})
@@ -10833,6 +10906,8 @@ def main() -> int:
     ap.add_argument("--since", metavar="DATE|SHA", help="with --records: judge only the records updated since")
     ap.add_argument("--all", action="store_true",
                     help="with --records: every record, and the trailer and criteria lines too")
+    ap.add_argument("--story", choices=("short", "all"), default="short",
+                    help="with --records: the project story, 10 lines, or the whole story (all), up to 40")
     ap.add_argument("--experimental", action="store_true",
                     help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
                          "licence, which ci / floor-check does not run until they are shown not to be noise")
@@ -11057,7 +11132,7 @@ def main() -> int:
     if a.plugins:
         check_plugins()
     if a.records:
-        check_records(root, a.repo, host, a.since, a.all, network)
+        check_records(root, a.repo, host, a.since, a.all, network, a.story)
     if a.credentials:
         check_credentials(root, host, a.repo, network)
         check_database_urls(root)

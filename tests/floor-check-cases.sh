@@ -6699,9 +6699,44 @@ git -C "$rroot" init -q && git -C "$rroot" add -A \
 rm -rf "$rcache"; recs yes; rec "$rroot"
 grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earlier run on this machine)' <<<"$out" \
   && grep -q 'judged: .* updated since 2026-09-02' <<<"$out" && ok "--records with no state file: the last 90 days" || bad "records 90 days"
-[ -f "$rstate" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (set(d)=={"schema","repo","when"} and d["repo"]=="o/r"))' "$rstate" \
+[ -f "$rstate" ] && python3 - "$rstate" "$(git -C "$rroot" rev-parse HEAD)" <<'PY2' \
   && [ -n "$(git -C "$rroot" rev-parse HEAD 2>/dev/null)" ] && [ -z "$(git -C "$rroot" status --porcelain)" ] \
   && ok "--records writes its state file outside the repository: ids and a time, no text" || bad "records state file"
+import json, sys
+d = json.load(open(sys.argv[1]))
+# The story keeps the next run's anchor (main's head) and the decisions it showed, ids only (#1109).
+assert set(d) == {"schema", "repo", "when", "story"} and d["repo"] == "o/r", d
+assert d["story"] == {"anchor": sys.argv[2], "lines": []}, d["story"]
+PY2
+# The project story (#1109) comes first in the records lines, before the checks.
+awk '/story: the project from its records/ { s = NR } /o\/r: [0-9]+ issues and/ { r = NR } END { exit !(s && r && s < r) }' <<<"$out" \
+  && is "$out" FC-R09 info && ok "--records: the project story comes first, as FC-R09 info lines" || bad "records story first"
+grep -qF "recent changes: since 2026-09-02, the window (the anchor $(git -C "$rroot" rev-parse HEAD | cut -c1-8), 2026-06-01, is older" <<<"$out" \
+  && ok "--records with no earlier story: the anchor is main's commit of 90 days ago, and a later window says it counts from itself" || bad "records story anchor: $(grep 'recent changes' <<<"$out")"
+# FC-R09: an anchor no longer an ancestor of main is an INFO; a decision the last story showed whose
+# Decided line is gone, with nothing saying so, a WARN; never a FAIL.
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","story":{"anchor":"%s","lines":["#2@2026-10-01"]}}\n' \
+  "$(printf 'ab%.0s' $(seq 20))" > "$rstate"; keep=1 rec "$rroot"
+grep -qF "story: the last story's anchor abababab is not an ancestor of this checkout's HEAD (a rewritten history, or not in this checkout), so recent changes start 90 days back" <<<"$out" \
+  && is "$out" FC-R09 warn && ! is "$out" FC-R09 fail && grep -qF 'the decision #2@2026-10-01 the last story showed no longer holds' <<<"$out" \
+  && ok "--records: an anchor not on main is FC-R09 info; a Decided line gone is FC-R09 warn" || bad "records story re-check"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(d["story"]["lines"] != [])' "$rstate" \
+  && ok "--records: a decision that left the story is not kept for the next run" || bad "records story lines kept"
+# A decision that still holds, read by number past the window, is FC-R09's pass; one whose record
+# could not be read, unknown.
+printf '{"number": 5, "html_url": "https://github.com/o/r/issues/5", "body": "Decided 2026-10-01: kept."}' > "$rapi/repos/o/r/issues/5.json"
+printf '{"__status": 502}' > "$rapi/repos/o/r/issues/6.json"
+for case in "5|pass" "6|unknown"; do
+  printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","story":{"anchor":"%s","lines":["#%s@2026-10-01"]}}\n' \
+    "$(git -C "$rroot" rev-parse HEAD)" "${case%|*}" > "$rstate"; keep=1 rec "$rroot"
+  want="${case#*|}"; others="pass warn unknown"; others="${others/$want/}"
+  fine=1; for o in $others; do ! is "$out" FC-R09 "$o" || fine=0; done
+  is "$out" FC-R09 "$want" && [ "$fine" = 1 ] && ok "--records: an earlier decision #${case%|*} is FC-R09 $want" || bad "records story $want"
+done
+rm -f "$rapi/repos/o/r/issues/5.json" "$rapi/repos/o/r/issues/6.json"
+rec "$rroot" --story all
+grep -q 'story: the project from its records, [0-9]* of [0-9]* lines$' <<<"$out" && ! grep -q -- '--story all' <<<"$out" \
+  && ok "--records --story all: the whole story, with no hint to ask for it" || bad "records story all"
 # The cut-off (#1109): when each convention's text entered the history (git log -S); a record
 # closed or merged before it is one "old debt" line, not a finding or a question.
 rec "$rroot" --all

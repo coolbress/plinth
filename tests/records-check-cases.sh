@@ -226,7 +226,7 @@ else bad "the trailer question and the continuity questions: not one cap, or one
 hasnt "a closed unmerged pull request is not judged" "pull/23"
 has "unticked criteria are for a person to read, with the file" "INFO  for a person to read: 1 completed issues leave acceptance criteria unticked (heading from .github/ISSUE_TEMPLATE/task.yml)"
 has "the unticked criterion's line is listed; [X] is ticked" "INFO    $U/issues/3 line 8"
-has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0, same-work 0, resolved 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
+has "the last line counts per rule and not verified" "-- ref 3, home-path 2, body-size 2, hidden 0, ending 3, trailer 1, history 2, repo-name 0, parent 0, unticked 1, unsure 0, reversal 0, voice 0, decisions-page 0, same-work 0, resolved 0, story 0; for a person to read: criteria 1; 0 rules not checked; 7 not verified"
 hasnt "nothing says missing" "missing"
 
 # ---- Another ending heading: judged against it, not against plinth's.
@@ -854,7 +854,7 @@ has "two open issues sharing most title words are a question" "INFO  same-work: 
 has "a name only inside an HTML comment links nothing a reader sees" "INFO  same-work: $U/issues/13 "
 for n in 5 7 9 11; do hasnt "issue $n: one names the other, a parent, one title pattern or a shared prefix is not asked" "same-work: $U/issues/$n "; done
 hasnt "a judgement check is never a WARN" "WARN  same-work"
-has "it is counted on the last line" "same-work 2, resolved 0;"
+has "it is counted on the last line" "same-work 2, resolved 0, story 0;"
 out="$(RECORDS_CHECK_API_DIR="$sapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
 has "in a window, a pair with one issue updated in it is asked" "INFO  same-work: $U/issues/1 "
 hasnt "in a window, a pair with neither updated in it is not" "same-work: $U/issues/13 "
@@ -938,7 +938,7 @@ has "a reason to stay open only inside inline code is no reason" "INFO  resolved
 for n in 3 4 5 6 8 11; do hasnt "issue $n: a reason to stay open, a criterion left, ticks outside the criteria or in code, a pull request not merged, or no criteria is not asked" "resolved: $U/issues/$n "; done
 hasnt "a judgement check is never a WARN" "WARN  resolved"
 hasnt "a question is no pass" "PASS  resolved"
-has "it is counted on the last line" "resolved 5;"
+has "it is counted on the last line" "resolved 5, story 0;"
 out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --questions 9 2>&1)"
 has "in a window, an issue updated in it is asked" "INFO  resolved: $U/issues/1 "
 hasnt "in a window, an issue not updated in it is not" "resolved: $U/issues/2 "
@@ -976,6 +976,124 @@ rm "$tapi/graphql/open-1.json"
 out="$(RECORDS_CHECK_API_DIR="$tapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "open issues not read: not verified" "SKIP  resolved: the open issues of o/r could not be read (page 1: no answer), so not verified"
 hasnt "open issues not read: no pass" "PASS  resolved"
+# ---- The project story (#1109): five parts, each line quoted from a record and citing it; the
+# decisions the last story showed are re-checked first (FC-R09): reversed is an INFO, a Decided
+# line gone with nothing saying so a WARN.
+yapi="$work/yapi"; mkdir -p "$yapi/graphql" "$yapi/repos/o/r/issues"
+printf '{"private": false, "description": "A ledger for small shops, kept by its owner."}' > "$yapi/repos/o/r.json"
+python3 - "$yapi" <<'PY2'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, title, body, closed="2026-11-25T00:00:00Z"):
+    return {"number": n, "url": f"{U}/issues/{n}", "title": title, "state": "CLOSED", "stateReason": "COMPLETED",
+            "updatedAt": "2026-12-02T00:00:00Z", "closedAt": closed, "body": body,
+            "labels": {"totalCount": 0, "nodes": []}, "parent": None, "subIssues": {"totalCount": 0, "nodes": []}}
+long = ("Decided 2026-11-12: every report is built from the ledger alone, never from a bank file, a spreadsheet or a "
+        "number typed by hand, so that two people who run it get the same figures. The rest follows.")
+issues = [
+    issue(1, "Pick the store", "## Decisions\n\n- Decided 2026-11-01: use SQLite for the ledger. It is enough.\n"
+                              "- 2026-11-20: reversed by #3 (the ledger moves to Postgres).\n"),
+    issue(2, "Exports", "## Decisions\n\n- Decided 2026-11-10: every export is CSV,\n  read by any accountant.\n- " + long +
+                        "\n\n```\nDecided 2026-11-30: a line inside code is no decision.\n```\n"),
+    issue(3, "Move to Postgres", "## Decisions\n\n- Decided 2026-11-20: the ledger moves to Postgres.\n"),
+    issue(4, "Old", "Nothing decided.", closed="2026-11-01T00:00:00Z"),
+    # A reversed-by line of the decision's own day, and a reversal written in the Decided line itself (#1109 review).
+    issue(5, "Receipts", "- Decided 2026-11-21: SAMEDAY keep paper receipts.\n- 2026-11-21: reversed by #3 (scans).\n",
+          closed="2026-11-01T00:00:00Z"),
+    issue(6, "Formats", "- Decided 2026-11-22: INLINE use XML. Reversed by #3 on 2026-11-23.\n", closed="2026-11-01T00:00:00Z")]
+pulls = [{"number": 20 + k, "url": f"{U}/pull/{20 + k}", "title": t, "state": "MERGED", "merged": True, "mergedAt": at,
+          "updatedAt": at, "body": "", "mergeCommit": {"message": t}}
+         for k, (t, at) in enumerate([("feat: monthly report", "2026-12-03T00:00:00Z"),
+                                      ("fix(export): quote commas", "2026-11-20T00:00:00Z"),
+                                      ("feat: first screen", "2026-11-01T00:00:00Z")])]
+def o(n, title, body="", labels=(), subs=None, at="2026-11-20T00:00:00Z"):
+    return {"number": n, "url": f"{U}/issues/{n}", "title": title, "updatedAt": at, "body": body, "parent": None,
+            "labels": {"nodes": [{"name": x} for x in labels]},
+            "subIssuesSummary": {"total": subs[1], "completed": subs[0]} if subs else {"total": 0, "completed": 0},
+            "closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}}
+opened = [o(10, "Ship the shop ledger", subs=(1, 3), at="2026-12-05T00:00:00Z"),
+          o(11, "Spec: monthly report", labels=("spec",), at="2026-12-01T00:00:00Z"),
+          o(12, "Pick the currency format", labels=("needs-info",), at="2026-12-04T00:00:00Z"),
+          o(13, "Import bank files", "## Blocked by\n\n#10\n", at="2026-12-03T00:00:00Z"),
+          o(14, "Draft the help page", "## Not sure yet\n\n- Which language first?\n", at="2026-12-02T00:00:00Z"),
+          o(15, "Tidy the README"),
+          o(16, "Print the labels", "Blocked by: #10\n\nThe printer waits.", at="2026-11-01T00:00:00Z")]
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+w("graphql/issues-1.json", conn("issues", issues))
+w("graphql/pulls-1.json", conn("pullRequests", pulls))
+w("graphql/open-1.json", conn("issues", opened))
+PY2
+A=1234567890abcdef1234567890abcdef12345678
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" 2>&1)"
+has "the story says how many lines it shows, and how to see the whole" "INFO  story: the project from its records, 10 of 12 lines; the whole story, up to 40: --story all"
+has "purpose: the repository's About line" "INFO    purpose: A ledger for small shops, kept by its owner. (About)"
+has "direction: an open issue holding sub-issues, with its count" "INFO    direction: Ship the shop ledger (1 of 3 sub-issues closed) (#10)"
+has "direction: an open spec" "INFO    direction: Spec: monthly report (#11)"
+has "a decision is quoted from its Decided line, newest first, citing its record and date" "INFO    decision: the ledger moves to Postgres. (#3, 2026-11-20)"
+has "a long decision is cut at a word to one line" "INFO    decision: every report is built from the ledger alone, never from a bank file, a spreadsheet or a number typed by hand, so that two people who run... (#2, 2026-11-12)"
+has "a decision wrapped onto the next line is read whole" "INFO    decision: every export is CSV, read by any accountant. (#2, 2026-11-10)"
+hasnt "a decision its record says a later issue reversed is not in force" "use SQLite"
+hasnt "a Decided line inside code is no decision" "inside code is no decision"
+hasnt "a reversed-by line of the decision's own day leaves it out (#1109 review)" "SAMEDAY"
+hasnt "a Decided line that says itself a later issue reversed it is not in force" "INLINE"
+has "an open thread: needs-info" "INFO    open thread: Pick the currency format (needs-info) (#12)"
+has "an open thread: blocked by an open issue" "INFO    open thread: Import bank files (blocked by #10) (#13)"
+hasnt "the default story keeps each part's share: two open threads" "Draft the help page"
+has "recent changes: merges since the anchor, by kind" "INFO    recent changes: since 12345678 (2026-11-15): 2 pull requests merged (1 feat, 1 fix)"
+has "recent changes: issues closed since the anchor" "INFO    recent changes: since 12345678 (2026-11-15): 3 issues closed"
+has "no earlier story: said, never a pass" "INFO  story: no earlier story on this machine, so no line re-checked"
+hasnt "the story is never a WARN by itself" "WARN  story"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" --story-lines 40 2>&1)"
+has "the whole story: every line, no hint" "INFO  story: the project from its records, 12 of 12 lines"
+has "the whole story holds the third open thread" "INFO    open thread: Draft the help page (1 question(s) in Not sure yet) (#14)"
+has "a first line \"Blocked by: #N\", as /plinth:guide reads it, is an open thread" "INFO    open thread: Print the labels (blocked by #10) (#16)"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "no anchor: recent changes not read, said" "INFO    recent changes: not read: no anchor commit"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --anchor "$A=2026-11-15T00:00:00Z" 2>&1)"
+has "a window after the anchor counts from the window and says so" "INFO    recent changes: since 2026-12-01, the window (the anchor 12345678, 2026-11-15, is older; --all counts from it): 1 pull requests merged (1 feat)"
+# The JSON story: five parts; every decision and open thread carries a record id; the anchor a SHA and a date.
+RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" --format json > "$work/story.json" 2>/dev/null
+python3 - "$work/story.json" "$A" <<'PY2' && ok "JSON story: five parts, ids on decisions and open threads, an anchor with a SHA and a date" || bad "JSON story schema"
+import json, re, sys
+s = json.load(open(sys.argv[1]))["story"]
+assert set(s["parts"]) == {"purpose", "direction", "decisions", "threads", "recent"}, s["parts"].keys()
+assert s["anchor"] == {"sha": sys.argv[2], "date": "2026-11-15T00:00:00Z"}, s["anchor"]
+for p in ("decisions", "threads"):
+    assert s["parts"][p] and all(re.fullmatch(r"#\d+(@\d{4}-\d\d-\d\d(\.\d+)?)?", x["id"]) for x in s["parts"][p]), s["parts"][p]
+assert s["ids"] == [x["id"] for x in s["parts"]["decisions"]] == ["#3@2026-11-20", "#2@2026-11-12", "#2@2026-11-10"], s["ids"]
+assert sum(len(v) for v in s["parts"].values()) <= 10
+PY2
+# FC-R09: the decisions the last story showed, re-checked before this one is shown.
+printf '{"number": 41, "html_url": "%s/issues/41", "body": "Decided 2026-10-01: kept."}' "$U" > "$yapi/repos/o/r/issues/41.json"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --story-was "#1@2026-11-01,#2@2026-11-10,#2@2026-11-30,#41@2026-10-01,#42@2026-10-01" 2>&1)"
+has "a decision its record now says was reversed leaves the story: an INFO" "INFO  story: the decision #1@2026-11-01 the last story showed no longer holds ($U/issues/1): the record says a later issue reversed it (\"- 2026-11-20: reversed by #3 (the ledger moves to Postgres).\"); it leaves the story"
+has "a Decided line gone with nothing saying so: a WARN that says what to do" "WARN  story: the decision #2@2026-11-30 the last story showed no longer holds ($U/issues/2): its \"Decided 2026-11-30\" line is gone and no line says a later issue reversed it: restore the line, or add a dated reversed-by line; it leaves the story"
+hasnt "a decision that still holds is no finding" "#2@2026-11-10 the last story"
+hasnt "a record outside the read, read by number, that still holds is no finding" "#41@"
+has "a record that is gone: a WARN" "WARN  story: the decision #42@2026-10-01 the last story showed cites $U/issues/42, which is gone (status 404): it leaves the story"
+hasnt "findings are no pass" "PASS  story"
+has "it is counted on the last line" "story 3;"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --story-was "#2@2026-11-10,#41@2026-10-01" 2>&1)"
+has "every earlier decision still holds: a pass that counts them" "PASS  story: every decision the last story showed still holds (2 re-checked)"
+printf '{"__status": 502}' > "$yapi/repos/o/r/issues/41.json"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --story-was "#41@2026-10-01" 2>&1)"
+has "an earlier decision's record not read: not verified" "SKIP  story: 1 decisions the last story showed could not be re-checked, so not verified"
+RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --story-was "#41@2026-10-01" --format json > "$work/story2.json" 2>/dev/null
+python3 -c 'import json,sys; sys.exit("#41@2026-10-01" not in json.load(open(sys.argv[1]))["story"]["ids"])' "$work/story2.json" \
+  && ok "a decision not re-checked is kept for the next run, never dropped under a pass (#1109 review)" || bad "story keeps an unread id"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "${A}${A:0:24}=2026-11-15T00:00:00Z" 2>&1)"
+has "a SHA-256 anchor is read too" "INFO    recent changes: since 12345678 (2026-11-15)"
+hasnt "not read is no pass" "PASS  story"
+# No About line: the oldest spec issue read is the purpose.
+printf '{"private": false}' > "$yapi/repos/o/r.json"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "no About line: the oldest spec issue's title" "INFO    purpose: Spec: monthly report (#11)"
+rm "$yapi/graphql/open-1.json"
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
+has "the open issues not read: direction not read, said" "INFO    direction: not read: the open issues were not read"
+has "the open issues not read: decisions still come from the issues read" "INFO    decision: the ledger moves to Postgres. (#3, 2026-11-20)"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"
