@@ -1343,7 +1343,8 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     keep several decisions, and one reversed), so a question quoting both, never a
     failure. A cited issue outside the records read is read by number, at most
     REVERSAL_READS in a run; one that could not be read, a 404 or 410 included,
-    leaves the check not verified. With --since (`judged`, the window's urls), a cited issue not
+    leaves the check not verified. The page is read without HTML comments and
+    code, as record bodies are. With --since (`judged`, the window's urls), a cited issue not
     updated in the window is not read: a reversed-by line added to it would
     have updated it. The
     `(decided; not built yet: #N)` marker names the issue building
@@ -1353,7 +1354,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
         line("INFO", f"decisions-page: no {DECISIONS_PAGE} in this checkout, so no decisions page read")
         return
     try:
-        text = page.read_text(encoding="utf-8")
+        raw = page.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as err:
         line("SKIP", f"decisions-page: {DECISIONS_PAGE} could not be read ({err.__class__.__name__}), so not verified")
         return
@@ -1362,7 +1363,19 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     asks: list[tuple[str, str]] = []
     unread = reads = cited = outside = 0
     asked: set[int] = set()
-    for n_line, ln in outside_fences(text):
+    # Read as a reader sees it, as record bodies are: a later issue or a date inside an HTML
+    # comment does not stand in for one on the line (#1510 review). Line numbers hold.
+    text = clean(raw)[0]
+    # A line is read when it is outside code on the page as written or once comments are
+    # removed: removing `<!-- x -->` before three backticks opens a fence the page does
+    # not have, which would hide every line after it (#1513 review). Reading one line more
+    # can only ask more, never pass in silence.
+    kept = text.splitlines()
+    shown = dict(outside_fences(text))
+    for n, _ in outside_fences(raw):
+        if n <= len(kept):
+            shown.setdefault(n, kept[n - 1])
+    for n_line, ln in sorted(shown.items()):
         if not re.match(r"\s*[-*+]\s", ln):
             continue
         nums = {n for r, n in refs(NOT_BUILT.sub(" ", ln)) if r is None or r.casefold() == own}
