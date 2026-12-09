@@ -112,10 +112,27 @@ about them: `~/...` for a path in the home folder, or the condition the path
 shows ("a path containing a space"). A pasted error message is the usual way in,
 since tools print full home paths: read it before it goes in. Local housekeeping
 the result does not depend on stays out too: what was installed, registered or
-removed on the person's computer. Keep decisions, dates, numbers, links,
+removed on the person's computer, and which sessions ran. Keep decisions, dates, numbers, links,
 acceptance criteria and checkbox states. An issue's or pull request's edit
 history is public too: text taken out later is still in the earlier revisions
 until someone with write access deletes them.
+
+Outside readers may read these records too, so write them in the product's
+voice, not as a person's story. A record carries product facts and decisions. A
+decision is written without an actor and dated: "Decided 2026-12-08: …", not
+"the owner decided". No agent session, worker or coordinator appears as an
+actor ("the implementing session ran the tests", "the coordinating session"),
+and no delegation is told ("decided for the owner, who delegated the choice"):
+who handed what to whom is not a product fact. How independent a verification
+was is stated as a fact about it: "read by its author, not by a second review",
+"run before the pull request", "at the merge". Someone doing a task is "a
+maintainer" or the role they have, not a person the reader has to know; a
+circumstance is written as the condition it sets ("no one outside the project
+has run it yet"), not as who could not do what. A rule addressed to whoever
+does the work still names them, as `AGENTS.md`'s rules about sessions and
+`CONTRIBUTING.md`'s "Several sessions at once" do: this is about narrating, in a record, who did it. A merged
+description and a commit message cannot be corrected afterwards, so read for
+this before the merge.
 
 ## Conventions
 

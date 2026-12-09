@@ -109,8 +109,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # constraints (scripts/lib/copier-pin.sh), and Dependabot raises it. Raising
 # the tag with its commit is the only edit here.
 template_repo="coolbress/plinth-template"
-template_ref="v1.57.0"
-template_sha="bc3cfb2257d57a78d0aa4630e0457cd4ae930495"
+template_ref="v1.58.0"
+template_sha="0b762a17a2f19a0227f085d523a84c363bee63f0"
 template_ci=".github/workflows/ci.yml"
 # shellcheck source=scripts/lib/copier-pin.sh
 . "$here/lib/copier-pin.sh"
