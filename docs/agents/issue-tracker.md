@@ -55,8 +55,9 @@ under "Not sure yet" makes it `needs-info`, as
 ## Tickets written from decisions already recorded
 
 When the decisions are already written down, from an earlier `/grilling`, in a
-map issue's `## Decisions` or a long conversation that settled them, tickets may be written straight
-from them, without a new `/grilling` interview. Each such ticket:
+map issue's `## Decisions so far` or a long conversation that settled them,
+tickets may be written straight from them, without a new `/grilling`
+interview. Each such ticket:
 
 - names the decision it comes from (the issue and its dated line);
 - says how "done" is checked: a test, a check or a review;
