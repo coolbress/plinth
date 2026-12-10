@@ -4,6 +4,7 @@ Moved from scripts/floor-check.py (#1521); that file is the entry every caller n
 from __future__ import annotations
 
 import fnmatch
+import itertools
 import json
 import os
 import posixpath
@@ -1828,7 +1829,7 @@ def check_security_response_time(root: Path) -> None:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     line = next((ln for ln in lines if RESPONSE_WORD.search(ln) and RESPONSE_SPAN.search(ln)), None)
     # A heading that names the answer (`## Response time`), and the span on the line under it.
-    line = line or next((f"{h} / {n}" for h, n in zip(lines, lines[1:])
+    line = line or next((f"{h} / {n}" for h, n in itertools.pairwise(lines)
                          if h.startswith("#") and RESPONSE_WORD.search(h) and RESPONSE_SPAN.search(n)), None)
     if line:
         registry.emit("FC-A33", "pass", "good", {"file": rel, "line": line if len(line) <= 120 else line[:117] + "..."})
