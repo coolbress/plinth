@@ -19,7 +19,7 @@ bad() { fail=$((fail+1)); echo "  FAIL  $1"; }
 
 # 1. The checker validates no full list of choices; it reads the archetype from
 #    .copier-answers.yml and copier is the judge of valid values.
-if grep -qE "cli.*library.*backend.*data-ml" "$root/scripts/floor-check.py"
+if cat "$root/scripts/floor-check.py" "$root"/scripts/floor_check/*.py | grep -qE "cli.*library.*backend.*data-ml"   # the entry and its areas (#1521)
 then bad "floor-check.py hardcodes the archetype choices; the template owns that list"
 else ok "floor-check.py does not hardcode the archetype choices"; fi
 

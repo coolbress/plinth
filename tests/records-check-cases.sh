@@ -1280,7 +1280,7 @@ ok = ("filterBy:{since:$since}" in m.ISSUES_SINCE_Q and "$since:DateTime" in m.I
 sys.exit(not ok)
 PY
 then ok "--since reads issues with filterBy.since and pull requests newest first"; else bad "the window's queries"; fi
-! grep -nE 'search/(issues|repositories|code|commits)|search\((query|type|first):' "$checker" "$root/scripts/floor-check.py" \
+! grep -nE 'search/(issues|repositories|code|commits)|search\((query|type|first):' "$checker" "$root/scripts/floor-check.py" "$root"/scripts/floor_check/*.py \
   && ok "neither script calls the search API (it stops silently at 1,000 results)" || bad "a search API call"
 wapi="$work/wapi"; mkdir -p "$wapi/graphql"; cp "$api/graphql/issues-1.json" "$wapi/graphql/"; cp "$api/graphql/refs-o-r-1.json" "$wapi/graphql/" 2>/dev/null
 printf '%s' '{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}' > "$wapi/graphql/issues-1.json"

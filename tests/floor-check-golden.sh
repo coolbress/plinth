@@ -173,9 +173,9 @@ grep -q '^unreached ' "$work/ids.txt" || echo "        (nothing listed)"
 # Every check has its id (#1103): no FC-UNASSIGNED is left, and no call
 # prints a verdict but emit() and verdict(). A result() or ok() that came
 # back would print a line no registry entry stands for.
-stray="$(grep -nE 'FC-UNASSIGNED|(^|[^_a-zA-Z.])(result|ok)\(' "$checker")"
+stray="$(grep -nE 'FC-UNASSIGNED|(^|[^_a-zA-Z.])(result|ok)\(' "$checker" "$root"/scripts/floor_check/*.py)"   # the entry and its areas (#1521)
 if [ -z "$stray" ]; then ok "no FC-UNASSIGNED left, and nothing prints a verdict but emit() and verdict() (grep)"
-else bad "a verdict printed without an id, or FC-UNASSIGNED, in scripts/floor-check.py" "$stray"; fi
+else bad "a verdict printed without an id, or FC-UNASSIGNED, in scripts/floor-check.py or scripts/floor_check/" "$stray"; fi
 fi
 
 # --format json (#1105): each recorded run, made again with it, prints one

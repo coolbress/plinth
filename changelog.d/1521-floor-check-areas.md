@@ -1,0 +1,5 @@
+### Changed
+
+- `scripts/floor-check.py` keeps its code in `scripts/floor_check/`, one module per area (the checks and their states, the records, the renderers, the network and the public write gate, the repository and project files, the experimental reads, what merged work leaves on this machine, the adoption record, where a repository came from, the wall, this machine, and the command line). Every caller still runs `scripts/floor-check.py` with the same arguments, and its output is unchanged (#1521).
+- `ci / floor-check` fetches the files of `scripts/floor_check/` beside the checker, from the same plinth commit. A copy of `floor-check.py` without that folder beside it stops with one line that names what to fetch, and exits 1 (#1521).
+- A project's monthly template reminder (`template-reminder.yml`) fetches the checker's areas from the template release that carries coolbress/plinth-template's matching change. Until `copier update` brings that file, a project whose plinth pin is raised past this release gets no reminder issue; the reminder's log shows the missing-folder line (#1521).

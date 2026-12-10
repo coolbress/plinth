@@ -28,7 +28,9 @@ dupes="$(sort <<<"$names" | uniq -d)"
 # The two readers.
 grep -q 'labels\.txt' "$root/scripts/new-project.sh" \
   && ok "the door reads labels.txt" || bad "the door does not read labels.txt"
-grep -q 'labels\.txt' "$root/scripts/floor-check.py" \
+# The checker is the entry and its areas in floor_check/ (#1521).
+checker_src="$(cat "$root/scripts/floor-check.py" "$root"/scripts/floor_check/*.py)"
+grep -q 'labels\.txt' <<<"$checker_src" \
   && ok "the checker reads labels.txt" || bad "the checker does not read labels.txt"
 grep -qE 'for f in .*labels\.txt' "$root/.github/workflows/python-ci.yml" \
   && ok "python-ci.yml downloads labels.txt with the checker" \
@@ -49,7 +51,7 @@ awk '/^  canary:/,/with:/' "$root/.github/workflows/ci.yml" | grep -q 'issues: r
 
 # Neither reader may carry its own copy of the names.
 for n in wayfinder:prototype ready-for-agent; do
-  if grep -q "$n" "$root/scripts/new-project.sh" || grep -q "$n" "$root/scripts/floor-check.py"; then
+  if grep -q "$n" "$root/scripts/new-project.sh" || grep -q "$n" <<<"$checker_src"; then
     bad "$n is hard-coded in a reader; the list is labels.txt"
   else ok "$n is not hard-coded in a reader"; fi
 done
