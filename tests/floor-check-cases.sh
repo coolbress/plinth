@@ -1064,6 +1064,49 @@ std "FC-C31: a flow mapping with: and attestations: true alone is not verified e
 std "FC-C31: an input line the reader cannot read beside attestations: true is not verified" "printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n          <<: *creds\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
 std "FC-C31: two publish steps, one signing and one with a password, is a WARN" "printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          password: x\n' 0 0 >> .github/workflows/release.yml" "FC-C31 warn"
 std "FC-C31: two publish steps, one signing and one not read, is not verified" "printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with: {password: x}\n' 0 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a signing step under if: \${{ false }} is no signing step: the publish step after it is judged, a WARN" "printf '      - if: \${{ false }}\n        uses: actions/attest@%040d\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: false\n          password: x\n' 0 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a signing step under if: false, alone, is a WARN" "printf '      - uses: actions/attest@%040d\n        if: false\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a signing step in a job under if: false is a WARN" "printf '  sign:\n    if: false\n    steps:\n      - uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a signing step under another if:, with nothing else signing, is not verified" "printf '      - if: github.ref_type == \x27tag\x27\n        uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a signing step in a job under another if: is not verified" "printf '  sign:\n    if: startsWith(github.ref, \x27refs/tags/\x27)\n    steps:\n      - uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: an if: written as a block scalar is not read: not verified" "printf '      - uses: actions/attest@%040d\n        if: >-\n          false\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a signing step under another if: beside a publish step that signs passes" "printf '      - if: github.ref_type == \x27tag\x27\n        uses: actions/attest@%040d\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n' 0 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: a uses: key under a job's env: is no signing step" "printf '  sign:\n    env:\n      uses: actions/attest@%040d\n    steps:\n      - run: echo\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a uses: key under a step's with: is no signing step" "printf '      - uses: actions/checkout@%040d\n        with:\n          uses: actions/attest@%040d\n' 0 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a job calling the SLSA generator as a reusable workflow passes" "printf '  provenance:\n    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: that job under if: false is a WARN" "printf '  provenance:\n    if: \${{ false }}\n    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: steps written as a flow list are not read: not verified" "printf '  sign:\n    steps: [{uses: actions/attest@%040d}]\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a step list at its key's own indent is read" "printf '  sign:\n    steps:\n    - uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+# plinth-template's guard on its signing steps, resolved by repos/o/r as FC-C29 reads it.
+guarded() { # <description> <if: value> <repos/o/r.json body, or - for no --repo> <`<id> <state>`> [extra step lines]
+  mine || return 0   # its own copy, judged only in its group (#1135)
+  local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
+  printf '      - if: %s\n        uses: %s\n%s' "$2" "${6:-actions/attest@$(printf '%040d' 0)}" "${5:-}" >> "$copy/.github/workflows/release.yml"
+  local api="$work/guard-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$3" > "$api/repos/o/r.json"
+  # Not `repo`: shellcheck types a name across the file, and from_api's `repo` is a string.
+  local repo_args=(--repo o/r); [ "$3" = - ] && repo_args=()
+  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$copy" --no-network ${repo_args[@]+"${repo_args[@]}"} --standards 2>&1)"
+  if reports "$out" "$4"; then ok "$1"; else bad "$1 (expected $4)"; grep -E 'signs|provenance' <<<"$out" | sed 's/^/        /'; fi
+}
+tguard='${{ !(github.event.repository.private && github.event.repository.owner.type == '"'"'User'"'"') }}'
+guarded "FC-C31: the template's guard on a public repository: the step runs, a PASS" "$tguard" '{"private": false, "owner": {"type": "User"}}' "FC-C31 pass"
+guarded "FC-C31: the template's guard on a private repository an organization owns: Enterprise Cloud not read, not verified" "$tguard" '{"private": true, "owner": {"type": "Organization"}}' "FC-C31 unknown"
+guarded "FC-C31: ...and a publish step with no if: that signs still passes" "$tguard" '{"private": true, "owner": {"type": "Organization"}}' "FC-C31 pass" "$(printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n' 0)
+"
+guarded "FC-C31: the template's guard on a private repository a personal account owns: no signing step, a WARN" "$tguard" '{"private": true, "owner": {"type": "User"}}' "FC-C31 warn"
+guarded "FC-C31: ...and the publish step is then judged: one that signs passes" "$tguard" '{"private": true, "owner": {"type": "User"}}' "FC-C31 pass" "$(printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n' 0)
+"
+guarded "FC-C31: a signing publish step under the template's guard on a private organization's repository names Enterprise Cloud" "$tguard" '{"private": true, "owner": {"type": "Organization"}}' "FC-C31 unknown" "$(printf '        with:\n          attestations: true\n')
+" "pypa/gh-action-pypi-publish@$(printf '%040d' 0)"
+guarded "FC-C31: the template's guard with no --repo is not verified" "$tguard" - "FC-C31 unknown"
+guarded "FC-C31: the template's guard with an unreadable answer is not verified" "$tguard" 'not json' "FC-C31 unknown"
+guarded "FC-C31: the template's guard spaced differently is the same guard" '${{!(github.event.repository.private   &&  github.event.repository.owner.type=='"'"'User'"'"')}}' '{"private": false, "owner": {"type": "User"}}' "FC-C31 pass"
+guarded "FC-C31: any other if: on the repository is not judged: not verified" '${{ !github.event.repository.private }}' '{"private": false, "owner": {"type": "User"}}' "FC-C31 unknown"
+std "FC-C31: a compact step list: a step's own if: false is still read, a WARN" "printf '  sign:\n    steps:\n    - uses: actions/attest@%040d\n      if: false\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a compact step list: the first step's if: false is not the job's" "printf '  sign:\n    steps:\n    - if: false\n      run: echo\n    - uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: a compact step list: a signing publish step stays one step" "printf '  publish:\n    steps:\n    - uses: pypa/gh-action-pypi-publish@%040d\n      with:\n        attestations: true\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: an if: whose value is on the next line is not judged: not verified" "printf '      - name: a\n        if:\n          false\n        uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a signing step under another if: beside a publish step with a password is not verified" "printf '      - if: github.ref_type == \x27tag\x27\n        uses: actions/attest@%040d\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          password: x\n' 0 0 >> .github/workflows/release.yml" "FC-C31 unknown"
 std "FC-C31: an attest step only in a comment is a WARN" "printf '      # - uses: $attest\n' >> .github/workflows/release.yml" "FC-C31 warn"
 std "FC-C31: an archetype that publishes no release: not applicable" "sed -i.bak 's/backend/web/' .copier-answers.yml" "FC-C31 not_applicable"
 std "FC-C31: a release.yml that is not UTF-8 is not verified" "printf '\377\376x' > .github/workflows/release.yml" "FC-C31 unknown"

@@ -449,7 +449,7 @@ def main() -> int:
         experimental.check_committed_executables(root)
         experimental.check_security_response_time(root)
         if host != "gitlab":
-            experimental.check_release_provenance(root, archetype)
+            experimental.check_release_provenance(root, archetype, a.repo, network)
 
     if core.out_format == "json":
         # The verdicts file first: when it cannot be written, the one

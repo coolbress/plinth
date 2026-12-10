@@ -826,21 +826,38 @@ dogfooding ledger (#1117) shows it is not noise.
   only).** For the archetypes whose floor publishes a release (`cli`,
   `library`, `backend`, `data-ml`), `.github/workflows/release.yml` has a
   step using `actions/attest`, `actions/attest-build-provenance` or the
-  SLSA generator, or `pypa/gh-action-pypi-publish` whose own `with:` has
+  SLSA generator (a step, or a job calling it as a reusable workflow), or `pypa/gh-action-pypi-publish` whose own `with:` has
   `attestations: true` and no `password:` (an `env:` value of the same
   name, or another step's input, is not that step's). That action signs only from v1.11.0 and only
   through Trusted Publishing, and a pin by commit does not say its version,
   so one that does not set `attestations` is not verified, and one
   uploading with a `password:` is a WARN. Every publish step must sign:
   one with a `password:` or `attestations: false` is a WARN whatever the
-  others do. A key is read plain or quoted (`'password':`); a `with:` in
+  other publish steps do, unless a signing step counts (a PASS) or may run
+  under an `if:` not judged (not verified). A key is read plain or quoted (`'password':`); a `with:` in
   another form (a flow mapping `with: {…}`, an alias, a line that is no
   `key: value`) is not verified, never read as holding no `password:`.
-  A step's or job's `if:` is not read: a signing step that never runs
-  (`if: ${{ false }}`, or a condition false on a tag) still counts, and
-  then the publish steps after it are not judged. Only the repository's
-  own maintainer writes that `if:`, and this read is experimental. Comments and the inside of a
-  block scalar (`run: |`) are not read. Other
+  A step is a `uses:` key of an item under a job's `steps:`, or of a job
+  that calls a reusable workflow, the step list indented under `steps:`
+  or at its own column: a `uses:` key under `env:`, `with:` or any other
+  mapping is no step, and comments and the inside of a block
+  scalar (`run: |`) are not read. Jobs or steps written as a flow mapping
+  or list are not verified. A step's `if:` is read with its job's:
+  - `false` or `${{ false }}` on either: the step never runs and is no
+    step, so the publish steps are judged without it;
+  - plinth-template's guard on its signing steps, `${{
+    !(github.event.repository.private &&
+    github.event.repository.owner.type == 'User') }}` (spaces aside): read
+    from `repos/{repo}` as FC-C29 reads it. On a public repository the
+    step counts. On a private one a personal account owns, it never runs
+    and is no step. On a private one an organization owns, it runs but
+    GitHub signs only on GitHub Enterprise Cloud, which that answer does not
+    say, and the template's step goes on past a refusal: not verified. With
+    no `--repo`, offline, or an unread answer, it is not verified too;
+  - any other `if:`, a block scalar (`if: >-`) or a value on the lines
+    under the key included: not judged, so a
+    signing step under it is not verified, never a PASS, unless a publish
+    step with no `if:` signs. Other
   archetypes are not applicable; a missing `release.yml` prints no line
   (FC-C08 reads that).
 

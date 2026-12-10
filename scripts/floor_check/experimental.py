@@ -12,7 +12,7 @@ import re
 import shlex
 import subprocess
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from . import core, registry, render, web
 
@@ -1844,67 +1844,172 @@ def check_security_response_time(root: Path) -> None:
 PROVENANCE_ACTIONS = re.compile(r"(?:actions/attest(?:-build-provenance)?|slsa-framework/slsa-github-generator/[^@\s]+)@",
                                 re.IGNORECASE)
 PYPI_PUBLISH = re.compile(r"pypa/gh-action-pypi-publish@", re.IGNORECASE)
-STEP_USES = re.compile(r"""^(\s*(?:-\s+)?)uses:\s*['"]?([^'"\s]+)""")
 # One `with:` input on its line: the key plain, 'single-' or "double-quoted".
 INPUT_LINE = re.compile(r"""\s*(?:'([^']*)'|"([^"]*)"|([\w-]+))\s*:(?:\s+(.*?))?\s*$""")
+# A mapping key on its line, after a `- ` or not: the key and its value on that line.
+KEY_LINE = re.compile(r"""^\s*(?:-\s+)?['"]?([\w-]+)['"]?\s*:(?:\s+(.*?))?\s*$""")
+# An `if:` that can never be true, as written.
+NEVER = re.compile(r"false|\$\{\{\s*false\s*\}\}", re.IGNORECASE)
+# plinth-template's guard on its signing steps (backend and data-ml release.yml):
+# the step runs except on a private repository a personal account owns, where
+# GitHub does not sign. The one `if:` this read resolves, by the repository's
+# answer; spaces aside, any other `if:` is not judged.
+TEMPLATE_GUARD = "${{!(github.event.repository.private&&github.event.repository.owner.type=='User')}}"
 
 
-def release_steps(text: str) -> list[tuple[str, dict[str, str] | None]]:
-    """Each step of workflow <text> that has a `uses:`: the action it names
-    and the keys of its own `with:` (their values, quotes taken off), or
-    None when the `with:` is in a form this reader does not read (a flow
-    mapping, an alias, a line that is no `key: value`): an input not read is
-    never taken as absent. Read
-    through leftovers.yaml_lines, so the interior of a block scalar
-    (`run: |`) and comments are no step. A step is the lines at or past its
-    keys' column, after the `- ` that opens it."""
-    lines = [(indent, line) for _, indent, line in leftovers.yaml_lines(without_comments(text))]
-    out = []
-    for i, (_, line) in enumerate(lines):
-        m = STEP_USES.match(line)
-        if not m:
+class Step(NamedTuple):
+    """A step with a `uses:`, or a job calling a reusable workflow."""
+    uses: str
+    inputs: dict[str, str] | None   # its own `with:`; None when that is in a form not read
+    cond: str                       # "none", "false" (an if: never true) or "other" (one not judged)
+
+
+def step_inputs(lines: list[tuple[int, str]], keys: list[int], col: int, end: int) -> dict[str, str] | None:
+    """The `with:` among <keys> (line indexes of one mapping's keys, at
+    <col>): its inputs, quotes taken off, or None when it is in a form this
+    reader does not read (a flow mapping, an alias, a line that is no `key:
+    value`): an input not read is never taken as absent."""
+    inputs: dict[str, str] = {}
+    for j in keys:
+        w = KEY_LINE.match(lines[j][1])
+        if not w or w.group(1) != "with":
             continue
-        col = len(m.group(1))   # the step's keys start here
-        # Back to the `- ` that opens this step, then forward to its end.
-        first = i
-        while first > 0 and not re.match(r"\s*-\s", lines[first][1]) and lines[first - 1][0] >= col:
-            first -= 1
-        last = i + 1
-        while last < len(lines) and lines[last][0] >= col and not (lines[last][0] == col - 2
-                                                                    and lines[last][1].lstrip().startswith("- ")):
-            last += 1
-        inputs: dict[str, str] | None = {}
-        for j in range(first, last):
-            w = re.match(r"""(\s*(?:-\s+)?)(?:with|'with'|"with")\s*:\s*(.*)$""", lines[j][1])
-            if not w or len(w.group(1)) != col:
-                continue
-            if w.group(2):   # `with: {…}`, an alias or a tag: not read
-                inputs = None
-                break
-            k, at = j + 1, None
-            while k < last and lines[k][0] > col and inputs is not None:
-                at = lines[k][0] if at is None else at
-                if lines[k][0] == at:   # an input; a deeper line continues its value
-                    kv = INPUT_LINE.fullmatch(lines[k][1])
-                    if not kv:
-                        inputs = None
-                        break
-                    key = next(g for g in kv.group(1, 2, 3) if g is not None)
-                    inputs[key] = (kv.group(4) or "").strip("'\"")
-                k += 1
-        out.append((m.group(2), inputs))
+        if w.group(2):   # `with: {…}`, an alias or a tag: not read
+            return None
+        k, at = j + 1, None
+        while k < end and lines[k][0] > col:
+            at = lines[k][0] if at is None else at
+            if lines[k][0] == at:   # an input; a deeper line continues its value
+                kv = INPUT_LINE.fullmatch(lines[k][1])
+                if not kv:
+                    return None
+                inputs[next(g for g in kv.group(1, 2, 3) if g is not None)] = (kv.group(4) or "").strip("'\"")
+            k += 1
+    return inputs
+
+
+def condition(value: str | None) -> str:
+    """An `if:`'s value as "none" (no if:), "false" (never true as written)
+    (a value on the lines under the key, given as "", is not read),
+    "guard" (TEMPLATE_GUARD, resolved by the repository's answer) or
+    "other": a condition, or one this reader does not read (a block scalar,
+    `if: >-`)."""
+    if value is None:
+        return "none"
+    if re.sub(r"\s+", "", value) == TEMPLATE_GUARD:
+        return "guard"
+    return "false" if NEVER.fullmatch(value.strip().strip("'\"").strip()) else "other"
+
+
+def mapping_keys(lines: list[tuple[int, str]], first: int, end: int, col: int) -> dict[str, tuple[int, str | None]]:
+    """The keys of the mapping whose keys sit at <col>, from line <first>
+    (a `- ` item's line included) to <end>: each key's line and its value
+    on that line."""
+    out: dict[str, tuple[int, str | None]] = {}
+    for j in range(first, end):
+        # A `- ` line at the keys' column is an item of a list under one of
+        # them (a compact `steps:`), not a key of this mapping.
+        if j == first or lines[j][0] == col and not lines[j][1].lstrip().startswith("-"):
+            m = KEY_LINE.match(lines[j][1])
+            if m:
+                out.setdefault(m.group(1), (j, m.group(2)))
     return out
 
 
-def check_release_provenance(root: Path, archetype: str | None) -> None:
+def release_steps(text: str) -> list[Step] | None:
+    """Each step of workflow <text> with its own `uses:` key, and each job
+    calling a reusable workflow, with its `with:` and the `if:` of the step
+    and its job together; None when the jobs or their steps are in a form
+    this reader does not read (a flow mapping or list). Read through
+    leftovers.yaml_lines, so the interior of a block scalar (`run: |`) and
+    comments are no step; a `uses:` key in any other mapping (`env:`,
+    `with:`) is no step either."""
+    lines = [(indent, line) for _, indent, line in leftovers.yaml_lines(without_comments(text))]
+    heads = [(i, KEY_LINE.match(line)) for i, (ind, line) in enumerate(lines) if ind == 0]
+    jobs = next(((i, m) for i, m in heads if m and m.group(1) == "jobs"), None)
+    if jobs is None:
+        return []
+    if jobs[1].group(2):   # jobs written as a flow mapping
+        return None
+    top = jobs[0]
+    stop = next((i for i in range(top + 1, len(lines)) if lines[i][0] == 0), len(lines))
+    out: list[Step] = []
+    i = top + 1
+    while i < stop:
+        jcol = lines[i][0]
+        jend = next((k for k in range(i + 1, stop) if lines[k][0] <= jcol), stop)
+        head = KEY_LINE.match(lines[i][1])
+        if not head or head.group(2):
+            return None   # a job written on one line
+        if jend > i + 1:
+            kcol = lines[i + 1][0]
+            keys = mapping_keys(lines, i + 1, jend, kcol)
+            jcond = (keys["if"][1] or "") if "if" in keys else None
+            if "uses" in keys and keys["uses"][1]:
+                out.append(Step(keys["uses"][1].strip("'\""),
+                                step_inputs(lines, [j for j, _ in keys.values()], kcol, jend), condition(jcond)))
+            if "steps" in keys:
+                at, value = keys["steps"]
+                if value:
+                    return None   # steps written as a flow list
+                k = at + 1
+                send_list = next((e for e in range(k, jend) if lines[e][0] < kcol or lines[e][0] == kcol
+                                  and not lines[e][1].lstrip().startswith("-")), jend)
+                while k < send_list:
+                    item = re.match(r"\s*-\s+(.*)$", lines[k][1])
+                    if not item:
+                        k += 1
+                        continue
+                    if item.group(1).startswith(("{", "[")):
+                        return None
+                    scol = lines[k][0]
+                    col = len(lines[k][1]) - len(item.group(1))
+                    send = next((e for e in range(k + 1, send_list) if lines[e][0] <= scol), send_list)
+                    sk = mapping_keys(lines, k, send, col)
+                    if "uses" in sk and sk["uses"][1]:
+                        scond = condition((sk["if"][1] or "") if "if" in sk else None)
+                        jc = condition(jcond)
+                        both = next((c for c in ("false", "other", "guard") if c in (scond, jc)), "none")
+                        out.append(Step(sk["uses"][1].strip("'\""),
+                                        step_inputs(lines, [j for j, _ in sk.values()], col, send), both))
+                    k = send
+        i = jend
+    return out
+
+
+def guard_cond(repo: str | None, network: bool) -> str:
+    """What TEMPLATE_GUARD means here, from repos/<repo> as FC-C29 reads it:
+    "none" on a public repository (the step runs and signs); "false" on a
+    private one a personal account owns (the step never runs); "org" on a
+    private one an organization owns, where the step runs but GitHub signs
+    only on GitHub Enterprise Cloud, which this answer does not say (the
+    template's step goes on past a refusal there); "other" with no --repo
+    or an answer not read."""
+    got = web.api(f"repos/{repo}", network) if repo else None
+    if not isinstance(got, dict) or not isinstance(got.get("private"), bool):
+        return "other"
+    if not got["private"]:
+        return "none"
+    owner = got.get("owner")
+    kind = owner.get("type") if isinstance(owner, dict) else None
+    return {"User": "false", "Organization": "org"}.get(kind, "other") if isinstance(kind, str) else "other"
+
+
+def check_release_provenance(root: Path, archetype: str | None, repo: str | None = None,
+                             network: bool = False) -> None:
     """FC-C31: for an archetype that publishes (core.RELEASES), release.yml
     has a step that signs what it publishes (an attestation or a SLSA
     provenance): actions/attest, actions/attest-build-provenance, the SLSA
-    generator, or pypa's publish action whose own `with:` has `attestations:
-    true` and no `password:` (not verified when it does not set
-    `attestations`). Other archetypes: not applicable. No line when
-    release.yml is missing (FC-C08 reads that) or the archetype is not
-    known."""
+    generator (a step or a reusable workflow's job), or pypa's publish
+    action whose own `with:` has `attestations: true` and no `password:`
+    (not verified when it does not set `attestations`). A step or job whose
+    `if:` is never true (`false`, `${{ false }}`) is no step; a signing step
+    under any other `if:` is not verified, never a PASS, when nothing else
+    signs. plinth-template's guard (TEMPLATE_GUARD) is resolved by
+    guard_cond: on a private repository a personal account owns its step is
+    no step; on a private one an organization owns, and with an unread
+    answer, it is not verified. Other archetypes: not applicable. No line when release.yml is
+    missing (FC-C08 reads that) or the archetype is not known."""
     if archetype is None:
         return
     if archetype not in core.RELEASES:
@@ -1913,32 +2018,48 @@ def check_release_provenance(root: Path, archetype: str | None) -> None:
     p = root / core.RELEASE_WORKFLOW
     if not p.is_file():
         return
+    w = {"workflow": core.RELEASE_WORKFLOW}
     try:
         raw = p.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        registry.emit("FC-C31", "unknown", "unread", {"workflow": core.RELEASE_WORKFLOW}, reason="not UTF-8 text")
+        registry.emit("FC-C31", "unknown", "unread", w, reason="not UTF-8 text")
         return
-    steps = release_steps(raw)
-    signer = next((uses.split("@")[0] for uses, _ in steps if PROVENANCE_ACTIONS.match(uses)), None)
+    found = release_steps(raw)
+    if found is None:
+        registry.emit("FC-C31", "unknown", "form", w, reason="jobs not read")
+        return
+    guard = guard_cond(repo, network) if any(st.cond == "guard" for st in found) else "other"
+    steps = [st._replace(cond=guard if st.cond == "guard" else st.cond) for st in found]
+    steps = [st for st in steps if st.cond != "false"]
+    signers = [st for st in steps if PROVENANCE_ACTIONS.match(st.uses)]
+    signer = next((st.uses.split("@")[0] for st in signers if st.cond == "none"), None)
     if signer:
-        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": signer})
+        registry.emit("FC-C31", "pass", "good", {**w, "step": signer})
         return
-    pypi = [inputs for uses, inputs in steps if PYPI_PUBLISH.match(uses)]
-    # Every publish step must sign: one that uploads with a password, or
-    # turns attestations off, is a WARN whatever the others do.
-    read = [w for w in pypi if w is not None]
-    unsigned = [w for w in read if "password" in w or w.get("attestations", "true").lower() != "true"]
-    unset = [w for w in read if "password" not in w and "attestations" not in w]
-    if not pypi or unsigned:
-        registry.emit("FC-C31", "warn", "bad", {"workflow": core.RELEASE_WORKFLOW})
+    pypi = [st for st in steps if PYPI_PUBLISH.match(st.uses)]
+    read = [st for st in pypi if st.inputs is not None]
+    # A publish step that uploads with a password, or turns attestations off.
+    unsigned = [st for st in read if st.inputs is not None and ("password" in st.inputs
+                or st.inputs.get("attestations", "true").lower() != "true")]
+    unset = [st for st in read if st.inputs is not None and "password" not in st.inputs
+             and "attestations" not in st.inputs]
+    signing_pypi = [st for st in read if st not in unsigned and st not in unset]
+    # What may sign, under an if: not judged (or the template's guard on a
+    # private organization's repository): a signing step, or a publish step
+    # that signs when no publish step is unsigned.
+    maybe = [st for st in signers] + ([st for st in signing_pypi if st.cond != "none"] if not unsigned else [])
+    if pypi and len(signing_pypi) == len(pypi) and all(st.cond == "none" for st in pypi):
+        registry.emit("FC-C31", "pass", "good", {**w, "step": "pypa/gh-action-pypi-publish with attestations: true"})
+    elif maybe:
+        org = all(st.cond == "org" for st in maybe)
+        registry.emit("FC-C31", "unknown", "guard_org" if org else "conditional", w,
+                      reason="plan not read" if org else "if: not judged")
+    elif not pypi or unsigned:
+        registry.emit("FC-C31", "warn", "bad", w)
     elif len(read) < len(pypi):
-        registry.emit("FC-C31", "unknown", "pypi_unread", {"workflow": core.RELEASE_WORKFLOW},
-                      reason="with: not read")
-    elif unset:
-        registry.emit("FC-C31", "unknown", "pypi", {"workflow": core.RELEASE_WORKFLOW}, reason="attestations not set")
+        registry.emit("FC-C31", "unknown", "pypi_unread", w, reason="with: not read")
     else:
-        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW,
-                                                 "step": "pypa/gh-action-pypi-publish with attestations: true"})
+        registry.emit("FC-C31", "unknown", "pypi", w, reason="attestations not set")
 
 # The areas this one calls that read it at import time load after it (#1521).
 from . import leftovers

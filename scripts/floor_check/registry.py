@@ -592,7 +592,7 @@ def _project() -> tuple[dict, ...]:
                                    "proprietary notice there, #995)",
                         "unread": "the licence's SPDX id not verified: {why}"}),
         standards("FC-C31", "release.yml signs what it publishes", states=("pass", "warn", "unknown", "not_applicable"),
-              handoff="agent", hosts=("github",), baseline=("OSPS-BR-06.01",),
+              handoff="agent", hosts=("github",), needs=("files", "network"), baseline=("OSPS-BR-06.01",),
               fix="add an attestation step (actions/attest) after the build, or set attestations: true on "
                   "pypa/gh-action-pypi-publish with Trusted Publishing",
               messages={"good": "{workflow} signs what it publishes: {step}",
@@ -605,6 +605,14 @@ def _project() -> tuple[dict, ...]:
                         "pypi_unread": "{workflow}: pypa/gh-action-pypi-publish's with: is in a form this checker does "
                                        "not read (a flow mapping, an alias, a line that is no key: value), so whether "
                                        "it signs is not read: release provenance not verified",
+                        "conditional": "{workflow}: its signing step runs under an if: this checker does not "
+                                       "judge, or under plinth-template's guard with the repository not read, so "
+                                       "whether a release is signed is not read: release provenance not verified",
+                        "guard_org": "{workflow}: its signing step runs on this private repository an "
+                                     "organization owns, where GitHub signs only on GitHub Enterprise Cloud, which "
+                                     "is not read here: release provenance not verified",
+                        "form": "{workflow}: its jobs or steps are in a form this checker does not read (a flow "
+                                "mapping or list): release provenance not verified",
                         "other": "the {archetype} archetype publishes no release: release provenance does not apply",
                         "unread": "{workflow}: release provenance not verified (not UTF-8 text)"}),
     )
