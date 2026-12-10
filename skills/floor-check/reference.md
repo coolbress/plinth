@@ -835,7 +835,11 @@ dogfooding ledger (#1117) shows it is not noise.
   one with a `password:` or `attestations: false` is a WARN whatever the
   others do. A key is read plain or quoted (`'password':`); a `with:` in
   another form (a flow mapping `with: {…}`, an alias, a line that is no
-  `key: value`) is not verified, never read as holding no `password:`. Comments and the inside of a
+  `key: value`) is not verified, never read as holding no `password:`.
+  A step's or job's `if:` is not read: a signing step that never runs
+  (`if: ${{ false }}`, or a condition false on a tag) still counts, and
+  then the publish steps after it are not judged. Only the repository's
+  own maintainer writes that `if:`, and this read is experimental. Comments and the inside of a
   block scalar (`run: |`) are not read. Other
   archetypes are not applicable; a missing `release.yml` prints no line
   (FC-C08 reads that).
