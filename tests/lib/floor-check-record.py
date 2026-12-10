@@ -31,7 +31,9 @@ from pathlib import Path
 record_dir, checker, *args = sys.argv[1:]
 # Records sort by name: in time, and when tests/floor-check-cases.sh runs its
 # groups in parallel (#1135), by group first, so they keep the serial order.
-group = os.environ.get("PLINTH_CASES_GROUP", "")
+# One case at a time (PLINTH_CASES_SERIAL=1) no group process names one: the
+# region the run is in, which is the group that runs it otherwise (#1521).
+group = os.environ.get("PLINTH_CASES_GROUP", "") or os.environ.get("PLINTH_CASES_REGION", "")
 stamp = (f"{int(group):04d}." if group.isdigit() else "") + f"{time.time_ns():020d}.{os.getpid()}"
 trace = Path(record_dir) / f"{stamp}.trace"
 # GIT_OPTIONAL_LOCKS=0 for all three runs: `git status` otherwise refreshes
