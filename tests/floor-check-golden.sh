@@ -17,6 +17,15 @@
 #
 #   tests/floor-check-golden.sh           compare
 #   tests/floor-check-golden.sh --write   rewrite the golden file (a change of output is reviewed in its diff)
+#   tests/floor-check-golden.sh --part N  compare part N's groups only (#1521): CI runs part 1 in
+#                                         install-6 and part 2 in install-8, side by side
+#
+# A part compares its runs with their slice of the golden file, found through
+# groups.txt (how many runs each group of the cases test makes), and its ids
+# with their lines of reached.txt (the states each group reaches). The ids
+# are then judged against REGISTRY with the other part's states read from
+# reached.txt, which that part's own job holds to its runs: a part sees the
+# whole registry, and a state no group reaches still fails it.
 #
 # It runs the whole cases test once, its groups in parallel (a few minutes), and fails when that
 # run fails a case: CI runs the cases test only here (#1483), so its verdict is read here too.
@@ -24,7 +33,26 @@ set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$root/scripts/floor-check.py"
 golden="$root/tests/fixtures/floor-check-golden/cases.txt"
-write=0; [ "${1:-}" = "--write" ] && write=1
+groups_file="$root/tests/fixtures/floor-check-golden/groups.txt"
+reached_file="$root/tests/fixtures/floor-check-golden/reached.txt"
+# The cases test's groups in each part: about half the time each, on a 4-core runner.
+parts=("1 2 3 4" "5 6 7 8 9 10 11")
+write=0; part=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --write) write=1 ;;
+    --part) part="${2:-}"; shift ;;
+    *) echo "  FAIL  unknown argument $1 (--write, --part N)"; exit 1 ;;
+  esac
+  shift
+done
+only=""
+if [ -n "$part" ]; then
+  [[ "$part" =~ ^[0-9]+$ ]] && [ "$part" -ge 1 ] && [ "$part" -le "${#parts[@]}" ] \
+    || { echo "  FAIL  --part takes 1 to ${#parts[@]}, not '$part'"; exit 1; }
+  [ "$write" = 0 ] || { echo "  FAIL  --write rewrites every group's runs: run it without --part"; exit 1; }
+  only="${parts[$((part - 1))]}"
+fi
 py="$(command -v python3)" || { echo "  FAIL  no python3"; exit 1; }
 "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
   || { echo "  FAIL  needs python3 3.11 or later, as the runner has; got $("$py" --version 2>&1)"; exit 1; }
@@ -68,6 +96,19 @@ PY
   py="$work/yaml/bin/python"
 fi
 
+# The parts leave no group out (#1521): together they hold each of the cases
+# test's groups once, and plinth-ci.yml runs each part, so a group dropped
+# from both, or a part no job runs, fails here rather than passing unread.
+ngroups="$(grep -c '^region ' "$root/tests/floor-check-cases.sh")"
+if [ "$(printf '%s\n' "${parts[@]}" | tr ' ' '\n' | grep . | sort -n | tr '\n' ' ')" = "$(seq 1 "$ngroups" | tr '\n' ' ')" ]
+then ok "the ${#parts[@]} parts hold each of the cases test's $ngroups groups once"
+else bad "the parts (${parts[*]}) do not hold each of the cases test's $ngroups groups exactly once"; fi
+missing=""
+for k in $(seq 1 "${#parts[@]}"); do
+  grep -qE "run: \./tests/floor-check-golden\.sh --part $k\$" "$root/.github/workflows/plinth-ci.yml" || missing="$missing $k"
+done
+if [ -z "$missing" ]; then ok "plinth-ci.yml runs each part"; else bad "plinth-ci.yml runs no job with --part$missing"; fi
+
 # The python3 the cases test finds first: `python3 <checker> ...` goes to the
 # recorder, everything else to the real interpreter. The paths are written
 # in, so a case run under `env -i` is recorded too.
@@ -83,32 +124,54 @@ chmod +x "$work/bin/python3"
 # In groups in CI too (#1135): a record is the same in a group (#1427), and
 # the cases' verdicts are read from this run too (#1483).
 cases_rc=0
-PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1 || cases_rc=$?
+PATH="$work/bin:$PATH" TMPDIR="$cases/tmp" PLINTH_CASES_PARALLEL=1 PLINTH_CASES_GROUPS="$only" "$root/tests/floor-check-cases.sh" > "$work/cases.log" 2>&1 || cases_rc=$?
 if [ "$cases_rc" = 0 ]; then ok "tests/floor-check-cases.sh passed: $(tail -1 "$work/cases.log")"
 else bad "tests/floor-check-cases.sh failed (exit $cases_rc): $(tail -1 "$work/cases.log")" "$(grep -E '^ *FAIL' "$work/cases.log" | head -40)"; fi
 
-"$py" - "$work/records" "$root" "$HOME" "$cases/tmp" "$(cd "$cases/tmp" && pwd -P)" > "$work/cases.txt" <<'PY'
+"$py" - "$work" "$work/records" "$root" "$HOME" "$cases/tmp" "$(cd "$cases/tmp" && pwd -P)" > "$work/cases.txt" <<'PY'
 import json, sys
 from pathlib import Path
-records, root, home, *tmps = sys.argv[1:]
+work, records, root, home, *tmps = sys.argv[1:]
 # $WORK, $ROOT, $HOME, and a line cut inside a temporary path: tests/lib/floor_golden_norm.py.
 sys.path.insert(0, f"{root}/tests/lib")
 from floor_golden_norm import norm as norm_all
 def norm(s: str) -> str:
     return norm_all(s, root, home, *tmps)
 out = []
+runs: dict[int, int] = {}       # group: runs, for groups.txt
+reached: set[tuple[int, str]] = set()   # (group, "id state"), for reached.txt
 for f in sorted(Path(records).glob("*.json")):
     r = json.loads(f.read_text(encoding="utf-8"))
+    g = int(f.name.split(".")[0])
+    runs[g] = runs.get(g, 0) + 1
+    reached |= {(g, line.split("\t", 1)[0]) for line in r["emitted"] if not line.startswith("crashed ")}
     out.append(f"=== {norm(' '.join(r['args']))}\n--- exit {r['exit']}\n--- stdout\n{norm(r['stdout'])}")
     if r["verdicts"] is not None:
         out.append(f"--- verdicts\n{norm(r['verdicts'])}")
     if r.get("second"):
         out.append(f"--- again with --verdicts: exit {r['second']['exit']}\n{norm(r['second']['verdicts'])}")
 sys.stdout.write("".join(s if s.endswith("\n") else s + "\n" for s in out))
+Path(work, "groups.txt").write_text("".join(f"group {g}: {n} runs\n" for g, n in sorted(runs.items())), encoding="utf-8")
+Path(work, "reached.txt").write_text("".join(f"{g} {x}\n" for g, x in sorted(reached)), encoding="utf-8")
 PY
 n="$(grep -c '^=== ' "$work/cases.txt")"
 ci_form="$(grep -E '^=== ' "$work/cases.txt" | grep -c -- '--actions-token.*--verdicts\|--verdicts.*--actions-token')"
-want="$(grep -c '^=== ' "$golden" 2>/dev/null || echo 0)"
+if [ -n "$only" ]; then
+  # This part's slice of the golden file: its groups' runs, counted in groups.txt.
+  "$py" - "$golden" "$groups_file" "$only" > "$work/golden.txt" <<'PY'
+import re, sys
+golden, counts, only = sys.argv[1], sys.argv[2], {int(x) for x in sys.argv[3].split()}
+runs = [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r"^group (\d+): (\d+) runs$", open(counts, encoding="utf-8").read(), re.M)]
+blocks = re.split(r"(?m)^(?==== )", open(golden, encoding="utf-8").read())[1:]
+at = 0
+for g, n in runs:
+    if g in only:
+        sys.stdout.write("".join(blocks[at:at + n]))
+    at += n
+PY
+  golden_cmp="$work/golden.txt"
+else golden_cmp="$golden"; fi
+want="$(grep -c '^=== ' "$golden_cmp" 2>/dev/null || echo 0)"
 if [ "$n" -gt 100 ] && [ "$n" -ge "$want" ] && [ "$ci_form" -gt 0 ]; then ok "$n checker runs recorded, $ci_form of them in the CI form (--actions-token --verdicts)"
 else bad "$n checker runs recorded, $want in the golden file ($ci_form in the CI form): the cases test did not run as it should" "$(tail -20 "$work/cases.log")"; fi
 
@@ -121,19 +184,32 @@ print(sum(not json.loads(f.read_text(encoding="utf-8")).get("adoption", True) fo
 if [ "${bare:-0}" -gt 0 ]; then ok "$bare recorded runs read a root with no .plinth-adoption.yml, and are compared below"
 else bad "no recorded run reads a root without .plinth-adoption.yml: nothing holds the output without one"; fi
 
+# groups.txt and reached.txt: this run's lines, or this part's lines of them.
+mine() { if [ -n "$only" ]; then grep -E "^(group )?($(tr ' ' '|' <<<"$only"))[: ]" "$1"; else cat "$1"; fi; }
 if [ "$write" = 1 ]; then
   mkdir -p "$(dirname "$golden")"; cp "$work/cases.txt" "$golden"; echo "  wrote $golden"
-elif d="$(diff "$golden" "$work/cases.txt")"; then ok "stdout, exit code and --verdicts file of every recorded run are byte for byte the golden ones"
+  cp "$work/groups.txt" "$groups_file"; cp "$work/reached.txt" "$reached_file"; echo "  wrote $groups_file and $reached_file"
+elif ! d="$(diff <(mine "$groups_file") "$work/groups.txt")" || ! d="$(diff <(mine "$reached_file") "$work/reached.txt")"; then
+  bad "the runs or states of a group differ from groups.txt or reached.txt beside the golden file (rerun with --write)" "$(head -60 <<<"$d")"
+elif d="$(diff "$golden_cmp" "$work/cases.txt")"; then ok "stdout, exit code and --verdicts file of every recorded run are byte for byte the golden ones"
 else bad "the output differs from tests/fixtures/floor-check-golden/cases.txt (a change of words is reviewed: rerun with --write)" "$(head -60 <<<"$d")"; fi
 
 # The ids against the registry.
-"$py" - "$checker" "$work/records" > "$work/ids.txt" <<'PY'
+"$py" - "$checker" "$work/records" "$reached_file" "$only" > "$work/ids.txt" <<'PY'
 import importlib.util, json, sys
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("floor_check", sys.argv[1])
 fc = importlib.util.module_from_spec(spec); spec.loader.exec_module(fc)
 reg = fc.REGISTRY
 reached: dict[str, set[str]] = {}
+# A part (#1521): the other groups' states from reached.txt, which their own
+# part holds to their runs; this part's own lines were compared above.
+only = {int(x) for x in sys.argv[4].split()}
+if only:
+    for line in open(sys.argv[3], encoding="utf-8").read().splitlines():
+        g, i, state = line.split(" ")
+        if int(g) not in only:
+            reached.setdefault(i, set()).add(state)
 for f in Path(sys.argv[2]).glob("*.json"):
     for line in json.loads(f.read_text(encoding="utf-8"))["emitted"]:
         i, state = line.split("\t", 1)[0].split(" ", 1)

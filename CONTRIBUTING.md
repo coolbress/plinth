@@ -89,7 +89,7 @@ step of its own, so a network error there is the fetch failing, not a test.
 `tests/template-update-cases.sh` takes minutes rather than seconds.
 Everything else runs offline in seconds.
 
-The whole set, with the commands above it, is every step of `ci / install-1` to `ci / install-7`, `ci / docs`
+The whole set, with the commands above it, is every step of `ci / install-1` to `ci / install-8`, `ci / docs`
 and `ci / tools` but one, the link check. Those jobs run at once on separate runners, and `ci / install`, the
 required check, passes only when every `ci / install-<n>` did and names a failed one's step and test (#1135). CodeQL and the `canary`, `canary-web` and
 `canary-template` jobs run only on GitHub.

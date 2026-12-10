@@ -37,10 +37,19 @@ if [ -z "${PLINTH_CASES_GROUP:-}" ] && [ "${PLINTH_CASES_SERIAL:-}" != 1 ] && { 
     . "$root/tests/lib/template-checkout.sh"
     template_checkout "$logs" >/dev/null 2>&1 && export PLINTH_TEMPLATE_DIR="$template_dir"
   fi
+  # PLINTH_CASES_GROUPS names some of the groups (#1521): CI runs them in two
+  # jobs, each through the golden test's --part. Unset, every group runs.
+  sel="$(seq 1 "$groups")"
+  if [ -n "${PLINTH_CASES_GROUPS:-}" ]; then
+    sel="$(tr ' ' '\n' <<<"$PLINTH_CASES_GROUPS" | grep . | sort -un)"
+    if [ -z "$sel" ] || grep -qvxE "[1-9][0-9]*" <<<"$sel" || [ "$(tail -1 <<<"$sel")" -gt "$groups" ]; then
+      echo "  FAIL  PLINTH_CASES_GROUPS names no group, or one that is not 1 to $groups: $PLINTH_CASES_GROUPS"; echo "-- 0 passed, 1 failed"; exit 1
+    fi
+  fi
   # The last groups start first: they run the most lines before their own.
-  seq "$groups" -1 1 | xargs -P "$jobs" -I{} sh -c 'PLINTH_CASES_GROUP=$1 "$0" > "$2/$1.log" 2>&1; echo $? > "$2/$1.rc"' "$self" {} "$logs"
+  sort -rn <<<"$sel" | xargs -P "$jobs" -I{} sh -c 'PLINTH_CASES_GROUP=$1 "$0" > "$2/$1.log" 2>&1; echo $? > "$2/$1.rc"' "$self" {} "$logs"
   pass=0; fail=0
-  for g in $(seq 1 "$groups"); do
+  for g in $sel; do
     last="$(tail -1 "$logs/$g.log" 2>/dev/null)"
     if [[ "$last" =~ ^--\ ([0-9]+)\ passed,\ ([0-9]+)\ failed$ ]]; then
       sed '$d' "$logs/$g.log"; pass=$((pass + BASH_REMATCH[1])); fail=$((fail + BASH_REMATCH[2]))

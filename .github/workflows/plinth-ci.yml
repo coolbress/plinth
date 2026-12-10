@@ -41,8 +41,10 @@ jobs:
   #   install-3  the door's local reads and the shared .github decisions
   #   install-4  the guide
   #   install-5  python-ci on fixtures, the template render and the README install
-  #   install-6  the floor checker's cases in groups, their verdicts and golden output
+  #   install-6  the floor checker's cases in groups, their verdicts and golden
+  #              output: groups 1 to 4 (#1521)
   #   install-7  the door's failure path and the template update
+  #   install-8  the same for the floor checker's groups 5 to 11 (#1521)
   # A test moves between groups freely; a new group is added to the install
   # job's `needs` too, or the verdict fails (tests/install-verdict-cases.sh).
   #
@@ -415,7 +417,9 @@ jobs:
     # 2026-12-04, 10 green runs of this layout: median 412 s, maximum 516 s.
     # With its verdict read here and install-3's run gone (#1483), 10 green
     # runs on 2026-12-07: median 453 s, maximum 581 s (443 s and 535 s over
-    # main's last 10 before it).
+    # main's last 10 before it). Split in two (#1521): install-6 runs the
+    # first groups of the cases (--part 1), install-8 the rest (--part 2),
+    # side by side; each part's ids are still read against the whole registry.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -438,7 +442,7 @@ jobs:
       # recorded and compared with its golden output byte for byte, its ids
       # read against the registry (#1103), and a failing case fails the step.
       - name: Floor checker verdicts on fixtures, its output unchanged, its ids registered
-        run: ./tests/floor-check-golden.sh
+        run: ./tests/floor-check-golden.sh --part 1
 
   install-7:
     runs-on: ubuntu-latest
@@ -469,13 +473,32 @@ jobs:
       - name: The template update runs the checker's command in a worktree and opens nothing over a conflict
         run: ./tests/template-update-cases.sh
 
+  install-8:
+    runs-on: ubuntu-latest
+    # The other half of install-6's golden (#1521): the cases' later groups.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out plinth-template at the commit the door pins
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/plinth-template"
+          ./tests/lib/template-checkout.sh "$d"
+          echo "PLINTH_TEMPLATE_DIR=$d" >> "$GITHUB_ENV"
+
+      - name: Floor checker verdicts on fixtures, its output unchanged, its ids registered (part 2)
+        run: ./tests/floor-check-golden.sh --part 2
+
   # `ci / install`, the required check: green only when every install-<n> job
   # is. `if: always()` makes it run, and fail, when a group fails or is
   # cancelled; without it the job would be skipped, and a skipped required
   # check counts as passed. It never skips. The verdict names each failed
   # group's failed step and the test it runs (tests/lib/install-verdict.sh).
   install:
-    needs: [install-1, install-2, install-3, install-4, install-5, install-6, install-7]
+    needs: [install-1, install-2, install-3, install-4, install-5, install-6, install-7, install-8]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
