@@ -19,6 +19,7 @@ when the person asks about one item; the skill's own rules are in
 - [What the door sets beside the wall, and the project's own answers](#what-the-door-sets-beside-the-wall-and-the-projects-own-answers)
 - [Dependabot alerts, secret scanning and registry tokens](#dependabot-alerts-secret-scanning-and-registry-tokens)
 - [Experimental reads](#experimental-reads)
+- [The standards view's reads](#the-standards-views-reads)
 - [The records](#the-records)
 - [A private repository](#a-private-repository)
 - [Template drift](#template-drift)
@@ -788,6 +789,42 @@ it is not noise.
 
   It is read through the checker's guarded `git()`, which runs none of
   them (#1119). Values are not shown.
+
+## The standards view's reads
+
+Read only with `--standards`, which neither this skill's default report nor
+`ci / floor-check` passes (#1114): their results are for the standards view
+(#1116), which groups them by OSPS Baseline control, and are in the JSON of a
+run that passes the flag. Each is experimental, a WARN at most, until the
+dogfooding ledger (#1117) shows it is not noise.
+
+- **Executable or compiled code tracked (FC-A32, `OSPS-QA-05.01`).** A file
+  in git's index whose first bytes say it is an ELF, PE (`MZ` with a NUL
+  byte), Mach-O (a universal binary included) or Java class file, or a
+  WebAssembly module, whatever its name. A file is read from the working
+  copy when it matches the index, else as the index holds it. Links,
+  submodules and test data under the FC-A29 directories are left out. Only
+  executable and compiled code is read: archives (`jar`, `whl`, `zip`,
+  `tar`), Python bytecode, `deb` and `rpm` packages, images, fonts and
+  documents are not. So this does not read `OSPS-QA-05.02`'s unreviewable
+  binaries, and it is narrower than Scorecard's Binary-Artifacts.
+- **SECURITY.md's response time (FC-A33, `OSPS-VM-01.01`).** The first of
+  `SECURITY.md`, `.github/SECURITY.md` and `docs/SECURITY.md` has a line
+  with a word for answering a report (acknowledge, respond, reply, triage,
+  answer, get back, hear back, first contact; `responsible` is not one)
+  and a span of time (`3 business days`, `48 hours`, `48h`, `two weeks`).
+  A span alone (`releases from the last 30 days`) or an answer alone (`as
+  soon as possible`) is a WARN. No line without a local file: FC-A09 reads
+  whether there is one, and one inherited from the owner's `.github`
+  repository is not read here.
+- **release.yml signs what it publishes (FC-C31, `OSPS-BR-06.01`, GitHub
+  only).** For the archetypes whose floor publishes a release (`cli`,
+  `library`, `backend`, `data-ml`), `.github/workflows/release.yml` has a
+  step using `actions/attest`, `actions/attest-build-provenance` or the
+  SLSA generator, or `pypa/gh-action-pypi-publish` without `attestations:
+  false` (on by default since its v1.11.0). Comments are not read. Other
+  archetypes are not applicable; a missing `release.yml` prints no line
+  (FC-C08 reads that).
 
 ## The records
 

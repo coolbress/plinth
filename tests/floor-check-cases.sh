@@ -1000,6 +1000,58 @@ lic "FC-C29: NOASSERTION is not verified, not a FAIL" '{"private": false, "licen
 lic "FC-C29: no licence answer is not verified" '{"private": false, "license": null}' "FC-C29 unknown"
 lic "FC-C29: an unreadable repository is not verified" 'not json' "FC-C29 unknown"
 lic "FC-C29: a private repository: not applicable, whatever its licence" '{"private": true, "license": {"spdx_id": "BUSL-1.1"}}' "FC-C29 not_applicable"
+
+# The standards view's reads (#1114): --standards only, never in the default
+# report, --experimental or CI's run. FC-A32 executable or compiled code
+# tracked, FC-A33 SECURITY.md's response time, FC-C31 release.yml's signing step.
+std() { # <description> <shell to change the copy> <`<id> <state>` expected> [absent] [checker flags]
+  mine || return 0   # its own copy, judged only in its group (#1135)
+  local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
+  ( cd "$copy" && eval "$2" )
+  local out; out="$(python3 "$checker" --root "$copy" --no-network ${5:---standards} 2>&1)"
+  if [ "${4:-}" = absent ]; then
+    if ! reports "$out" "$3"; then ok "$1"; else bad "$1 (did not expect $3)"; fi
+  elif reports "$out" "$3"; then ok "$1"; else bad "$1 (expected $3)"; printf '%s\n' "$out" | grep -E 'FC-A3[23]|FC-C31|executable|answered|signs' | sed 's/^/        /'; fi
+}
+bin() { printf "$1" > "$2" && git add -f "$2"; }   # <bytes in printf form> <path>: a tracked file of those bytes
+elf='\177ELF\002\001\001\000'
+std "FC-A32: the good fixture tracks no executable" ":" "FC-A32 pass"
+std "FC-A32: an ELF file is a WARN, whatever its name" "bin '$elf' tool.txt" "FC-A32 warn"
+std "FC-A32: a Windows executable (MZ and a NUL byte) is a WARN" "bin 'MZ\220\000\003\000' a.exe" "FC-A32 warn"
+std "FC-A32: a text file that starts with MZ is not one" "bin 'MZ is a name\n' notes.txt" "FC-A32 pass"
+std "FC-A32: a Mach-O file is a WARN" "bin '\317\372\355\376\007\000\000\001' a.dylib" "FC-A32 warn"
+std "FC-A32: a Mach-O universal binary is a WARN" "bin '\312\376\272\276\000\000\000\002' a.bin" "FC-A32 warn"
+std "FC-A32: a Java class file is a WARN" "bin '\312\376\272\276\000\000\000\064' A.class" "FC-A32 warn"
+std "FC-A32: a WebAssembly module is a WARN" "bin '\000asm\001\000\000\000' a.wasm" "FC-A32 warn"
+std "FC-A32: an archive (a jar is a zip) is not read" "bin 'PK\003\004\024\000' a.jar" "FC-A32 pass"
+std "FC-A32: an executable under a declared test-data path is not reported" "mkdir -p tests/fixtures && bin '$elf' tests/fixtures/tool" "FC-A32 pass"
+std "FC-A32: an untracked executable is not reported" "printf '$elf' > tool" "FC-A32 pass"
+std "FC-A32: an executable staged and replaced only in the working copy is a WARN" "bin '$elf' tool && printf 'text\n' > tool" "FC-A32 warn"
+std "FC-A32: an executable missing from the working tree is read from the index" "bin '$elf' tool && rm tool" "FC-A32 warn"
+std "FC-A32: a tracked symbolic link to an executable is not followed" "printf '$elf' > ../elf-target && ln -s ../elf-target tool && git add -f tool" "FC-A32 pass"
+std "FC-A32: a file whose blob git cannot give is not verified" "bin '$elf' tool && rm tool && o=\$(git rev-parse :tool) && rm -f .git/objects/\${o:0:2}/\${o:2}" "FC-A32 unknown"
+std "FC-A33: a SECURITY.md that names no response time is a WARN" ":" "FC-A33 warn"
+std "FC-A33: the template's table row passes" "printf '| Acknowledgement | within 3 business days |\n' >> SECURITY.md" "FC-A33 pass"
+std "FC-A33: .github/SECURITY.md is read when there is no root one" "mkdir -p .github && printf 'We respond within 48 hours.\n' > .github/SECURITY.md && rm SECURITY.md" "FC-A33 pass"
+std "FC-A33: a span of time with no answer (supported releases) is not a response time" "printf 'Releases from the last 30 days are supported.\n' >> SECURITY.md" "FC-A33 warn"
+std "FC-A33: responsible disclosure with an embargo is not a response time" "printf 'We follow responsible disclosure with a 90-day embargo.\n' >> SECURITY.md" "FC-A33 warn"
+std "FC-A33: an answer with no span of time is not one" "printf 'We will respond as soon as possible.\n' >> SECURITY.md" "FC-A33 warn"
+std "FC-A33: no local SECURITY.md, no line (FC-A09 reads that)" "rm SECURITY.md" "FC-A33 warn" absent
+std "FC-A33: a SECURITY.md that is not UTF-8 is not verified" "printf '\377\376x' > SECURITY.md" "FC-A33 unknown"
+attest='actions/attest@0000000000000000000000000000000000000000'
+std "FC-C31: the good fixture's release.yml signs nothing: a WARN" ":" "FC-C31 warn"
+std "FC-C31: an actions/attest step passes" "printf '      - uses: $attest\n        with:\n          subject-name: x\n' >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: pypa's publish action, attestations left on, passes" "printf '      - uses: pypa/gh-action-pypi-publish@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: pypa's publish action with attestations: false is a WARN" "printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: false\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: an attest step only in a comment is a WARN" "printf '      # - uses: $attest\n' >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: an archetype that publishes no release: not applicable" "sed -i.bak 's/backend/web/' .copier-answers.yml" "FC-C31 not_applicable"
+std "FC-C31: a release.yml that is not UTF-8 is not verified" "printf '\377\376x' > .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: no release.yml, no line (FC-C08 reads that)" "rm .github/workflows/release.yml" "FC-C31 warn" absent
+std "FC-C31: not run on GitLab" ":" "FC-C31 warn" absent "--standards --host gitlab"
+for id in FC-A32 FC-A33 FC-C31; do
+  std "$id: --experimental alone does not run it" "bin '$elf' tool" "$id warn" absent --experimental
+  std "$id: the default run does not run it" "bin '$elf' tool" "$id warn" absent " "
+done
 says  "an anchored uses key is not verified either" "wf '- &step uses: actions/checkout@v4' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a uses later in a flow mapping is not verified either" "wf '- {name: a, uses: actions/checkout@v4}' > .github/workflows/t.yml" "FC-D01 unknown"
 says  "a repository with no workflow says so rather than pass" "sed -i.bak 's/backend/cli/' .copier-answers.yml && rm -r .github/workflows" "FC-D01 info"

@@ -1695,5 +1695,153 @@ def check_osi_licence(repo: str, network: bool) -> None:
     registry.emit("FC-C29", "pass" if spdx in ids else "warn", "good" if spdx in ids else "bad", {"spdx": spdx, "listed": listed})
 
 
+
+# ── standards-view reads (#1114), behind --standards ─────────────────────
+# What a tracked file's first bytes say it is, when it is executable or
+# compiled code (OSPS-QA-05.01). Archives (jar, whl, zip, tar), Python
+# bytecode and packages (deb, rpm) are not read; neither are images, fonts or
+# documents, so this is not OSPS-QA-05.02's "unreviewable binary".
+HEAD_BYTES = 4096   # how much of each file is read: magic numbers and the PE header's offset
+MACHO_MAGIC = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe")
+
+
+def executable_kind(head: bytes) -> str | None:
+    """What <head>, a file's first bytes, says the file is: an ELF, PE,
+    Mach-O or Java class file or a WebAssembly module, else None."""
+    if head.startswith(b"\x7fELF"):
+        return "an ELF executable or library"
+    if head.startswith(b"MZ") and b"\0" in head:   # text that starts with MZ holds no NUL byte
+        return "a Windows executable or library (PE)"
+    if head[:4] in MACHO_MAGIC:
+        return "a Mach-O executable or library"
+    if head[:4] in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf") and len(head) >= 8:
+        # The same magic opens a Mach-O universal binary (a small count of
+        # architectures next) and a Java class file (its version, 45 or more).
+        n = int.from_bytes(head[4:8], "big")
+        return "a Java class file" if n >= 45 else "a Mach-O universal binary"
+    if head.startswith(b"\0asm"):
+        return "a WebAssembly module"
+    return None
+
+
+def check_committed_executables(root: Path) -> None:
+    """FC-A32: a tracked file whose first bytes say it is executable or
+    compiled code (executable_kind). Read as git's index holds it where the
+    working copy differs or is missing, else from the working copy (cheaper,
+    the same bytes). Links and submodules are not files; test data under
+    TEST_DATA_DIRS is left out."""
+    entries = indexed(root)
+    if entries is None:
+        registry.emit("FC-A32", "unknown", "unread", {"why": "git could not list the tracked files"},
+                      reason="git ls-files failed")
+        return
+    try:
+        r = git(root, "diff", "--name-only", "-z", capture_output=True, timeout=30)
+        changed = {p.decode("utf-8", "surrogateescape") for p in r.stdout.split(b"\0") if p} \
+            if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        changed = None
+    heads: dict[str, bytes | None] = {}
+    from_index: dict[str, str] = {}
+    files = [(oid, path) for mode, oid, path in entries if mode in ("100644", "100755") and not is_test_data(path)]
+    for oid, path in files:
+        f = root / path
+        if changed is not None and path not in changed and not f.is_symlink():
+            try:
+                with open(f, "rb") as fh:
+                    heads[path] = fh.read(HEAD_BYTES)
+                continue
+            except OSError:
+                pass
+        from_index[path] = oid
+    for path, blob in index_blobs(root, from_index).items():
+        heads[path] = None if blob is None else blob[:HEAD_BYTES]
+    found = 0
+    unread = sorted(p for p, h in heads.items() if h is None)
+    for path in sorted(heads):
+        kind = executable_kind(heads[path] or b"")
+        if kind:
+            found += 1
+            registry.emit("FC-A32", "warn", "bad", {"file": shown(path), "kind": kind})
+    if unread:
+        registry.emit("FC-A32", "unknown", "unread",
+                      {"why": f"{len(unread)} tracked file{'s' * (len(unread) != 1)} git could not give from its index: "
+                              f"{', '.join(shown(p) for p in unread[:5])}{' and more' if len(unread) > 5 else ''}"},
+                      reason="content not read")
+    if not found and not unread:
+        registry.emit("FC-A32", "pass", "good", {"count": len(files), "dirs": ", ".join(f"{d}/" for d in TEST_DATA_DIRS)})
+
+
+# Where GitHub looks for SECURITY.md, in its order.
+SECURITY_PLACES = ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")
+# A response time: a word for answering a report and a span of time, on one
+# line (a table row included). A span alone ("releases from the last 30 days")
+# or an answer alone ("as soon as possible") is not one.
+RESPONSE_WORD = re.compile(r"\b(?:acknowledg\w*|respon(?!sib)\w*|repl(?:y|ies|ied)|triag\w*|answer\w*|get back|hear back|"
+                           r"first contact)", re.IGNORECASE)
+RESPONSE_SPAN = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty|a)[ -]?(?:\w+[ -])?"
+                           r"(?:hours?|days?|weeks?|h)\b", re.IGNORECASE)
+
+
+def check_security_response_time(root: Path) -> None:
+    """FC-A33: the local SECURITY.md says how soon a report is answered (a
+    line with a response word and a span of time). No line when there is no
+    local SECURITY.md: FC-A09 reads whether there is one, and one inherited
+    from the owner's .github repository is not read here."""
+    rel = next((r for r in SECURITY_PLACES if (root / r).is_file()), None)
+    if rel is None:
+        return
+    try:
+        text = (root / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        registry.emit("FC-A33", "unknown", "unread", {"file": rel}, reason="not UTF-8 text")
+        return
+    line = next((ln.strip() for ln in text.splitlines() if RESPONSE_WORD.search(ln) and RESPONSE_SPAN.search(ln)), None)
+    if line:
+        registry.emit("FC-A33", "pass", "good", {"file": rel, "line": line if len(line) <= 120 else line[:117] + "..."})
+    else:
+        registry.emit("FC-A33", "warn", "bad", {"file": rel})
+
+
+# A step that signs what a release publishes, by its action. pypa's
+# publish action signs uploads by default (`attestations`, on since v1.11.0)
+# unless the step turns it off.
+PROVENANCE_ACTIONS = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?(actions/attest(?:-build-provenance)?|"
+                                r"slsa-framework/slsa-github-generator/[^@\s]+)@", re.MULTILINE | re.IGNORECASE)
+PYPI_PUBLISH = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?pypa/gh-action-pypi-publish@", re.MULTILINE | re.IGNORECASE)
+ATTESTATIONS_OFF = re.compile(r"^\s*attestations:\s*['\"]?false\b", re.MULTILINE | re.IGNORECASE)
+
+
+def check_release_provenance(root: Path, archetype: str | None) -> None:
+    """FC-C31: for an archetype that publishes (core.RELEASES), release.yml
+    has a step that signs what it publishes (an attestation or a SLSA
+    provenance): actions/attest, actions/attest-build-provenance, the SLSA
+    generator, or pypa's publish action without `attestations: false`. Other
+    archetypes: not applicable. No line when release.yml is missing (FC-C08
+    reads that) or the archetype is not known."""
+    if archetype is None:
+        return
+    if archetype not in core.RELEASES:
+        registry.emit("FC-C31", "not_applicable", "other", {"archetype": archetype})
+        return
+    p = root / core.RELEASE_WORKFLOW
+    if not p.is_file():
+        return
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        registry.emit("FC-C31", "unknown", "unread", {"workflow": core.RELEASE_WORKFLOW}, reason="not UTF-8 text")
+        return
+    text = without_comments(raw)
+    m = PROVENANCE_ACTIONS.search(text)
+    step = m.group(1) if m else None
+    if step is None and PYPI_PUBLISH.search(text) and not ATTESTATIONS_OFF.search(text):
+        step = "pypa/gh-action-pypi-publish, its attestations not turned off"
+    if step:
+        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": step})
+    else:
+        registry.emit("FC-C31", "warn", "bad", {"workflow": core.RELEASE_WORKFLOW})
+
+
 # The areas this one calls that read it at import time load after it (#1521).
 from . import leftovers
