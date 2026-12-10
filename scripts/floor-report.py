@@ -495,7 +495,8 @@ def control(rs: list[dict]) -> tuple[str, str]:
 
 
 def standards(doc: dict, level: int) -> list[str]:
-    from floor_check import registry   # beside this file; the view is the only reader of it here
+    # beside this file; the view is the only reader of it here
+    from floor_check import registry
     controls = [c for n in range(1, level + 1) for c in registry.OSPS_LEVELS[n]]
     readers: dict[str, list[str]] = {}
     for i, e in registry.REGISTRY.items():
