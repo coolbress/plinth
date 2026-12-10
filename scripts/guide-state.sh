@@ -172,6 +172,12 @@ say() {
   echo "tool: $(sed -n 3p <<<"$cells")"
   [ -z "$before" ] || echo "before: $before"
   echo "command: $2"
+  # Another plugin's command (#1526) runs as printed: a line says so, so the
+  # answer's code block gets no plinth: prefix added to it.
+  case "$2" in
+    /plinth:*) ;;
+    /*) echo "as printed: ${2%% *} is not one of plinth's commands; type it as printed, with no plinth: prefix" ;;
+  esac
   said_cmd="$2"
   [ -z "$note" ] || echo "note: $note"
   # Not on map: its next command is the whole answer's one code block.
