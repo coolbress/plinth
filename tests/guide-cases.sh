@@ -733,7 +733,7 @@ state "the template at the tag this plinth targets: said, no step 9 line" "$d" \
 put "$d/issues.json" "$(issue 11 "Template update available: v1.28.0 to $target" '')"
 printf '_commit: v1.28.0\n_src_path: gh:coolbress/plinth-template\narchetype: cli\n' > "$d/.copier-answers.yml"
 state "the reminder's own step is the update already: no second step 9 line" "$d" \
-  "command: /plinth:template-update" "!step 9:"
+  "command: /plinth:template-update" "!step 9:" "!as printed:"
 put "$d/issues.json" "$(issue 5 'Show monthly totals' ready-for-agent)"
 
 dependabot() { # <number> <title> <conclusion> [<body>]: Dependabot's open pull request
@@ -1390,6 +1390,13 @@ d="$(repo idle)"
 put "$d/merged.json" "$(pr 2 'docs: first' false SUCCESS)" "$(pr 7 'feat: x' false SUCCESS)"
 expect "nothing open, past the first merge: shape the next idea" "$d" "An idea in your own words (step 2)" "/grilling" \
   "last merge: #7"
+# Another plugin's command (#1526): typed as printed, which a line under it
+# says, so the code block gets no plinth: prefix added.
+not_plinths="as printed: /grilling is not one of plinth's commands; type it as printed, with no plinth: prefix"
+state "another plugin's command at step 2: the line that says it goes as printed" "$d" "command: /grilling" "$not_plinths"
+out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"
+[ "$(grep -A1 -x 'command: /grilling' <<<"$out" | tail -1)" = "$not_plinths" ] &&
+  ok "  right under command:" || bad "  not right under command: $(grep -A1 '^command: ' <<<"$out" | tail -1)"
 
 # More merged pull requests than the 100 read (#905). A read that came back
 # full says it counts the last 100 only, and the step does not fall back to
