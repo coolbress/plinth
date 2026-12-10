@@ -878,6 +878,8 @@ itself, writes no note and makes no file: no score, badge or
     with its own mark (a WARN stays a WARN there);
   - otherwise any SKIP leaves it not evaluated, with what the checks said;
   - otherwise any PASS passes it, naming the checks;
+  - otherwise an INFO (a fact, not a verdict) leaves it not evaluated,
+    with what the check said;
   - N/A alone does not apply;
   - no result at all from its checks (another host, archetype or flag) is
     not evaluated, "not read in this run", naming them.

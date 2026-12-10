@@ -473,7 +473,8 @@ ONE_PERSON_ELSE = "two-person review, SLSA Source level 4's two-person agreement
 def control(rs: list[dict]) -> tuple[str, str]:
     """One control's state and its line's words, from the results of the
     checks that read it: any FAIL or WARN fails it, then any SKIP leaves it
-    not evaluated, then any PASS passes it; N/A alone does not apply. A
+    not evaluated, then any PASS passes it, then an INFO leaves it not
+    evaluated with what it said; N/A alone does not apply. A
     failing or unread line says what the checks said; a passing one names them."""
     tops = [r for r in rs if not r["message"].startswith("  ")]
     def said(states: tuple[str, ...]) -> str:
@@ -485,6 +486,9 @@ def control(rs: list[dict]) -> tuple[str, str]:
         return "not evaluated", said(UNREAD)
     if "pass" in states:
         return "pass", "; ".join(dict.fromkeys(r["name"] for r in tops if r["state"] == "pass"))
+    # An INFO is a fact, not a verdict: the check ran, so its words are shown.
+    if "info" in states:
+        return "not evaluated", said(("info",))
     if "not_applicable" in states:
         return "not applicable", said(("not_applicable",))
     return "not evaluated", "not read in this run"

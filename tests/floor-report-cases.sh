@@ -556,6 +556,12 @@ has "on a public repository QA-01 is no read of floor-check's: it is on the not-
 doc stdunread 'r("FC-A01", "pass", "LICENSE present", area="files", key="good")'
 out="$(python3 "$report" --standards "$work/stdunread.json")"
 has "with the repository's visibility unread, QA-01 is on the not-read line too" "$out" '^Not evaluated, floor-check has no read for them \(13\): '
+doc stdinfo 'r("FC-E21", "info", "code scanning is not enabled: GitHub Code Security is not on this private repository", key="gap")
+r("FC-E09", "pass", "push protection is on", key="good", name="push protection is on")
+r("FC-E09", "info", "  anyone with write access can still push past the block", key="note")'
+out="$(python3 "$report" --standards --level 3 "$work/stdinfo.json")"
+has "a control whose checks said only INFO is not evaluated with what they said, not \"not read\"; a PASS beside an INFO passes" "$out" \
+  '^  not evaluated +OSPS-VM-06\.02  INFO code scanning is not enabled' '^  pass +OSPS-BR-07\.01  push protection is on$'
 out="$(python3 "$report" --standards --level 4 "$work/std.json" 2>&1)"; rc=$?
 if [ "$rc" = 2 ] && grep -qF 'invalid choice' <<<"$out"; then ok "a level other than 1, 2 or 3 is refused"
 else bad "--level 4 was not refused (exit $rc)" "$out"; fi
