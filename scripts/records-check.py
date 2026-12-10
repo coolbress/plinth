@@ -272,12 +272,12 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
 
 ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state stateReason createdAt updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
+nodes{number url title state stateReason createdAt updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
 parent{number url state} subIssues(first:50){totalCount nodes{number url state}}}}}}"""
 ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url state merged mergedAt updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+nodes{number url title state merged mergedAt updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
 # A window (#1109): issues updated since a time, by GitHub's own filter; pull requests in
 # update order, newest first, read until a page reaches past the window. Never the search API.
 ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
@@ -1457,9 +1457,9 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
 CLOSERS = 5
 OPEN_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title updatedAt body parent{number}
+nodes{number url title updatedAt body parent{number} labels(first:LABELS){nodes{name}} subIssuesSummary{total completed}
 closedByPullRequestsReferences(first:CLOSERS){totalCount nodes{url merged}}}}}}""".replace(
-    "first:PAGE", f"first:{PAGE}").replace("first:CLOSERS", f"first:{CLOSERS}")
+    "first:PAGE", f"first:{PAGE}").replace("first:CLOSERS", f"first:{CLOSERS}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 # A conventional prefix ("feat(x): ", "Record: ") says what kind of ticket, not what work.
 TITLE_PREFIX = re.compile(r"^\s*[\w-]+(?:\([^)]*\))?!?:\s+")
 TITLE_STOP = frozenset({"the", "and", "for", "with", "from", "that", "this", "when", "not", "its", "into", "than",
@@ -1596,6 +1596,285 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
         line("PASS", f"resolved: no open issue ({len(issues)} read) has {crit}a merged pull request that closes it, "
                      "unless it says why it stays open"
                      + ("" if names else " (criteria not read: no file names an acceptance-criteria heading)"))
+
+
+# ── the project story (#1109) ────────────────────────────────────────────
+# Five parts, each line quoted from a record and citing it, never a summary of the
+# README: purpose, current direction, decisions in force, open threads, recent changes
+# since a named commit. At most STORY_LINES lines (10), STORY_ALL (40) when the person
+# asks for the whole story; each part has its share. Only ids go into the state file:
+# the next run re-checks the decisions it showed (FC-R09).
+STORY_LINES, STORY_ALL = 10, 40
+STORY_SHARE = {10: {"purpose": 1, "direction": 2, "decisions": 3, "threads": 2, "recent": 2},
+               40: {"purpose": 1, "direction": 10, "decisions": 17, "threads": 10, "recent": 2}}
+# A decision is one line: its first sentence, cut at a word to STORY_WIDTH characters with
+# "..." when longer. Measured 2026-12-09, plinth's "Decided" lines run to 224 characters at
+# the median and 1,735 at most.
+STORY_WIDTH = 140
+STORY_TOPIC = 60   # a decision's record title, before the decision, at most
+# A Not sure yet that says nothing is open is no question for the story (#1523 review).
+NOTHING_OPEN = re.compile(r"^\s*(?:[-*+]\s+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask|none)\b",
+                          re.IGNORECASE)
+STORY_READS = 10   # earlier story lines' records read one by one, past the window, in a run
+DECIDED = re.compile(r"^\s{0,3}(?:[-*+]\s+)?(?:\*\*)?Decided\s+(\d{4}-\d\d-\d\d)\b[^:\n]{0,80}:(?:\*\*)?\s*(.*)$")
+STORY_PARTS = ("purpose", "direction", "decisions", "threads", "recent")
+STORY: dict[str, Any] | None = None   # the JSON `story`, set by story()
+STORY_ANCHOR: tuple[str, str] | None = None
+STORY_WAS: list[str] = []
+STORY_SIZE = STORY_LINES
+
+
+def one_line(text: str, width: int = STORY_WIDTH) -> str:
+    """A record's words as one story line: the first sentence, cut at a word to `width`."""
+    text = " ".join(text.split())
+    end = re.search(r"[.!?](?=\s|$)", text)
+    text = text[:end.end()] if end else text
+    if len(text) <= width:
+        return text
+    cut = text[:width - 3].rsplit(" ", 1)[0]
+    return cut.rstrip(",;:") + "..."
+
+
+def decided_lines(body: str) -> list[tuple[str, int, str]]:
+    """(date, its count among that date's lines, the text) for each "Decided YYYY-MM-DD:"
+    line of a body, outside code; a line wrapped onto the next ones is read whole, to a
+    blank line, a heading or a new list item."""
+    out: list[tuple[str, int, str]] = []
+    lines = outside_fences(body)
+    seen: dict[str, int] = {}
+    for k, (n, ln) in enumerate(lines):
+        m = DECIDED.match(ln)
+        if not m:
+            continue
+        parts = [m.group(2)]
+        for n2, nxt in lines[k + 1:]:
+            if n2 != n + len(parts) or not nxt.strip() or re.match(r"\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s)", nxt):
+                break
+            parts.append(nxt.strip())
+        seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+        text = " ".join(p for p in parts if p)
+        if text:
+            out.append((m.group(1), seen[m.group(1)], text))
+    return out
+
+
+def story_id(n: int, date: str, k: int) -> str:
+    return f"#{n}@{date}" + (f".{k}" if k > 1 else "")
+
+
+def recheck(n: int, date: str, k: int, body: str) -> tuple[str, str] | None:
+    """FC-R09 for one decision a story showed: None while it holds; else (kind, why).
+    A later dated reversed-by line on the record is the record saying so (INFO: the
+    line leaves the story, nothing to fix); the Decided line gone with no such line is the
+    record changed in silence (WARN)."""
+    # A reversed-by line of the decision's own day counts too: the story leaves out, it never
+    # asserts (#1109 review); so does a Decided line that says in itself a later issue reversed it.
+    later = [q for _, q, d in replaced_by(body) if d >= date]
+    mine = [t for d, _, t in decided_lines(body) if d == date]
+    there = len(mine) >= k
+    if there and SAYS_REPLACED.search(INLINE_CODE.sub(" ", mine[k - 1])):
+        later.insert(0, one_line(mine[k - 1]))
+    if later:
+        return "INFO", f"the record says a later issue reversed it (\"{later[0]}\")"
+    if not there:
+        return "WARN", (f"its \"Decided {date}\" line is gone and no line says a later issue reversed it: restore "
+                        "the line, or add a dated reversed-by line")
+    return None
+
+
+def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
+          got: tuple[list[dict], list[str], str | None], anchor: tuple[str, str] | None,
+          was: list[str], size: int) -> None:
+    """The project story and FC-R09 (`story`), a fact check (#1109). Every line
+    quotes a record and cites it; the decisions are read from the issues read
+    (the window's, or every one with --all) and every open issue."""
+    global STORY
+    share = STORY_SHARE[STORY_ALL if size >= STORY_ALL else STORY_LINES]
+    nodes, _, why = got
+    opened = [n for n in nodes if isinstance(n.get("number"), int)] if not why else []
+    by_num: dict[int, dict] = {}
+    for o in opened:
+        if "raw" not in o:
+            o["raw"] = o.get("body") or ""
+            o["body"] = clean(o["raw"])[0]
+        by_num[o["number"]] = o
+    for i in issues:
+        if isinstance(i.get("number"), int):
+            by_num[i["number"]] = {**by_num.get(i["number"], {}), **i}
+    base = f"https://github.com/{owner}/{name}"
+    parts: dict[str, list[dict]] = {p: [] for p in STORY_PARTS}
+    labels = lambda i: {lb.get("name", "") for lb in ((i.get("labels") or {}).get("nodes") or []) if isinstance(lb, dict)}
+
+    # FC-R09: the decisions the last run showed, re-checked before this run shows any.
+    dropped: list[str] = []
+    unread = reads = 0
+    kept: list[str] = []   # not re-checked this run: kept for the next, never dropped under a pass
+    for sid in was:
+        m = re.fullmatch(r"#(\d+)@(\d{4}-\d\d-\d\d)(?:\.(\d+))?", sid)
+        if not m:
+            continue
+        n, date, k = int(m.group(1)), m.group(2), int(m.group(3) or 1)
+        e = by_num.get(n)
+        if e is None:
+            if reads >= STORY_READS:
+                unread += 1
+                kept.append(sid)
+                continue
+            reads += 1
+            status, data = rest(f"repos/{owner}/{name}/issues/{n}")
+            if status in (404, 410):
+                line("WARN", f"story: the decision {sid} the last story showed cites {base}/issues/{n}, which is gone "
+                             f"(status {status}): it leaves the story", "story")
+                dropped.append(sid)
+                continue
+            if status != 200 or not isinstance(data, dict):
+                unread += 1
+                kept.append(sid)
+                continue
+            e = {"number": n, "url": data.get("html_url"), "body": clean(data.get("body") or "")[0]}
+            by_num[n] = e
+        bad = recheck(n, date, k, e.get("body") or "")
+        if bad:
+            kind, why_not = bad
+            line(kind, f"story: the decision {sid} the last story showed no longer holds ({e.get('url') or f'{base}/issues/{n}'}): "
+                       f"{why_not}; it leaves the story", "story")
+            dropped.append(sid)
+
+    # Purpose: the repository's own About line, else its oldest spec issue's title.
+    status, data = rest(f"repos/{owner}/{name}")
+    about = data.get("description") if status == 200 and isinstance(data, dict) else None
+    if isinstance(about, str) and about.strip():
+        parts["purpose"].append({"text": one_line(about), "id": f"{owner}/{name}", "link": base})
+    else:
+        specs = sorted((i for i in by_num.values() if "spec" in labels(i) and i.get("title")), key=lambda i: i["number"])
+        if specs:
+            parts["purpose"].append({"text": one_line(str(specs[0]["title"])), "id": f"#{specs[0]['number']}",
+                                     "link": f"{base}/issues/{specs[0]['number']}"})
+
+    # Direction: open issues that hold sub-issues or are a spec or wayfinder record, last updated first.
+    # Direction (#1523 review): where the work is going, not a record of what was found. An open
+    # `wayfinder:map` or `spec` (the plan and the spec, docs/agents/issue-tracker.md), or an open
+    # parent of open work: GitHub sub-issues, or open issues whose `## Parent` names it. A research,
+    # grilling or prototype record (`wayfinder:research` and its kin) keeps findings, so it is not
+    # direction even when issues name it as their parent. Most open children first.
+    records_kind = {"wayfinder:research", "wayfinder:grilling", "wayfinder:prototype"}
+    kids: dict[int, int] = {}
+    for o in opened:
+        up = {parent_number(section(o.get("body") or "", {"parent"}), f"{owner}/{name}"),
+              (o.get("parent") or {}).get("number")}
+        for p in up:
+            if isinstance(p, int) and p != o["number"]:
+                kids[p] = kids.get(p, 0) + 1
+    ahead: list[tuple[int, str, dict]] = []
+    for o in opened:
+        ls = labels(o)
+        s = o.get("subIssuesSummary") or {}
+        subs = (s.get("total") or 0) - (s.get("completed") or 0) if isinstance(s, dict) else 0
+        k = max(kids.get(o["number"], 0), subs)
+        if not ls & records_kind and ("wayfinder:map" in ls or "spec" in ls or k):
+            ahead.append((k, str(o.get("updatedAt") or ""), o))
+    for k, _, o in sorted(ahead, key=lambda x: (x[0], x[1]), reverse=True):
+        s = o.get("subIssuesSummary") or {}
+        tail = (f" ({s.get('completed', 0)} of {s['total']} sub-issues closed)" if isinstance(s, dict) and s.get("total")
+                else f" ({k} open child issue{'s' * (k != 1)})" if k else "")
+        parts["direction"].append({"text": one_line(str(o.get("title") or "")) + tail, "id": f"#{o['number']}",
+                                   "link": o.get("url")})
+
+    # Decisions in force: "Decided YYYY-MM-DD:" lines no later reversed-by line on their record undoes, newest first.
+    found = []
+    for i in by_num.values():
+        body = i.get("body") or ""
+        for date, k, text in decided_lines(body):
+            sid = story_id(i["number"], date, k)
+            if sid in dropped or recheck(i["number"], date, k, body):
+                continue
+            found.append((date, i["number"], k, text, sid, i.get("url") or f"{base}/issues/{i['number']}"))
+    # A decision's first sentence often has no subject ("no undo mode."): the line leads with its
+    # record's title, cut at a word, so it says what the decision is about (#1523 review).
+    for date, n, _, text, sid, url in sorted(found, key=lambda f: (f[0], f[1], f[2]), reverse=True):
+        title = " ".join(str(by_num[n].get("title") or "").split())
+        head = title if len(title) <= STORY_TOPIC else title[:STORY_TOPIC - 3].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+        said = one_line(text, max(STORY_WIDTH - len(head) - 3, 60))
+        parts["decisions"].append({"text": f"{head} — {said}" if head else said, "id": sid, "date": date, "link": url})
+
+    # Open threads: open issues waiting on a person, last updated first.
+    open_nums = {o["number"] for o in opened}
+    for o in sorted(opened, key=lambda o: str(o.get("updatedAt") or ""), reverse=True):
+        waits = []
+        if "needs-info" in labels(o):
+            waits.append("needs-info")
+        # The raw body, as open_questions() reads it: one the comment scanner misreads (#1322)
+        # still says its own "Nothing open." (#1523 review).
+        ns = section(o.get("raw") or o.get("body") or "", {"not sure yet"}).strip()
+        q = 0 if NOTHING_OPEN.match(ns) else open_questions(o.get("raw") or "")
+        if q:
+            waits.append(f"{q} question(s) in Not sure yet")
+        # Blocked by as /plinth:guide reads it: its section, unless that opens with "None", and a
+        # first line "Blocked by: #N".
+        sec = section(o.get("body") or "", {"blocked by"})
+        sec = "" if re.match(r"\s*(?:[-*]\s+)?none\b", sec, re.IGNORECASE) else sec
+        first = (o.get("body") or "").lstrip("\n").split("\n", 1)[0]
+        sec += "\n" + first if re.match(r"blocked by:", first, re.IGNORECASE) else ""
+        blockers = sorted({n for r, n in refs(sec)
+                           if (r is None or r.casefold() == f"{owner}/{name}".casefold()) and n in open_nums and n != o["number"]})
+        if blockers:
+            waits.append("blocked by " + ", ".join(f"#{b}" for b in blockers))
+        if waits:
+            parts["threads"].append({"text": one_line(str(o.get("title") or "")) + f" ({'; '.join(waits)})",
+                                     "id": f"#{o['number']}", "link": o.get("url")})
+
+    # Recent changes since the anchor commit, counted only: /plinth:guide lists the newest events.
+    if anchor:
+        sha, at = anchor
+        frm = max(at, since) if since else at
+        merged = [pr for pr in pulls if pr.get("merged") and isinstance(pr.get("mergedAt"), str) and pr["mergedAt"] >= frm]
+        kinds: dict[str, int] = {}
+        for pr in merged:
+            prefix = re.match(r"\s*(feat|fix|docs|chore|refactor|test|ci|perf|build)\b", str(pr.get("title") or ""))
+            word = prefix.group(1) if prefix else "other"
+            kinds[word] = kinds.get(word, 0) + 1
+        by = ", ".join(f"{v} {k}" for k, v in sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0])))
+        closed = sum(1 for i in issues if isinstance(i.get("closedAt"), str) and i["closedAt"] >= frm)
+        # A window that starts after the anchor counts only from the window: its start is named
+        # whenever it is later, hours included, never the anchor alone (#1523 review).
+        if since and since > at:
+            start = since[:10] if since[10:] in ("", "T00:00:00Z") else since[:16].replace("T", " ") + " UTC"
+            frame = f"since {start}, the window's start (anchor {sha[:8]}, {at[:10]}; --all counts from the anchor)"
+        else:
+            frame = f"since {sha[:8]} ({at[:10]})"
+        parts["recent"].append({"text": f"{frame}: {len(merged)} pull requests merged" + (f" ({by})" if by else ""),
+                                "id": sha, "date": at[:10], "link": f"{base}/commit/{sha}"})
+        parts["recent"].append({"text": f"{frame}: {closed} issues closed", "id": sha, "date": at[:10],
+                                "link": f"{base}/commit/{sha}"})
+
+    shown = {p: parts[p][:share[p]] for p in STORY_PARTS}
+    total = sum(len(v) for v in parts.values())
+    count = sum(len(v) for v in shown.values())
+    more = "" if size >= STORY_ALL else f"; the whole story, up to {STORY_ALL}: --story all"
+    line("INFO", f"story: the project from its records, {count} of {total} lines{more}")
+    names = {"purpose": "purpose", "direction": "direction", "decisions": "decision", "threads": "open thread",
+             "recent": "recent changes"}
+    for p in STORY_PARTS:
+        if not shown[p]:
+            empty = ("not read: no anchor commit" if p == "recent" and not anchor
+                     else "not read: the open issues were not read" if p in ("direction", "threads") and why
+                     else "none recorded")
+            line("INFO", f"  {names[p]}: {empty}")
+        for x in shown[p]:
+            cite = (f"{x['id'].split('@')[0]}, {x['date']}" if p == "decisions" else None if p == "recent"
+                    else "About" if p == "purpose" and not x["id"].startswith("#") else x["id"])
+            line("INFO", f"  {names[p]}: {x['text']}" + (f" ({cite})" if cite else ""))
+    if unread:
+        line("SKIP", f"story: {unread} decisions the last story showed could not be re-checked, so not verified")
+    elif was and not dropped:
+        line("PASS", f"story: every decision the last story showed still holds ({len(was)} re-checked)")
+    elif not was:
+        line("INFO", "story: no earlier story on this machine, so no line re-checked")
+    STORY = {"anchor": {"sha": anchor[0], "date": anchor[1]} if anchor else None,
+             "parts": {p: shown[p] for p in STORY_PARTS},
+             "ids": [x["id"] for x in shown["decisions"]] + [x for x in kept if x not in
+                                                             {y["id"] for y in shown["decisions"]}],
+             "dropped": dropped}
 
 
 def ask() -> None:
@@ -1918,6 +2197,7 @@ def check(root: Path, repo: str) -> None:
     opened = read_open(owner, name)
     same_work(owner, name, opened)
     resolved(owner, name, opened, criteria_convention(conv)[0])
+    story(owner, name, read_issues, pulls, opened, STORY_ANCHOR, STORY_WAS, STORY_SIZE)
 
     keys, trailer_from = trailer_convention(conv)
     if not show_all:
@@ -1975,7 +2255,24 @@ def main(argv: list[str] | None = None) -> int:
                     help="a convention rule's cut-off (ending, criteria, trailer), a UTC time: older records are old debt")
     ap.add_argument("--conventions", action="store_true",
                     help="print each convention rule's text and file, as JSON, and judge nothing")
+    # floor-check records passes the story's size, the commit recent changes start from, and the
+    # decisions the last story showed, from its state file (#1109).
+    ap.add_argument("--story-lines", type=int, default=STORY_LINES, metavar="N",
+                    help=f"the story's lines: {STORY_LINES} (default) or {STORY_ALL}, the whole story")
+    ap.add_argument("--anchor", metavar="SHA=TIME", help="recent changes since this commit and its UTC time")
+    ap.add_argument("--story-was", default="", metavar="IDS",
+                    help="the decisions the last story showed, comma-separated (#N@YYYY-MM-DD), re-checked first")
     a = ap.parse_args(argv)
+    global STORY_ANCHOR, STORY_WAS, STORY_SIZE, STORY
+    STORY, STORY_SIZE = None, a.story_lines
+    STORY_WAS = [x for x in a.story_was.split(",") if x]
+    STORY_ANCHOR = None
+    if a.anchor:
+        sha, _, at = a.anchor.partition("=")
+        if not (re.fullmatch(r"[0-9a-f]{7,64}", sha) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", at)):
+            print(f"records-check: --anchor {a.anchor}: not SHA=YYYY-MM-DDTHH:MM:SSZ", file=sys.stderr)
+            return 2
+        STORY_ANCHOR = (sha, at)
     CUTOFF.clear()
     OLD_DEBT.clear()
     for c in a.cutoff:
@@ -2000,7 +2297,7 @@ def main(argv: list[str] | None = None) -> int:
     collected = [] if a.format == "json" else None
     code = run(a)
     if collected is not None:
-        print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code}))
+        print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY}))
     return code
 
 
@@ -2034,7 +2331,7 @@ def run(a: argparse.Namespace) -> int:
         error = f"could not run: {e}"
         print(f"records-check: {error}", file=sys.stderr)
         return 2
-    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page", "same-work", "resolved")
+    rules = ("ref", "home-path", "body-size", "hidden", "ending", "trailer", "history", "repo-name", "parent", "unticked", "unsure", "reversal", "voice", "decisions-page", "same-work", "resolved", "story")
     per = ", ".join(f"{r} {counts.get(r, 0)}" for r in rules)
     summary = (f"-- {per}; for a person to read: criteria {counts.get('criteria', 0)}; "
                f"{unchecked} rules not checked; {skips} not verified")

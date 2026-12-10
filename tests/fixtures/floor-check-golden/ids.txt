@@ -176,3 +176,4 @@ FC-R02 every reversal an issue states in the words read is said on the issue it 
 FC-R05 no decisions-page line cites a record that says, after the line's date, a later issue reversed it
 FC-R08 no two open issues share most of their title words, unless one names the other or is its parent
 FC-R10 no open issue has every acceptance criterion ticked or a merged pull request that closes it, unless it says why it stays open
+FC-R09 every decision the last project story showed still holds
