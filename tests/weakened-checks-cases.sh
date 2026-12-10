@@ -957,26 +957,26 @@ job_step test "pytest on .python-version" > "$tmp/p.sh" || bad "test / pytest on
 mkdir -p "$tmp/prt"
 pyrun() { rm -f "$tmp/args"*; date +%s > "$tmp/prt/test.started"; (cd "$1" && env PATH="$tmp/cbin:$PATH" FAKE_ARGS="$tmp/args" RUNNER_TEMP="$tmp/prt" LIMIT=10 TEST_MARGIN_SECONDS=120 COV="$2" ${3:+FAKE_SRC_RC="$3"} bash -e "$tmp/p.sh" >"$tmp/plog" 2>&1); prc=$?; }
 pyrun "$tmp/srcl" success 0
-grep -qx 'uv run --no-sync coverage run -m pytest' "$tmp/args" && grep -q 'measured as configured' "$tmp/plog" \
+grep -qx 'uv run --no-sync coverage run -m pytest --durations=15' "$tmp/args" && grep -q 'measured as configured' "$tmp/plog" \
   && ok "pytest, coverage's configuration names a source: no --source, measured as configured" || bad "pytest, configured source" "$(cat "$tmp/args" "$tmp/plog")"
 grep -qF '("run:source", "run:source_pkgs", "run:source_dirs")' "$tmp/args.probe" \
   && ok "the question to coverage asks for source, source_pkgs and source_dirs" || bad "the probe" "$(cat "$tmp/args.probe")"
 pyrun "$tmp/flat" success 1
-grep -qx 'uv run --no-sync coverage run --source=. -m pytest' "$tmp/args" && grep -q 'could not read' "$tmp/plog" \
+grep -qx 'uv run --no-sync coverage run --source=. -m pytest --durations=15' "$tmp/args" && grep -q 'could not read' "$tmp/plog" \
   && ok "coverage's configuration unreadable: today's rule, --source=., and the log says so" || bad "pytest, unreadable configuration" "$(cat "$tmp/args" "$tmp/plog")"
 pyrun "$tmp/srcl" success 1
-grep -qx 'uv run --no-sync coverage run --source=src -m pytest' "$tmp/args" && [ "$prc" = 0 ] \
+grep -qx 'uv run --no-sync coverage run --source=src -m pytest --durations=15' "$tmp/args" && [ "$prc" = 0 ] \
   && ok "coverage's configuration unreadable, src layout: --source=src, the step does not fail on it" || bad "pytest, unreadable, src (exit $prc)" "$(cat "$tmp/args")"
 pyrun "$tmp/flat" failure 0
-grep -qx 'uv run pytest' "$tmp/args" && [ ! -f "$tmp/args.probe" ] \
+grep -qx 'uv run pytest --durations=15' "$tmp/args" && [ ! -f "$tmp/args.probe" ] \
   && ok "coverage did not install: plain uv run pytest, coverage not asked" || bad "pytest without coverage, configured" "$(cat "$tmp/args")"
 pyrun "$tmp/srcl" success
-grep -qx 'uv run --no-sync coverage run --source=src -m pytest' "$tmp/args" && grep -qx "coverage's configuration names no source: --source=src" "$tmp/plog" \
+grep -qx 'uv run --no-sync coverage run --source=src -m pytest --durations=15' "$tmp/args" && grep -qx "coverage's configuration names no source: --source=src" "$tmp/plog" \
   && ok "pytest, src layout, no configured source: under coverage, --source=src, as before #761" || bad "pytest, src layout" "$(cat "$tmp/args" "$tmp/plog")"
 pyrun "$tmp/flat" success
-grep -qx 'uv run --no-sync coverage run --source=. -m pytest' "$tmp/args" && ok "pytest, no src/: under coverage, --source=." || bad "pytest, flat" "$(cat "$tmp/args")"
+grep -qx 'uv run --no-sync coverage run --source=. -m pytest --durations=15' "$tmp/args" && ok "pytest, no src/: under coverage, --source=." || bad "pytest, flat" "$(cat "$tmp/args")"
 pyrun "$tmp/flat" failure
-grep -qx 'uv run pytest' "$tmp/args" && ok "coverage did not install: plain uv run pytest" || bad "pytest without coverage" "$(cat "$tmp/args")"
+grep -qx 'uv run pytest --durations=15' "$tmp/args" && ok "coverage did not install: plain uv run pytest" || bad "pytest without coverage" "$(cat "$tmp/args")"
 printf '#!/usr/bin/env bash\nexit 3\n' > "$tmp/cbin/uv3"; cp "$tmp/cbin/uv" "$tmp/cbin/uv.keep"; cp "$tmp/cbin/uv3" "$tmp/cbin/uv"
 pyrun "$tmp/srcl" success; [ "$prc" = 3 ] && ok "under coverage the step's exit code is pytest's" || bad "exit code $prc, not 3"
 pyrun "$tmp/srcl" failure; [ "$prc" = 3 ] && ok "without coverage the step's exit code is pytest's" || bad "exit code $prc, not 3"

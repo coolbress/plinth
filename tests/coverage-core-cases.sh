@@ -135,6 +135,28 @@ compare "Python 3.12, a debug option and a debug_file of the project's own" 3.12
   $'\n[tool.coverage.run]\ndebug = ["pid"]\ndebug_file = "own-debug.txt"\n'
 compare "Python 3.11" 3.11 "coverage measured lines with its CTracer, not sys.monitoring: Python 3.11 has no sys.monitoring"
 
+echo "-- the 15 slowest tests in the step's log (#1519)"
+# Real pytest: the list's header is in the log under coverage and without
+# it, and pytest's exit code is the step's. A project's own --durations in
+# addopts comes before the command line's, so the workflow's 15 shows.
+# durations <label> <COV> <pyproject tail> <want rc> [a failing test]
+durations() {
+  local label="$1" cov="$2" tail="$3" want="$4" d="$tmp/d$((pass + fail))"
+  fixture "$d" 3.12 "$tail" >/dev/null 2>&1 || { bad "$label: the fixture did not install"; return; }
+  [ -z "${5:-}" ] || printf 'def test_fails():\n    assert False\n' > "$d/tests/test_fails.py"
+  local rt="$d.rt"; mkdir -p "$rt"; date +%s > "$rt/test.started"
+  out="$(cd "$d" && env RUNNER_TEMP="$rt" COV="$cov" LIMIT=10 TEST_MARGIN_SECONDS=120 bash --noprofile --norc -eo pipefail "$tmp/step.sh" 2>&1)"; local rc=$?
+  if [ "$rc" = "$want" ] && grep -q "= slowest 15 durations =" <<<"$out" && ! grep -q "slowest [0-9]* durations" <<<"$(grep -v "slowest 15 durations" <<<"$out")"; then
+    ok "$label: the log lists the slowest 15, the step exits $rc"
+  else bad "$label: exit $rc (want $want), or the log's list is not the slowest 15" "$out"; fi
+}
+durations "a push, no coverage" skipped "" 0
+durations "a pull request, under coverage" success "" 0
+durations "a push, a failing test" skipped "" 1 fails
+durations "a pull request, a failing test" success "" 1 fails
+durations "the project's addopts sets --durations=3" skipped $'addopts = "--durations=3"\n' 0
+durations "the project's addopts sets --durations=3, under coverage" success $'addopts = "--durations=3"\n' 0
+
 echo
 echo "  $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -125,9 +125,11 @@ on:
           and each extra version stop two minutes before it (a fifth of it
           under ten minutes), so the job still
           says what ran and that the limit stopped it. Before raising it,
-          measure what takes the time: `uv run pytest --durations=20` lists
-          the slowest tests, and when a few take most of it, make them
-          faster. Raise it when none stands out and the time moves between runs of
+          measure what takes the time: the log of the pytest on
+          .python-version step already lists the run's 15 slowest tests
+          (#1519; a run the limit stopped has none, so read an earlier run's
+          or run `uv run pytest --durations=20`), and when a few take most of
+          it, make them faster. Raise it when none stands out and the time moves between runs of
           the same commit, which comes from the runner: the same suite was
           measured at 345 s and 589 s one commit apart (#941).
 
@@ -625,6 +627,10 @@ jobs:
       # pytest's output also goes to pytest.log, where Verdict reads its
       # FAILED and ERROR lines (#1098); `logged` returns pytest's own code,
       # 124 and 137 included, not tee's.
+      # `--durations=15`: the log lists the run's 15 slowest tests (#1519), so
+      # what takes the time is read from CI's own seconds, not from a local
+      # run. A --durations in the project's addopts comes before the command
+      # line in pytest's arguments, so this 15 is what the log shows.
       - name: pytest on .python-version
         id: pytest
         env:
@@ -646,7 +652,7 @@ jobs:
             fi
             return "$rc"
           }
-          if [ "$COV" != success ]; then logged uv run pytest; exit; fi
+          if [ "$COV" != success ]; then logged uv run pytest --durations=15; exit; fi
           src=.; [ -d src ] && src=src
           rc=0; uv run --no-sync python - <<'PY' || rc=$?
           import sys
@@ -686,7 +692,7 @@ jobs:
           )"
           [ -n "$why" ] || export COVERAGE_CORE=sysmon
           dbg="$RUNNER_TEMP/coverage-debug.txt"; : > "$dbg"
-          rc=0; COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" logged uv run --no-sync coverage run "$@" -m pytest || rc=$?
+          rc=0; COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$dbg" logged uv run --no-sync coverage run "$@" -m pytest --durations=15 || rc=$?
           core="$(sed -nE 's/^( *[0-9]+\.[0-9a-f]+: +)? *core: *//p' "$dbg" | head -1)"
           if [ -z "$core" ]; then   # the project's own debug_file wins over COVERAGE_DEBUG_FILE
             f="$(uv run --no-sync python -c 'import coverage; print(coverage.Coverage().get_option("run:debug_file") or "")' 2>/dev/null || true)"
@@ -984,7 +990,7 @@ jobs:
             used="$(awk -F'\t' '{s += $2} END {print s + 0}' "$RUNNER_TEMP/test.times")"; pct=$(((used * 100 + usable - 1) / usable))   # rounded up: past one half never reads 50%
             say "time: $used s in all, $pct% of the $usable s pytest may use (the $LIMIT-minute limit less $((LIMIT * 60 - usable)) s)"
             if [ $((used * 2)) -gt "$usable" ] && [ ! -s "$RUNNER_TEMP/pytest.time-limit" ] && [ ! -s "$RUNNER_TEMP/extra.time-limit" ]; then
-              tw="time: pytest used $pct% of the $usable s it may use, more than one half ($times): uv run pytest --durations=20 lists the slowest tests; an extra version runs the suite once more, and on a pull request the first runs under coverage"
+              tw="time: pytest used $pct% of the $usable s it may use, more than one half ($times): the pytest on .python-version step's log lists its 15 slowest tests; an extra version runs the suite once more, and on a pull request the first runs under coverage"
               echo "- $tw" >> "$GITHUB_STEP_SUMMARY"; printf '%s\n' "$tw"
               nw=$((nw + 1)); echo "::warning::${tw//'%'/%25}"
             fi
