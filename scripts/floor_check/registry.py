@@ -593,12 +593,15 @@ def _project() -> tuple[dict, ...]:
                         "unread": "the licence's SPDX id not verified: {why}"}),
         standards("FC-C31", "release.yml signs what it publishes", states=("pass", "warn", "unknown", "not_applicable"),
               handoff="agent", hosts=("github",), baseline=("OSPS-BR-06.01",),
-              fix="add an attestation step (actions/attest) after the build, or keep pypa/gh-action-pypi-publish's "
-                  "attestations on",
+              fix="add an attestation step (actions/attest) after the build, or set attestations: true on "
+                  "pypa/gh-action-pypi-publish with Trusted Publishing",
               messages={"good": "{workflow} signs what it publishes: {step}",
                         "bad": "{workflow} has no step that signs what it publishes (actions/attest, "
                                "actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish "
-                               "with attestations on)",
+                               "with attestations: true and Trusted Publishing)",
+                        "pypi": "{workflow}: pypa/gh-action-pypi-publish does not set attestations: true, and whether "
+                                "it signs depends on its version (v1.11.0 or later) and on Trusted Publishing: "
+                                "release provenance not verified",
                         "other": "the {archetype} archetype publishes no release: release provenance does not apply",
                         "unread": "{workflow}: release provenance not verified (not UTF-8 text)"}),
     )

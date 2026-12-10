@@ -164,8 +164,11 @@
 2 FC-A20 fail
 2 FC-A21 fail
 2 FC-A23 pass
+2 FC-A24 fail
 2 FC-A24 pass
+2 FC-A25 fail
 2 FC-A25 pass
+2 FC-A26 fail
 2 FC-A26 pass
 2 FC-A27 pass
 2 FC-A28 info
@@ -220,6 +223,7 @@
 2 FC-C09 pass
 2 FC-C09 warn
 2 FC-C10 pass
+2 FC-C10 warn
 2 FC-C12 fail
 2 FC-C12 info
 2 FC-C19 pass

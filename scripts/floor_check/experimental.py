@@ -1724,11 +1724,37 @@ def executable_kind(head: bytes) -> str | None:
     return None
 
 
+def index_only_paths(root: Path, paths: list[str]) -> set[str]:
+    """The paths whose working copy is not the index's bytes even when `git
+    diff` lists nothing: marked assume-unchanged or skip-worktree (`git
+    ls-files -v`), or given a clean/smudge filter (Git LFS among them).
+    Every path, when git cannot say."""
+    try:
+        v = git(root, "ls-files", "-v", "-z", capture_output=True, timeout=30)
+        a = git(root, "check-attr", "-z", "--stdin", "filter", capture_output=True, timeout=60,
+                input=b"".join(p.encode("utf-8", "surrogateescape") + b"\0" for p in paths))
+    except (OSError, subprocess.TimeoutExpired):
+        return set(paths)
+    if v.returncode != 0 or a.returncode != 0:
+        return set(paths)
+    out = set()
+    for entry in filter(None, v.stdout.split(b"\0")):
+        tag, _, path = entry.partition(b" ")
+        if tag == b"S" or tag.islower():
+            out.add(path.decode("utf-8", "surrogateescape"))
+    f = a.stdout.split(b"\0")
+    for i in range(0, len(f) - 2, 3):   # path, attribute, value
+        if f[i + 2] not in (b"unspecified", b"unset"):
+            out.add(f[i].decode("utf-8", "surrogateescape"))
+    return out
+
+
 def check_committed_executables(root: Path) -> None:
     """FC-A32: a tracked file whose first bytes say it is executable or
     compiled code (executable_kind). Read as git's index holds it where the
-    working copy differs or is missing, else from the working copy (cheaper,
-    the same bytes). Links and submodules are not files; test data under
+    working copy differs or is missing, or git may hide that it differs
+    (index_only_paths), else from the working copy (cheaper, the same
+    bytes). Links and submodules are not files; test data under
     TEST_DATA_DIRS is left out."""
     entries = indexed(root)
     if entries is None:
@@ -1744,6 +1770,8 @@ def check_committed_executables(root: Path) -> None:
     heads: dict[str, bytes | None] = {}
     from_index: dict[str, str] = {}
     files = [(oid, path) for mode, oid, path in entries if mode in ("100644", "100755") and not is_test_data(path)]
+    if changed is not None:
+        changed |= index_only_paths(root, [path for _, path in files])
     for oid, path in files:
         f = root / path
         if changed is not None and path not in changed and not f.is_symlink():
@@ -1780,12 +1808,13 @@ SECURITY_PLACES = ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")
 RESPONSE_WORD = re.compile(r"\b(?:acknowledg\w*|respon(?!sib)\w*|repl(?:y|ies|ied)|triag\w*|answer\w*|get back|hear back|"
                            r"first contact)", re.IGNORECASE)
 RESPONSE_SPAN = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty|a)[ -]?(?:\w+[ -])?"
-                           r"(?:hours?|days?|weeks?|h)\b", re.IGNORECASE)
+                           r"(?:hours?|hrs?|days?|weeks?|months?|h)\b", re.IGNORECASE)
 
 
 def check_security_response_time(root: Path) -> None:
     """FC-A33: the local SECURITY.md says how soon a report is answered (a
-    line with a response word and a span of time). No line when there is no
+    line with a response word and a span of time, or a heading with the
+    word and the span on the line under it). No line when there is no
     local SECURITY.md: FC-A09 reads whether there is one, and one inherited
     from the owner's .github repository is not read here."""
     rel = next((r for r in SECURITY_PLACES if (root / r).is_file()), None)
@@ -1796,7 +1825,11 @@ def check_security_response_time(root: Path) -> None:
     except (OSError, UnicodeDecodeError):
         registry.emit("FC-A33", "unknown", "unread", {"file": rel}, reason="not UTF-8 text")
         return
-    line = next((ln.strip() for ln in text.splitlines() if RESPONSE_WORD.search(ln) and RESPONSE_SPAN.search(ln)), None)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    line = next((ln for ln in lines if RESPONSE_WORD.search(ln) and RESPONSE_SPAN.search(ln)), None)
+    # A heading that names the answer (`## Response time`), and the span on the line under it.
+    line = line or next((f"{h} / {n}" for h, n in zip(lines, lines[1:])
+                         if h.startswith("#") and RESPONSE_WORD.search(h) and RESPONSE_SPAN.search(n)), None)
     if line:
         registry.emit("FC-A33", "pass", "good", {"file": rel, "line": line if len(line) <= 120 else line[:117] + "..."})
     else:
@@ -1804,19 +1837,22 @@ def check_security_response_time(root: Path) -> None:
 
 
 # A step that signs what a release publishes, by its action. pypa's
-# publish action signs uploads by default (`attestations`, on since v1.11.0)
-# unless the step turns it off.
+# publish action signs uploads only from v1.11.0 and only through Trusted
+# Publishing, and a pin by commit does not say its version: it counts when
+# its step says `attestations: true` and uploads with no `password:`.
 PROVENANCE_ACTIONS = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?(actions/attest(?:-build-provenance)?|"
                                 r"slsa-framework/slsa-github-generator/[^@\s]+)@", re.MULTILINE | re.IGNORECASE)
 PYPI_PUBLISH = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?pypa/gh-action-pypi-publish@", re.MULTILINE | re.IGNORECASE)
-ATTESTATIONS_OFF = re.compile(r"^\s*attestations:\s*['\"]?false\b", re.MULTILINE | re.IGNORECASE)
+ATTESTATIONS_ON = re.compile(r"^\s*attestations:\s*['\"]?true\b", re.MULTILINE | re.IGNORECASE)
+PYPI_PASSWORD = re.compile(r"^\s*password:", re.MULTILINE)
 
 
 def check_release_provenance(root: Path, archetype: str | None) -> None:
     """FC-C31: for an archetype that publishes (core.RELEASES), release.yml
     has a step that signs what it publishes (an attestation or a SLSA
     provenance): actions/attest, actions/attest-build-provenance, the SLSA
-    generator, or pypa's publish action without `attestations: false`. Other
+    generator, or pypa's publish action with `attestations: true` and no
+    `password:` (not verified when it does not set `attestations`). Other
     archetypes: not applicable. No line when release.yml is missing (FC-C08
     reads that) or the archetype is not known."""
     if archetype is None:
@@ -1835,8 +1871,13 @@ def check_release_provenance(root: Path, archetype: str | None) -> None:
     text = without_comments(raw)
     m = PROVENANCE_ACTIONS.search(text)
     step = m.group(1) if m else None
-    if step is None and PYPI_PUBLISH.search(text) and not ATTESTATIONS_OFF.search(text):
-        step = "pypa/gh-action-pypi-publish, its attestations not turned off"
+    if step is None and PYPI_PUBLISH.search(text) and not PYPI_PASSWORD.search(text):
+        if not ATTESTATIONS_ON.search(text) and not re.search(r"^\s*attestations:\s*['\"]?false\b", text,
+                                                              re.MULTILINE | re.IGNORECASE):
+            registry.emit("FC-C31", "unknown", "pypi", {"workflow": core.RELEASE_WORKFLOW},
+                          reason="attestations not set")
+            return
+        step = "pypa/gh-action-pypi-publish with attestations: true" if ATTESTATIONS_ON.search(text) else None
     if step:
         registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": step})
     else:

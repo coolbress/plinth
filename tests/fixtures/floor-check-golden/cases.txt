@@ -33484,7 +33484,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33559,7 +33559,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked tool.txt: an ELF executable or library, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33634,7 +33634,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked a.exe: a Windows executable or library (PE), which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33709,7 +33709,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (22 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33784,7 +33784,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked a.dylib: a Mach-O executable or library, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33859,7 +33859,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked a.bin: a Mach-O universal binary, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -33934,7 +33934,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked A.class: a Java class file, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34009,7 +34009,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked a.wasm: a WebAssembly module, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34084,7 +34084,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (22 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34159,7 +34159,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34234,7 +34234,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34309,7 +34309,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked tool: an ELF executable or library, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34384,10 +34384,237 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   WARN  tracked tool: an ELF executable or library, which a review cannot read
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  tracked tool: an ELF executable or library, which a review cannot read
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  tracked tool: an ELF executable or library, which a review cannot read
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 1
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  FAIL  .gitattributes does not normalise line endings
+  FAIL  uv.lock is not marked linguist-generated: review reads machine-written lines
+  FAIL  .gitattributes rules need local git config: ['tool: filter=x']
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (22 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  WARN  tracked tool: an ELF executable or library, which a review cannot read
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 3 failed, 1 not verified
+--- again with --verdicts: exit 1
+fail: .gitattributes does not normalise line endings; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: uv.lock is not marked linguist-generated: review reads machine-written lines; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+fail: .gitattributes rules need local git config: ['tool: filter=x']; run /plinth:floor-check, which writes the fix for each item: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 === --root $WORK/case --no-network --standards
 --- exit 0
@@ -34459,7 +34686,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34535,7 +34762,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   SKIP  executables among the tracked files not verified: 1 tracked file git could not give from its index: tool
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 2 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34611,7 +34838,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34686,7 +34913,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   PASS  SECURITY.md says how soon a report is answered: | Acknowledgement | within 3 business days |
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34761,7 +34988,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   PASS  .github/SECURITY.md says how soon a report is answered: We respond within 48 hours.
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 2 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34836,8 +35063,83 @@ floor check: root=$WORK/case project=.
   PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
-  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  PASS  SECURITY.md says how soon a report is answered: ## Response time / Within 3 business days.
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  PASS  SECURITY.md says how soon a report is answered: We reply within a month.
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34912,7 +35214,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -34987,7 +35289,82 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (1 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35061,7 +35438,7 @@ floor check: root=$WORK/case project=.
   PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 2 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35137,7 +35514,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   SKIP  SECURITY.md: response time not verified (not UTF-8 text)
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 2 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35213,7 +35590,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35363,7 +35740,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  PASS  .github/workflows/release.yml signs what it publishes: pypa/gh-action-pypi-publish, its attestations not turned off
+  PASS  .github/workflows/release.yml signs what it publishes: pypa/gh-action-pypi-publish with attestations: true
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35438,7 +35815,158 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  SKIP  .github/workflows/release.yml: pypa/gh-action-pypi-publish does not set attestations: true, and whether it signs depends on its version (v1.11.0 or later) and on Trusted Publishing: release provenance not verified
+-- 0 failed, 2 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+not yet confirmed: .github/workflows/release.yml: pypa/gh-action-pypi-publish does not set attestations: true, and whether it signs depends on its version (v1.11.0 or ...; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (2 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  WARN  .github/workflows/release.yml reads a stored secret (password:): the run's own token pushes the image, and a stored token can be copied and used from anywhere
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
+-- 0 failed, 1 not verified
+--- again with --verdicts: exit 0
+pass: the floor, no FAIL in what this run read
+not yet confirmed: no --repo: wall not checked; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
+=== --root $WORK/case --no-network --standards
+--- exit 0
+--- stdout
+floor check: root=$WORK/case project=.
+  PASS  LICENSE present
+  PASS  README.md present
+  PASS  CHANGELOG.md present
+  PASS  AGENTS.md present
+  PASS  CONTRIBUTING.md present
+  PASS  CONTRIBUTING.md says how to build and test
+  PASS  CONTRIBUTING.md says how to land a change
+  PASS  CONTRIBUTING.md is not a stub (10 lines)
+  PASS  SECURITY.md present
+  PASS  issue templates found (local): bug.yml, feature.yml, task.yml
+  PASS  bug.yml has name, description, body
+  PASS  bug.yml has no unquoted YAML alias
+  PASS  bug.yml labels its issues
+  PASS  bug.yml body is a list
+  PASS  feature.yml has name, description, body
+  PASS  feature.yml has no unquoted YAML alias
+  PASS  feature.yml labels its issues
+  PASS  feature.yml body is a list
+  PASS  task.yml has name, description, body
+  PASS  task.yml has no unquoted YAML alias
+  PASS  task.yml labels its issues
+  PASS  task.yml body is a list
+  PASS  at least one template GitHub can offer (local)
+  INFO  a local ISSUE_TEMPLATE replaces the owner's shared set; GitHub does not merge them
+  PASS  .github/dependabot.yml present
+  PASS  .gitattributes present
+  PASS  .gitattributes normalises line endings (* text=auto)
+  PASS  .gitattributes folds uv.lock in diffs (linguist-generated)
+  PASS  .gitattributes has no rule that needs local git config
+  PASS  .claude/settings.json present
+  PASS  .claude/settings.json denies force push: `git push --force`, `git push -f`, `--force-with-lease`, `--force` after other arguments, `-f` after other arguments, a `+` refspec, `git -C <dir> push --force`, `git -C <dir> push -f`, `git -C <dir> push <b> -f`, `git -C <dir> push +<b>`, `-f` between other arguments, `git -C <dir> push -f <b>`
+  PASS  .claude/settings.json denies rm -rf
+  PASS  .claude/settings.json denies gh auth token
+  PASS  .claude/settings.json denies .env reads
+  PASS  .claude/settings.json denies `. ./.env`
+  PASS  .claude/settings.json denies `source .env`
+  PASS  .claude/settings.json denies `cat .env`
+  PASS  .claude/settings.json denies `grep KEY .env`
+  PASS  .claude/settings.json denies gh config reads
+  PASS  relative links in 5 markdown files resolve
+  PASS  no dotenv file is tracked (21 tracked files read; names only, not contents or history)
+  PASS  every action in 2 workflow files is pinned to a commit (2 uses)
+  PASS  template: the recorded tag is the target tag (v1.58.0)
+  INFO    not verified that v1.58.0 still names 0b762a17a2f19a0227f085d523a84c363bee63f0, the commit plinth was tested with (offline or API error)
+  INFO  template: the latest plinth release was not read (offline or API error); going on with the template tag this plinth targets, v1.58.0
+  PASS  pyproject.toml present
+  PASS  uv.lock committed
+  INFO  archetype backend: container image, .env.example and JSON logs required
+  PASS  Dockerfile present
+  PASS  every base image is pinned by digest
+  PASS  the image does not run as root
+  PASS  the image installs from the lockfile (uv sync --locked)
+  PASS  CMD runs python -m app and src/app/__main__.py exists
+  PASS  .dockerignore present
+  PASS  .dockerignore keeps .git, .env, .venv out of the image
+  PASS  .env.example present
+  PASS  .env.example documents every variable the code reads
+  PASS  JSON logs: static hint in src/app/__main__.py (a logging.Formatter subclass that calls json.dumps); a hint in the source, not proof of what the process prints
+  PASS  .github/workflows/release.yml present
+  PASS  .github/workflows/release.yml runs on a pushed tag only
+  PASS  .github/workflows/release.yml reads no stored secret
+  PASS  ci.yml carries the image job (docker build, docker run)
+  PASS  the ci job in the checkout, not the default branch (--no-network) calls coolbress/plinth/.github/workflows/python-ci.yml@0000000000000000000000000000000000000000
+  SKIP  no --repo: wall not checked
+  PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
+  WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
@@ -35513,7 +36041,7 @@ floor check: root=$WORK/case project=.
   SKIP  no --repo: wall not checked
   PASS  no tracked file is executable or compiled code (21 read by their first bytes: ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; test data under tests/fixtures/, test/fixtures/, testdata/, fixtures/, __fixtures__/ left out)
   WARN  SECURITY.md does not say how soon a report is answered (no line with a response and a span of time, such as "acknowledged within 3 business days")
-  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations on)
+  WARN  .github/workflows/release.yml has no step that signs what it publishes (actions/attest, actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish with attestations: true and Trusted Publishing)
 -- 0 failed, 1 not verified
 --- again with --verdicts: exit 0
 pass: the floor, no FAIL in what this run read
