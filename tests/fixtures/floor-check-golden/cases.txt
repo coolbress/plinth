@@ -135099,7 +135099,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
-  INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  window: records updated since 2026-12-01 (--since; the state file's window is left as it is); --all reads every record
   INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
@@ -135481,7 +135481,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
-  INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  window: records updated since 2026-12-01 (--since; the state file's window is left as it is); --all reads every record
   INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
@@ -138226,7 +138226,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
-  INFO  window: records updated since 2026-12-01 (--since; the state file is left as it is); --all reads every record
+  INFO  window: records updated since 2026-12-01 (--since; the state file's window is left as it is); --all reads every record
   INFO  story: this checkout's main not read, so no recent changes
   INFO  old debt: this checkout's history is shallow or not read, so every record is judged
   INFO  story: the project from its records, 0 of 0 lines; the whole story, up to 40: --story all
@@ -139850,7 +139850,7 @@ floor check: root=$WORK/rec-root project=.
   SKIP  labels not verified (offline, not logged in, or API error)
   INFO  no CHANGELOG.md: not read
   INFO  no CHANGELOG.md: not read
-  INFO  window: records updated since 2026-11-29 (--since; the state file is left as it is); --all reads every record
+  INFO  window: records updated since 2026-11-29 (--since; the state file's window is left as it is); --all reads every record
   INFO  cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01 (.github/ISSUE_TEMPLATE/task.yml); trailer 2026-06-01 (CONTRIBUTING.md); older records are old debt
   INFO  story: the project from its records, 2 of 2 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded

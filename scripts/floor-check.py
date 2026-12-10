@@ -2019,7 +2019,7 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
     if every:
         return None, "every record (--all)", True
     if since:
-        return since, f"records updated since {since} (--since; the state file is left as it is)", False
+        return since, f"records updated since {since} (--since; the state file's window is left as it is)", False
     try:
         d = json.loads(records_state_path(repo).read_text())
         when = d.get("when") if d.get("repo") == repo else None
@@ -2284,7 +2284,27 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # Another repository's references are never read by design: they hold no window.
     unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
                  and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
+    told = doc.get("story") if isinstance(doc.get("story"), dict) else None
+    keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None
+    state = records_state_path(repo)
     if not advance:
+        # A window the person chose (--since) leaves the window as it is, but the story it showed
+        # is the one the next run re-checks (#1523 review): its anchor and ids are written, beside
+        # the last run's window, or none (the next run then reads the default window).
+        if keep:
+            try:
+                old = json.loads(state.read_text())
+                old = old if isinstance(old, dict) and old.get("repo") == repo else {}
+            except (OSError, ValueError):
+                old = {}
+            try:
+                state.parent.mkdir(parents=True, exist_ok=True)
+                state.write_text(json.dumps({"schema": "records-state/1", "repo": repo,
+                                             **({"when": old["when"]} if isinstance(old.get("when"), str) else {}),
+                                             "story": keep}) + "\n")
+            except OSError as e:
+                emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next "
+                                                       "run re-checks the story it last kept"})
         return
     # A record not verified keeps the window: its own start is written, so a default
     # window (the last 90 days) does not roll forward past it (#1326 review).
@@ -2296,11 +2316,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
         where = "every record" if since is None else f"from {when}"
         emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads {where} again"})
-    state = records_state_path(repo)
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
-        told = doc.get("story") if isinstance(doc.get("story"), dict) else None
-        keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None
         state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when,
                                      **({"story": keep} if keep else {})}) + "\n")
     except OSError as e:

@@ -1019,7 +1019,17 @@ opened = [o(10, "Ship the shop ledger", subs=(1, 3), at="2026-12-05T00:00:00Z"),
           o(13, "Import bank files", "## Blocked by\n\n#10\n", at="2026-12-03T00:00:00Z"),
           o(14, "Draft the help page", "## Not sure yet\n\n- Which language first?\n", at="2026-12-02T00:00:00Z"),
           o(15, "Tidy the README"),
-          o(16, "Print the labels", "Blocked by: #10\n\nThe printer waits.", at="2026-11-01T00:00:00Z")]
+          o(16, "Print the labels", "Blocked by: #10\n\nThe printer waits.", at="2026-11-01T00:00:00Z"),
+          # A research record with an issue naming it as parent is no direction; an open parent of open work is (#1523 review).
+          o(17, "Record: field notes", labels=("wayfinder:research",), at="2026-12-09T00:00:00Z"),
+          o(18, "Note the till", "## Parent\n\n#17\n", at="2026-10-01T00:00:00Z"),
+          o(19, "Shop v2", at="2026-10-01T00:00:00Z"),
+          o(20, "Card payments", "## Parent\n\n#19\n", at="2026-10-01T00:00:00Z"),
+          # A Not sure yet that says nothing is open is no open thread (#1523 review).
+          o(21, "Write the FAQ", "## Not sure yet\n\nNothing open.\n", at="2026-12-09T00:00:00Z"),
+          # The same where a `<!--` in a code span makes the comment scanner hide the rest (#1322).
+          o(22, "Read comments", "## What to build\n\nA ``<!--`` in a span.\n\n## Not sure yet\n\nNothing open.\n",
+            at="2026-12-09T00:00:00Z")]
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", pulls))
@@ -1027,13 +1037,16 @@ w("graphql/open-1.json", conn("issues", opened))
 PY2
 A=1234567890abcdef1234567890abcdef12345678
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" 2>&1)"
-has "the story says how many lines it shows, and how to see the whole" "INFO  story: the project from its records, 10 of 12 lines; the whole story, up to 40: --story all"
+has "the story says how many lines it shows, and how to see the whole" "INFO  story: the project from its records, 10 of 13 lines; the whole story, up to 40: --story all"
 has "purpose: the repository's About line" "INFO    purpose: A ledger for small shops, kept by its owner. (About)"
 has "direction: an open issue holding sub-issues, with its count" "INFO    direction: Ship the shop ledger (1 of 3 sub-issues closed) (#10)"
-has "direction: an open spec" "INFO    direction: Spec: monthly report (#11)"
-has "a decision is quoted from its Decided line, newest first, citing its record and date" "INFO    decision: the ledger moves to Postgres. (#3, 2026-11-20)"
-has "a long decision is cut at a word to one line" "INFO    decision: every report is built from the ledger alone, never from a bank file, a spreadsheet or a number typed by hand, so that two people who run... (#2, 2026-11-12)"
-has "a decision wrapped onto the next line is read whole" "INFO    decision: every export is CSV, read by any accountant. (#2, 2026-11-10)"
+has "direction: an open parent its children name in ## Parent, by open children (#1523 review)" "INFO    direction: Shop v2 (1 open child issue) (#19)"
+hasnt "a research record is no direction, even with a child naming it" "Record: field notes"
+hasnt "a Not sure yet that says nothing is open is no open thread" "Write the FAQ"
+hasnt "so is one in a body the comment scanner misreads (#1322)" "Read comments"
+has "a decision is quoted from its Decided line, newest first, citing its record and date" "INFO    decision: Move to Postgres — the ledger moves to Postgres. (#3, 2026-11-20)"
+has "a long decision is cut at a word to one line" "INFO    decision: Exports — every report is built from the ledger alone, never from a bank file, a spreadsheet or a number typed by hand, so that two... (#2, 2026-11-12)"
+has "a decision wrapped onto the next line is read whole" "INFO    decision: Exports — every export is CSV, read by any accountant. (#2, 2026-11-10)"
 hasnt "a decision its record says a later issue reversed is not in force" "use SQLite"
 hasnt "a Decided line inside code is no decision" "inside code is no decision"
 hasnt "a reversed-by line of the decision's own day leaves it out (#1109 review)" "SAMEDAY"
@@ -1046,7 +1059,8 @@ has "recent changes: issues closed since the anchor" "INFO    recent changes: si
 has "no earlier story: said, never a pass" "INFO  story: no earlier story on this machine, so no line re-checked"
 hasnt "the story is never a WARN by itself" "WARN  story"
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" --story-lines 40 2>&1)"
-has "the whole story: every line, no hint" "INFO  story: the project from its records, 12 of 12 lines"
+has "the whole story: every line, no hint" "INFO  story: the project from its records, 13 of 13 lines"
+has "the whole story: an open spec is direction too" "INFO    direction: Spec: monthly report (#11)"
 has "the whole story holds the third open thread" "INFO    open thread: Draft the help page (1 question(s) in Not sure yet) (#14)"
 has "a first line \"Blocked by: #N\", as /plinth:guide reads it, is an open thread" "INFO    open thread: Print the labels (blocked by #10) (#16)"
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
@@ -1093,7 +1107,7 @@ has "no About line: the oldest spec issue's title" "INFO    purpose: Spec: month
 rm "$yapi/graphql/open-1.json"
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "the open issues not read: direction not read, said" "INFO    direction: not read: the open issues were not read"
-has "the open issues not read: decisions still come from the issues read" "INFO    decision: the ledger moves to Postgres. (#3, 2026-11-20)"
+has "the open issues not read: decisions still come from the issues read" "INFO    decision: Move to Postgres — the ledger moves to Postgres. (#3, 2026-11-20)"
 # A parent's children come from every issue read, whatever the --since window (#1109 review);
 # a parent listing its steps outside its ending is still asked about.
 wcapi="$work/wcapi"; mkdir -p "$wcapi/graphql"

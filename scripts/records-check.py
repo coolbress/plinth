@@ -1612,6 +1612,10 @@ STORY_SHARE = {10: {"purpose": 1, "direction": 2, "decisions": 3, "threads": 2, 
 # "..." when longer. Measured 2026-12-09, plinth's "Decided" lines run to 224 characters at
 # the median and 1,735 at most.
 STORY_WIDTH = 140
+STORY_TOPIC = 60   # a decision's record title, before the decision, at most
+# A Not sure yet that says nothing is open is no question for the story (#1523 review).
+NOTHING_OPEN = re.compile(r"^\s*(?:[-*+]\s+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask|none)\b",
+                          re.IGNORECASE)
 STORY_READS = 10   # earlier story lines' records read one by one, past the window, in a run
 DECIDED = re.compile(r"^\s{0,3}(?:[-*+]\s+)?(?:\*\*)?Decided\s+(\d{4}-\d\d-\d\d)\b[^:\n]{0,80}:(?:\*\*)?\s*(.*)$")
 STORY_PARTS = ("purpose", "direction", "decisions", "threads", "recent")
@@ -1749,14 +1753,31 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
                                      "link": f"{base}/issues/{specs[0]['number']}"})
 
     # Direction: open issues that hold sub-issues or are a spec or wayfinder record, last updated first.
-    def is_direction(o: dict) -> bool:
-        s = o.get("subIssuesSummary") or {}
+    # Direction (#1523 review): where the work is going, not a record of what was found. An open
+    # `wayfinder:map` or `spec` (the plan and the spec, docs/agents/issue-tracker.md), or an open
+    # parent of open work: GitHub sub-issues, or open issues whose `## Parent` names it. A research,
+    # grilling or prototype record (`wayfinder:research` and its kin) keeps findings, so it is not
+    # direction even when issues name it as their parent. Most open children first.
+    records_kind = {"wayfinder:research", "wayfinder:grilling", "wayfinder:prototype"}
+    kids: dict[int, int] = {}
+    for o in opened:
+        up = {parent_number(section(o.get("body") or "", {"parent"}), f"{owner}/{name}"),
+              (o.get("parent") or {}).get("number")}
+        for p in up:
+            if isinstance(p, int) and p != o["number"]:
+                kids[p] = kids.get(p, 0) + 1
+    ahead: list[tuple[int, str, dict]] = []
+    for o in opened:
         ls = labels(o)
-        return (isinstance(s, dict) and (s.get("total") or 0) > 0) or "spec" in ls \
-            or any(x.startswith("wayfinder:") and x != "wayfinder:task" for x in ls)
-    for o in sorted((o for o in opened if is_direction(o)), key=lambda o: str(o.get("updatedAt") or ""), reverse=True):
         s = o.get("subIssuesSummary") or {}
-        tail = f" ({s.get('completed', 0)} of {s['total']} sub-issues closed)" if isinstance(s, dict) and s.get("total") else ""
+        subs = (s.get("total") or 0) - (s.get("completed") or 0) if isinstance(s, dict) else 0
+        k = max(kids.get(o["number"], 0), subs)
+        if not ls & records_kind and ("wayfinder:map" in ls or "spec" in ls or k):
+            ahead.append((k, str(o.get("updatedAt") or ""), o))
+    for k, _, o in sorted(ahead, key=lambda x: (x[0], x[1]), reverse=True):
+        s = o.get("subIssuesSummary") or {}
+        tail = (f" ({s.get('completed', 0)} of {s['total']} sub-issues closed)" if isinstance(s, dict) and s.get("total")
+                else f" ({k} open child issue{'s' * (k != 1)})" if k else "")
         parts["direction"].append({"text": one_line(str(o.get("title") or "")) + tail, "id": f"#{o['number']}",
                                    "link": o.get("url")})
 
@@ -1769,8 +1790,13 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
             if sid in dropped or recheck(i["number"], date, k, body):
                 continue
             found.append((date, i["number"], k, text, sid, i.get("url") or f"{base}/issues/{i['number']}"))
+    # A decision's first sentence often has no subject ("no undo mode."): the line leads with its
+    # record's title, cut at a word, so it says what the decision is about (#1523 review).
     for date, n, _, text, sid, url in sorted(found, key=lambda f: (f[0], f[1], f[2]), reverse=True):
-        parts["decisions"].append({"text": one_line(text), "id": sid, "date": date, "link": url})
+        title = " ".join(str(by_num[n].get("title") or "").split())
+        head = title if len(title) <= STORY_TOPIC else title[:STORY_TOPIC - 3].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+        said = one_line(text, max(STORY_WIDTH - len(head) - 3, 60))
+        parts["decisions"].append({"text": f"{head} — {said}" if head else said, "id": sid, "date": date, "link": url})
 
     # Open threads: open issues waiting on a person, last updated first.
     open_nums = {o["number"] for o in opened}
@@ -1778,7 +1804,10 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
         waits = []
         if "needs-info" in labels(o):
             waits.append("needs-info")
-        q = open_questions(o.get("raw") or "")
+        # The raw body, as open_questions() reads it: one the comment scanner misreads (#1322)
+        # still says its own "Nothing open." (#1523 review).
+        ns = section(o.get("raw") or o.get("body") or "", {"not sure yet"}).strip()
+        q = 0 if NOTHING_OPEN.match(ns) else open_questions(o.get("raw") or "")
         if q:
             waits.append(f"{q} question(s) in Not sure yet")
         # Blocked by as /plinth:guide reads it: its section, unless that opens with "None", and a

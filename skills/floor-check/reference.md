@@ -966,23 +966,30 @@ do. Each line it prints comes out as one result:
   whole story, up to 40 (1, 10, 17, 10, 2).
   - Purpose: the repository's About line, else the title of its oldest
     spec issue read.
-  - Direction: open issues that hold sub-issues (with how many are
-    closed) or carry `spec` or a `wayfinder:` label other than
-    `wayfinder:task`, last updated first.
+  - Direction: where the work is going. An open `wayfinder:map` or
+    `spec` issue, or an open parent of open work: GitHub sub-issues
+    (with how many are closed), or open issues whose `## Parent` names
+    it. A research, grilling or prototype record is left out even when
+    issues name it as their parent: it keeps findings, not a direction
+    (#1523 review; on plinth, `Record:` issues labelled
+    `wayfinder:research` came first). Most open children first.
   - Decisions in force: each `Decided YYYY-MM-DD:` line, outside code, of
     the issues read (the window's, or every one with `--all`) and every
     open issue, newest first, unless its record has a dated reversed-by
     line of its day or later, or the Decided line says in itself that a
     later issue reversed it (an issue that keeps several decisions loses
     them all from the story then: the story leaves out, it never asserts). A line
-    wrapped onto the next ones is read whole; it is shown as its first
-    sentence, cut at a word to 140 characters with `...` (measured
+    wrapped onto the next ones is read whole; it is shown after its
+    record's title (cut at a word to 60 characters), which says what
+    it is about, then its first sentence, the line cut at a word to 140
+    characters with `...` (measured
     2026-12-09, plinth's Decided lines run to 224 characters at the
     median and 1,735 at most). The story quotes records even where a
     decisions page exists (Decided 2026-12-10 on #1109).
   - Open threads: open issues waiting on a person, last updated first:
     `needs-info`, a question with no default in Not sure yet (counted as
-    `/plinth:guide` counts it), or a blocker that is still open, read as
+    `/plinth:guide` counts it, except that a section saying nothing is
+    open, such as "Nothing open.", counts none), or a blocker that is still open, read as
     `/plinth:guide` reads it: a Blocked by section that does not open with
     "None", or a first line `Blocked by: #N`.
   - Recent changes: counts only, never the events `/plinth:guide` lists:

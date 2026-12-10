@@ -6799,8 +6799,11 @@ printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\
 grep -q 'window: every record (--all)' <<<"$out" && is "$out" FC-R01 warn && ok "--records --all: every record, whatever the state file says" || bad "records all over state"
 # An explicit --since leaves the state file as it is: a chosen window would leave a gap before it.
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot" --since 2026-11-29
-grep -q '2026-09-10T00:00:00Z' "$rstate" && grep -q '(--since; the state file is left as it is)' <<<"$out" \
+grep -q '2026-09-10T00:00:00Z' "$rstate" && grep -q "(--since; the state file's window is left as it is)" <<<"$out" \
   && ok "--records --since: the state file is not moved forward" || bad "records since moves state"
+# but the story it showed is kept, so the next run re-checks that story (#1523 review).
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d["story"]; sys.exit(not (d["when"]=="2026-09-10T00:00:00Z" and len(s["anchor"])>=40 and isinstance(s["lines"], list)))' "$rstate" \
+  && ok "--records --since: the story's anchor and ids are written, the window kept" || bad "records since keeps story"
 # A state file naming another repository counts as none.
 printf '{"schema":"records-state/1","repo":"o-x/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
 grep -q 'the last 90 days' <<<"$out" && ok "--records: a state file of another repository counts as none" || bad "records state of another repo"
