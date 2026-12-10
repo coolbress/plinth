@@ -522,7 +522,9 @@ def standards(doc: dict, level: int) -> list[str]:
     out = []
     if doc.get("crashed"):
         out.append(f"The check stopped early ({doc['crashed']['error']}): this is what it read before. Nothing was changed.")
-    out.append(f"OSPS Baseline {registry.OSPS_BASELINE}, level {level}: its {len(controls)} controls, by what "
+    wider = {1: " (`/plinth:floor-check standards 2` or `/plinth:floor-check standards 3` for more)",
+             2: " (`/plinth:floor-check standards 3` for more)"}.get(level, "")
+    out.append(f"OSPS Baseline {registry.OSPS_BASELINE}, level {level}{wider}: its {len(controls)} controls, by what "
                "floor-check reads. No score and no badge: a signal, not a certification.")
     out.append(f"Of the controls floor-check reads, {sum(counts.values())} at this level: "
                + ", ".join(f"{n} {s}" for s, n in counts.items()) + ".")
@@ -532,9 +534,6 @@ def standards(doc: dict, level: int) -> list[str]:
     named = "".join(f"{c} ({registry.ONE_PERSON[c]}), " for c in alone)
     out.append(f"Not for a one-person project, never a failure here: {named}{ONE_PERSON_ELSE}; "
                "plinth's agent reviewer is not a second person.")
-    if level < 3:
-        out.append("Level 3 adds more: `/plinth:floor-check standards 3`." if level == 2 else
-                   "Levels 2 and 3 add more: `/plinth:floor-check standards 2` or `/plinth:floor-check standards 3`.")
     return out
 
 

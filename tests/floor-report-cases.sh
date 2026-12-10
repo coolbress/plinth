@@ -519,8 +519,9 @@ r("FC-A33", "warn", "SECURITY.md gives no time to answer a report", area="files"
 '
 cache_before="$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | sort)"
 out="$(python3 "$report" --standards "$work/std.json")"; rc=$?
-has "the view's first line names the Baseline version and level 1; the next is the verdict over what floor-check reads" "$out" \
-  '^OSPS Baseline v2026\.08\.28, level 1: ' 'No score and no badge'
+if [ "$rc" = 0 ] && head -1 <<<"$out" | grep -qE '^OSPS Baseline v2026\.08\.28, level 1 .*`/plinth:floor-check standards 2` or `/plinth:floor-check standards 3`.*No score and no badge'
+then ok "the view's first line names the Baseline version, level 1 and how to widen it"
+else bad "the view's first line does not name the version, the level and how to widen it (exit $rc)" "$out"; fi
 if [ "$rc" = 0 ] && sed -n 2p <<<"$out" | grep -qE '^Of the controls floor-check reads, 13 at this level: 1 pass, 2 fail, 6 not evaluated, 4 not applicable\.$'
 then ok "the view's verdict counts the controls floor-check reads at the level, and says so"
 else bad "the view's verdict line is off (exit $rc)" "$out"; fi
@@ -540,12 +541,12 @@ if [ "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | sort)" = "$cache_before" ] 
 then ok "the view writes no note and no security-insights.yml"
 else bad "the view wrote a file"; fi
 out="$(python3 "$report" --standards --level 2 "$work/std.json")"
-has "level 2 adds its controls to level 1's" "$out" '^OSPS Baseline v2026\.08\.28, level 2: ' '^  fail +OSPS-VM-01\.01  .*WARN SECURITY\.md gives no time' \
+has "level 2 adds its controls to level 1's, and its first line names level 3's command" "$out" '^OSPS Baseline v2026\.08\.28, level 2 .*`/plinth:floor-check standards 3`' '^  fail +OSPS-VM-01\.01  .*WARN SECURITY\.md gives no time' \
   '^  fail +OSPS-QA-05\.01  ' '^Not for a one-person project, never a failure here: OSPS-LE-01\.01 '
 out="$(python3 "$report" --standards --level 3 "$work/std.json")"
 has "level 3 names both Baseline controls one person cannot meet on the one line" "$out" \
   '^Not for a one-person project, never a failure here: OSPS-LE-01\.01 .*OSPS-QA-07\.01 '
-lacks "no other line of level 3 names them, and no line ends in another level's command" "$out" \
+lacks "no other line of level 3 names them, and no line names another level's command" "$out" \
   '^(  |Not evaluated).*OSPS-(LE-01\.01|QA-07\.01)' 'standards [23]'
 doc stdpublic 'd["private"] = False
 r("FC-A01", "pass", "LICENSE present", area="files", key="good")'
@@ -568,7 +569,7 @@ else bad "--level 4 was not refused (exit $rc)" "$out"; fi
 # A run of the real checker with --standards: the view reads it whole.
 python3 "$checker" --root "$work/empty" --no-network --experimental --standards --format json > "$work/stdrun.json" 2>/dev/null
 out="$(python3 "$report" --standards "$work/stdrun.json")"; rc=$?
-has "a real --standards run gives the view (exit $rc)" "$out" '^OSPS Baseline v2026\.08\.28, level 1: ' '^Of the controls floor-check reads, ' '^  (pass|fail|not evaluated) +OSPS-QA-05\.01  '
+has "a real --standards run gives the view (exit $rc)" "$out" '^OSPS Baseline v2026\.08\.28, level 1 ' '^Of the controls floor-check reads, ' '^  (pass|fail|not evaluated) +OSPS-QA-05\.01  '
 # --standards records the repository's visibility from repos/<repo>; a run without it records none.
 mkdir -p "$work/stdapi/repos/o"
 printf '{"private": true, "owner": {"type": "User"}}' > "$work/stdapi/repos/o/r.json"

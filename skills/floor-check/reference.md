@@ -867,8 +867,9 @@ dogfooding ledger (#1117) shows it is not noise.
 and prints the OSPS Baseline controls of levels 1 to the level asked (1
 when none is; the levels are cumulative), from `OSPS_LEVELS` in
 `scripts/floor_check/registry.py`, beside the release `OSPS_BASELINE`
-pins. Its first line names the release and the level; the second counts the
-controls floor-check reads at that level by state. It reads nothing
+pins. Its first line names the release, the level and the command for
+the levels above it; the second counts the controls floor-check reads at
+that level by state. It reads nothing
 itself, writes no note and makes no file: no score, badge or
 `security-insights.yml` comes of it.
 
