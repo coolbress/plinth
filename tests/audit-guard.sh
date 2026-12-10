@@ -11,12 +11,14 @@ ok()  { pass=$((pass+1)); echo "  PASS  $1"; }
 bad() { fail=$((fail+1)); echo "  FAIL  $1"; }
 
 echo "-- every git call passes the fixed flags"
-# floor-check.py: one helper makes them; no other line starts git.
-if [ "$(grep -cE "[[(][[:space:]]*['\"]git['\"]" "$checker")" = 1 ] && ! grep -q 'shell=True' "$checker" && grep -qE '^GIT_SAFE = \("-c", "core\.fsmonitor=false", "-c", "core\.hooksPath=/dev/null"\)$' "$checker" \
-   && grep -q 'env\["GIT_CONFIG_NOSYSTEM"\] = "1"' "$checker" && grep -q '"GIT_NO_LAZY_FETCH": "1"' "$checker"; then ok "floor-check.py: git runs only through git(), with GIT_SAFE and GIT_CONFIG_NOSYSTEM=1"
-else bad "floor-check.py: a git call outside git(), or its flags changed"; grep -nE "[[(][[:space:]]*['\"]git['\"]|shell=True" "$checker" | sed 's/^/        /'; fi
+# floor-check.py: one helper makes them; no other line starts git. Its code is
+# the entry and the areas beside it in floor_check/ (#1521), read as one.
+src="$(cat "$checker" "$root"/scripts/floor_check/*.py)"
+if [ "$(grep -cE "[[(][[:space:]]*['\"]git['\"]" <<<"$src")" = 1 ] && ! grep -q 'shell=True' <<<"$src" && grep -qE '^GIT_SAFE = \("-c", "core\.fsmonitor=false", "-c", "core\.hooksPath=/dev/null"\)$' <<<"$src" \
+   && grep -q 'env\["GIT_CONFIG_NOSYSTEM"\] = "1"' <<<"$src" && grep -q '"GIT_NO_LAZY_FETCH": "1"' <<<"$src"; then ok "floor-check.py: git runs only through git(), with GIT_SAFE and GIT_CONFIG_NOSYSTEM=1"
+else bad "floor-check.py: a git call outside git(), or its flags changed"; grep -nE "[[(][[:space:]]*['\"]git['\"]|shell=True" "$checker" "$root"/scripts/floor_check/*.py | sed 's/^/        /'; fi
 # The one call that keeps the system level says why, in the helper.
-if [ "$(grep -c 'system_config=True' "$checker")" = 1 ]; then ok "floor-check.py: one call keeps the system config (FC-G07, which reads every level's credential helpers)"
+if [ "$(grep -c 'system_config=True' <<<"$src")" = 1 ]; then ok "floor-check.py: one call keeps the system config (FC-G07, which reads every level's credential helpers)"
 else bad "floor-check.py: system_config=True is not on exactly one call"; fi
 gs="$root/scripts/guide-state.sh"
 # A git command: at a line's start, after a separator, `$(`, or a keyword.

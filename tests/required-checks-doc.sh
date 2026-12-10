@@ -60,14 +60,16 @@ if listed == contexts:
 else:
     fail(f"the page lists {listed}, ruleset.json requires {contexts}")
 
-image = re.search(r'^IMAGE_CHECK = "([^"]+)"$', (root / "scripts/floor-check.py").read_text(encoding="utf-8"), re.M)
+# The checker is the entry and its areas in floor_check/ (#1521), read as one.
+checker = "".join(p.read_text(encoding="utf-8") for p in [root / "scripts/floor-check.py", *sorted((root / "scripts/floor_check").glob("*.py"))])
+image = re.search(r'^IMAGE_CHECK = "([^"]+)"$', checker, re.M)
 listed = names("Required for a service archetype")
 if image and listed == [image.group(1)]:
     print(f"  PASS  the service table lists {image.group(1)!r}, the check floor-check.py adds")
 else:
     fail(f"the service table lists {listed}, floor-check.py adds {image.group(1) if image else '(unreadable)'!r}")
 
-web = re.search(r'^WEB_CHECKS = \(([^)]*)\)$', (root / "scripts/floor-check.py").read_text(encoding="utf-8"), re.M)
+web = re.search(r'^WEB_CHECKS = \(([^)]*)\)$', checker, re.M)
 want = re.findall(r'"([^"]+)"', web.group(1)) if web else None
 listed = names("Required for the web archetype")
 if listed == want:

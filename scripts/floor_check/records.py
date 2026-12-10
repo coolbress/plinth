@@ -1,0 +1,405 @@
+"""floor-check: The records (#1109): the state file, the windows, the changelog and the story's anchor.
+
+Moved from scripts/floor-check.py (#1521); that file is the entry every caller names."""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from . import registry
+
+# records-check.py's rule names, and the id each comes out as.
+RECORD_RULES = {"home-path": "FC-R01", "ending": "FC-R11", "ref": "FC-R12", "body-size": "FC-R12",
+                "trailer": "FC-R13", "criteria": "FC-R14", "parent": "FC-R03", "unticked": "FC-R04", "unsure": "FC-R18", "reversal": "FC-R02", "voice": "FC-R19", "decisions-page": "FC-R05", "same-work": "FC-R08", "resolved": "FC-R10", "story": "FC-R09", "questions": "FC-R00", "old-debt": "FC-R00",
+                "hidden": "FC-R15", "history": "FC-R16", "repo-name": "FC-R17"}
+RECORD_STATES = {"PASS": "pass", "WARN": "warn", "INFO": "info", "SKIP": "unknown"}
+
+
+def records_state_path(repo: str) -> Path:
+    """The records' state file (#1109), outside the repository, beside floor-report's note:
+    the same folder name, `%`, `-` and `/` percent-encoded in the owner and the repository (#1225)."""
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    owner, _, name = repo.partition("/")
+    enc = lambda x: x.replace("%", "%25").replace("-", "%2D").replace("/", "%2F")
+    return Path(base) / "plinth" / f"github-{enc(owner)}-{enc(name)}" / "records.json"
+
+
+# The state file's start for "every record again": a run that read every record (no start)
+# and left questions or records unread keeps them for the next run (#1350 review).
+EVERY_AGAIN = "1970-01-01T00:00:00Z"
+
+
+def records_cutoffs(root: Path, base: list[str]) -> list[str]:
+    """Each convention rule's cut-off (#1109): when any of its texts, as records-check.py reads
+    them from this checkout's own files, first entered the history in any file (`git log -S`
+    with no path, so a rule moved between files keeps its first date), the earliest of the
+    author and committer times (a rewrite moves only the second). Always the earliest, so as
+    little as possible counts as old debt. A shallow clone's history is cut, a rule whose text
+    no commit added has none, and one read that fails gives the rule none: every record of
+    that rule is then judged, never counted away (#1109 review). Returns the --cutoff args."""
+    try:
+        r = subprocess.run([*base, "--conventions"], capture_output=True, text=True, timeout=120, check=False)
+        rules = json.loads(r.stdout).get("rules") or {}
+        shallow = experimental.git(root, "rev-parse", "--is-shallow-repository", capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        registry.emit("FC-R00", "info", "line", {"msg": "old debt: the conventions' history not read, so every record is judged"})
+        return []
+    if shallow.returncode != 0 or shallow.stdout.strip() != "false":
+        registry.emit("FC-R00", "info", "line", {"msg": "old debt: this checkout's history is shallow or not read, so every "
+                                               "record is judged"})
+        return []
+    args, shown = [], []
+    for rule in ("ending", "criteria", "trailer"):
+        times: list[tuple[int, str]] = []
+        failed = False
+        for item in rules.get(rule) or []:
+            if "unsure" in item:   # a name the history search cannot hold for certain: no cut-off
+                failed = True
+                break
+            try:
+                pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
+                g = experimental.git(root, "log", "--no-textconv", "--format=%at %ct", *pick,
+                        capture_output=True, text=True, timeout=120)
+                ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
+            except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
+                failed = True
+                break
+            if g.returncode != 0:
+                failed = True
+                break
+            if ts:
+                times.append((min(ts), item["path"]))
+        if failed:
+            shown.append(f"{rule} not read")
+        elif times:
+            t, path = min(times)
+            when = datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            args += ["--cutoff", f"{rule}={when}"]
+            shown.append(f"{rule} {when[:10]} ({path})")
+    registry.emit("FC-R00", "info", "line", {"msg": "cut-off: " + ("; ".join(shown) if shown else "none read, so every "
+                                                          "record is judged") + "; older records are old debt"})
+    return args
+
+
+def records_window(repo: str, since: str | None, every: bool) -> tuple[str | None, str, bool]:
+    """The window `floor-check records` judges, where it came from, and whether
+    the run may move the state file forward: --all (every record, yes), --since
+    (no: a window the person chose would leave a gap before it), the last run's
+    time from the state file, or with none the last 90 days. A state file that
+    cannot be read, or that names another repository, counts as none."""
+    if every:
+        return None, "every record (--all)", True
+    if since:
+        return since, f"records updated since {since} (--since; the state file's window is left as it is)", False
+    try:
+        d = json.loads(records_state_path(repo).read_text())
+        when = d.get("when") if d.get("repo") == repo else None
+    except (OSError, ValueError, AttributeError):
+        when = None
+    if when == EVERY_AGAIN:
+        return None, "every record again: the last run left questions or records for this one (the state file)", True
+    if isinstance(when, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", when):
+        return when, f"records updated since the last run, {when}", True
+    start = (adoption_record.today() - datetime.timedelta(days=90)).isoformat()
+    return start, f"records updated in the last 90 days, since {start} (no earlier run on this machine)", True
+
+
+# A bare #N right after owner/name#M in one list: likely that repository's N (#1109, FC-R06).
+QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+((?:\s*(?:,|;|\band\b|&)\s*#\d+)+)")
+# A release heading in the forms changelogs use: `## [1.2.0]`, `## [v1.2.0]`, `## v1.2.0 (date)`,
+# `# [1.2.0](link)` (semantic-release). Any other `#`/`##` heading but the title and Unreleased is
+# a section not recognised, which leaves FC-R07 unread, never a pass (#1109 review).
+RELEASE_HEADING = re.compile(r"^#{1,2}\s+\[?v?\d+\.\d+\.\d+")
+SECTION_HEADING = re.compile(r"^#{1,2}\s+(.*)$")
+
+
+def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
+    """The lines inside fenced code (fence lines included), by CommonMark's
+    rules in one place (#1338 review, the #1316 rule): an opening fence is up
+    to three spaces then three or more backticks or tildes (a backtick fence's
+    info string holds no backtick); a closing fence is the same character, at
+    least as long, followed by nothing but whitespace. Also whether a fence
+    was left open at the end, which leaves the rest of the file uncertain.
+    #1322 may read Markdown with a parser instead; this is the one place."""
+    inside: set[int] = set()
+    fence: str | None = None
+    for i, ln in enumerate(lines):
+        if fence is None:
+            m = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", ln)
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+                inside.add(i)
+            continue
+        inside.add(i)
+        m = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", ln)
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+            fence = None
+    return inside, fence is not None
+
+
+QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
+
+
+def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int]:
+    """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
+    questions for the person, at most three between them. FC-R07: release
+    sections and no tag; sections none of which is a recognisable release
+    are not verified, never a pass. FC-R06: a bare `#N` right after
+    `owner/name#M` in one list, read per section with its lines joined (a list
+    may wrap), outside code. No CHANGELOG.md: both an INFO."""
+    path = root / "CHANGELOG.md"
+    if not path.is_file():
+        for cid in ("FC-R06", "FC-R07"):
+            registry.emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
+        return 0, 0
+    sections: list[tuple[str, list[str]]] = [("top", [])]
+    releases, other, titled = 0, 0, False
+    all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    code, unclosed = code_fence_lines(all_lines)
+    if unclosed:
+        # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
+        for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
+            registry.emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
+        return 0, 0
+    for i, ln in enumerate(all_lines):
+        if i in code:
+            continue
+        m = SECTION_HEADING.match(ln)
+        if m:
+            title = m.group(1).strip()
+            sections.append((re.sub(r"^\[([^\]]+)\].*", r"\1", title), []))
+            if RELEASE_HEADING.match(ln):
+                releases += 1
+            elif ln.startswith("# ") and not titled:
+                titled = True   # the file's one title
+            elif not re.match(r"^\[?unreleased\]?\b", title, re.IGNORECASE):
+                other += 1      # any other section, either level, is one not recognised
+            continue
+        sections[-1][1].append(ln)
+    asks: list[str] = []
+    tags = leftovers.git_lines(root, "tag", "--list")
+    if tags is None:
+        registry.emit("FC-R07", "info", "line", {"msg": "tags: git's tags not read"})
+    elif not releases and other:
+        registry.emit("FC-R07", "info", "line", {"msg": f"tags: {other} sections and none a release heading this check "
+                                               "knows: tags not judged"})
+    elif releases and not tags:
+        asks.append("FC-R07")
+        registry.emit("FC-R07", "review", "line", {"msg": f"tags: CHANGELOG.md has {releases} release section"
+                                                 f"{'s' if releases != 1 else ''} and git has no tag: tag them, "
+                                                 "or write why not?"},
+             reader="the person, who knows how releases are cut")
+    else:
+        registry.emit("FC-R07", "pass", "line", {"msg": f"tags: {len(tags)} tag{'s' if len(tags) != 1 else ''} beside "
+                                               f"{releases} release section{'s' if releases != 1 else ''}"})
+    refs: list[str] = []
+    for name, lines in sections:
+        text = " ".join(x.strip() for x in lines)   # a list wrapped over lines is read whole
+        for q in QUALIFIED_THEN_BARE.finditer(text):
+            for n in re.findall(r"#(\d+)", q.group(2)):
+                refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
+    left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
+    for msg in refs[:left]:
+        registry.emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
+    if not refs:
+        registry.emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
+    return len(asks) + min(len(refs), left), max(0, len(refs) - left)
+
+
+def story_anchor(root: Path, prev: str | None) -> tuple[list[str], str | None]:
+    """The commit the story's recent changes start from (#1109): the last run's head of
+    this checkout's main when it is still an ancestor of it, else the last commit of main
+    90 days ago (its first commit when it is younger). An anchor that is no longer an
+    ancestor (a rewritten history, or one not fetched here) is FC-R09's INFO. Returns
+    records-check's --anchor args and main's head now, the next run's anchor; none when
+    main is not read."""
+    def run(*args: str) -> subprocess.CompletedProcess | None:
+        try:
+            return experimental.git(root, *args, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    ref = head = None
+    for cand in ("refs/remotes/origin/HEAD", "HEAD"):
+        r = run("rev-parse", "--verify", "--quiet", f"{cand}^{{commit}}")
+        if r is not None and r.returncode == 0 and re.fullmatch(r"[0-9a-f]{40,64}", r.stdout.strip()):
+            ref, head = cand, r.stdout.strip()
+            break
+    if ref is None or head is None:
+        registry.emit("FC-R00", "info", "line", {"msg": "story: this checkout's main not read, so no recent changes"})
+        return [], None
+    where = "main (origin/HEAD)" if ref.startswith("refs/remotes") else "this checkout's HEAD"
+    sha = None
+    if prev:
+        r = run("merge-base", "--is-ancestor", prev, ref)
+        if r is not None and r.returncode == 0:
+            sha = prev
+        else:
+            registry.emit("FC-R09", "info", "line", {"msg": f"story: the last story's anchor {prev[:8]} is not an ancestor of "
+                                                   f"{where} (a rewritten history, or not in this checkout), so recent "
+                                                   "changes start 90 days back"})
+    if sha is None:
+        start = (adoption_record.today() - datetime.timedelta(days=90)).isoformat()
+        r = run("rev-list", "-1", f"--before={start}T00:00:00Z", ref)
+        sha = r.stdout.strip() if r is not None and r.returncode == 0 else ""
+        if not sha:
+            r = run("rev-list", "--max-parents=0", ref)
+            sha = r.stdout.split()[-1] if r is not None and r.returncode == 0 and r.stdout.split() else ""
+    r = run("show", "-s", "--format=%ct", sha) if sha else None
+    if r is None or r.returncode != 0 or not r.stdout.strip().isdigit():
+        registry.emit("FC-R00", "info", "line", {"msg": "story: the anchor commit not read, so no recent changes"})
+        return [], head
+    at = datetime.datetime.fromtimestamp(int(r.stdout.strip()), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return ["--anchor", f"{sha}={at}"], head
+
+
+def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool,
+                  story: str = "short") -> None:
+    """`floor-check records` (#1108): run scripts/records-check.py on the
+    repository's records and give each line it prints as an FC-R result.
+    It reads the window --since names (a date or a commit), or every record
+    with --all; the trailer INFO and the criteria list come only with --all.
+    The local reads (FC-R06, FC-R07) run first, on any host."""
+    # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
+    # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
+    reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
+    asked, deferred = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
+
+    def rest_line(extra: int = 0) -> None:
+        if deferred + extra:
+            registry.emit("FC-R00", "info", "line", {"msg": f"questions: {deferred + extra} more for a later run "
+                                                   f"(at most {QUESTIONS_PER_RUN} a run)"})
+    if host == "gitlab":
+        rest_line()
+        registry.emit("FC-R00", "info", "line", {"msg": "GitLab: records not read"})
+        return
+    if not repo:
+        rest_line()
+        registry.emit("FC-R00", "unknown", "notrun", {"why": "no --repo"}, reason="no --repo")
+        return
+    # --no-network holds here too: records-check.py reads GitHub, so it is not started
+    # (RECORDS_CHECK_API_DIR serves its fixtures, as FLOOR_CHECK_API_DIR does the checker's).
+    if not network and not os.environ.get("RECORDS_CHECK_API_DIR"):
+        rest_line()
+        registry.emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
+        return
+    since, window, advance = records_window(repo, since, every)
+    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    registry.emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
+    base = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-check.py"), "--root", str(root),
+            "--repo", repo, "--host", host]
+    # The story (#1109): its anchor and the decisions the last run showed, from the state file.
+    try:
+        prev = json.loads(records_state_path(repo).read_text())
+        prev = prev.get("story") if isinstance(prev, dict) and prev.get("repo") == repo else None
+    except (OSError, ValueError):
+        prev = None
+    prev = prev if isinstance(prev, dict) else {}
+    was_anchor = prev.get("anchor") if isinstance(prev.get("anchor"), str) \
+        and re.fullmatch(r"[0-9a-f]{40,64}", prev["anchor"]) else None
+    was = [x for x in prev.get("lines") or [] if isinstance(x, str) and re.fullmatch(r"#\d+@\d{4}-\d\d-\d\d(?:\.\d+)?", x)]
+    anchor_args, head = story_anchor(root, was_anchor)
+    cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
+        + (["--all"] if every else []) + (["--since", since] if since else []) + anchor_args \
+        + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else [])
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
+        doc = json.loads(r.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        registry.emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
+        return
+    if doc.get("error"):
+        rest_line()
+        registry.emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
+        return
+    last, pending = "FC-R00", 0
+    # The story comes first (#1109): its line and the lines under it, before the checks.
+    results = [x for x in doc.get("results") or [] if isinstance(x, dict)]
+    top = next((k for k, x in enumerate(results) if str(x.get("msg", "")).startswith("story: the project")), None)
+    if top is not None:
+        end = top + 1
+        while end < len(results) and str(results[end].get("msg", "")).startswith("  "):
+            end += 1
+        results = results[top:end] + results[:top] + results[end:]
+    for x in results:
+        msg, kind = str(x.get("msg", "")), RECORD_STATES.get(str(x.get("kind")), "info")
+        m = re.match(r"questions: (\d+) more for a later run", msg)
+        if m:
+            pending = int(m.group(1))   # records-check's deferred questions, counted with the CHANGELOG's below
+            continue
+        cid = RECORD_RULES.get(x.get("rule") or "")
+        if cid is None and msg.startswith("for a person to read"):
+            cid = "FC-R14"
+        elif cid is None and msg.startswith("  "):
+            cid = last   # an indented line belongs to the line above
+        elif cid is None:
+            cid = "FC-R12" if "reference" in msg else "FC-R00"
+        # A judgement check's question is the person's to answer (#1109): review, reader person.
+        if cid in ("FC-R02", "FC-R03", "FC-R04", "FC-R05", "FC-R08", "FC-R10", "FC-R13", "FC-R18") and kind == "info" \
+                and (cid != "FC-R05" or "does the line still hold" in msg) \
+                and (cid != "FC-R08" or "are they the same work" in msg) \
+                and (cid != "FC-R10" or "is it done?" in msg):
+            kind = "review"
+        if kind not in registry.REGISTRY[cid]["states"]:
+            kind = "unknown" if "unknown" in registry.REGISTRY[cid]["states"] else "info"
+        registry.emit(cid, kind, "line", {"msg": msg.strip() if not msg.startswith("  ") else msg},
+             reason="not verified" if kind == "unknown" else None,
+             reader=(None if kind != "review" else "the person, who knows whether AI made it" if cid == "FC-R13"
+                     else "the person, who knows whether it is a reversal" if cid == "FC-R02"
+                     else "the person, who knows whether the line still holds" if cid == "FC-R05"
+                     else "the person, who knows whether it is the same work" if cid == "FC-R08"
+                     else "the person, who knows whether the work is done" if cid == "FC-R10" else "the person, who knows whether the record says enough"))
+        last = cid
+    rest_line(pending)
+    # The next run starts where this one did, only when nothing in the window went unread:
+    # a record not verified is read again next time (#1109). Ids and times only, no text.
+    # Another repository's references are never read by design: they hold no window.
+    unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
+                 and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
+    told = doc.get("story") if isinstance(doc.get("story"), dict) else None
+    keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None
+    state = records_state_path(repo)
+    if not advance:
+        # A window the person chose (--since) leaves the window as it is, but the story it showed
+        # is the one the next run re-checks (#1523 review): its anchor and ids are written, beside
+        # the last run's window, or none (the next run then reads the default window).
+        if keep:
+            try:
+                old = json.loads(state.read_text())
+                old = old if isinstance(old, dict) and old.get("repo") == repo else {}
+            except (OSError, ValueError):
+                old = {}
+            try:
+                state.parent.mkdir(parents=True, exist_ok=True)
+                state.write_text(json.dumps({"schema": "records-state/1", "repo": repo,
+                                             **({"when": old["when"]} if isinstance(old.get("when"), str) else {}),
+                                             "story": keep}) + "\n")
+            except OSError as e:
+                registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next "
+                                                       "run re-checks the story it last kept"})
+        return
+    # A record not verified keeps the window: its own start is written, so a default
+    # window (the last 90 days) does not roll forward past it (#1326 review).
+    # So does a question records-check left for a later run: its record stays in the window.
+    when = started
+    if unread or pending:
+        # A run that read every record keeps every record: its start is none (#1350 review).
+        when = EVERY_AGAIN if since is None else since if "T" in since else f"{since}T00:00:00Z"
+        why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
+        where = "every record" if since is None else f"from {when}"
+        registry.emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads {where} again"})
+    try:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when,
+                                     **({"story": keep} if keep else {})}) + "\n")
+    except OSError as e:
+        registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
+                                               "the same default window"})
+
+
+# The areas this one calls that read it at import time load after it (#1521).
+from . import adoption_record, experimental, leftovers

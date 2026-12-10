@@ -2894,9 +2894,17 @@ jobs:
           PLINTH_SHA: ${{ job.workflow_sha }}
         run: |
           set -euo pipefail
-          d="$RUNNER_TEMP/plinth"; mkdir -p "$d/lib"
-          for f in scripts/floor-check.py ruleset.json ruleset-merge.json labels.txt scripts/new-project.sh; do
-            curl -fsSL --retry 3 -o "$d/$(basename "$f")" \
+          d="$RUNNER_TEMP/plinth"; mkdir -p "$d/lib" "$d/floor_check"
+          # The checker is floor-check.py and its areas in floor_check/ beside it
+          # (#1521): every file of scripts/floor_check/, which
+          # tests/check-messages.sh holds this list to.
+          for f in scripts/floor-check.py ruleset.json ruleset-merge.json labels.txt scripts/new-project.sh \
+            scripts/floor_check/__init__.py scripts/floor_check/adoption_record.py scripts/floor_check/cmdline.py \
+            scripts/floor_check/core.py scripts/floor_check/experimental.py scripts/floor_check/leftovers.py \
+            scripts/floor_check/local_machine.py scripts/floor_check/provenance.py scripts/floor_check/records.py \
+            scripts/floor_check/registry.py scripts/floor_check/render.py scripts/floor_check/repofloor.py \
+            scripts/floor_check/wall.py scripts/floor_check/web.py; do
+            curl -fsSL --retry 3 -o "$d/${f#scripts/}" \
               "https://raw.githubusercontent.com/coolbress/plinth/${PLINTH_SHA}/$f"
           done
           # The owner's shared-template decisions the update line needs (#726),

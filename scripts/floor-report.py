@@ -316,11 +316,12 @@ def adoptable(doc: dict) -> bool:
     if any(r.get("id") == "FC-C30" for r in doc.get("results", [])):
         return False
     try:
-        spec = importlib.util.spec_from_file_location("floor_check", Path(__file__).with_name("floor-check.py"))
+        # Not "floor_check": that is the package of the checker's areas, beside it (#1521).
+        spec = importlib.util.spec_from_file_location("floor_check_entry", Path(__file__).with_name("floor-check.py"))
         if spec is None or spec.loader is None:
             return False
         mod = importlib.util.module_from_spec(spec)
-        sys.modules["floor_check"] = mod
+        sys.modules["floor_check_entry"] = mod
         spec.loader.exec_module(mod)
         origin, _ = mod.repository_origin(root)
     except (OSError, ImportError, SyntaxError, AttributeError, ValueError):

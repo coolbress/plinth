@@ -213,9 +213,33 @@ ask_fx agent 2 write; rm "$FX/changes.json"; ask "the list of changes is missing
 ask_fx agent 2 write; printf 'gh: Server Error (HTTP 502) %s\n' "$long" > "$FX/repos_o_r_activity.err"; ask "the pusher cannot be read" 1
 
 echo "-- ci / floor-check, the real checker"
-rt="$work/rt"; mkdir -p "$rt/plinth/lib"
-cp "$root/scripts/floor-check.py" "$root/ruleset.json" "$root/ruleset-merge.json" "$root/labels.txt" "$root/scripts/new-project.sh" "$rt/plinth/"
+rt="$work/rt"; mkdir -p "$rt/plinth/lib" "$rt/plinth/floor_check"
+# The layout the job's fetch step makes, read from its own loop (#1521): each
+# file at its path less scripts/, then lib/shared-github.sh.
+fetched="$(sed -n '/name: Fetch the checker from the same plinth commit/,/name: Floor check/p' "$root/.github/workflows/python-ci.yml" \
+  | python3 -c 'import re, sys; m = re.search(r"for f in (.*?); do", sys.stdin.read().replace("\\\n", " ")); print(" ".join(m.group(1).split()) if m else "")')"
+for f in $fetched; do cp "$root/$f" "$rt/plinth/${f#scripts/}"; done
 cp "$root/scripts/lib/shared-github.sh" "$rt/plinth/lib/"
+# That loop names every file of scripts/floor_check/: the checker's areas.
+areas="$(cd "$root" && find scripts/floor_check -maxdepth 1 -name '*.py' | sort)"
+if [ -n "$areas" ] && [ "$(tr ' ' '\n' <<<"$fetched" | grep '^scripts/floor_check/' | sort)" = "$areas" ]; then ok "the floor-check job fetches every file of scripts/floor_check/, beside the checker"
+else bad "the floor-check job's fetch list and scripts/floor_check/ differ" "$(diff <(tr ' ' '\n' <<<"$fetched" | grep '^scripts/floor_check/' | sort) <(printf '%s\n' "$areas"))"; fi
+# The entry's own import line names every area: the template's monthly reminder
+# fetches the areas that line names, from the same plinth commit.
+named="$(python3 - "$root/scripts/floor-check.py" <<'PY'
+import ast, sys
+tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+print("\n".join(sorted(["__init__"] + [a.name for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "floor_check" for a in n.names])))
+PY
+)"
+if [ "$(sed 's|^scripts/floor_check/||; s|\.py$||' <<<"$areas")" = "$named" ]; then ok "floor-check.py's import line names every file of scripts/floor_check/, as the template's reminder reads it"
+else bad "floor-check.py's import line and scripts/floor_check/ differ" "$named"; fi
+# A checker fetched without them says what to fetch, in one line, and exits 1.
+mkdir -p "$work/alone"; cp "$root/scripts/floor-check.py" "$work/alone/"
+alone="$(python3 "$work/alone/floor-check.py" --root . 2>&1)"; rc=$?
+if [ "$rc" = 1 ] && [ "$(wc -l <<<"$alone" | tr -d ' ')" = 1 ] && grep -qF "floor_check is missing: this file runs the areas in floor_check/ beside it. Fetch every file of scripts/floor_check/" <<<"$alone"
+then ok "the checker without floor_check/ beside it: one line naming what to fetch, exit 1"
+else bad "the checker alone (exit $rc)" "$alone"; fi
 empty="$work/empty"; mkdir -p "$empty"; git -C "$empty" init -q -b main
 printf 'services:\n  - type: web\n    name: x\n    startCommand: |\n      run\n' > "$empty/render.yaml"
 printf 'TOKEN=x\n' > "$empty/.env"; git -C "$empty" add -A

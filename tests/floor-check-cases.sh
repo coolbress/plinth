@@ -4341,7 +4341,7 @@ tmpl_api="$work/api-template"; mkdir -p "$tmpl_api/repos/coolbress/plinth-templa
 # The short list's sources as the template names them at the pin (#969): a
 # fixture that fed a plain AGENTS.md matched no real file. Each name is found
 # as its source with or without .jinja in the pinned checkout; none is a FAIL.
-short_list="$(sed -nE 's/^TEMPLATE_DRIFT_DIFF_FILES = \((.*)\)$/\1/p' "$checker" | sed 's/[",]/ /g')"
+short_list="$(sed -nE 's/^TEMPLATE_DRIFT_DIFF_FILES = \((.*)\)$/\1/p' "$checker" "$root"/scripts/floor_check/*.py | sed 's/[",]/ /g')"
 [ -n "$short_list" ] || bad "no TEMPLATE_DRIFT_DIFF_FILES read from $checker"
 src_agents="" src_contributing="" src_gitignore=""
 if ! template_checkout "$work"; then bad "the pinned template checkout: $template_error"
@@ -4719,7 +4719,7 @@ else bad "--print-update-command without --repo (rc=$rc, stdout '$printed')"; fi
 # copier's version is read from tools/copier one level above the checker
 # (#1220), as in the plugin: these copies under $work get it at $work/tools.
 mkdir -p "$work/tools/copier"; cp "$root/tools/copier/pyproject.toml" "$work/tools/copier/"
-libless="$work/libless"; mkdir -p "$libless"; cp "$checker" "$root/scripts/new-project.sh" "$libless/"
+libless="$work/libless"; mkdir -p "$libless"; cp "$checker" "$root/scripts/new-project.sh" "$libless/"; cp -R "$root/scripts/floor_check" "$libless/"   # the checker's areas beside it (#1521)
 printed="$(FLOOR_CHECK_API_DIR="$pinned_api" python3 "$libless/floor-check.py" --root "$ocopy" --repo o/r --print-update-command 2>"$work/print-err")"; rc=$?
 if [ "$rc" = 1 ] && [ -z "$printed" ] && grep -q "lib/shared-github.sh not found beside the checker" "$work/print-err"
 then ok "no scripts/lib/shared-github.sh beside the checker: no line, rather than a guess"
@@ -4727,9 +4727,10 @@ else bad "missing shared-github.sh (rc=$rc, stdout '$printed')"; sed 's/^/      
 # `ci / floor-check` downloads the checker into $RUNNER_TEMP/plinth: the
 # layout rebuilt from that step's own curl lines must give the line too.
 # One level deeper, so tools/ above it is there only when the step fetches it.
-cilayout="$work/ci-layout/plinth"; mkdir -p "$cilayout/lib"
+cilayout="$work/ci-layout/plinth"; mkdir -p "$cilayout/lib" "$cilayout/floor_check"
 fetch="$(sed -n '/name: Fetch the checker from the same plinth commit/,/name: Floor check/p' "$root/.github/workflows/python-ci.yml")"
-for f in $(sed -nE 's/^ *for f in (.*); do$/\1/p' <<<"$fetch"); do cp "$root/$f" "$cilayout/$(basename "$f")"; done
+# The loop's list spans lines, and each file lands at its path less scripts/ (#1521).
+for f in $(python3 -c 'import re, sys; m = re.search(r"for f in (.*?); do", sys.stdin.read().replace("\\\n", " ")); print(m.group(1) if m else "")' <<<"$fetch"); do cp "$root/$f" "$cilayout/${f#scripts/}"; done
 grep -q 'curl .*-o "\$d/lib/shared-github.sh"' <<<"$fetch" && cp "$root/scripts/lib/shared-github.sh" "$cilayout/lib/"
 grep -q 'curl .*-o "\$d/../tools/copier/pyproject.toml"' <<<"$fetch" \
   && mkdir -p "$cilayout/../tools/copier" && cp "$root/tools/copier/pyproject.toml" "$cilayout/../tools/copier/"
@@ -4742,7 +4743,7 @@ else bad "ci / floor-check's downloaded layout (rc=$rc, stdout '$printed')"; sed
 # read at the plinth commit the workflows call, through the API, the commit
 # those three files came from.
 remind="$work/reminder-layout/plinth"; mkdir -p "$remind/lib"
-cp "$checker" "$root/scripts/new-project.sh" "$remind/"; cp "$root/scripts/lib/shared-github.sh" "$remind/lib/"
+cp "$checker" "$root/scripts/new-project.sh" "$remind/"; cp "$root/scripts/lib/shared-github.sh" "$remind/lib/"; cp -R "$root/scripts/floor_check" "$remind/"   # and the areas the checker imports (#1521)
 remind_api="$work/api-reminder"; rm -rf "$remind_api"; cp -R "$pinned_api" "$remind_api"
 mkdir -p "$remind_api/repos/coolbress/plinth/contents/tools/copier"
 python3 -c 'import base64, json, sys; print(json.dumps({"content": base64.b64encode(open(sys.argv[1], "rb").read()).decode()}))' \
@@ -4760,7 +4761,7 @@ else bad "the reminder's layout, version not read (rc=$rc, stdout '$printed')"; 
 # Single-sourced: the target comes from scripts/new-project.sh beside the
 # checker, never a copy inside floor-check.py itself.
 selfdir="$work/selfcheck"; mkdir -p "$selfdir"
-cp "$checker" "$selfdir/floor-check.py"
+cp "$checker" "$selfdir/floor-check.py"; cp -R "$root/scripts/floor_check" "$selfdir/"   # the checker's areas beside it (#1521)
 sed "s/^template_ref=\"$target_ref\"\$/template_ref=\"v9.9.9\"/" "$root/scripts/new-project.sh" > "$selfdir/new-project.sh"
 if ! grep -q 'template_ref="v9.9.9"' "$selfdir/new-project.sh"; then
   bad "test setup: could not rewrite template_ref in the copied new-project.sh"
@@ -4773,7 +4774,7 @@ else
   else bad "the checker did not honour a rewritten new-project.sh beside it"; printf '%s\n' "$out" | grep template | sed 's/^/        /'; fi
 fi
 selfdir2="$work/selfcheck-missing"; mkdir -p "$selfdir2"
-cp "$checker" "$selfdir2/floor-check.py"
+cp "$checker" "$selfdir2/floor-check.py"; cp -R "$root/scripts/floor_check" "$selfdir2/"   # the checker's areas beside it (#1521)
 out="$(python3 "$selfdir2/floor-check.py" --root "$good" --no-network 2>&1)"
 if is "$out" FC-F01 unknown
 then ok "no new-project.sh beside the checker: not verified, not passed"
