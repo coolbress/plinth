@@ -1,5 +1,5 @@
 group 1: 297 runs
-group 2: 330 runs
+group 2: 351 runs
 group 3: 277 runs
 group 4: 231 runs
 group 5: 217 runs
