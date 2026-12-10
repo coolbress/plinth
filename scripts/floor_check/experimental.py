@@ -1839,22 +1839,58 @@ def check_security_response_time(root: Path) -> None:
 # A step that signs what a release publishes, by its action. pypa's
 # publish action signs uploads only from v1.11.0 and only through Trusted
 # Publishing, and a pin by commit does not say its version: it counts when
-# its step says `attestations: true` and uploads with no `password:`.
-PROVENANCE_ACTIONS = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?(actions/attest(?:-build-provenance)?|"
-                                r"slsa-framework/slsa-github-generator/[^@\s]+)@", re.MULTILINE | re.IGNORECASE)
-PYPI_PUBLISH = re.compile(r"^\s*(?:-\s+)?uses:\s*['\"]?pypa/gh-action-pypi-publish@", re.MULTILINE | re.IGNORECASE)
-ATTESTATIONS_ON = re.compile(r"^\s*attestations:\s*['\"]?true\b", re.MULTILINE | re.IGNORECASE)
-PYPI_PASSWORD = re.compile(r"^\s*password:", re.MULTILINE)
+# its own `with:` says `attestations: true` and holds no `password:`.
+PROVENANCE_ACTIONS = re.compile(r"(?:actions/attest(?:-build-provenance)?|slsa-framework/slsa-github-generator/[^@\s]+)@",
+                                re.IGNORECASE)
+PYPI_PUBLISH = re.compile(r"pypa/gh-action-pypi-publish@", re.IGNORECASE)
+STEP_USES = re.compile(r"""^(\s*(?:-\s+)?)uses:\s*['"]?([^'"\s]+)""")
+
+
+def release_steps(text: str) -> list[tuple[str, dict[str, str]]]:
+    """Each step of workflow <text> that has a `uses:`: the action it names
+    and the keys of its own `with:` (their values, quotes taken off). Read
+    through leftovers.yaml_lines, so the interior of a block scalar
+    (`run: |`) and comments are no step. A step is the lines at or past its
+    keys' column, after the `- ` that opens it."""
+    lines = [(indent, line) for _, indent, line in leftovers.yaml_lines(without_comments(text))]
+    out = []
+    for i, (_, line) in enumerate(lines):
+        m = STEP_USES.match(line)
+        if not m:
+            continue
+        col = len(m.group(1))   # the step's keys start here
+        # Back to the `- ` that opens this step, then forward to its end.
+        first = i
+        while first > 0 and not re.match(r"\s*-\s", lines[first][1]) and lines[first - 1][0] >= col:
+            first -= 1
+        last = i + 1
+        while last < len(lines) and lines[last][0] >= col and not (lines[last][0] == col - 2
+                                                                    and lines[last][1].lstrip().startswith("- ")):
+            last += 1
+        inputs: dict[str, str] = {}
+        for j in range(first, last):
+            w = re.match(r"(\s*(?:-\s+)?)with:\s*$", lines[j][1])
+            if not w or len(w.group(1)) != col:
+                continue
+            k = j + 1
+            while k < last and lines[k][0] > col:
+                kv = re.match(r"\s*([\w-]+):\s*(.*?)\s*$", lines[k][1])
+                if kv:
+                    inputs[kv.group(1)] = kv.group(2).strip("'\"")
+                k += 1
+        out.append((m.group(2), inputs))
+    return out
 
 
 def check_release_provenance(root: Path, archetype: str | None) -> None:
     """FC-C31: for an archetype that publishes (core.RELEASES), release.yml
     has a step that signs what it publishes (an attestation or a SLSA
     provenance): actions/attest, actions/attest-build-provenance, the SLSA
-    generator, or pypa's publish action with `attestations: true` and no
-    `password:` (not verified when it does not set `attestations`). Other
-    archetypes: not applicable. No line when release.yml is missing (FC-C08
-    reads that) or the archetype is not known."""
+    generator, or pypa's publish action whose own `with:` has `attestations:
+    true` and no `password:` (not verified when it does not set
+    `attestations`). Other archetypes: not applicable. No line when
+    release.yml is missing (FC-C08 reads that) or the archetype is not
+    known."""
     if archetype is None:
         return
     if archetype not in core.RELEASES:
@@ -1868,21 +1904,21 @@ def check_release_provenance(root: Path, archetype: str | None) -> None:
     except (OSError, UnicodeDecodeError):
         registry.emit("FC-C31", "unknown", "unread", {"workflow": core.RELEASE_WORKFLOW}, reason="not UTF-8 text")
         return
-    text = without_comments(raw)
-    m = PROVENANCE_ACTIONS.search(text)
-    step = m.group(1) if m else None
-    if step is None and PYPI_PUBLISH.search(text) and not PYPI_PASSWORD.search(text):
-        if not ATTESTATIONS_ON.search(text) and not re.search(r"^\s*attestations:\s*['\"]?false\b", text,
-                                                              re.MULTILINE | re.IGNORECASE):
-            registry.emit("FC-C31", "unknown", "pypi", {"workflow": core.RELEASE_WORKFLOW},
-                          reason="attestations not set")
-            return
-        step = "pypa/gh-action-pypi-publish with attestations: true" if ATTESTATIONS_ON.search(text) else None
-    if step:
-        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": step})
+    steps = release_steps(raw)
+    signer = next((uses.split("@")[0] for uses, _ in steps if PROVENANCE_ACTIONS.match(uses)), None)
+    if signer:
+        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": signer})
+        return
+    pypi = [inputs for uses, inputs in steps if PYPI_PUBLISH.match(uses)]
+    signed = [w for w in pypi if "password" not in w and w.get("attestations", "").lower() == "true"]
+    unset = [w for w in pypi if "password" not in w and "attestations" not in w]
+    if signed:
+        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW,
+                                                 "step": "pypa/gh-action-pypi-publish with attestations: true"})
+    elif unset:
+        registry.emit("FC-C31", "unknown", "pypi", {"workflow": core.RELEASE_WORKFLOW}, reason="attestations not set")
     else:
         registry.emit("FC-C31", "warn", "bad", {"workflow": core.RELEASE_WORKFLOW})
-
 
 # The areas this one calls that read it at import time load after it (#1521).
 from . import leftovers

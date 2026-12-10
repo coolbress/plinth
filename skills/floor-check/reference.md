@@ -826,11 +826,13 @@ dogfooding ledger (#1117) shows it is not noise.
   only).** For the archetypes whose floor publishes a release (`cli`,
   `library`, `backend`, `data-ml`), `.github/workflows/release.yml` has a
   step using `actions/attest`, `actions/attest-build-provenance` or the
-  SLSA generator, or `pypa/gh-action-pypi-publish` with `attestations:
-  true` and no `password:`. That action signs only from v1.11.0 and only
+  SLSA generator, or `pypa/gh-action-pypi-publish` whose own `with:` has
+  `attestations: true` and no `password:` (an `env:` value of the same
+  name, or another step's input, is not that step's). That action signs only from v1.11.0 and only
   through Trusted Publishing, and a pin by commit does not say its version,
   so one that does not set `attestations` is not verified, and one
-  uploading with a `password:` is a WARN. Comments are not read. Other
+  uploading with a `password:` is a WARN. Comments and the inside of a
+  block scalar (`run: |`) are not read. Other
   archetypes are not applicable; a missing `release.yml` prints no line
   (FC-C08 reads that).
 
