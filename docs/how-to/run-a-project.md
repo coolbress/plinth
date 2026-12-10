@@ -112,8 +112,9 @@ see these: guidance only.
 
 ### 2. Shape the idea: `/grilling`
 
-- **Where you are:** an idea in your own words. A typo can go straight to a
-  pull request; anything bigger starts here.
+- **Where you are:** an idea in your own words. Not every idea needs the
+  interview: [choose its path](#choose-the-path-by-what-goes-wrong-if-it-is-wrong)
+  by what goes wrong if it is wrong.
 - **Next:** type `/grilling` with the idea. The agent interviews you,
   looks up facts itself and brings you only decisions, then opens an issue
   saying what "done" means (several sessions' work: step 3 first). When the
@@ -136,9 +137,28 @@ see these: guidance only.
   projects ([#408](https://github.com/coolbress/plinth/issues/408)).
 - **If you forget:** guidance only.
 
+#### Choose the path by what goes wrong if it is wrong
+
+Choose by what you can judge: what goes wrong if this is wrong, and whether
+it can be undone. Each path is one of the steps above or below.
+
+| The work | The path |
+| --- | --- |
+| The direction is settled, the place to change is small, and it is easy to undo (a typo, a colour) | Write the ticket directly: what "done" means, and what is not being built. No interview. |
+| The direction is settled but a question is still open | Write the ticket with the question under "Not sure yet". It is not ready for an agent until the answer is in its body. |
+| It crosses several parts or rules (money, dates, identity, data migrations, public records), or a mistake would leave data or public records wrong | `/grilling` first, always; then the plan and the tickets (step 3). |
+| Nobody knows yet whether it can work | Not a ticket yet: a research or prototype record first. |
+
+When the decisions are already written down (from an earlier `/grilling`, a
+map issue's Decisions, or a long conversation that settled them), tickets can
+be written from them without a new interview. Each ticket then names the decision it comes from,
+says how "done" is checked (a test, a check or a review), and says what is
+not being built.
+
 ### 3. Plan a big job: a plan, then tickets
 
-- **Where you are:** a shaped idea that takes more than one session.
+- **Where you are:** a shaped idea that takes more than one session, or one
+  that [crosses several parts](#choose-the-path-by-what-goes-wrong-if-it-is-wrong).
 - **Next:** ask the agent to write the plan into one issue, then cut it into
   small tickets that say which waits for which. `/to-spec` and `/to-tickets`
   do these as skills; `/wayfinder` is for a job you cannot yet see how to get
