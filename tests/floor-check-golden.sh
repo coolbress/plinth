@@ -105,9 +105,18 @@ then ok "the ${#parts[@]} parts hold each of the cases test's $ngroups groups on
 else bad "the parts (${parts[*]}) do not hold each of the cases test's $ngroups groups exactly once"; fi
 missing=""
 for k in $(seq 1 "${#parts[@]}"); do
-  grep -qE "run: \./tests/floor-check-golden\.sh --part $k\$" "$root/.github/workflows/plinth-ci.yml" || missing="$missing $k"
+  grep -qE "^ +run: \./tests/floor-check-golden\.sh --part $k\$" "$root/.github/workflows/plinth-ci.yml" || missing="$missing $k"
 done
 if [ -z "$missing" ]; then ok "plinth-ci.yml runs each part"; else bad "plinth-ci.yml runs no job with --part$missing"; fi
+# Every line of groups.txt and reached.txt is a group's: a line no part
+# compares would count as reached unread.
+stray="$(grep -vhE "^(group )?($(seq 1 "$ngroups" | paste -sd'|' -))[: ]" "$groups_file" "$reached_file")"; rc=$?
+if [ "$rc" = 1 ]; then ok "groups.txt and reached.txt hold lines of the $ngroups groups only"
+else bad "a line of groups.txt or reached.txt names no group 1 to $ngroups, or they could not be read (rerun with --write)" "$(head -10 <<<"$stray")"; fi
+# The golden file ends where the groups' runs end, so no slice leaves runs over.
+total="$(awk '/^group [0-9]+: [0-9]+ runs$/ { n += $3 } END { print n + 0 }' "$groups_file")"
+if [ "$(grep -c '^=== ' "$golden")" = "${total:-0}" ]; then ok "the golden file holds the ${total} runs groups.txt counts"
+else bad "the golden file holds $(grep -c '^=== ' "$golden") runs, groups.txt counts ${total:-none} (rerun with --write)"; fi
 
 # The python3 the cases test finds first: `python3 <checker> ...` goes to the
 # recorder, everything else to the real interpreter. The paths are written
