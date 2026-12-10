@@ -151,7 +151,11 @@ runs: dict[int, int] = {}       # group: runs, for groups.txt
 reached: set[tuple[int, str]] = set()   # (group, "id state"), for reached.txt
 for f in sorted(Path(records).glob("*.json")):
     r = json.loads(f.read_text(encoding="utf-8"))
-    g = int(f.name.split(".")[0])
+    head = f.name.split(".")[0]
+    if len(head) != 4:   # no group in its name: groups.txt and reached.txt cannot be told (#1521)
+        Path(work, "ungrouped").write_text(f.name + "\n", encoding="utf-8")
+        continue
+    g = int(head)
     runs[g] = runs.get(g, 0) + 1
     reached |= {(g, line.split("\t", 1)[0]) for line in r["emitted"] if not line.startswith("crashed ")}
     out.append(f"=== {norm(' '.join(r['args']))}\n--- exit {r['exit']}\n--- stdout\n{norm(r['stdout'])}")
@@ -195,7 +199,9 @@ else bad "no recorded run reads a root without .plinth-adoption.yml: nothing hol
 
 # groups.txt and reached.txt: this run's lines, or this part's lines of them.
 mine() { if [ -n "$only" ]; then grep -E "^(group )?($(tr ' ' '|' <<<"$only"))[: ]" "$1"; else cat "$1"; fi; }
-if [ "$write" = 1 ]; then
+if [ -s "$work/ungrouped" ]; then
+  bad "a checker run was recorded with no group or region in its name, so nothing was written or compared" "$(cat "$work/ungrouped")"
+elif [ "$write" = 1 ]; then
   mkdir -p "$(dirname "$golden")"; cp "$work/cases.txt" "$golden"; echo "  wrote $golden"
   cp "$work/groups.txt" "$groups_file"; cp "$work/reached.txt" "$reached_file"; echo "  wrote $groups_file and $reached_file"
 elif ! d="$(diff <(mine "$groups_file") "$work/groups.txt")" || ! d="$(diff <(mine "$reached_file") "$work/reached.txt")"; then

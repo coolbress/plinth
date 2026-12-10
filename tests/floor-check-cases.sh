@@ -94,7 +94,9 @@ cases_end() { # this group's total; a group that never reached its region fails
 mine() { [ -z "$cases_group" ] || [ "$cases_region" = "$cases_group" ]; }
 exec 3>&1 4>&2
 region() { # <n>: the cases from here to the next region are group n's
-  cases_region="$1"; [ -n "$cases_group" ] || return 0
+  # The golden's recorder files a run under its region when no group process
+  # names one: run one case at a time, PLINTH_CASES_SERIAL=1 (#1521).
+  cases_region="$1"; export PLINTH_CASES_REGION="$1"; [ -n "$cases_group" ] || return 0
   [ "$1" -gt "$cases_group" ] && cases_end
   if mine; then cases_reached=1; exec 1>&3 2>&4; else exec 1>/dev/null 2>&1; fi
 }
@@ -2372,7 +2374,7 @@ grep -qF "allowUnsandboxedCommands is not false in the settings read here" <<<"$
 # the user's settings.json counts: a settings.local.json beside it is read only in that folder.
 sh="$work/shome"; mkdir -p "$sh/conf" "$work/sroot"
 srun() { env -i PATH="$PATH" HOME="$sh" CLAUDE_CONFIG_DIR="$sh/conf" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
-  ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$work/sroot" --no-network --sandbox 2>&1; }
+  ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$work/sroot" --no-network --sandbox 2>&1; }
 sset() { # <extra sandbox JSON> <azure Read rule> [settings.local.json]
   printf '{"sandbox":{"enabled":true%s,"filesystem":{"denyRead":["~/.ssh","%s/.aws/**"]}},"permissions":{"deny":["Read(~/.config/gcloud/**)","%s"]}}' \
     "$1" "$sh" "$2" > "$sh/conf/settings.json"; rm -f "$sh/conf/settings.local.json"; [ -z "${3:-}" ] || printf '%s' "$3" > "$sh/conf/settings.local.json"; }
@@ -2908,7 +2910,7 @@ dbr="$work/dbroot"; dbu="$work/dbuser"
 dbreset() { rm -rf "$dbr" "$dbu"; cp -R "$good" "$dbr"; mkdir -p "$dbu"; }
 dbrun() {   # extra env assignments as arguments; prints the checker's output
   env -i PATH="$cred/bin:$PATH" HOME="$cred/home" GIT_CONFIG_NOSYSTEM=1 CLAUDE_CONFIG_DIR="$dbu" FAKE_GH_SAW="$cred/saw" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" "$@" \
-    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network --credentials 2>&1
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$dbr" --no-network --credentials 2>&1
 }
 db_lines() { grep -i "database" <<<"$out"; }
 leaks() { grep -qE "FAKE648|acme648" <<<"$out"; }
@@ -3014,7 +3016,7 @@ if [ "$(id -u)" != 0 ]; then
     && ok "--credentials, database: an unreadable .env is a SKIP" || { bad "--credentials, database: unreadable .env"; db_lines | sed 's/^/        /'; }
 fi
 # ci / floor-check never passes --credentials: its own service URLs are not this item's question.
-dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$dbr" --no-network 2>&1)"
+dbreset; out="$(env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$dbu" DATABASE_URL="$prod" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$dbr" --no-network 2>&1)"
 ! grep -qi "database" <<<"$out" && ! leaks && ok "--credentials, database: without --credentials the item does not run" || bad "--credentials, database: ran without --credentials"
 
 # A secret in plain text in the tracked .mcp.json (FC-B21, #1107), experimental, with --experimental:
@@ -3026,7 +3028,7 @@ mr="$work/mroot"
 mreset() { rm -rf "$mr"; mkdir -p "$mr"; git -C "$mr" init -q; }
 mrun() { # [checker args...]
   env -i PATH="$PATH" HOME="$cred/home" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
-    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
 }
 mreset
 printf '{"mcpServers":{"api":{"type":"http","headers":{"Authorization":"Bearer %s"}},"gh":{"env":{"GH_HOST":"github.com","API_KEY":"${API_KEY}","GH_TOKEN":"${GH_TOKEN:-%s}"}}}}' "$mcpv" "$mcpv" > "$mr/.mcp.json"
@@ -3055,7 +3057,7 @@ hu="$work/huser"; hr="$work/hroot"
 hreset() { rm -rf "$hu" "$hr"; mkdir -p "$hu" "$hr"; }
 hrun() { # [checker args...]
   env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
-    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$hr" --no-network "$@" 2>&1
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$hr" --no-network "$@" 2>&1
 }
 hreset
 printf '{"mcpServers":{"gh":{"env":{"GITHUB_TOKEN":"%s","GH_HOST":"github.com","API_KEY":"${API_KEY}"}}},"projects":{"%s":{"mcpServers":{"db":{"env":{"DB_PASSWORD":"${P:-%s}"}}}}}}' \
@@ -3070,7 +3072,7 @@ is "$out" FC-G17 info && grep -qF "no MCP server in $hu/.claude.json holds a sec
   && ok "--sandbox, MCP: ~/.claude.json with \${VAR} references only is an INFO saying so" || bad "home mcp clean"
 # Without CLAUDE_CONFIG_DIR the file is $HOME/.claude.json, shown as ~/.claude.json.
 hreset; printf '{"mcpServers":' > "$hu/.claude.json"
-out="$(env -i PATH="$PATH" HOME="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} \
+out="$(env -i PATH="$PATH" HOME="$hu" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} \
   python3 "$checker" --root "$hr" --no-network --sandbox 2>&1)"
 # shellcheck disable=SC2088 # the line prints a literal ~, not a path to expand
 is "$out" FC-G17 unknown && grep -qF "~/.claude.json not verified: it could not be read as JSON" <<<"$out" \
@@ -3124,7 +3126,7 @@ mr="$work/mroot"; mu="$work/muser"
 mreset() { rm -rf "$mr" "$mu"; mkdir -p "$mr" "$mu"; }
 mrun() { # [checker args...]
   env -i PATH="$PATH" HOME="$cred/home" CLAUDE_CONFIG_DIR="$mu" FLOOR_CHECK_MANAGED_SETTINGS="$mu/managed.json" FLOOR_CHECK_TRACE="$FLOOR_CHECK_TRACE" \
-    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
+    ${PLINTH_CASES_GROUP:+PLINTH_CASES_GROUP="$PLINTH_CASES_GROUP"} ${PLINTH_CASES_REGION:+PLINTH_CASES_REGION="$PLINTH_CASES_REGION"} python3 "$checker" --root "$mr" --no-network "$@" 2>&1
 }
 # settings.local.json beside the user's settings is no lock: Claude Code reads it only for a session started there.
 mreset; printf '{"permissions":{"disableBypassPermissionsMode":"enable"}}' > "$mu/settings.json"
