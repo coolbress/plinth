@@ -1081,7 +1081,7 @@ std "FC-C31: a step list at its key's own indent is read" "printf '  sign:\n    
 guarded() { # <description> <if: value> <repos/o/r.json body, or - for no --repo> <`<id> <state>`> [extra step lines]
   mine || return 0   # its own copy, judged only in its group (#1135)
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
-  printf '      - if: %s\n        uses: actions/attest@%040d\n%s' "$2" 0 "${5:-}" >> "$copy/.github/workflows/release.yml"
+  printf '      - if: %s\n        uses: %s\n%s' "$2" "${6:-actions/attest@$(printf '%040d' 0)}" "${5:-}" >> "$copy/.github/workflows/release.yml"
   local api="$work/guard-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$3" > "$api/repos/o/r.json"
   local repo=(--repo o/r); [ "$3" = - ] && repo=()
   local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$copy" --no-network ${repo[@]+"${repo[@]}"} --standards 2>&1)"
@@ -1095,10 +1095,17 @@ guarded "FC-C31: ...and a publish step with no if: that signs still passes" "$tg
 guarded "FC-C31: the template's guard on a private repository a personal account owns: no signing step, a WARN" "$tguard" '{"private": true, "owner": {"type": "User"}}' "FC-C31 warn"
 guarded "FC-C31: ...and the publish step is then judged: one that signs passes" "$tguard" '{"private": true, "owner": {"type": "User"}}' "FC-C31 pass" "$(printf '      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          attestations: true\n' 0)
 "
+guarded "FC-C31: a signing publish step under the template's guard on a private organization's repository names Enterprise Cloud" "$tguard" '{"private": true, "owner": {"type": "Organization"}}' "FC-C31 unknown" "$(printf '        with:\n          attestations: true\n')
+" "pypa/gh-action-pypi-publish@$(printf '%040d' 0)"
 guarded "FC-C31: the template's guard with no --repo is not verified" "$tguard" - "FC-C31 unknown"
 guarded "FC-C31: the template's guard with an unreadable answer is not verified" "$tguard" 'not json' "FC-C31 unknown"
 guarded "FC-C31: the template's guard spaced differently is the same guard" '${{!(github.event.repository.private   &&  github.event.repository.owner.type=='"'"'User'"'"')}}' '{"private": false, "owner": {"type": "User"}}' "FC-C31 pass"
 guarded "FC-C31: any other if: on the repository is not judged: not verified" '${{ !github.event.repository.private }}' '{"private": false, "owner": {"type": "User"}}' "FC-C31 unknown"
+std "FC-C31: a compact step list: a step's own if: false is still read, a WARN" "printf '  sign:\n    steps:\n    - uses: actions/attest@%040d\n      if: false\n' 0 >> .github/workflows/release.yml" "FC-C31 warn"
+std "FC-C31: a compact step list: the first step's if: false is not the job's" "printf '  sign:\n    steps:\n    - if: false\n      run: echo\n    - uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: a compact step list: a signing publish step stays one step" "printf '  publish:\n    steps:\n    - uses: pypa/gh-action-pypi-publish@%040d\n      with:\n        attestations: true\n' 0 >> .github/workflows/release.yml" "FC-C31 pass"
+std "FC-C31: an if: whose value is on the next line is not judged: not verified" "printf '      - name: a\n        if:\n          false\n        uses: actions/attest@%040d\n' 0 >> .github/workflows/release.yml" "FC-C31 unknown"
+std "FC-C31: a signing step under another if: beside a publish step with a password is not verified" "printf '      - if: github.ref_type == \x27tag\x27\n        uses: actions/attest@%040d\n      - uses: pypa/gh-action-pypi-publish@%040d\n        with:\n          password: x\n' 0 0 >> .github/workflows/release.yml" "FC-C31 unknown"
 std "FC-C31: an attest step only in a comment is a WARN" "printf '      # - uses: $attest\n' >> .github/workflows/release.yml" "FC-C31 warn"
 std "FC-C31: an archetype that publishes no release: not applicable" "sed -i.bak 's/backend/web/' .copier-answers.yml" "FC-C31 not_applicable"
 std "FC-C31: a release.yml that is not UTF-8 is not verified" "printf '\377\376x' > .github/workflows/release.yml" "FC-C31 unknown"

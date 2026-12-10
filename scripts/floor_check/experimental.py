@@ -1890,6 +1890,7 @@ def step_inputs(lines: list[tuple[int, str]], keys: list[int], col: int, end: in
 
 def condition(value: str | None) -> str:
     """An `if:`'s value as "none" (no if:), "false" (never true as written)
+    (a value on the lines under the key, given as "", is not read),
     "guard" (TEMPLATE_GUARD, resolved by the repository's answer) or
     "other": a condition, or one this reader does not read (a block scalar,
     `if: >-`)."""
@@ -1906,7 +1907,9 @@ def mapping_keys(lines: list[tuple[int, str]], first: int, end: int, col: int) -
     on that line."""
     out: dict[str, tuple[int, str | None]] = {}
     for j in range(first, end):
-        if j == first or lines[j][0] == col:
+        # A `- ` line at the keys' column is an item of a list under one of
+        # them (a compact `steps:`), not a key of this mapping.
+        if j == first or lines[j][0] == col and not lines[j][1].lstrip().startswith("-"):
             m = KEY_LINE.match(lines[j][1])
             if m:
                 out.setdefault(m.group(1), (j, m.group(2)))
@@ -1941,7 +1944,7 @@ def release_steps(text: str) -> list[Step] | None:
         if jend > i + 1:
             kcol = lines[i + 1][0]
             keys = mapping_keys(lines, i + 1, jend, kcol)
-            jcond = keys["if"][1] if "if" in keys else None
+            jcond = (keys["if"][1] or "") if "if" in keys else None
             if "uses" in keys and keys["uses"][1]:
                 out.append(Step(keys["uses"][1].strip("'\""),
                                 step_inputs(lines, [j for j, _ in keys.values()], kcol, jend), condition(jcond)))
@@ -1950,7 +1953,9 @@ def release_steps(text: str) -> list[Step] | None:
                 if value:
                     return None   # steps written as a flow list
                 k = at + 1
-                while k < jend:
+                send_list = next((e for e in range(k, jend) if lines[e][0] < kcol or lines[e][0] == kcol
+                                  and not lines[e][1].lstrip().startswith("-")), jend)
+                while k < send_list:
                     item = re.match(r"\s*-\s+(.*)$", lines[k][1])
                     if not item:
                         k += 1
@@ -1959,10 +1964,10 @@ def release_steps(text: str) -> list[Step] | None:
                         return None
                     scol = lines[k][0]
                     col = len(lines[k][1]) - len(item.group(1))
-                    send = next((e for e in range(k + 1, jend) if lines[e][0] <= scol), jend)
+                    send = next((e for e in range(k + 1, send_list) if lines[e][0] <= scol), send_list)
                     sk = mapping_keys(lines, k, send, col)
                     if "uses" in sk and sk["uses"][1]:
-                        scond = condition(sk["if"][1] if "if" in sk else None)
+                        scond = condition((sk["if"][1] or "") if "if" in sk else None)
                         jc = condition(jcond)
                         both = next((c for c in ("false", "other", "guard") if c in (scond, jc)), "none")
                         out.append(Step(sk["uses"][1].strip("'\""),
@@ -2032,17 +2037,21 @@ def check_release_provenance(root: Path, archetype: str | None, repo: str | None
         registry.emit("FC-C31", "pass", "good", {**w, "step": signer})
         return
     pypi = [st for st in steps if PYPI_PUBLISH.match(st.uses)]
-    # Every publish step must sign: one that uploads with a password, or
-    # turns attestations off, is a WARN whatever the others do.
-    read = [st.inputs for st in pypi if st.inputs is not None]
-    unsigned = [i for i in read if "password" in i or i.get("attestations", "true").lower() != "true"]
-    unset = [i for i in read if "password" not in i and "attestations" not in i]
-    if pypi and not unsigned and len(read) == len(pypi) and not unset and all(st.cond == "none" for st in pypi):
+    read = [st for st in pypi if st.inputs is not None]
+    # A publish step that uploads with a password, or turns attestations off.
+    unsigned = [st for st in read if st.inputs is not None and ("password" in st.inputs
+                or st.inputs.get("attestations", "true").lower() != "true")]
+    unset = [st for st in read if st.inputs is not None and "password" not in st.inputs
+             and "attestations" not in st.inputs]
+    signing_pypi = [st for st in read if st not in unsigned and st not in unset]
+    # What may sign, under an if: not judged (or the template's guard on a
+    # private organization's repository): a signing step, or a publish step
+    # that signs when no publish step is unsigned.
+    maybe = [st for st in signers] + ([st for st in signing_pypi if st.cond != "none"] if not unsigned else [])
+    if pypi and len(signing_pypi) == len(pypi) and all(st.cond == "none" for st in pypi):
         registry.emit("FC-C31", "pass", "good", {**w, "step": "pypa/gh-action-pypi-publish with attestations: true"})
-    elif signers or any(st.cond == "other" for st in pypi) and not unsigned:
-        # A signing step under an if: this reader does not judge: it may or may not run.
-        # Under the template's guard on a private organization's repository, it runs, and may not sign.
-        org = signers and all(st.cond == "org" for st in signers)
+    elif maybe:
+        org = all(st.cond == "org" for st in maybe)
         registry.emit("FC-C31", "unknown", "guard_org" if org else "conditional", w,
                       reason="plan not read" if org else "if: not judged")
     elif not pypi or unsigned:

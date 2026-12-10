@@ -833,12 +833,14 @@ dogfooding ledger (#1117) shows it is not noise.
   so one that does not set `attestations` is not verified, and one
   uploading with a `password:` is a WARN. Every publish step must sign:
   one with a `password:` or `attestations: false` is a WARN whatever the
-  others do. A key is read plain or quoted (`'password':`); a `with:` in
+  other publish steps do, unless a signing step counts (a PASS) or may run
+  under an `if:` not judged (not verified). A key is read plain or quoted (`'password':`); a `with:` in
   another form (a flow mapping `with: {…}`, an alias, a line that is no
   `key: value`) is not verified, never read as holding no `password:`.
   A step is a `uses:` key of an item under a job's `steps:`, or of a job
-  that calls a reusable workflow: a `uses:` key under `env:`, `with:` or
-  any other mapping is no step, and comments and the inside of a block
+  that calls a reusable workflow, the step list indented under `steps:`
+  or at its own column: a `uses:` key under `env:`, `with:` or any other
+  mapping is no step, and comments and the inside of a block
   scalar (`run: |`) are not read. Jobs or steps written as a flow mapping
   or list are not verified. A step's `if:` is read with its job's:
   - `false` or `${{ false }}` on either: the step never runs and is no
@@ -852,7 +854,8 @@ dogfooding ledger (#1117) shows it is not noise.
     GitHub signs only on GitHub Enterprise Cloud, which that answer does not
     say, and the template's step goes on past a refusal: not verified. With
     no `--repo`, offline, or an unread answer, it is not verified too;
-  - any other `if:`, a block scalar (`if: >-`) included: not judged, so a
+  - any other `if:`, a block scalar (`if: >-`) or a value on the lines
+    under the key included: not judged, so a
     signing step under it is not verified, never a PASS, unless a publish
     step with no `if:` signs. Other
   archetypes are not applicable; a missing `release.yml` prints no line
