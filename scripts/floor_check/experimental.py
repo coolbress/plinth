@@ -1844,11 +1844,16 @@ PROVENANCE_ACTIONS = re.compile(r"(?:actions/attest(?:-build-provenance)?|slsa-f
                                 re.IGNORECASE)
 PYPI_PUBLISH = re.compile(r"pypa/gh-action-pypi-publish@", re.IGNORECASE)
 STEP_USES = re.compile(r"""^(\s*(?:-\s+)?)uses:\s*['"]?([^'"\s]+)""")
+# One `with:` input on its line: the key plain, 'single-' or "double-quoted".
+INPUT_LINE = re.compile(r"""\s*(?:'([^']*)'|"([^"]*)"|([\w-]+))\s*:(?:\s+(.*?))?\s*$""")
 
 
-def release_steps(text: str) -> list[tuple[str, dict[str, str]]]:
+def release_steps(text: str) -> list[tuple[str, dict[str, str] | None]]:
     """Each step of workflow <text> that has a `uses:`: the action it names
-    and the keys of its own `with:` (their values, quotes taken off). Read
+    and the keys of its own `with:` (their values, quotes taken off), or
+    None when the `with:` is in a form this reader does not read (a flow
+    mapping, an alias, a line that is no `key: value`): an input not read is
+    never taken as absent. Read
     through leftovers.yaml_lines, so the interior of a block scalar
     (`run: |`) and comments are no step. A step is the lines at or past its
     keys' column, after the `- ` that opens it."""
@@ -1867,16 +1872,24 @@ def release_steps(text: str) -> list[tuple[str, dict[str, str]]]:
         while last < len(lines) and lines[last][0] >= col and not (lines[last][0] == col - 2
                                                                     and lines[last][1].lstrip().startswith("- ")):
             last += 1
-        inputs: dict[str, str] = {}
+        inputs: dict[str, str] | None = {}
         for j in range(first, last):
-            w = re.match(r"(\s*(?:-\s+)?)with:\s*$", lines[j][1])
+            w = re.match(r"""(\s*(?:-\s+)?)(?:with|'with'|"with")\s*:\s*(.*)$""", lines[j][1])
             if not w or len(w.group(1)) != col:
                 continue
-            k = j + 1
-            while k < last and lines[k][0] > col:
-                kv = re.match(r"\s*([\w-]+):\s*(.*?)\s*$", lines[k][1])
-                if kv:
-                    inputs[kv.group(1)] = kv.group(2).strip("'\"")
+            if w.group(2):   # `with: {…}`, an alias or a tag: not read
+                inputs = None
+                break
+            k, at = j + 1, None
+            while k < last and lines[k][0] > col and inputs is not None:
+                at = lines[k][0] if at is None else at
+                if lines[k][0] == at:   # an input; a deeper line continues its value
+                    kv = INPUT_LINE.fullmatch(lines[k][1])
+                    if not kv:
+                        inputs = None
+                        break
+                    key = next(g for g in kv.group(1, 2, 3) if g is not None)
+                    inputs[key] = (kv.group(4) or "").strip("'\"")
                 k += 1
         out.append((m.group(2), inputs))
     return out
@@ -1910,15 +1923,21 @@ def check_release_provenance(root: Path, archetype: str | None) -> None:
         registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW, "step": signer})
         return
     pypi = [inputs for uses, inputs in steps if PYPI_PUBLISH.match(uses)]
-    signed = [w for w in pypi if "password" not in w and w.get("attestations", "").lower() == "true"]
-    unset = [w for w in pypi if "password" not in w and "attestations" not in w]
-    if signed:
-        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW,
-                                                 "step": "pypa/gh-action-pypi-publish with attestations: true"})
+    # Every publish step must sign: one that uploads with a password, or
+    # turns attestations off, is a WARN whatever the others do.
+    read = [w for w in pypi if w is not None]
+    unsigned = [w for w in read if "password" in w or w.get("attestations", "true").lower() != "true"]
+    unset = [w for w in read if "password" not in w and "attestations" not in w]
+    if not pypi or unsigned:
+        registry.emit("FC-C31", "warn", "bad", {"workflow": core.RELEASE_WORKFLOW})
+    elif len(read) < len(pypi):
+        registry.emit("FC-C31", "unknown", "pypi_unread", {"workflow": core.RELEASE_WORKFLOW},
+                      reason="with: not read")
     elif unset:
         registry.emit("FC-C31", "unknown", "pypi", {"workflow": core.RELEASE_WORKFLOW}, reason="attestations not set")
     else:
-        registry.emit("FC-C31", "warn", "bad", {"workflow": core.RELEASE_WORKFLOW})
+        registry.emit("FC-C31", "pass", "good", {"workflow": core.RELEASE_WORKFLOW,
+                                                 "step": "pypa/gh-action-pypi-publish with attestations: true"})
 
 # The areas this one calls that read it at import time load after it (#1521).
 from . import leftovers

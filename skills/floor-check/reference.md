@@ -831,7 +831,11 @@ dogfooding ledger (#1117) shows it is not noise.
   name, or another step's input, is not that step's). That action signs only from v1.11.0 and only
   through Trusted Publishing, and a pin by commit does not say its version,
   so one that does not set `attestations` is not verified, and one
-  uploading with a `password:` is a WARN. Comments and the inside of a
+  uploading with a `password:` is a WARN. Every publish step must sign:
+  one with a `password:` or `attestations: false` is a WARN whatever the
+  others do. A key is read plain or quoted (`'password':`); a `with:` in
+  another form (a flow mapping `with: {…}`, an alias, a line that is no
+  `key: value`) is not verified, never read as holding no `password:`. Comments and the inside of a
   block scalar (`run: |`) are not read. Other
   archetypes are not applicable; a missing `release.yml` prints no line
   (FC-C08 reads that).

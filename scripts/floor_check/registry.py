@@ -602,6 +602,9 @@ def _project() -> tuple[dict, ...]:
                         "pypi": "{workflow}: pypa/gh-action-pypi-publish does not set attestations: true, and whether "
                                 "it signs depends on its version (v1.11.0 or later) and on Trusted Publishing: "
                                 "release provenance not verified",
+                        "pypi_unread": "{workflow}: pypa/gh-action-pypi-publish's with: is in a form this checker does "
+                                       "not read (a flow mapping, an alias, a line that is no key: value), so whether "
+                                       "it signs is not read: release provenance not verified",
                         "other": "the {archetype} archetype publishes no release: release provenance does not apply",
                         "unread": "{workflow}: release provenance not verified (not UTF-8 text)"}),
     )
