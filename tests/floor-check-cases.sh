@@ -1083,8 +1083,9 @@ guarded() { # <description> <if: value> <repos/o/r.json body, or - for no --repo
   local copy="$work/case"; rm -rf "$copy"; cp -R "$good" "$copy"
   printf '      - if: %s\n        uses: %s\n%s' "$2" "${6:-actions/attest@$(printf '%040d' 0)}" "${5:-}" >> "$copy/.github/workflows/release.yml"
   local api="$work/guard-api"; rm -rf "$api"; mkdir -p "$api/repos/o"; printf '%s' "$3" > "$api/repos/o/r.json"
-  local repo=(--repo o/r); [ "$3" = - ] && repo=()
-  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$copy" --no-network ${repo[@]+"${repo[@]}"} --standards 2>&1)"
+  # Not `repo`: shellcheck types a name across the file, and from_api's `repo` is a string.
+  local repo_args=(--repo o/r); [ "$3" = - ] && repo_args=()
+  local out; out="$(FLOOR_CHECK_API_DIR="$api" python3 "$checker" --root "$copy" --no-network ${repo_args[@]+"${repo_args[@]}"} --standards 2>&1)"
   if reports "$out" "$4"; then ok "$1"; else bad "$1 (expected $4)"; grep -E 'signs|provenance' <<<"$out" | sed 's/^/        /'; fi
 }
 tguard='${{ !(github.event.repository.private && github.event.repository.owner.type == '"'"'User'"'"') }}'
