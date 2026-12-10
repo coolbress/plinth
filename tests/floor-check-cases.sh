@@ -6711,7 +6711,7 @@ PY2
 # The project story (#1109) comes first in the records lines, before the checks.
 awk '/story: the project from its records/ { s = NR } /o\/r: [0-9]+ issues and/ { r = NR } END { exit !(s && r && s < r) }' <<<"$out" \
   && is "$out" FC-R09 info && ok "--records: the project story comes first, as FC-R09 info lines" || bad "records story first"
-grep -qF "recent changes: since 2026-09-02, the window (the anchor $(git -C "$rroot" rev-parse HEAD | cut -c1-8), 2026-06-01, is older" <<<"$out" \
+grep -qF "recent changes: since 2026-09-02, the window's start (anchor $(git -C "$rroot" rev-parse HEAD | cut -c1-8), 2026-06-01; --all counts from the anchor)" <<<"$out" \
   && ok "--records with no earlier story: the anchor is main's commit of 90 days ago, and a later window says it counts from itself" || bad "records story anchor: $(grep 'recent changes' <<<"$out")"
 # FC-R09: an anchor no longer an ancestor of main is an INFO; a decision the last story showed whose
 # Decided line is gone, with nothing saying so, a WARN; never a FAIL.

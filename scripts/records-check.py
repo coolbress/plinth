@@ -57,7 +57,6 @@ Standard library only. RECORDS_CHECK_API_DIR serves fixtures: a REST path
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import os
 import re
@@ -1836,13 +1835,13 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
             kinds[word] = kinds.get(word, 0) + 1
         by = ", ".join(f"{v} {k}" for k, v in sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0])))
         closed = sum(1 for i in issues if isinstance(i.get("closedAt"), str) and i["closedAt"] >= frm)
-        # A window that starts after the anchor counts only from the window: said, never stretched.
-        # Within a day it is the same start: the anchor is main's head when the last window began.
-        day = datetime.timedelta(days=1)
-        later = since and datetime.datetime.fromisoformat(since.replace("Z", "+00:00")) \
-            > datetime.datetime.fromisoformat(at.replace("Z", "+00:00")) + day
-        frame = (f"since {since[:10]}, the window (the anchor {sha[:8]}, {at[:10]}, is older; --all counts from it)"
-                 if since and later else f"since {sha[:8]} ({at[:10]})")
+        # A window that starts after the anchor counts only from the window: its start is named
+        # whenever it is later, hours included, never the anchor alone (#1523 review).
+        if since and since > at:
+            start = since[:10] if since[10:] in ("", "T00:00:00Z") else since[:16].replace("T", " ") + " UTC"
+            frame = f"since {start}, the window's start (anchor {sha[:8]}, {at[:10]}; --all counts from the anchor)"
+        else:
+            frame = f"since {sha[:8]} ({at[:10]})"
         parts["recent"].append({"text": f"{frame}: {len(merged)} pull requests merged" + (f" ({by})" if by else ""),
                                 "id": sha, "date": at[:10], "link": f"{base}/commit/{sha}"})
         parts["recent"].append({"text": f"{frame}: {closed} issues closed", "id": sha, "date": at[:10],

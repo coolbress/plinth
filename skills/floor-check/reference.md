@@ -997,8 +997,9 @@ do. Each line it prints comes out as one result:
     anchor commit and its date. The anchor is main's head at the last
     run (the state file), else main's last commit 90 days back (its first
     when younger); main is `origin/HEAD`, or the checkout's `HEAD`. In a
-    window that starts later, the counts start at the window, and the line
-    says so.
+    window that starts later, even by hours, the counts start at the
+    window, and the line names the window's start (to the minute when it
+    is not midnight) beside the anchor.
 - The state file keeps only the anchor's SHA and the ids of the decisions
   the story showed (`#N@YYYY-MM-DD`). The next run re-checks those first
   (FC-R09): a later dated reversed-by line on the record is an INFO, the

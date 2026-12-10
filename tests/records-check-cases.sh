@@ -1066,7 +1066,11 @@ has "a first line \"Blocked by: #N\", as /plinth:guide reads it, is an open thre
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "no anchor: recent changes not read, said" "INFO    recent changes: not read: no anchor commit"
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-12-01 --anchor "$A=2026-11-15T00:00:00Z" 2>&1)"
-has "a window after the anchor counts from the window and says so" "INFO    recent changes: since 2026-12-01, the window (the anchor 12345678, 2026-11-15, is older; --all counts from it): 1 pull requests merged (1 feat)"
+has "a window after the anchor counts from the window and says so" "INFO    recent changes: since 2026-12-01, the window's start (anchor 12345678, 2026-11-15; --all counts from the anchor): 1 pull requests merged (1 feat)"
+# Hours apart is apart too (#1523 review): a merge between the anchor and the window is not counted,
+# so the line names the window's start, never the anchor alone.
+out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-20T06:00:00Z --anchor "$A=2026-11-19T23:00:00Z" 2>&1)"
+has "a window hours after the anchor is named, to the minute" "INFO    recent changes: since 2026-11-20 06:00 UTC, the window's start (anchor 12345678, 2026-11-19; --all counts from the anchor): 1 pull requests merged (1 feat)"
 # The JSON story: five parts; every decision and open thread carries a record id; the anchor a SHA and a date.
 RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --anchor "$A=2026-11-15T00:00:00Z" --format json > "$work/story.json" 2>/dev/null
 python3 - "$work/story.json" "$A" <<'PY2' && ok "JSON story: five parts, ids on decisions and open threads, an anchor with a SHA and a date" || bad "JSON story schema"

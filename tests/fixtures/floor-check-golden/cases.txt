@@ -138635,8 +138635,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -138723,8 +138723,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
   PASS  hidden: no invisible character or HTML comment in a body
@@ -138804,8 +138804,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: kept. (#5, 2026-10-01)
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
   PASS  hidden: no invisible character or HTML comment in a body
@@ -138885,8 +138885,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
   PASS  hidden: no invisible character or HTML comment in a body
@@ -138968,8 +138968,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -139599,8 +139599,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-11-15, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-15
   PASS  hidden: no invisible character or HTML comment in a body
@@ -139680,8 +139680,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -139857,8 +139857,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-11-29, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-11-29, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-11-29, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-11-29, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 0 issues and 0 pull requests updated since 2026-11-29
   PASS  hidden: no invisible character or HTML comment in a body
@@ -139938,8 +139938,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   WARN  hidden: https://github.com/o/r/issues/2: 1 invisible character removed before judging; author not read
@@ -140025,8 +140025,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-10, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-10, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-10, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-10, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-10
@@ -140122,8 +140122,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-02
@@ -140219,8 +140219,8 @@ floor check: root=$WORK/rec-root project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 0 pull requests read
   SKIP  pull request record 1 on page 1 not verified: GitHub answered an error for it (x)
   INFO  judged: 2 issues and 0 pull requests updated since 2026-09-02
@@ -140367,8 +140367,8 @@ floor check: root=$WORK/rec-gl project=.
   INFO    direction: none recorded
   INFO    decision: none recorded
   INFO    open thread: none recorded
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 pull requests merged
-  INFO    recent changes: since 2026-09-02, the window (the anchor 53c4185e, 2026-06-01, is older; --all counts from it): 0 issues closed
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
+  INFO    recent changes: since 2026-09-02, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
   INFO  o/r: 2 issues and 1 pull requests read
   INFO  judged: 2 issues and 1 pull requests updated since 2026-09-02
   PASS  hidden: no invisible character or HTML comment in a body
