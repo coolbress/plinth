@@ -277,6 +277,22 @@ def _documents() -> tuple[dict, ...]:
                         "named": "{file}:{line} names {name}: retired in {release} ({issue}); {action}",
                         "more": "  and {count} more {lines} naming {name}",
                         "unread": "retired items not looked for: {why}"}),
+        # The standards view's reads (#1114): run with --standards only.
+        standards("FC-A32", "no executable or compiled code is tracked", states=("pass", "warn", "unknown"),
+              handoff="agent", needs=("files", "git"), baseline=("OSPS-QA-05.01",),
+              fix="remove the file from git and build it from source in CI or the release",
+              messages={"good": "no tracked file is executable or compiled code ({count} read by their first bytes: "
+                                "ELF, PE, Mach-O, Java class, WebAssembly; archives such as jar and whl not read; "
+                                "test data under {dirs} left out)",
+                        "bad": "tracked {file}: {kind}, which a review cannot read",
+                        "unread": "executables among the tracked files not verified: {why}"}),
+        standards("FC-A33", "SECURITY.md says how soon a report is answered", states=("pass", "warn", "unknown"),
+              handoff="person", baseline=("OSPS-VM-01.01",),
+              fix="say in SECURITY.md how soon a report is acknowledged, such as \"within 3 business days\"",
+              messages={"good": "{file} says how soon a report is answered: {line}",
+                        "bad": "{file} does not say how soon a report is answered (no line with a response and a "
+                               "span of time, such as \"acknowledged within 3 business days\")",
+                        "unread": "{file}: response time not verified (not UTF-8 text)"}),
     )
 
 
@@ -575,11 +591,35 @@ def _project() -> tuple[dict, ...]:
                         "private": "a private repository: an OSI licence is not asked of it (the door recommends a "
                                    "proprietary notice there, #995)",
                         "unread": "the licence's SPDX id not verified: {why}"}),
+        standards("FC-C31", "release.yml signs what it publishes", states=("pass", "warn", "unknown", "not_applicable"),
+              handoff="agent", hosts=("github",), baseline=("OSPS-BR-06.01",),
+              fix="add an attestation step (actions/attest) after the build, or set attestations: true on "
+                  "pypa/gh-action-pypi-publish with Trusted Publishing",
+              messages={"good": "{workflow} signs what it publishes: {step}",
+                        "bad": "{workflow} has no step that signs what it publishes (actions/attest, "
+                               "actions/attest-build-provenance, the SLSA generator, or pypa/gh-action-pypi-publish "
+                               "with attestations: true and Trusted Publishing)",
+                        "pypi": "{workflow}: pypa/gh-action-pypi-publish does not set attestations: true, and whether "
+                                "it signs depends on its version (v1.11.0 or later) and on Trusted Publishing: "
+                                "release provenance not verified",
+                        "pypi_unread": "{workflow}: pypa/gh-action-pypi-publish's with: is in a form this checker does "
+                                       "not read (a flow mapping, an alias, a line that is no key: value), so whether "
+                                       "it signs is not read: release provenance not verified",
+                        "other": "the {archetype} archetype publishes no release: release provenance does not apply",
+                        "unread": "{workflow}: release provenance not verified (not UTF-8 text)"}),
     )
 
 
 CI_DOCS = f"{DOCS}#what-the-static-checks-read-and-what-they-do-not"
 EXPERIMENTAL_DOCS = f"{DOCS}#experimental-reads"
+STANDARDS_DOCS = f"{DOCS}#the-standards-views-reads"
+
+
+def standards(cid: str, name: str, **kw) -> dict:
+    """A read only the standards view prints (#1114): experimental, run with --standards alone."""
+    return check(cid, name, docs=STANDARDS_DOCS, lifecycle="experimental", ci_visible=False, view="opt-in:standards",
+                 view_why="--standards runs it, for the standards view (#1116); the default report and "
+                          "ci / floor-check do not", **kw)
 
 
 def _ci() -> tuple[dict, ...]:

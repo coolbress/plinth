@@ -203,6 +203,10 @@ def main() -> int:
     ap.add_argument("--experimental", action="store_true",
                     help="also run the experimental reads (#1114): workflows, tracked secret files, notebooks and the "
                          "licence, which ci / floor-check does not run until they are shown not to be noise")
+    ap.add_argument("--standards", action="store_true",
+                    help="also run the reads only the standards view prints (#1114): executable or compiled code "
+                         "tracked, SECURITY.md's response time and release.yml's signing step; experimental, and "
+                         "never in the default report or ci / floor-check")
     ap.add_argument("--print-conditional-archetypes", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--guess-archetype", action="store_true",
                     help="print where the repository came from (plinth, another template, none) and the archetype "
@@ -440,6 +444,12 @@ def main() -> int:
         experimental.check_pr_job_if(root)
         if a.repo:
             experimental.check_osi_licence(a.repo, network)
+
+    if a.standards:
+        experimental.check_committed_executables(root)
+        experimental.check_security_response_time(root)
+        if host != "gitlab":
+            experimental.check_release_provenance(root, archetype)
 
     if core.out_format == "json":
         # The verdicts file first: when it cannot be written, the one
