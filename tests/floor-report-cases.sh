@@ -11,7 +11,8 @@
 #   - a finding that cannot be kept is its own row, with its fix lines;
 #   - the re-run note: written only on the default branch with a clean
 #     tree, outside the repository, and compared by id (fixed, still
-#     missing, new); `git status --porcelain` is empty after it.
+#     missing, new); `git status --porcelain` is empty after it;
+#   - the standards view (#1116): Baseline controls by level, from the run's results.
 # Offline: the checker runs with --no-network, the note under a temporary
 # XDG_CACHE_HOME.
 set -uo pipefail
@@ -492,6 +493,86 @@ for flag in --all "--area files"; do
   if head -1 <<<"$out" | grep -qF 'The check stopped early (PermissionError)'; then ok "$flag says first that the run stopped early"
   else bad "$flag does not say the run stopped early" "$out"; fi
 done
+
+# ---- The standards view (#1116): --standards [--level N] groups the run's results by OSPS Baseline control.
+# has <description> <view text> <extended regex>...: every pattern matches a line.
+has() {
+  local what="$1" out="$2" p; shift 2
+  for p in "$@"; do grep -qE -- "$p" <<<"$out" || { bad "$what: no line matches /$p/" "$out"; return 0; }; done
+  ok "$what"
+}
+# lacks <description> <view text> <extended regex>...: no pattern matches a line.
+lacks() {
+  local what="$1" out="$2" p; shift 2
+  for p in "$@"; do ! grep -qE -- "$p" <<<"$out" || { bad "$what: a line matches /$p/" "$out"; return 0; }; done
+  ok "$what"
+}
+doc std '
+d["private"] = True
+r("FC-A32", "warn", "bin/tool is an ELF executable: a generated binary", area="files", lifecycle="experimental", key="found")
+r("FC-A01", "pass", "LICENSE present: 1 file", area="files", key="good", name="LICENSE present")
+r("FC-E15", "pass", "the default branch has a pull_request rule", key="good")
+r("FC-E12", "fail", "no ruleset targets main", key="none")
+r("FC-E13", "unknown", "the deletion rule not verified: an API error", key="unread", reason="an API error")
+r("FC-C29", "not_applicable", "a private repository: an OSI licence is not asked of it", area="project", key="private", lifecycle="experimental")
+r("FC-A33", "warn", "SECURITY.md gives no time to answer a report", area="files", lifecycle="experimental", key="none")
+'
+cache_before="$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | sort)"
+out="$(python3 "$report" --standards "$work/std.json")"; rc=$?
+has "the view's first line names the Baseline version and level 1; the next is the verdict over what floor-check reads" "$out" \
+  '^OSPS Baseline v2026\.08\.28, level 1: ' 'No score and no badge'
+if [ "$rc" = 0 ] && sed -n 2p <<<"$out" | grep -qE '^Of the controls floor-check reads, 13 at this level: 1 pass, 2 fail, 6 not evaluated, 4 not applicable\.$'
+then ok "the view's verdict counts the controls floor-check reads at the level, and says so"
+else bad "the view's verdict line is off (exit $rc)" "$out"; fi
+has "a WARN or a FAIL from a check that reads a control makes it fail; a SKIP not evaluated; a PASS pass" "$out" \
+  '^  fail +OSPS-QA-05\.01  .*WARN bin/tool is an ELF executable' '^  fail +OSPS-AC-03\.01  .*FAIL no ruleset targets main' \
+  '^  not evaluated +OSPS-AC-03\.02  .*SKIP the deletion rule not verified' '^  pass +OSPS-LE-03\.01  LICENSE present'
+has "a control whose checks did not run here is not evaluated, and says so" "$out" '^  not evaluated +OSPS-BR-07\.01  not read in this run'
+has "on a private repository QA-01 does not apply; a licence's OSI status is not asked of it" "$out" \
+  '^  not applicable +OSPS-QA-01\.01  ' '^  not applicable +OSPS-QA-01\.02  ' '^  not applicable +OSPS-LE-02\.01  '
+has "the controls floor-check has no read for are one line, not one each" "$out" \
+  '^Not evaluated, floor-check has no read for them \(11\): OSPS-AC-01\.01, OSPS-AC-02\.01, '
+lacks "level 1 shows no level-2 control, and no check id or conformance claim" "$out" 'OSPS-VM-01\.01' 'FC-[A-Z][0-9]' '[0-9]%' 'meets|conform|certified'
+has "what one person cannot meet is one line, never a failure; level 1 names no Baseline control on it" "$out" \
+  '^Not for a one-person project, never a failure here: .*two-person review.*bus factor of 2'
+lacks "level 1's one-person line carries no level-2 or level-3 control" "$out" 'OSPS-LE-01\.01|OSPS-QA-07\.01'
+if [ "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | sort)" = "$cache_before" ] && [ ! -e "$work/security-insights.yml" ] && [ ! -e security-insights.yml ]
+then ok "the view writes no note and no security-insights.yml"
+else bad "the view wrote a file"; fi
+out="$(python3 "$report" --standards --level 2 "$work/std.json")"
+has "level 2 adds its controls to level 1's" "$out" '^OSPS Baseline v2026\.08\.28, level 2: ' '^  fail +OSPS-VM-01\.01  .*WARN SECURITY\.md gives no time' \
+  '^  fail +OSPS-QA-05\.01  ' '^Not for a one-person project, never a failure here: OSPS-LE-01\.01 '
+out="$(python3 "$report" --standards --level 3 "$work/std.json")"
+has "level 3 names both Baseline controls one person cannot meet on the one line" "$out" \
+  '^Not for a one-person project, never a failure here: OSPS-LE-01\.01 .*OSPS-QA-07\.01 '
+lacks "no other line of level 3 names them, and no line ends in another level's command" "$out" \
+  '^(  |Not evaluated).*OSPS-(LE-01\.01|QA-07\.01)' 'standards [23]'
+doc stdpublic 'd["private"] = False
+r("FC-A01", "pass", "LICENSE present", area="files", key="good")'
+out="$(python3 "$report" --standards "$work/stdpublic.json")"
+has "on a public repository QA-01 is no read of floor-check's: it is on the not-read line" "$out" \
+  '^Of the controls floor-check reads, 11 at this level: 1 pass, 0 fail, 10 not evaluated, 0 not applicable\.$' \
+  '^Not evaluated, floor-check has no read for them \(13\): .*OSPS-QA-01\.01, OSPS-QA-01\.02'
+doc stdunread 'r("FC-A01", "pass", "LICENSE present", area="files", key="good")'
+out="$(python3 "$report" --standards "$work/stdunread.json")"
+has "with the repository's visibility unread, QA-01 is on the not-read line too" "$out" '^Not evaluated, floor-check has no read for them \(13\): '
+out="$(python3 "$report" --standards --level 4 "$work/std.json" 2>&1)"; rc=$?
+if [ "$rc" = 2 ] && grep -qF 'invalid choice' <<<"$out"; then ok "a level other than 1, 2 or 3 is refused"
+else bad "--level 4 was not refused (exit $rc)" "$out"; fi
+# A run of the real checker with --standards: the view reads it whole.
+python3 "$checker" --root "$work/empty" --no-network --experimental --standards --format json > "$work/stdrun.json" 2>/dev/null
+out="$(python3 "$report" --standards "$work/stdrun.json")"; rc=$?
+has "a real --standards run gives the view (exit $rc)" "$out" '^OSPS Baseline v2026\.08\.28, level 1: ' '^Of the controls floor-check reads, ' '^  (pass|fail|not evaluated) +OSPS-QA-05\.01  '
+# --standards records the repository's visibility from repos/<repo>; a run without it records none.
+mkdir -p "$work/stdapi/repos/o"
+printf '{"private": true, "owner": {"type": "User"}}' > "$work/stdapi/repos/o/r.json"
+FLOOR_CHECK_API_DIR="$work/stdapi" python3 "$checker" --root "$work/empty" --repo o/r --experimental --standards --format json > "$work/stdpriv.json" 2>/dev/null
+FLOOR_CHECK_API_DIR="$work/stdapi" python3 "$checker" --root "$work/empty" --repo o/r --experimental --format json > "$work/nostd.json" 2>/dev/null
+out="$(python3 "$report" --standards "$work/stdpriv.json")"
+if python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); sys.exit(not (a.get("private") is True and "private" not in b))' "$work/stdpriv.json" "$work/nostd.json"
+then ok "--standards records the repository as private from repos/<repo>; a run without --standards records no visibility"
+else bad "the run's private field is wrong" "$(grep -n '"private"' "$work/stdpriv.json" "$work/nostd.json")"; fi
+has "a real private run: QA-01 does not apply" "$out" '^  not applicable +OSPS-QA-01\.01  a private repository'
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -1,5 +1,6 @@
 # OSPS Baseline v2026.08.28: every assessment requirement id, levels 1 to 3
 # (https://baseline.openssf.org/versions/2026-08-28-checklist.md; OSPS-BR-01.02 is retired there).
+# Level 1
 OSPS-AC-01.01
 OSPS-AC-02.01
 OSPS-AC-03.01
@@ -24,6 +25,7 @@ OSPS-QA-04.01
 OSPS-QA-05.01
 OSPS-QA-05.02
 OSPS-VM-02.01
+# Level 2
 OSPS-AC-04.01
 OSPS-BR-02.01
 OSPS-BR-04.01
@@ -43,6 +45,7 @@ OSPS-SA-03.01
 OSPS-VM-01.01
 OSPS-VM-03.01
 OSPS-VM-04.01
+# Level 3
 OSPS-AC-04.02
 OSPS-BR-01.04
 OSPS-BR-02.02

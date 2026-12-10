@@ -1977,6 +1977,14 @@ def release_steps(text: str) -> list[Step] | None:
     return out
 
 
+def repository_private(repo: str | None, network: bool) -> bool | None:
+    """Whether repos/<repo> says the repository is private, as FC-C29 reads
+    it; None with no --repo or an answer not read. The standards view (#1116)
+    reads Baseline QA-01 from it."""
+    got = web.api(f"repos/{repo}", network) if repo else None
+    return got["private"] if isinstance(got, dict) and isinstance(got.get("private"), bool) else None
+
+
 def guard_cond(repo: str | None, network: bool) -> str:
     """What TEMPLATE_GUARD means here, from repos/<repo> as FC-C29 reads it:
     "none" on a public repository (the step runs and signs); "false" on a
