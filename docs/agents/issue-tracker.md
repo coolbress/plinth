@@ -52,6 +52,20 @@ from [triage-labels.md](triage-labels.md): `needs-triage` by default,
 under "Not sure yet" makes it `needs-info`, as
 [triage-labels.md](triage-labels.md) says.
 
+## Tickets written from decisions already recorded
+
+When the decisions are already written down, from an earlier `/grilling`, in a
+map issue's `## Decisions so far` or a long conversation that settled them,
+tickets may be written straight from them, without a new `/grilling`
+interview. Each such ticket:
+
+- names the decision it comes from (the issue and its dated line);
+- says how "done" is checked: a test, a check or a review;
+- says what is not being built, under `## Not building`.
+
+Which path an idea takes otherwise is the table in
+[run a project, step 2](../how-to/run-a-project.md#choose-the-path-by-what-goes-wrong-if-it-is-wrong).
+
 ## What a record has to carry
 
 Whatever the format, these survive:
