@@ -2868,6 +2868,15 @@ sed 's/| Create it with its checks and rules;/| Create it behind its walls, at i
   bad "plain words: other forms: $(unglossed "$work/joined-forms" | paste -sd ' ' -)"
 [ -z "$(unglossed "$work/joined-pin")" ] && ok "plain words: a command in backticks and a glossed word pass" || bad "plain words: $(unglossed "$work/joined-pin")"
 [ -z "$(unglossed "$joined")" ] && ok "plain words: every printed row is plain or glossed" || bad "plain words unglossed in the table: $(unglossed "$joined" | paste -sd ' ' -)"
+# The table that chooses an idea's path (#1388), in the page step 2 links.
+awk '/^#### Choose the path by what goes wrong if it is wrong/{on=1; next} on && /^#/{exit} on' "$root/docs/how-to/run-a-project.md" > "$work/path-table"
+[ "$(grep -c '^| ' "$work/path-table")" -ge 6 ] && [ -z "$(unglossed "$work/path-table")" ] &&
+  ok "plain words: the table choosing an idea's path is plain" || bad "the path table: $(grep -c '^| ' "$work/path-table") rows, unglossed: $(unglossed "$work/path-table" | paste -sd ' ' -)"
+# Its route is unchanged: step 2 still says /grilling, and its row names that page.
+out="$(MOCK_DIR="$work/idle" "$script" "$work/idle" 2>&1)"
+grep -qx 'command: /grilling' <<<"$out" && grep '^| An idea in your own words (step 2) |' <<<"$out" | grep -qF 'docs/how-to/run-a-project.md`, step 2' &&
+  ok "step 2: the command is still /grilling, and its row names the page with the path table" ||
+  bad "step 2: $(grep -E '^command: ' <<<"$out"); row: $(grep -c '^| An idea in your own words (step 2) |' <<<"$out")"
 
 # ── names ────────────────────────────────────────────────────────────────
 printf 'Next, type `/speckit.specify` to write the spec.\n' > "$work/n1"
