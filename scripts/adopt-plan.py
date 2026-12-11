@@ -280,14 +280,19 @@ def tracked_dotenv(fc, files: list[str]) -> list[str]:
                   if (n := f.rsplit("/", 1)[-1]) not in fc.DOTENV_PLACEHOLDERS and (n == ".env" or n.startswith(".env.")))
 
 
-def rest_of_tree(files: list[str], listed: list[str]) -> list[str]:
+TOP_SHOWN = 50
+
+
+def rest_of_tree(files: list[str], listed: list[str], new: list[str]) -> list[str]:
     """The change map's rest of the repository's tree: every tracked file the lines above
     do not name, unchanged, by top-level entry (Decided 2026-12-11 on #1106: a top-level
     file as itself, a folder with its count, so the body's size does not grow with the
-    repository). A name that is not a plain repository path, or holds a backtick, is
-    counted, not shown."""
+    repository). Past TOP_SHOWN top-level files, or folders, they are one counted line too, so
+    the body stays within GitHub's limit whatever the repository holds. A name that is
+    not a plain repository path, or holds a backtick, is counted, not shown. A folder
+    with a path named above (new ones included) counts its other files as more."""
     named = set(listed)
-    tops_named = {p.split("/", 1)[0] for p in listed if "/" in p}
+    tops_named = {p.split("/", 1)[0] for p in [*listed, *new] if "/" in p}
     folders: dict[str, int] = {}
     tops: list[str] = []
     hidden = 0
@@ -302,12 +307,19 @@ def rest_of_tree(files: list[str], listed: list[str]) -> list[str]:
         else:
             tops.append(top)
     out = []
-    for name in sorted(set(tops) | set(folders)):
-        if name in folders:
+    many = len(tops) > TOP_SHOWN
+    many_dirs = len(folders) > TOP_SHOWN
+    for name in sorted((set() if many else set(tops)) | (set() if many_dirs else set(folders))):
+        if name in folders and not many_dirs:
             n = folders[name]
             out.append(f"- unchanged: `{name}/` ({n} {'more ' if name in tops_named else ''}file{'s' * (n != 1)})")
-        if name in tops:
+        if name in tops and not many:
             out.append(f"- unchanged: `{name}`")
+    if many_dirs:
+        n = sum(folders.values())
+        out.append(f"- unchanged: {n} more file{'s' * (n != 1)} in {len(folders)} top-level folders, not named one by one")
+    if many:
+        out.append(f"- unchanged: {len(tops)} more files at the top level, not named one by one")
     if hidden:
         out.append(f"- unchanged: {hidden} more file{'s' * (hidden != 1)}, under names not shown here")
     return out
@@ -347,7 +359,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor, file
             + f": {compared(preview['compare'][p])}" for p in preview["there"]]
     out += [f"- untracked only: `{p}` (removed from git, kept on disk here)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
-    out += rest_of_tree(files, [*preview["there"], *dotenv, *preview["leftover"]])
+    out += rest_of_tree(files, [*preview["there"], *dotenv, *preview["leftover"]], preview["new"])
     out += ["", "## Why each change", ""]
     out += [f"- `{cid}`: {registry[cid]['name']}" for cid in answered] or ["- none of floor-check's open items is answered by a new file"]
     if zizmor and "FC-D01" in still:

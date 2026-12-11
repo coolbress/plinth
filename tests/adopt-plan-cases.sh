@@ -199,6 +199,19 @@ map="$(sed -n '/^## Change map/,/^## /p' "$work/out")"
   && ok "1500 files in one folder: one line; a folder with a named path: its other files as more; a name not plain or with a backtick: counted, not shown" || bad "big tree (rc $rc)"
 python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$big" --today 2026-12-02 --plan > "$work/bigplan" 2>/dev/null
 python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$big" --today 2026-12-02 --body > "$work/bigbody" 2>/dev/null
+# Many top-level files: one counted line past 50, so the body stays within GitHub's 65,536 characters (#1106 review).
+flat="$work/flat"; rm -rf "$flat"; cp -R "$repo" "$flat"; for i in $(seq 1 3000); do echo x > "$flat/notes-$i.md"; done
+git -C "$flat" add -A && git -C "$flat" -c user.name=t -c user.email=t@t commit -qm flat
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$flat" --today 2026-12-02 --body > "$work/out" 2>/dev/null
+grep -qxF -- "- unchanged: 3001 more files at the top level, not named one by one" "$work/out" && ! grep -qF 'notes-1.md' "$work/out" \
+  && grep -qxF -- "- unchanged: \`src/\` (1 file)" "$work/out" && [ "$(wc -c < "$work/out")" -lt 65536 ] \
+  && ok "3001 top-level files: one counted line, folders still one line each, the body under GitHub's limit" || bad "many top-level files"
+dirs="$work/dirs"; rm -rf "$dirs"; cp -R "$repo" "$dirs"; for i in $(seq 1 3000); do mkdir -p "$dirs/pkg$i"; echo x > "$dirs/pkg$i/a.py"; done
+git -C "$dirs" add -A && git -C "$dirs" -c user.name=t -c user.email=t@t commit -qm dirs
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$dirs" --today 2026-12-02 --body > "$work/out" 2>/dev/null
+grep -qxF -- "- unchanged: 3001 more files in 3001 top-level folders, not named one by one" "$work/out" && ! grep -qF 'pkg1/' "$work/out" \
+  && grep -qxF -- "- unchanged: \`requirements.txt\`" "$work/out" && [ "$(wc -c < "$work/out")" -lt 65536 ] \
+  && ok "3001 top-level folders: one counted line, the body under GitHub's limit" || bad "many top-level folders"
 python3 - "$work/bigplan" "$work/bigbody" <<'PY2' && ok "the plan shows the same change map: the body, byte for byte" || bad "plan's change map"
 import sys
 plan, body = (open(p, encoding="utf-8").read() for p in sys.argv[1:])
