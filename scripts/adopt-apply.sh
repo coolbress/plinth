@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Apply an adopt plan the person approved (#1106): one branch, the template's new
 # files only, the tracked .env files untracked (kept on disk), .plinth-adoption.yml,
-# one commit, and floor-check run again on the branch. It opens nothing: it prints
+# a .gitleaksignore for the history's keys the person says are revoked, one commit, and floor-check run again on the branch. It opens nothing: it prints
 # the push and the pull-request lines, with the body the plan showed.
 #
 #   adopt-apply.sh --approved <plan file> --floor <floor-check json> --archetype <a>
 #                  --name <project> [--owner <owner>] [--license <spdx>]
 #                  [--origin none] --today <YYYY-MM-DD> [--repo <owner/name>] [--root .]
+#                  [--history <adopt-history-secrets.sh output> [--revoked <fingerprint>]...]
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte: a plan that changed was not approved, and nothing is
@@ -22,8 +23,8 @@
 # started from, what it wrote) and going back is the person's, with no command printed for it.
 set -euo pipefail
 
-usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>]"
-root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""
+usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>] [--history <file> [--revoked <fingerprint>]...]"
+root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""; history=(); revoked=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -36,6 +37,8 @@ while [ $# -gt 0 ]; do
     --today) today="${2:?$usage}"; shift 2 ;;
     --repo) repo="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
+    --history) history=(--history "${2:?$usage}"); shift 2 ;;
+    --revoked) revoked+=(--revoked "${2:?$usage}"); shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
@@ -86,19 +89,23 @@ trap 'rm -rf "$tmp"' EXIT
 "$here/adopt-preview.sh" --archetype "$arch" --root "$root" --name "$name" ${owner:+--owner "$owner"} --license "$license" \
   --keep "$tmp/render" > "$tmp/preview" || { say "the preview did not run; nothing written"; exit 1; }
 plan() { python3 "$here/adopt-plan.py" --floor "$floor" --preview "$tmp/preview" --archetype "$arch" --root "$root" \
-           --origin "$origin" --today "$today" "$@"; }
+           --origin "$origin" --today "$today" ${history[@]+"${history[@]}"} ${revoked[@]+"${revoked[@]}"} "$@"; }
 plan --plan > "$tmp/plan" || { say "the plan could not be built again; nothing written"; exit 1; }
 cmp -s "$tmp/plan" "$approved" || { say "the plan built now is not the approved one (the repository, the template or an answer changed): show the new plan and ask again; nothing written"; exit 1; }
-if ! { plan --paths > "$tmp/paths" && plan --record > "$tmp/record" && plan --body > "$tmp/body"; }; then
+if ! { plan --paths > "$tmp/paths" && plan --record > "$tmp/record" && plan --body > "$tmp/body" \
+       && plan --gitleaksignore > "$tmp/gitleaksignore"; }; then
   say "the plan's parts could not be built; nothing written"; exit 1
 fi
 
 # Every check before the first write: a new path that exists, or under a symlinked folder, stops it.
-new=(); untrack=()
+new=(); untrack=(); own=(.plinth-adoption.yml)
 while IFS=$'\t' read -r kind p; do
-  case "$kind" in new) new+=("$p") ;; untrack) untrack+=("$p") ;; *) say "a path line not read; nothing written"; exit 1 ;; esac
+  case "$kind:$p" in
+    new:*) new+=("$p") ;; untrack:*) untrack+=("$p") ;; write:.gitleaksignore) own+=("$p") ;;
+    *) say "a path line not read; nothing written"; exit 1 ;;
+  esac
 done < "$tmp/paths"
-for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
+for p in ${new[@]+"${new[@]}"} "${own[@]}"; do
   if [ -e "$root/$p" ] || [ -L "$root/$p" ]; then say "$p already exists here (tracked, ignored or untracked): it would be overwritten; nothing written"; exit 1; fi
   d="$(dirname "$p")"
   while [ "$d" != . ]; do
@@ -106,7 +113,8 @@ for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
     [ ! -e "$root/$d" ] || [ -d "$root/$d" ] || { say "$d is a file here: $p cannot be written under it; nothing written"; exit 1; }
     d="$(dirname "$d")"
   done
-  [ "$p" = .plinth-adoption.yml ] || [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
+  case "$p" in .plinth-adoption.yml|.gitleaksignore) continue ;; esac
+  [ -e "$tmp/render/$p" ] || [ -L "$tmp/render/$p" ] || { say "$p is not in the render; nothing written"; exit 1; }
 done
 
 # Where things stand, said when it ends or stops after writing; going back is the person's.
@@ -119,12 +127,12 @@ where() {
 }
 stopped() { say "stopped after writing: $*"; where >&2; exit 1; }
 g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
-for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do
-  src="$tmp/render/$p"; [ "$p" != .plinth-adoption.yml ] || src="$tmp/record"
+for p in ${new[@]+"${new[@]}"} "${own[@]}"; do
+  case "$p" in .plinth-adoption.yml) src="$tmp/record" ;; .gitleaksignore) src="$tmp/gitleaksignore" ;; *) src="$tmp/render/$p" ;; esac
   if ! { mkdir -p "$root/$(dirname "$p")" && cp -P "$src" "$root/$p"; }; then stopped "$p could not be written"; fi
   wrote+=("$p")
 done
-g add -f -- ${new[@]+"${new[@]}"} .plinth-adoption.yml || stopped "the new files could not be added"
+g add -f -- ${new[@]+"${new[@]}"} "${own[@]}" || stopped "the new files could not be added"
 [ "${#untrack[@]}" = 0 ] || g rm -q --cached -- "${untrack[@]}" || stopped "a .env file could not be untracked"
 title="chore: adopt the plinth template (archetype $arch)"
 g commit -q --no-gpg-sign -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
@@ -132,12 +140,12 @@ committed=1
 rm -f -- "$body"; cp "$tmp/body" "$body" || stopped "the pull request's body could not be written to $body"
 
 # The commit holds exactly what the plan said: each new path added, each .env removed from the index.
-expect="$( { for p in ${new[@]+"${new[@]}"} .plinth-adoption.yml; do printf 'A\t%s\n' "$p"; done
+expect="$( { for p in ${new[@]+"${new[@]}"} "${own[@]}"; do printf 'A\t%s\n' "$p"; done
              for p in ${untrack[@]+"${untrack[@]}"}; do printf 'D\t%s\n' "$p"; done; } | LC_ALL=C sort)"
 got="$(g diff --no-renames --name-status HEAD~1 HEAD | LC_ALL=C sort)"
 [ "$got" = "$expect" ] || stopped "the commit holds other changes than the plan's"
 
-echo "-- adopted on $branch: new ${#new[@]} files and .plinth-adoption.yml, untracked ${#untrack[@]} .env files, your code and tests: 0 lines changed"
+echo "-- adopted on $branch: new ${#new[@]} files and ${own[*]}, untracked ${#untrack[@]} .env files, your code and tests: 0 lines changed"
 python3 "$here/floor-check.py" --root "$root" ${repo:+--repo "$repo"} --format json > "$tmp/floor-after.json" 2>/dev/null && rc=0 || rc=$?
 summary="$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print(", ".join(f"{k} {v}" for k, v in s.items() if v))' "$tmp/floor-after.json" 2>/dev/null)" || summary="not read"
 echo "-- floor-check on $branch: exit $rc ($summary)"

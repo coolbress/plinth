@@ -3,13 +3,21 @@
 
     adopt-plan.py --floor <floor-check --format json output> --preview <adopt-preview.sh output>
                   --archetype <archetype> [--root .] [--origin none] [--today YYYY-MM-DD]
-                  (--plan | --body | --record | --paths)
+                  [--history <adopt-history-secrets.sh output> [--revoked <fingerprint>]...]
+                  (--plan | --body | --record | --paths | --gitleaksignore)
 
 Reads what floor-check.py and adopt-preview.sh printed and writes nothing: it
 prints one of three texts. The plan is what the person approves once; it shows
 the body and the record byte for byte as --body and --record print them, so
 what is sent is what was approved. --paths prints what scripts/adopt-apply.sh
-writes, one `new<TAB>path` or `untrack<TAB>path` line each.
+writes, one `new<TAB>path`, `untrack<TAB>path` or `write<TAB>.gitleaksignore`
+line each.
+
+--history shows the history's secrets read in the plan, as printed. A key the
+person says is revoked at its issuer is named by its --revoked fingerprint, one
+the history read printed: those go into a new .gitleaksignore, which
+--gitleaksignore prints. When the repository already has a .gitleaksignore, the
+adopt pull request leaves it untouched and the plan lists the lines to add by hand.
 
 The body and the record are built from the checker's ids, its registry's own
 names for them, the preview's paths and fixed sentences only. No message,
@@ -37,6 +45,10 @@ ARCHETYPES = ("cli", "library", "backend", "data-ml", "web", "dashboard")
 ANSWERED_AREAS = ("files", "agent", "project", "ci")
 OPEN_STATES = ("fail", "warn", "unknown")
 PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \(.*\))?$")
+# A finding's line; its fingerprint is captured only in the shape adopt-history-secrets.sh builds
+# (full commit, file, rule, line): "fingerprint not read" has none, so nothing to revoke (#1537 review).
+HISTORY_FINDING = re.compile(r"^  (?:\S.*), commit [0-9a-f]{7}, rule \S+, "
+                             r"(?:fingerprint not read|fingerprint ([0-9a-f]{40}(?:[0-9a-f]{24})?:\S.*:[A-Za-z0-9_.-]{1,80}:\d+))$")
 REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]*$")
 
 
@@ -83,6 +95,51 @@ def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
             raise Unsure(f"a preview line not read: {line!r}")
         out[m.group(1)].append(plain_path(m.group(2)))
     return out
+
+
+def reached(fc, root: Path, fp: str | None) -> bool:
+    """Does ci / secrets fail on this finding? Only one whose commit HEAD reaches
+    (the adopt branch starts at HEAD); one only another ref holds is a warning there.
+    A finding with no fingerprint, or a commit git cannot place, counts as reached, as there."""
+    if fp is None:
+        return True
+    r = fc.git(root, "merge-base", "--is-ancestor", fp.split(":", 1)[0], "HEAD", capture_output=True, timeout=30)
+    return r is None or r.returncode != 1
+
+
+def read_history(text: str | None, revoked: list[str], root: Path, fc) -> dict:
+    """adopt-history-secrets.sh's lines, the secrets ci / secrets would fail on, and
+    the fingerprints the person says are revoked: written into a new .gitleaksignore,
+    or listed to add by hand when the repository has one."""
+    out: dict = {"lines": [], "red": 0, "write": [], "by_hand": []}
+    if text is None:
+        if revoked:
+            raise Unsure("--revoked names a fingerprint, with no --history it was read from")
+        return out
+    lines = text.splitlines()
+    if not lines or not lines[0].startswith("history read: "):
+        raise Unsure("the history read is not adopt-history-secrets.sh's output")
+    m = re.match(r"history read: (\d+) secrets found ", lines[0])
+    findings = [f.group(1) for line in lines[1:] if (f := HISTORY_FINDING.match(line))]
+    fps = [fp for fp in findings if fp]
+    if m and int(m.group(1)) != len(findings):
+        raise Unsure("the history read's count is not its number of findings")
+    for fp in revoked:
+        if fp not in fps:
+            raise Unsure(f"--revoked {fp!r} is not a fingerprint the history read printed")
+    chosen = list(dict.fromkeys(revoked))
+    here = root / ".gitleaksignore"
+    out["by_hand" if here.exists() or here.is_symlink() else "write"] = chosen
+    # Counted by finding, not by fingerprint: two findings can share one, and one line silences both.
+    out.update(lines=lines, red=sum(1 for fp in findings if fp not in out["write"] and reached(fc, root, fp)))
+    return out
+
+
+def gitleaksignore(history: dict) -> str:
+    if not history["write"]:
+        return ""
+    return "\n".join(["# Keys revoked at their issuer: gitleaks (ci / secrets) reads these as no leak.",
+                      *history["write"]]) + "\n"
 
 
 def open_ids(floor: dict, registry: dict, areas: dict) -> list[str]:
@@ -136,7 +193,7 @@ def record(a, preview, kept_map) -> str:
     return "\n".join(lines) + "\n"
 
 
-def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
+def body(a, preview, ids, registry, kept_map, present, dotenv, history) -> str:
     n = {k: len(preview[k]) for k in ("new", "there", "leftover")}
     # An id is answered here only when this pull request adds the file it reads
     # (or untracks the .env it names); every other open id stays open, named as such.
@@ -149,6 +206,8 @@ def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
             f"retirement candidates {n['leftover']}"),
            "", "## Change map", ""]
     out += [f"- new: `{p}`" for p in [*preview["new"], ".plinth-adoption.yml"]]
+    if history["write"]:
+        out.append(f"- new: `.gitleaksignore` ({len(history['write'])} keys of the history's, revoked at their issuer)")
     out += [f"- unchanged: `{p}`" + (f" (kept as `{kept_map[p]}`)" if p in kept_map else "") for p in preview["there"]]
     out += [f"- untracked only: `{p}` (removed from git, kept on disk here)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
@@ -169,10 +228,14 @@ def body(a, preview, ids, registry, kept_map, present, dotenv) -> str:
              "this one is not split, so that all the files and the record arrive together."),
             ("- `ci / deps`: GitHub's dependency graph is off on a repository that never turned it on, and dependency "
              "review answers Forbidden until a repository admin turns it on in the repository's security settings.")]
+    if history["red"]:
+        out.append(f"- `ci / secrets`: gitleaks finds {history['red']} secrets that `.gitleaksignore` does not list in the "
+                   "commits this pull request reaches. Revoke each at its issuer first: removing it from the history does "
+                   "not undo its exposure.")
     return "\n".join(out) + "\n"
 
 
-def plan(a, preview, rec, bod, dotenv) -> str:
+def plan(a, preview, rec, bod, dotenv, history) -> str:
     out = [f"Adopt plan: archetype `{a.archetype}` (confirm it, or name another: the preview is rendered again).",
            f"From the {preview['from'][0]}", "",
            "New files:"] + [f"  {p}" for p in preview["new"]] + ["  .plinth-adoption.yml"]
@@ -181,6 +244,14 @@ def plan(a, preview, rec, bod, dotenv) -> str:
     out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     if dotenv:
         out += [DOTENV_PULL]
+    if history["lines"]:
+        out += ["Secrets in the history, read as `ci / secrets` will read them (on this machine, not in the pull request):"]
+        out += [f"  {line}" for line in history["lines"]]
+    if history["write"]:
+        out += [".gitleaksignore, a new file, for the keys you said are revoked:", "", gitleaksignore(history)]
+    if history["by_hand"]:
+        out += [("The repository's own .gitleaksignore is left untouched; add these lines to it yourself, for the keys "
+                 "you said are revoked:")] + [f"  {fp}" for fp in history["by_hand"]]
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
     return "\n".join(out) + "\n"
@@ -195,7 +266,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--origin", default="none")
     ap.add_argument("--today", default=dt.date.today().isoformat())
     mode = ap.add_mutually_exclusive_group(required=True)
-    for m in ("plan", "body", "record", "paths"):
+    ap.add_argument("--history")
+    ap.add_argument("--revoked", action="append", default=[])
+    for m in ("plan", "body", "record", "paths", "gitleaksignore"):
         mode.add_argument(f"--{m}", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -207,11 +280,17 @@ def main(argv: list[str] | None = None) -> int:
         preview = read_preview(Path(a.preview).read_text(encoding="utf-8"), a.archetype)
         kept_map = presence_ids(registry, fc.AREAS, keepable=True)
         dotenv = tracked_dotenv(fc, Path(a.root))
+        history = read_history(None if a.history is None else Path(a.history).read_text(encoding="utf-8"),
+                               a.revoked, Path(a.root), fc)
+        if history["write"] and ".gitleaksignore" in preview["new"] + preview["there"]:
+            raise Unsure("the template renders a .gitleaksignore: the revoked keys' file is not built over it")
         rec = record(a, preview, kept_map)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
-                   presence_ids(registry, fc.AREAS), dotenv)
-        paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv])
-        text = rec if a.record else bod if a.body else paths if a.paths else plan(a, preview, rec, bod, dotenv)
+                   presence_ids(registry, fc.AREAS), dotenv, history)
+        paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv]
+                        + (["write\t.gitleaksignore\n"] if history["write"] else []))
+        text = (rec if a.record else bod if a.body else paths if a.paths else gitleaksignore(history) if a.gitleaksignore
+                else plan(a, preview, rec, bod, dotenv, history))
     except (Unsure, OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
         print(f"adopt-plan: {exc}; nothing printed", file=sys.stderr)
         return 1

@@ -66,12 +66,16 @@ MOCK_GITLOG_FAIL=1 run --root "$repo"; has "history read: not verified: git log 
   && ok "git log failing on the history: not verified, gitleaks not run (it would say no leaks)" || bad "git log fails"
 
 secret_field="plant-$RANDOM-value"   # what the report's Secret, Match and Line hold: never printed
-MOCK_RC=3 MOCK_REPORT="[{\"File\":\"config/old.env\",\"Commit\":\"0123456789abcdef0123456789abcdef01234567\",\"RuleID\":\"generic-api-key\",\"Secret\":\"$secret_field\",\"Match\":\"$secret_field\",\"Line\":\"$secret_field\"}]" run --root "$repo"; rc=$?
+MOCK_RC=3 MOCK_REPORT="[{\"File\":\"config/old.env\",\"Commit\":\"0123456789abcdef0123456789abcdef01234567\",\"RuleID\":\"generic-api-key\",\"StartLine\":3,\"Fingerprint\":\"$secret_field\",\"Secret\":\"$secret_field\",\"Match\":\"$secret_field\",\"Line\":\"$secret_field\"}]" run --root "$repo"; rc=$?
 if [ "$rc" = 0 ] && has "history read: 1 secrets found by gitleaks $want in the history, named by file, commit and rule (never the value):" \
-   && has "  config/old.env, commit 0123456, rule generic-api-key" && has "revoke each key at its issuer first" \
-   && has "a .gitleaksignore line goes into the adopt pull request only for a key you say is revoked" && ! has "$secret_field"; then
-  ok "a finding: named by file, commit and rule, never its value; revoke first; .gitleaksignore only for a revoked key"
+   && has "  config/old.env, commit 0123456, rule generic-api-key, fingerprint 0123456789abcdef0123456789abcdef01234567:config/old.env:generic-api-key:3" \
+   && has "revoke each key at its issuer first" \
+   && has "a .gitleaksignore line (its fingerprint) goes into the adopt pull request only for a key you say is revoked" && ! has "$secret_field"; then
+  ok "a finding: named by file, commit, rule and a fingerprint built from them, never its value nor the report's own fingerprint; revoke first"
 else bad "a finding (exit $rc)"; fi
+MOCK_RC=3 MOCK_REPORT='[{"File":"a.env","Commit":"0123456","RuleID":"r","StartLine":1},{"File":"b.env","Commit":"0123456789abcdef0123456789abcdef01234567","RuleID":"r"}]' run --root "$repo"
+has "  a.env, commit 0123456, rule r, fingerprint not read" && has "  b.env, commit 0123456, rule r, fingerprint not read" \
+  && ok "a short commit or no line: the fingerprint is not read, never guessed" || bad "fingerprint not read"
 
 MOCK_RC=1 run --root "$repo"; has "history read: not verified: gitleaks stopped (exit 1" && ok "gitleaks failing: not verified, never 'no secret'" || bad "gitleaks error"
 MOCK_RC=3 MOCK_REPORT='not json' run --root "$repo"; has "history read: not verified: gitleaks reported a leak and its report could not be read" \
@@ -155,6 +159,11 @@ if [ -n "$real" ] && [ "$("$real" version 2>/dev/null)" = "$want" ]; then
   out="$("$script" --root "$h" 2>&1)"; printf '%s\n' "$out" > "$work/out"
   grep -qE '^  creds\.ini, commit [0-9a-f]{7}, rule ' <<<"$out" && ! grep -qF "$key" <<<"$out" \
     && ok "gitleaks $want itself: a key in a deleted file's history is named by file, commit and rule, not its value" || bad "real gitleaks"
+  # The fingerprint printed, in the repository's .gitleaksignore, is the one gitleaks reads.
+  sed -nE 's/^  creds\.ini, .*, fingerprint ([0-9a-f]{40}:creds\.ini:[^ ]+:[0-9]+)$/\1/p' <<<"$out" > "$h/.gitleaksignore"
+  [ -s "$h/.gitleaksignore" ] && "$script" --root "$h" > "$work/out" 2>&1 && grep -qF "history read: no secret found" "$work/out" \
+    && ok "gitleaks $want itself: the printed fingerprint in .gitleaksignore stops that key being found" || bad "real fingerprint"
+  rm -f "$h/.gitleaksignore"
   # A shallow clone of that history: plain gitleaks says "no leaks"; the script says not verified.
   git clone -q --depth 1 "file://$h" "$work/h-shallow" 2>/dev/null
   "$script" --root "$work/h-shallow" > "$work/out" 2>&1

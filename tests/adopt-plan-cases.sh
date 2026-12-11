@@ -111,11 +111,76 @@ done
 [ "$leaks" = 0 ] && ok "a planted home path, account name, renamed item and unknown id appear in no plan, body or record" || bad "machine results leaked"
 floor="$work/floor.json"
 
-echo "-- unsure: nothing printed"
 refused() { # <description> [adopt-plan args...]
   local d="$1"; shift; run "$@"
   [ "$rc" = 1 ] && [ ! -s "$work/out" ] && grep -qF "nothing printed" "$work/err" && ok "$d" || bad "$d (rc $rc)"
 }
+echo "-- the history's secrets: shown in the plan; a revoked key's fingerprint in a new .gitleaksignore"
+fpa="0123456789abcdef0123456789abcdef01234567:config/old.env:generic-api-key:3"
+fpb="89abcdef0123456789abcdef0123456789abcdef:notes.txt:aws-access-token:1"
+cat > "$work/history" <<HIST
+history read: 2 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):
+  config/old.env, commit 0123456, rule generic-api-key, fingerprint $fpa
+  notes.txt, commit 89abcde, rule aws-access-token, fingerprint $fpb
+  revoke each key at its issuer first: removing it from the history does not undo its exposure
+  a .gitleaksignore line (its fingerprint) goes into the adopt pull request only for a key you say is revoked
+HIST
+run --plan --history "$work/history" --revoked "$fpa"; cp "$work/out" "$work/hplan"
+run --body --history "$work/history" --revoked "$fpa"; cp "$work/out" "$work/hbody"
+run --gitleaksignore --history "$work/history" --revoked "$fpa"; cp "$work/out" "$work/hignore"
+run --paths --history "$work/history" --revoked "$fpa"
+grep -qxF "  history read: 2 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):" "$work/hplan" \
+  && grep -qxF "    notes.txt, commit 89abcde, rule aws-access-token, fingerprint $fpb" "$work/hplan" \
+  && grep -qxF ".gitleaksignore, a new file, for the keys you said are revoked:" "$work/hplan" \
+  && ok "the plan shows the history read as printed, and the .gitleaksignore it adds" || { cp "$work/hplan" "$work/out"; bad "history in the plan"; }
+[ "$(grep -v '^#' "$work/hignore")" = "$fpa" ] && grep -qxF "$fpa" "$work/hplan" && tail -1 "$work/out" | grep -qxF "$(printf 'write\t.gitleaksignore')" \
+  && ok "only the revoked key's fingerprint goes into .gitleaksignore, which --paths names to write" || bad "the .gitleaksignore"
+python3 - "$work/hplan" "$work/hbody" <<'PY2' && ok "the plan still shows the body byte for byte" || bad "plan vs body with the history"
+import sys
+plan, body = (open(p, encoding="utf-8").read() for p in sys.argv[1:])
+sys.exit(0 if body in plan else 1)
+PY2
+grep -qxF -- "- new: \`.gitleaksignore\` (1 keys of the history's, revoked at their issuer)" "$work/hbody" \
+  && grep -qF -- "- \`ci / secrets\`: gitleaks finds 1 secrets that \`.gitleaksignore\` does not list in the commits this pull request reaches." "$work/hbody" \
+  && ! grep -qE 'notes\.txt|old\.env|0123456|89abcde' "$work/hbody" \
+  && ok "the body names the new .gitleaksignore and the key left red, and no file, commit or fingerprint of the history" || { cp "$work/hbody" "$work/out"; bad "the body with the history"; }
+run --body --history "$work/history" --revoked "$fpa" --revoked "$fpb"
+! grep -qF "ci / secrets" "$work/out" && grep -qF "(2 keys of the history's" "$work/out" \
+  && ok "every key revoked: ci / secrets is not expected to fail" || bad "all revoked"
+# ci / secrets fails only on a finding whose commit HEAD reaches; one only another ref holds is a warning there.
+side="$(git -C "$repo" -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -m side)"; head="$(git -C "$repo" rev-parse HEAD)"
+cat > "$work/history-refs" <<HIST
+history read: 3 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):
+  a.env, commit ${side:0:7}, rule r, fingerprint $side:a.env:r:1
+  b.env, commit ${head:0:7}, rule r, fingerprint $head:b.env:r:1
+  b.env, commit ${head:0:7}, rule r, fingerprint $head:b.env:r:1
+HIST
+run --body --history "$work/history-refs"
+grep -qF "gitleaks finds 2 secrets that \`.gitleaksignore\` does not list in the commits this pull request reaches" "$work/out" \
+  && run --body --history "$work/history-refs" --revoked "$head:b.env:r:1" && ! grep -qF "ci / secrets" "$work/out" \
+  && ok "ci / secrets expected red only for findings HEAD reaches, counted by finding: two sharing a revoked fingerprint both silenced" || bad "reached findings"
+echo "history read: no secret found by gitleaks 8.30.1 in any ref's history" > "$work/history-none"
+run --body --history "$work/history-none"; b="$(cat "$work/out")"; run --body
+[ "$b" = "$(cat "$work/out")" ] && run --paths --history "$work/history-none" && ! grep -qF gitleaksignore "$work/out" \
+  && ok "nothing found: the body and the paths are those of no history read" || bad "nothing found"
+refused "a --revoked fingerprint the history read did not print" --body --history "$work/history" --revoked "0123456789abcdef0123456789abcdef01234567:x:y:1"
+refused "a --revoked with no --history" --body --revoked "$fpa"
+# A finding whose fingerprint was not read has none to revoke: "not read" is not one (#1537 review).
+printf 'history read: 1 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):\n  b.env, commit 0123456, rule r, fingerprint not read\n' > "$work/history-notread"
+refused "--revoked \"not read\", the words of a finding with no fingerprint" --gitleaksignore --history "$work/history-notread" --revoked "not read"
+run --body --history "$work/history-notread"
+grep -qF -- "- \`ci / secrets\`: gitleaks finds 1 secrets" "$work/out" && ok "a finding with no fingerprint stays counted as a ci / secrets red" || bad "no-fingerprint finding counted"
+sed "1s/: 2 secrets/: 3 secrets/" "$work/history" > "$work/history-bad"
+refused "a history read whose count is not its number of findings" --body --history "$work/history-bad"
+echo "something else" > "$work/history-bad"; refused "a history file that is not the history read's output" --body --history "$work/history-bad"
+echo "$fpb" > "$repo/.gitleaksignore"
+run --plan --history "$work/history" --revoked "$fpa"
+grep -qF "The repository's own .gitleaksignore is left untouched; add these lines to it yourself" "$work/out" && grep -qxF "  $fpa" "$work/out" \
+  && run --paths --history "$work/history" --revoked "$fpa" && ! grep -qF gitleaksignore "$work/out" \
+  && ok "a .gitleaksignore already there: left untouched, the lines listed to add by hand" || bad "existing .gitleaksignore"
+rm -f "$repo/.gitleaksignore"
+
+echo "-- unsure: nothing printed"
 cp "$pv" "$work/pv.good"
 sed 's#  new      AGENTS.md#  new      ../outside.md#' "$work/pv.good" > "$pv"; refused "a preview path leaving the repository" --body
 sed 's#  new      AGENTS.md#  new      /etc/passwd#' "$work/pv.good" > "$pv"; refused "an absolute preview path" --body

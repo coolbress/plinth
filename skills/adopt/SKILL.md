@@ -34,6 +34,7 @@ Then:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/floor-check.py" --root . --repo <repo> --format json > <work>/floor.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-history-secrets.sh" --root . > <work>/history
 ```
 
 `origin: plinth` means plinth made it: say there is nothing to adopt, and
@@ -53,7 +54,8 @@ parts, the licence `MIT`. Then:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-preview.sh" --archetype <archetype> --root . \
   --name <name> --owner <owner> --license <licence> > <work>/preview
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-plan.py" --floor <work>/floor.json --preview <work>/preview \
-  --archetype <archetype> --origin <origin> --root . --today <today> --plan > <work>/plan && cat <work>/plan
+  --archetype <archetype> --origin <origin> --root . --today <today> --history <work>/history \
+  [--revoked <fingerprint>]... --plan > <work>/plan && cat <work>/plan
 ```
 
 An exit of 1 from `adopt-plan.py` printed nothing: say the plan could not be
@@ -69,9 +71,11 @@ that another archetype, name, owner or licence is an answer too. With
 repository as one Python package, giving the message of its `none` line (the one that counts the tracked
 `.py` files) as printed;
 a no to that is a no to the plan.
+With secrets found in the history, it also asks which ones the person has
+revoked at the issuer: each adds `--revoked <its fingerprint>` (none at first).
 
-- **Another answer:** run step 1's last two commands again with it, show the
-  new plan, and ask again. An earlier yes does not carry over.
+- **Another answer:** run step 1's last two commands
+  again with it, show the new plan, and ask again. An earlier yes does not carry over.
 - **No:** nothing was written; stop.
 
 ## 3. After the yes
@@ -81,7 +85,8 @@ With the same answers, `<origin>`, `<work>` and `<today>`:
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-apply.sh" --approved <work>/plan --floor <work>/floor.json \
   --archetype <archetype> --name <name> --owner <owner> --license <licence> \
-  --origin <origin> --today <today> --repo <repo> --root .
+  --origin <origin> --today <today> --repo <repo> --root . \
+  --history <work>/history [--revoked <fingerprint>]...
 ```
 
 It builds the plan again and writes nothing when that is not the approved
