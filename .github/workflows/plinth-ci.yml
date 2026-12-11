@@ -595,6 +595,9 @@ jobs:
       - name: An approved adopt plan is applied on one branch, new files only, and stops on anything it was not shown
         run: ./tests/adopt-apply-cases.sh
 
+      - name: The merge plan keeps every byte of a repository's own file, appends only what it lacks, and reports a conflict
+        run: ./tests/adopt-merge-cases.sh
+
       - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
         run: ./tests/create-ruleset-guard.sh
 
