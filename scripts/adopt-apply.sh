@@ -8,6 +8,7 @@
 #                  --name <project> [--owner <owner>] [--license <spdx>]
 #                  [--origin none] --today <YYYY-MM-DD> [--repo <owner/name>] [--root .]
 #                  [--history <adopt-history-secrets.sh output> [--revoked <fingerprint>]...]
+#                  [--kept <path>=<reason>]...
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte: a plan that changed was not approved, and nothing is
@@ -23,8 +24,8 @@
 # started from, what it wrote) and going back is the person's, with no command printed for it.
 set -euo pipefail
 
-usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>] [--history <file> [--revoked <fingerprint>]...]"
-root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""; history=(); revoked=()
+usage="usage: adopt-apply.sh --approved <plan> --floor <json> --archetype <a> --name <project> --today <date> [--owner <o>] [--license <spdx>] [--origin none] [--repo <owner/name>] [--root <dir>] [--history <file> [--revoked <fingerprint>]...] [--kept <path>=<reason>]..."
+root="."; approved=""; floor=""; arch=""; name=""; owner=""; license="MIT"; origin="none"; today=""; repo=""; history=(); revoked=(); kept=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -39,6 +40,7 @@ while [ $# -gt 0 ]; do
     --root) root="${2:?$usage}"; shift 2 ;;
     --history) history=(--history "${2:?$usage}"); shift 2 ;;
     --revoked) revoked+=(--revoked "${2:?$usage}"); shift 2 ;;
+    --kept) kept+=(--kept "${2:?$usage}"); shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
@@ -89,7 +91,7 @@ trap 'rm -rf "$tmp"' EXIT
 "$here/adopt-preview.sh" --archetype "$arch" --root "$root" --name "$name" ${owner:+--owner "$owner"} --license "$license" \
   --keep "$tmp/render" > "$tmp/preview" || { say "the preview did not run; nothing written"; exit 1; }
 plan() { python3 "$here/adopt-plan.py" --floor "$floor" --preview "$tmp/preview" --archetype "$arch" --root "$root" \
-           --origin "$origin" --today "$today" ${history[@]+"${history[@]}"} ${revoked[@]+"${revoked[@]}"} "$@"; }
+           --origin "$origin" --today "$today" ${history[@]+"${history[@]}"} ${revoked[@]+"${revoked[@]}"} ${kept[@]+"${kept[@]}"} "$@"; }
 plan --plan > "$tmp/plan" || { say "the plan could not be built again; nothing written"; exit 1; }
 cmp -s "$tmp/plan" "$approved" || { say "the plan built now is not the approved one (the repository, the template or an answer changed): show the new plan and ask again; nothing written"; exit 1; }
 if ! { plan --paths > "$tmp/paths" && plan --record > "$tmp/record" && plan --body > "$tmp/body" \

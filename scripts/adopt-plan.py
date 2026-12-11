@@ -4,6 +4,7 @@
     adopt-plan.py --floor <floor-check --format json output> --preview <adopt-preview.sh output>
                   --archetype <archetype> [--root .] [--origin none] [--today YYYY-MM-DD]
                   [--history <adopt-history-secrets.sh output> [--revoked <fingerprint>]...]
+                  [--kept <path>=<reason>]...
                   (--plan | --body | --record | --paths | --gitleaksignore)
 
 Reads what floor-check.py and adopt-preview.sh printed and writes nothing: it
@@ -12,6 +13,12 @@ the body and the record byte for byte as --body and --record print them, so
 what is sent is what was approved. --paths prints what scripts/adopt-apply.sh
 writes, one `new<TAB>path`, `untrack<TAB>path` or `write<TAB>.gitleaksignore`
 line each.
+
+A file the repository has and the template also renders is left untouched and
+shown with its comparison to the template's version. One that differs is kept in
+.plinth-adoption.yml as deliberately-different, unless --kept names another
+reason for it (not-applicable, or later, due with the wall); one the same as the
+template's is not kept.
 
 --history shows the history's secrets read in the plan, as printed. A key the
 person says is revoked at its issuer is named by its --revoked fingerprint, one
@@ -44,7 +51,13 @@ ARCHETYPES = ("cli", "library", "backend", "data-ml", "web", "dashboard")
 # records are not the repository's files.
 ANSWERED_AREAS = ("files", "agent", "project", "ci")
 OPEN_STATES = ("fail", "warn", "unknown")
-PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \(.*\))?$")
+PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \((.*)\))?$")
+# A there line's comparison with the template's version (adopt-preview.sh's compare()).
+THERE_CLAUSE = re.compile(r"the repository has it: left untouched; (the same as the template's|"
+                          r"the template's differs: (?:\+(\d+) -(\d+) lines|binary)|not compared)")
+KEPT_WHY = {"deliberately-different": "the repository's own file, left untouched by the adopt pull request",
+            "not-applicable": "the repository's own file, left untouched: the template's version does not apply here",
+            "later": "the repository's own file, left untouched until it is compared with the template's"}
 # A finding's line; its fingerprint is captured only in the shape adopt-history-secrets.sh builds
 # (full commit, file, rule, line): "fingerprint not read" has none, so nothing to revoke (#1537 review).
 HISTORY_FINDING = re.compile(r"^  (?:\S.*), commit [0-9a-f]{7}, rule \S+, "
@@ -82,7 +95,8 @@ def plain_path(p: str) -> str:
 def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
     """adopt-preview.sh's lines: new, there (left untouched) and leftover paths,
     of a preview rendered for the archetype the plan names."""
-    out: dict[str, list[str]] = {"new": [], "there": [], "leftover": [], "from": [text.split("\n", 1)[0][3:].removesuffix(" (nothing written)")]}
+    out: dict = {"new": [], "there": [], "leftover": [], "compare": {},
+                 "from": [text.split("\n", 1)[0][3:].removesuffix(" (nothing written)")]}
     if not text.startswith("-- preview: ") or not re.search(r"^-- new \d+ · ", text, re.MULTILINE):
         raise Unsure("the preview is not adopt-preview.sh's complete output")
     if not re.match(rf"-- preview: \S+ \S+, archetype {re.escape(archetype)}, ", text):
@@ -94,7 +108,41 @@ def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
         if not m:
             raise Unsure(f"a preview line not read: {line!r}")
         out[m.group(1)].append(plain_path(m.group(2)))
+        if m.group(1) == "there":
+            c = THERE_CLAUSE.fullmatch(m.group(3) or "")
+            if not c:
+                raise Unsure(f"a there line with no comparison read: {line!r}")
+            out["compare"][m.group(2)] = ("same" if c.group(1).startswith("the same") else
+                                          (int(c.group(2)), int(c.group(3))) if c.group(2) else
+                                          "binary" if c.group(1).endswith("binary") else "unread")
     return out
+
+
+def compared(c) -> str:
+    """A there path's comparison, in the body's words: numbers and fixed sentences only."""
+    if c == "same":
+        return "the same as the template's version"
+    if c == "binary":
+        return "the template's version differs (binary)"
+    if c == "unread":
+        return "not compared with the template's version"
+    return f"the template's version adds {c[0]} lines and removes {c[1]} against this one"
+
+
+def kept_entries(preview: dict, kept_map: dict, asked: list[str], reasons: tuple) -> dict:
+    """The files .plinth-adoption.yml keeps: each one the repository has, that a keepable
+    id reads, and that is not the same as the template's; its reason deliberately-different
+    unless the person named another with --kept <path>=<reason>."""
+    kept = {p: [kept_map[p], "deliberately-different"] for p in preview["there"]
+            if p in kept_map and preview["compare"][p] != "same"}
+    seen = set()
+    for item in asked:
+        p, sep, reason = item.rpartition("=")
+        if not sep or p not in kept or reason not in reasons or p in seen:
+            raise Unsure(f"--kept {item!r} is not <a kept path>=<one of {', '.join(reasons)}>, once each")
+        seen.add(p)
+        kept[p][1] = reason
+    return kept
 
 
 def reached(fc, root: Path, fp: str | None) -> bool:
@@ -225,21 +273,22 @@ def tracked_dotenv(fc, root: Path) -> list[str]:
                   and (n := f.rsplit("/", 1)[-1]) not in fc.DOTENV_PLACEHOLDERS and (n == ".env" or n.startswith(".env.")))
 
 
-def record(a, preview, kept_map) -> str:
+def record(a, kept) -> str:
     today = dt.date.fromisoformat(a.today)
     plinth = json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
     lines = ["schema: 1", f"plinth: v{plinth}", f"origin: {a.origin}", f"archetype: {a.archetype}",
              f"started: {today}", "step: files", f"wall_due: {today + dt.timedelta(days=30)}"]
-    kept = [(kept_map[p], p) for p in preview["there"] if p in kept_map]
     if kept:
         lines.append("kept:")
-        for cid, p in kept:
-            lines += [f"  - id: {cid}", f"    path: {json.dumps(p)}", "    reason: deliberately-different",
-                      '    why: "the repository\'s own file, left untouched by the adopt pull request"']
+        for p, (cid, reason) in kept.items():
+            lines += [f"  - id: {cid}", f"    path: {json.dumps(p)}", f"    reason: {reason}",
+                      f"    why: {json.dumps(KEPT_WHY[reason])}"]
+            if reason == "later":
+                lines.append(f"    until: {today + dt.timedelta(days=30)}")
     return "\n".join(lines) + "\n"
 
 
-def body(a, preview, ids, registry, kept_map, present, dotenv, history, zizmor) -> str:
+def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor) -> str:
     n = {k: len(preview[k]) for k in ("new", "there", "leftover")}
     # An id is answered here only when this pull request adds the file it reads
     # (or untracks the .env it names); every other open id stays open, named as such.
@@ -254,7 +303,8 @@ def body(a, preview, ids, registry, kept_map, present, dotenv, history, zizmor) 
     out += [f"- new: `{p}`" for p in [*preview["new"], ".plinth-adoption.yml"]]
     if history["write"]:
         out.append(f"- new: `.gitleaksignore` ({len(history['write'])} keys of the history's, revoked at their issuer)")
-    out += [f"- unchanged: `{p}`" + (f" (kept as `{kept_map[p]}`)" if p in kept_map else "") for p in preview["there"]]
+    out += [f"- unchanged: `{p}`" + (f" (kept as `{kept[p][0]}`, {kept[p][1]})" if p in kept else "")
+            + f": {compared(preview['compare'][p])}" for p in preview["there"]]
     out += [f"- untracked only: `{p}` (removed from git, kept on disk here)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
     out += ["", "## Why each change", ""]
@@ -285,11 +335,14 @@ def body(a, preview, ids, registry, kept_map, present, dotenv, history, zizmor) 
     return "\n".join(out) + "\n"
 
 
-def plan(a, preview, rec, bod, dotenv, history) -> str:
+def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
     out = [f"Adopt plan: archetype `{a.archetype}` (confirm it, or name another: the preview is rendered again).",
            f"From the {preview['from'][0]}", "",
            "New files:"] + [f"  {p}" for p in preview["new"]] + ["  .plinth-adoption.yml"]
     out += ["Left untouched (the repository's own):"] + ([f"  {p}" for p in preview["there"]] or ["  none"])
+    if kept:
+        out += [("Each one .plinth-adoption.yml keeps differs from the template's version, and is kept as "
+                 "deliberately-different unless you say not-applicable or later for it.")]
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
     out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     if dotenv:
@@ -319,6 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     ap.add_argument("--history")
     ap.add_argument("--revoked", action="append", default=[])
+    ap.add_argument("--kept", action="append", default=[])
     for m in ("plan", "body", "record", "paths", "gitleaksignore"):
         mode.add_argument(f"--{m}", action="store_true")
     a = ap.parse_args(argv)
@@ -335,13 +389,14 @@ def main(argv: list[str] | None = None) -> int:
                                a.revoked, Path(a.root), fc)
         if history["write"] and ".gitleaksignore" in preview["new"] + preview["there"]:
             raise Unsure("the template renders a .gitleaksignore: the revoked keys' file is not built over it")
-        rec = record(a, preview, kept_map)
-        bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
+        kept = kept_entries(preview, kept_map, a.kept, fc.adoption_record.KEEP_REASONS)
+        rec = record(a, kept)
+        bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept,
                    presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor, preview, fc, Path(a.root)))
         paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv]
                         + (["write\t.gitleaksignore\n"] if history["write"] else []))
         text = (rec if a.record else bod if a.body else paths if a.paths else gitleaksignore(history) if a.gitleaksignore
-                else plan(a, preview, rec, bod, dotenv, history))
+                else plan(a, preview, rec, bod, dotenv, history, kept))
     except (Unsure, OSError, UnicodeDecodeError, ValueError, KeyError) as exc:
         print(f"adopt-plan: {exc}; nothing printed", file=sys.stderr)
         return 1

@@ -32,7 +32,7 @@ cat > "$pv" <<'PV'
   new      .github/workflows/ci.yml
   new      pyproject.toml
   new      uv.lock
-  there    README.md  (the repository has it: left untouched)
+  there    README.md  (the repository has it: left untouched; the template's differs: +40 -1 lines)
   leftover .github/workflows/build.yml  (a workflow the template does not render; ci.yml runs the tests)
 -- new 4 · already there 1 · leftover candidates 1; your code and tests: 0 lines changed (5 s)
 PV
@@ -54,7 +54,7 @@ grep -qF "Nothing is written before your yes" "$work/out" && grep -qF "archetype
   && ok "the plan asks for the archetype and says nothing is written before the yes" || bad "plan's question"
 [ "$(git -C "$repo" status --porcelain=v1 --ignored; git -C "$repo" rev-parse HEAD)" = "$before" ] \
   && ok "the repository is as it was: nothing written" || bad "the repository changed"
-grep -qxF -- "- new: \`.plinth-adoption.yml\`" "$work/body" && grep -qxF -- "- unchanged: \`README.md\` (kept as \`FC-A02\`)" "$work/body" \
+grep -qxF -- "- new: \`.plinth-adoption.yml\`" "$work/body" && grep -qxF -- "- unchanged: \`README.md\` (kept as \`FC-A02\`, deliberately-different): the template's version adds 40 lines and removes 1 against this one" "$work/body" \
   && grep -qxF -- "- retirement candidate: \`.github/workflows/build.yml\` (not changed here)" "$work/body" \
   && grep -qxF -- "- untracked only: \`.env\` (removed from git, kept on disk here)" "$work/body" \
   && grep -qxF "In every other checkout, pulling this change once merged deletes these files from disk: copy them aside before pulling." "$work/body" \
@@ -126,7 +126,7 @@ stays() { # <description>: FC-D01 named, no zizmor line, in $work/out
     && ok "$1: FC-D01 stays, no zizmor line" || bad "$1: $(d01)"
 }
 pins ownci actions/checkout@v4
-sed 's#^  new      .github/workflows/ci.yml$#  there    .github/workflows/ci.yml  (the repository has it: left untouched)#' "$pv" > "$work/pv-ownci"
+sed 's#^  new      .github/workflows/ci.yml$#  there    .github/workflows/ci.yml  (the repository has it: left untouched; the same as the template'"'"'s)#' "$pv" > "$work/pv-ownci"
 python3 "$plan" --floor "$floor" --preview "$work/pv-ownci" --archetype cli --root "$prepo" --today 2026-12-02 --plan > "$work/out" 2>&1
 stays "the repository keeps its own ci.yml, so ci / lint does not run"
 grep -qxF "The repository keeps its own .github/workflows/ci.yml, so plinth's \`ci / lint\`, and the zizmor read of the repository's workflows in it, do not run on this pull request." "$work/out" \
@@ -144,6 +144,42 @@ pins pinned "$pin"
 python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
 ! grep -qF "FC-D01" "$work/out" && ! grep -qF -- "$zline" "$work/out" && ok "every pin on a commit: neither FC-D01 nor the zizmor line" || bad "pinned"
 floor="$work/floor.json"
+
+refused() { # <description> [adopt-plan args...]
+  local d="$1"; shift; run "$@"
+  [ "$rc" = 1 ] && [ ! -s "$work/out" ] && grep -qF "nothing printed" "$work/err" && ok "$d" || bad "$d (rc $rc)"
+}
+echo "-- a file both have: shown as a comparison; kept as deliberately-different unless the person says otherwise"
+run --plan; grep -qF "kept as deliberately-different unless you say not-applicable or later for it." "$work/out" \
+  && ok "the plan says a kept file's reason is deliberately-different unless the person says otherwise" || bad "kept reason in the plan"
+cp "$pv" "$work/pv.keep"
+for c in "the same as the template's|the same as the template's version" "the template's differs: binary|the template's version differs (binary)" \
+         "not compared|not compared with the template's version"; do
+  sed "s#; the template's differs: +40 -1 lines)#; ${c%%|*})#" "$work/pv.keep" > "$pv"
+  run --body; b="$(cat "$work/out")"; run --record
+  case "$c" in the\ same*) kept=no ;; *) kept=yes ;; esac
+  grep -qxF -- "- unchanged: \`README.md\`$([ $kept = yes ] && echo " (kept as \`FC-A02\`, deliberately-different)"): ${c#*|}" <<<"$b" \
+    && { [ $kept = yes ] && grep -qxF "  - id: FC-A02" "$work/out" || { [ $kept = no ] && ! grep -qF "kept:" "$work/out"; }; } \
+    && ok "README.md ${c%%|*}: shown so in the body; kept: $kept" || bad "comparison ${c%%|*}: $b"
+done
+cp "$work/pv.keep" "$pv"
+for r in not-applicable later; do
+  run --record --kept "README.md=$r"; cp "$work/out" "$work/rec-$r"
+  adopt2="$work/adopted-$r"; rm -rf "$adopt2"; cp -R "$repo" "$adopt2"; cp "$work/rec-$r" "$adopt2/.plinth-adoption.yml"
+  python3 "$root/scripts/floor-check.py" --root "$adopt2" --print-adoption > "$work/adopt-$r.json" 2>/dev/null \
+    && python3 "$root/tests/lib/json-schema-check.py" "$root/scripts/plinth-adoption.schema.json" "$work/adopt-$r.json" > /dev/null 2>&1 \
+    && grep -qxF "    reason: $r" "$work/rec-$r" && { [ $r != later ] || grep -qxF "    until: 2027-01-01" "$work/rec-$r"; } \
+    && run --body --kept "README.md=$r" && grep -qF "(kept as \`FC-A02\`, $r)" "$work/out" \
+    && ok "--kept README.md=$r: the record says so$([ $r = later ] && echo ', due with the wall'), floor-check reads it, the body shows it" || { cp "$work/rec-$r" "$work/out"; bad "--kept $r"; }
+done
+refused "--kept a path the repository does not keep" --record --kept "src/app.py=later"
+refused "--kept a reason the record does not take" --record --kept "README.md=because"
+refused "--kept one path twice" --record --kept "README.md=later" --kept "README.md=not-applicable"
+sed "s#; the template's differs: +40 -1 lines)#; the same as the template's)#" "$work/pv.keep" > "$pv"
+refused "--kept a file the same as the template's (nothing to keep)" --record --kept "README.md=later"
+sed "s#; the template's differs: +40 -1 lines)#)#" "$work/pv.keep" > "$pv"
+refused "a there line with no comparison" --body
+cp "$work/pv.keep" "$pv"
 
 echo "-- nothing from the machine, and nothing the checker quoted"
 # The machine's results and every message carry a home path and an account name;
@@ -170,10 +206,6 @@ done
 [ "$leaks" = 0 ] && ok "a planted home path, account name, renamed item and unknown id appear in no plan, body or record" || bad "machine results leaked"
 floor="$work/floor.json"
 
-refused() { # <description> [adopt-plan args...]
-  local d="$1"; shift; run "$@"
-  [ "$rc" = 1 ] && [ ! -s "$work/out" ] && grep -qF "nothing printed" "$work/err" && ok "$d" || bad "$d (rc $rc)"
-}
 echo "-- the history's secrets: shown in the plan; a revoked key's fingerprint in a new .gitleaksignore"
 fpa="0123456789abcdef0123456789abcdef01234567:config/old.env:generic-api-key:3"
 fpb="89abcdef0123456789abcdef0123456789abcdef:notes.txt:aws-access-token:1"
