@@ -67,6 +67,11 @@ REQUIREMENT = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)[ \t]*(?
 SPECIFIER = re.compile(r"^(?:(?:===|==|!=|~=|<=|>=|<|>)[ \t]*[A-Za-z0-9.*+!_-]+)$")
 REQUIREMENTS = "requirements.txt"
 PACKAGING = ("project", "build-system")
+# What could use requirements.txt besides its name written out (#1544 review): any spelling of
+# a requirements*.txt name in any case, or a glob of .txt files.
+NAMES_IT = re.compile(rb"(?i)requirements[^\s'\"`]*\.txt|\*\.txt")
+# Files whose tool reads requirements.txt by its presence, without naming it.
+BY_PRESENCE = ("Procfile", "app.json", "runtime.txt", "render.yaml", "vercel.json")
 
 
 class Unsure(Exception):
@@ -309,20 +314,42 @@ def merge_pyproject(mine: str, theirs: str) -> dict:
             "merged": merged, "keep_kept": bool(conflict)}
 
 
+def marker(text: str) -> tuple | None:
+    """An environment marker compared as written inside its quotes, and with spacing and the
+    quote mark itself left out outside them (#1544 review); None when a quote is not closed."""
+    out: list[tuple[str, str]] = []
+    i, plain = 0, ""
+    while i < len(text):
+        c = text[i]
+        if c in "'\"":
+            j = text.find(c, i + 1)
+            if j < 0:
+                return None
+            out += [("o", "".join(plain.split())), ("s", text[i + 1:j])]
+            plain, i = "", j + 1
+            continue
+        plain += c
+        i += 1
+    out.append(("o", "".join(plain.split())))
+    return tuple(x for x in out if x != ("o", ""))
+
+
 def requirement(line: str) -> tuple | None:
     """A requirement line read whole (the name normalized as PEP 503 says, the extras, the
     version specifiers, the marker), or None when it is not one this reads."""
     m = REQUIREMENT.match(line)
     if not m:
         return None
-    name, extras, specs, marker = m.groups()
+    name, extras, specs, mk = m.groups()
     spec = [s.strip() for s in specs.split(",")] if specs.strip() else []
     if any(not SPECIFIER.match(s) for s in spec):
         return None
+    mark = marker(mk or "")
+    if mark is None:
+        return None
     return (re.sub(r"[-_.]+", "-", name).lower(),
             tuple(sorted(re.sub(r"[-_.]+", "-", e.strip()).lower() for e in (extras or "").split(",") if e.strip())),
-            tuple(sorted(re.sub(r"[ \t]+", "", s) for s in spec)),
-            " ".join((marker or "").replace("'", '"').split()))
+            tuple(sorted(re.sub(r"[ \t]+", "", s) for s in spec)), mark)
 
 
 def requirement_lines(text: str) -> tuple[dict, str | None]:
@@ -340,6 +367,43 @@ def requirement_lines(text: str) -> tuple[dict, str | None]:
         if r is None:
             return {}, f"line {n} does not read as a requirement (`{line}`)"
         out[r] = line
+    return out, None
+
+
+def names_it(path: Path) -> bool:
+    """Do a file's bytes (any encoding, any size, read in parts) hold a requirements*.txt
+    name or a .txt glob?"""
+    tail = b""
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            if NAMES_IT.search(tail + chunk):
+                return True
+            tail = chunk[-256:]
+    return False
+
+
+def users(root: Path, tracked: set[str]) -> tuple[list[str], str | None]:
+    """What else in the repository could use requirements.txt, each as a line for the plan,
+    or why that is not known (fail-safe, #1544 review)."""
+    req = (root / REQUIREMENTS).resolve()
+    out = []
+    for p in sorted(tracked - {REQUIREMENTS}):
+        f = root / p
+        if f.is_symlink():
+            try:
+                if f.resolve() == req:
+                    out.append(f"`{p}` is a symlink to `{REQUIREMENTS}`")
+            except (OSError, RuntimeError):
+                return [], f"the symlink `{p}` does not resolve"
+            continue
+        if f.is_dir():
+            return [], f"a submodule (`{p}`) is not read, so what uses `{REQUIREMENTS}` is not known"
+        if not f.is_file():
+            continue
+        if p.rsplit("/", 1)[-1] in BY_PRESENCE or (p.endswith("dependabot.yml") and b"pip" in f.read_bytes()):
+            out.append(f"`{p}` is read by a tool that uses it by its presence")
+        elif names_it(f):
+            out.append(f"`{p}` names `{REQUIREMENTS}`")
     return out, None
 
 
@@ -374,13 +438,13 @@ def plan_requirements(root: Path, tracked: set[str], pyproject: str | None, remo
         return {**none, "verdict": "not offered for removal: it differs from `pyproject.toml`'s `[project]` `dependencies`",
                 "conflict": [f"only in `{REQUIREMENTS}`: `{reqs[r]}`" for r in reqs if r not in have]
                 + [f"only in `pyproject.toml`: `{have[r]}`" for r in have if r not in reqs]}
-    # A tracked text file up to 1 MB that names it (a Dockerfile, a workflow, a Procfile).
-    names = sorted(p for p in tracked if p != REQUIREMENTS and (root / p).is_file() and not (root / p).is_symlink()
-                   and (root / p).stat().st_size <= 1_000_000 and REQUIREMENTS in (text_of(root / p) or ""))
-    if names:
+    named, why = users(root, tracked)
+    if why:
+        return {**none, "verdict": f"check needed: {why}; not offered for removal"}
+    if named:
         return {**none, "verdict": "not offered for removal: the same requirements as `pyproject.toml`'s, "
                                    "but other tracked files name it",
-                "conflict": [f"`{p}` names `{REQUIREMENTS}`" for p in names]}
+                "conflict": named}
     same = "the same requirements as `pyproject.toml`'s `[project]` `dependencies`"
     if remove:
         return {"verdict": f"removed: {same}", "stays": "nothing: the file is removed", "remove": True}

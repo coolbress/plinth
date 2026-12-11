@@ -272,6 +272,39 @@ grep -qxF "requirements.txt: not offered for removal: the same requirements as \
   && ok "the same, but a Dockerfile and a workflow name it: not offered, both named" || bad "named elsewhere"
 python3 "$merge" --render "$vr" --root "$v" --remove requirements.txt --plan > "$work/out" 2> "$work/err"
 [ "$?" = 1 ] && [ ! -s "$work/out" ] && grep -qF "does not offer it for removal" "$work/err" && ok "--remove for a file not offered: refused, nothing printed" || bad "remove refused"
+# What "the same" and "nothing else uses it" must not miss (#1544 review): quoted marker text is
+# compared as written; a symlink to it, a file naming it in another encoding or case or past
+# 1 MB, a glob that could match it, a tool that reads it by its presence, or a submodule
+# whose files are not read, each keep it from being offered.
+req quoted 'demo; platform_version == "#1 SMP  PREEMPT"\n' '["demo; platform_version == \"#1 SMP PREEMPT\""]'
+mplan --plan
+grep -qxF "requirements.txt: not offered for removal: it differs from \`pyproject.toml\`'s \`[project]\` \`dependencies\`" "$work/out" \
+  && ok "two spaces inside a quoted marker value are not one: not the same" || bad "quoted marker"
+req quoted2 'demo; python_version>="3.9"\n' '["demo ; python_version >= '"'"'3.9'"'"'"]'
+mplan --plan
+grep -qF "requirements.txt: offered for removal" "$work/out" && ok "spacing and quote marks outside the quoted value do not count" || bad "marker outside quotes"
+req symlink 'requests>=2\n' '["requests>=2"]'; ln -s requirements.txt "$v/deploy.txt"; printf 'RUN pip install -r deploy.txt\n' > "$v/Dockerfile"; commit
+mplan --plan
+grep -qxF "    \`deploy.txt\` is a symlink to \`requirements.txt\`" "$work/out" && grep -qF "requirements.txt: not offered for removal" "$work/out" \
+  && ok "a tracked symlink to it: not offered, the symlink named" || bad "symlink"
+for c in "latin1|Procfile.in|\xe9 pip install -r requirements.txt\n|names \`requirements.txt\`" \
+         "case|Makefile|install:\n\tpip install -r REQUIREMENTS.TXT\n|names \`requirements.txt\`" \
+         "glob|Dockerfile|COPY *.txt /app/\n|names \`requirements.txt\`" \
+         "presence|Procfile|web: gunicorn app:app\n|is read by a tool that uses it by its presence"; do
+  IFS='|' read -r label file body how <<<"$c"
+  req "n-$label" 'requests>=2\n' '["requests>=2"]'; printf -- "$body" > "$v/$file"; commit; mplan --plan
+  grep -qxF "    \`$file\` $how" "$work/out" \
+    && grep -qF "requirements.txt: not offered for removal" "$work/out" && ok "$label: not offered, $file named" || bad "named: $label"
+done
+req big 'requests>=2\n' '["requests>=2"]'; python3 -c "import sys; open(sys.argv[1],'w').write('x'*1_100_000 + '\npip install -r requirements.txt\n')" "$v/setup.sh"; commit
+mplan --plan
+grep -qxF "    \`setup.sh\` names \`requirements.txt\`" "$work/out" && ok "a file past 1 MB is read too" || bad "big file"
+req sub 'requests>=2\n' '["requests>=2"]'; inner="$work/inner"; rm -rf "$inner"; git init -q "$inner"; printf 'x\n' > "$inner/f"
+git -C "$inner" -c user.name=t -c user.email=t@t add -A; git -C "$inner" -c user.name=t -c user.email=t@t commit -qm i
+git -C "$v" -c protocol.file.allow=always submodule add -q "$inner" vendor/inner 2>/dev/null; commit
+mplan --plan
+grep -qxF "requirements.txt: check needed: a submodule (\`vendor/inner\`) is not read, so what uses \`requirements.txt\` is not known; not offered for removal" "$work/out" \
+  && ok "a submodule: check needed" || bad "submodule"
 req notoml 'requests>=2\n' '["requests>=2"]'
 PYTHONPATH="$nottoml" python3 "$merge" --render "$vr" --root "$v" --plan > "$work/out" 2>&1
 grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no tomllib before 3.11): run the plan again with Python 3.11 or later; not offered for removal" "$work/out" \
