@@ -87,6 +87,23 @@ grep -qxF "  git -c core.hooksPath=/dev/null push -u origin plinth/adopt" "$work
   && grep -qF -- "-- floor-check on plinth/adopt: exit 0 (pass 3)" "$work/out" \
   && ok "floor-check run on the branch, then the push and pull-request lines printed, not run, and where things stand" || bad "ready output"
 
+echo "-- a key of the history's the person says is revoked: its fingerprint in a new .gitleaksignore"
+fp="0123456789abcdef0123456789abcdef01234567:config/old.env:generic-api-key:3"
+printf 'history read: 1 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):\n  config/old.env, commit 0123456, rule generic-api-key, fingerprint %s\n' "$fp" > "$work/history"
+fixture "$work/project"; approve
+python3 "$p/scripts/adopt-plan.py" --floor "$work/floor.json" --preview "$work/preview" --archetype cli --root "$repo" \
+  --today 2026-12-02 --history "$work/history" --revoked "$fp" --plan > "$work/approved"
+MOCK_FLOOR_EXIT=0 run --history "$work/history" --revoked "$fp"
+[ "$rc" = 0 ] && git -C "$repo" diff --no-renames --name-status main plinth/adopt | grep -qxF "$(printf 'A\t.gitleaksignore')" \
+  && [ "$(git -C "$repo" show plinth/adopt:.gitleaksignore | grep -v '^#')" = "$fp" ] \
+  && ok "the approved plan with a revoked key: .gitleaksignore committed with its fingerprint only" || bad "the .gitleaksignore (rc $rc)"
+fixture "$work/project"; approve
+python3 "$p/scripts/adopt-plan.py" --floor "$work/floor.json" --preview "$work/preview" --archetype cli --root "$repo" \
+  --today 2026-12-02 --history "$work/history" --revoked "$fp" --plan > "$work/approved"
+before="$(state)"; MOCK_FLOOR_EXIT=0 run --history "$work/history"
+[ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
+  && ok "a revoked key the plan named, left out of the apply: nothing written" || bad "revoked left out (rc $rc)"
+
 echo "-- not approved: nothing written"
 fixture "$work/project"; approve; before="$(state)"
 sed -i.bak 's/^Adopt plan: /Adopt plan:  /' "$work/approved"; run

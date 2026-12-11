@@ -26,7 +26,9 @@ AGENTS_MAX_BYTES = 7500
 # its body says to read before acting (tests/lib/skill_reads.py says how they
 # are found), set at the day's size and a little over (#1181). A file the
 # body names to read only when asked is not counted.
-READS_ADOPT_MAX_BYTES = 5000
+# adopt raised for the history's secrets read before the plan, and the keys
+# the person says are revoked (#1106).
+READS_ADOPT_MAX_BYTES = 5400
 READS_ARSENAL_MAX_BYTES = 12000
 # floor-check raised for the standards view (#1116): how to call it and that
 # it is no score, said where the command is read.

@@ -2,7 +2,8 @@
 # Read the secrets in a repository's history before adopting plinth's template
 # (#1106), the way the adopt pull request's `ci / secrets` will: `gitleaks git
 # --redact` over every ref, at the gitleaks version python-ci.yml pins. Each
-# finding is named by file, commit and rule, never by its value. Reads only:
+# finding is named by file, commit and rule, never by its value, with the
+# .gitleaksignore fingerprint gitleaks would give it. Reads only:
 # nothing is written to the repository.
 #
 #   adopt-history-secrets.sh [--root <dir>]
@@ -133,10 +134,15 @@ safe = lambda v, rx: v if isinstance(v, str) and re.fullmatch(rx, v) else "(unre
 for x in found:
     x = x if isinstance(x, dict) else {}
     f = x.get("File") if isinstance(x.get("File"), str) and x["File"].isprintable() else "(unreadable)"
-    print(f"  {f}, commit {safe(x.get('Commit'), r'[0-9a-f]{7,64}')[:7]}, rule {safe(x.get('RuleID'), r'[A-Za-z0-9_.-]{1,80}')}")
+    c, rule, line = safe(x.get("Commit"), r"[0-9a-f]{40}(?:[0-9a-f]{24})?"), safe(x.get("RuleID"), r"[A-Za-z0-9_.-]{1,80}"), x.get("StartLine")
+    # The .gitleaksignore line, as gitleaks writes it for a git scan, built from the
+    # fields read here, never the Fingerprint field of the report: commit, file, rule, line.
+    ok = "(unreadable)" not in (f, c, rule) and isinstance(line, int) and not isinstance(line, bool) and line >= 0
+    fp = f"fingerprint {c}:{f}:{rule}:{line}" if ok else "fingerprint not read"
+    print(f"  {f}, commit {safe(x.get('Commit'), r'[0-9a-f]{7,64}')[:7]}, rule {rule}, {fp}")
 PY
 )" || { echo "history read: not verified: gitleaks reported a leak and its report could not be read; the adopt pull request's ci / secrets reads the history"; exit 0; }
 echo "history read: $(grep -c . <<<"$lines") secrets found by gitleaks $have in the history, named by file, commit and rule (never the value):"
 printf '%s\n' "$lines"
 echo "  revoke each key at its issuer first: removing it from the history does not undo its exposure"
-echo "  a .gitleaksignore line goes into the adopt pull request only for a key you say is revoked"
+echo "  a .gitleaksignore line (its fingerprint) goes into the adopt pull request only for a key you say is revoked"
