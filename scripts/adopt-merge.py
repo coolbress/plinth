@@ -371,14 +371,17 @@ def requirement_lines(text: str) -> tuple[dict, str | None]:
 
 
 def names_it(path: Path) -> bool:
-    """Do a file's bytes (any encoding, any size, read in parts) hold a requirements*.txt
-    name or a .txt glob?"""
+    """Do a file's bytes (any size, read in parts) hold a requirements*.txt name or a .txt
+    glob? NUL bytes are left out first, so the name is found in UTF-16 and UTF-32 too, with
+    or without a BOM (#1544 review round 2). A binary file is read the same way and is not a
+    check needed: only a match keeps requirements.txt, so an image does not stop the offer."""
     tail = b""
     with path.open("rb") as f:
         while chunk := f.read(1 << 20):
-            if NAMES_IT.search(tail + chunk):
+            data = tail + chunk.replace(b"\0", b"")
+            if NAMES_IT.search(data):
                 return True
-            tail = chunk[-256:]
+            tail = data[-256:]
     return False
 
 

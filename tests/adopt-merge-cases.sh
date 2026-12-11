@@ -296,6 +296,17 @@ for c in "latin1|Procfile.in|\xe9 pip install -r requirements.txt\n|names \`requ
   grep -qxF "    \`$file\` $how" "$work/out" \
     && grep -qF "requirements.txt: not offered for removal" "$work/out" && ok "$label: not offered, $file named" || bad "named: $label"
 done
+# A file in UTF-16 or UTF-32 holds the name with NUL bytes between its letters (#1544 review
+# round 2): read with the NULs left out. An image beside it does not make it a check needed.
+for enc in utf-16 utf-16-be utf-32; do
+  req "w-$enc" 'requests>=2\n' '["requests>=2"]'
+  python3 -c "import sys; open(sys.argv[1],'wb').write('pip install -r requirements.txt\r\n'.encode(sys.argv[2]))" "$v/install.ps1" "$enc"
+  printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x01\0' > "$v/logo.png"; commit; mplan --plan
+  grep -qxF "    \`install.ps1\` names \`requirements.txt\`" "$work/out" && ! grep -qF "logo.png" "$work/out" \
+    && ok "$enc: the name found, the file named; a binary image beside it named nowhere" || bad "encoding: $enc"
+done
+req image 'requests>=2\n' '["requests>=2"]'; printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR' > "$v/logo.png"; commit; mplan --plan
+grep -qF "requirements.txt: offered for removal" "$work/out" && ok "a binary image alone: still offered" || bad "image alone"
 req big 'requests>=2\n' '["requests>=2"]'; python3 -c "import sys; open(sys.argv[1],'w').write('x'*1_100_000 + '\npip install -r requirements.txt\n')" "$v/setup.sh"; commit
 mplan --plan
 grep -qxF "    \`setup.sh\` names \`requirements.txt\`" "$work/out" && ok "a file past 1 MB is read too" || bad "big file"
