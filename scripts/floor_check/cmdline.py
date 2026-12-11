@@ -446,6 +446,8 @@ def main() -> int:
             experimental.check_osi_licence(a.repo, network)
 
     if a.standards:
+        # Baseline QA-01 asks a public repository: the view reads the answer (#1116).
+        render.run_info["private"] = experimental.repository_private(a.repo, network) if host != "gitlab" else None
         experimental.check_committed_executables(root)
         experimental.check_security_response_time(root)
         if host != "gitlab":

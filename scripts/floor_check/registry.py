@@ -41,6 +41,29 @@ VIEWS = ("report", "json", "opt-in:machine", "opt-in:standards", "opt-in:all")
 # The OSPS Baseline release an entry's `baseline` ids come from;
 # tests/floor-check-registry.sh holds every id to that release's list.
 OSPS_BASELINE = "v2026.08.28"
+# Its assessment requirements by maturity level, in the checklist's order
+# (https://baseline.openssf.org/versions/2026-08-28-checklist.md): the levels
+# the standards view picks from (#1116). Level N's controls are those of
+# levels 1 to N.
+OSPS_LEVELS: dict[int, tuple[str, ...]] = {
+    1: ("OSPS-AC-01.01", "OSPS-AC-02.01", "OSPS-AC-03.01", "OSPS-AC-03.02", "OSPS-BR-01.01", "OSPS-BR-01.03",
+        "OSPS-BR-03.01", "OSPS-BR-03.02", "OSPS-BR-07.01", "OSPS-DO-01.01", "OSPS-DO-02.01", "OSPS-GV-02.01",
+        "OSPS-GV-03.01", "OSPS-LE-02.01", "OSPS-LE-02.02", "OSPS-LE-03.01", "OSPS-LE-03.02", "OSPS-QA-01.01",
+        "OSPS-QA-01.02", "OSPS-QA-02.01", "OSPS-QA-04.01", "OSPS-QA-05.01", "OSPS-QA-05.02", "OSPS-VM-02.01"),
+    2: ("OSPS-AC-04.01", "OSPS-BR-02.01", "OSPS-BR-04.01", "OSPS-BR-05.01", "OSPS-BR-06.01", "OSPS-DO-06.01",
+        "OSPS-DO-07.01", "OSPS-GV-01.01", "OSPS-GV-01.02", "OSPS-GV-03.02", "OSPS-LE-01.01", "OSPS-QA-03.01",
+        "OSPS-QA-06.01", "OSPS-SA-01.01", "OSPS-SA-02.01", "OSPS-SA-03.01", "OSPS-VM-01.01", "OSPS-VM-03.01",
+        "OSPS-VM-04.01"),
+    3: ("OSPS-AC-04.02", "OSPS-BR-01.04", "OSPS-BR-02.02", "OSPS-BR-07.02", "OSPS-DO-03.01", "OSPS-DO-03.02",
+        "OSPS-DO-04.01", "OSPS-DO-05.01", "OSPS-GV-04.01", "OSPS-QA-02.02", "OSPS-QA-04.02", "OSPS-QA-06.02",
+        "OSPS-QA-06.03", "OSPS-QA-07.01", "OSPS-SA-03.02", "OSPS-VM-04.02", "OSPS-VM-05.01", "OSPS-VM-05.02",
+        "OSPS-VM-05.03", "OSPS-VM-06.01", "OSPS-VM-06.02"),
+}
+# The controls a one-person project cannot meet by definition (#1116): the
+# standards view prints them on one line, never as failures. plinth's agent
+# reviewer is not a second person.
+ONE_PERSON = {"OSPS-LE-01.01": "every commit's sign-off that its author may contribute it",
+              "OSPS-QA-07.01": "a non-author's approval before a merge"}
 DOCS = "skills/floor-check/reference.md"
 
 

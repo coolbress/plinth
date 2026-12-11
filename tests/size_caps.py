@@ -28,7 +28,9 @@ AGENTS_MAX_BYTES = 7500
 # body names to read only when asked is not counted.
 READS_ADOPT_MAX_BYTES = 5000
 READS_ARSENAL_MAX_BYTES = 12000
-READS_FLOOR_CHECK_MAX_BYTES = 10500
+# floor-check raised for the standards view (#1116): how to call it and that
+# it is no score, said where the command is read.
+READS_FLOOR_CHECK_MAX_BYTES = 10800
 READS_GUIDE_MAX_BYTES = 19500
 # new-project raised for --calls-claude (#1071): the recommendation from a
 # chatbot description and never asking for the key are what the agent says

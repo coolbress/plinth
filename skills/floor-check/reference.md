@@ -861,6 +861,49 @@ dogfooding ledger (#1117) shows it is not noise.
   archetypes are not applicable; a missing `release.yml` prints no line
   (FC-C08 reads that).
 
+### The view
+
+`floor-report.py --standards [--level 1|2|3]` reads one run's JSON
+and prints the OSPS Baseline controls of levels 1 to the level asked (1
+when none is; the levels are cumulative), from `OSPS_LEVELS` in
+`scripts/floor_check/registry.py`, beside the release `OSPS_BASELINE`
+pins. Its first line names the release, the level and the command for
+the levels above it; the second counts the controls floor-check reads at
+that level by state. It reads nothing
+itself, writes no note and makes no file: no score, badge or
+`security-insights.yml` comes of it.
+
+- **A control floor-check reads** (an entry's `baseline` names it) is one
+  line, from the results of every check that reads it:
+  - any FAIL or WARN fails it, and its line says what the checks said, each
+    with its own mark (a WARN stays a WARN there);
+  - otherwise any SKIP leaves it not evaluated, with what the checks said;
+  - otherwise any PASS passes it, naming the checks;
+  - otherwise an INFO (a fact, not a verdict) leaves it not evaluated,
+    with what the check said;
+  - N/A alone does not apply;
+  - no result at all from its checks (another host, archetype or flag) is
+    not evaluated, "not read in this run", naming them.
+- **QA-01.01 and QA-01.02** (a public repository, a public record of its
+  changes) do not apply on a private repository: `--standards` records the
+  `private` answer of `repos/<repo>` in the run's JSON, the answer the
+  licence check (FC-C29) reads. On a public repository, with no `--repo`, on
+  GitLab, or with the answer unread, they are among the controls with no read:
+  no check of floor-check's reads them.
+- **The controls floor-check has no read for** are one line, "not
+  evaluated", by id.
+- **What a one-person project cannot meet** is one line, never a failure:
+  the Baseline controls among them at the level (`ONE_PERSON`: LE-01.01, a
+  sign-off on every commit, at level 2; QA-07.01, a non-author's approval, at
+  level 3), and two-person review, SLSA Source level 4's two-person
+  agreement and a bus factor of 2. plinth's agent reviewer is not a second
+  person.
+
+Decided 2026-12-11: with no level given the view shows level 1; a WARN
+fails a control, its line keeping the mark; the controls floor-check has no
+read for share one line; the licence's OSI status stays in the default
+report as well as in the view, as #1114's criterion lists it.
+
 ## The records
 
 `floor-check records` runs the checker with `--records`, which calls

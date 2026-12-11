@@ -44,6 +44,13 @@
       ],
       "description": "owner/name (group/name on GitLab), or null when the run had no --repo."
     },
+    "private": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "With --standards only: whether the GitHub repository is private, from the answer the licence check reads; null with no --repo, on GitLab, or when the answer was not read. The standards view reads OSPS Baseline QA-01 from it."
+    },
     "results": {
       "type": "array",
       "items": {

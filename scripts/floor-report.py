@@ -4,6 +4,7 @@ scripts/floor-check.py --format json (read on stdin or from a file).
 
     floor-check.py ... --format json | floor-report.py --root .
     floor-report.py --root . [--all | --area <area>] [--no-note] [run.json]
+    floor-report.py --standards [--level 1|2|3] [run.json]
 
 It prints, in English for the skill to say in the person's language:
   - one verdict line;
@@ -24,6 +25,13 @@ It prints, in English for the skill to say in the person's language:
   - one question, last.
 No check id appears in it. --all prints every result the run reported, the
 PASS lines included; --area one area's results the same way.
+
+--standards prints the standards view instead (#1116): the run's results
+grouped by OSPS Baseline control, for levels 1 to --level (1 when
+not given): each control floor-check reads as pass, fail, not evaluated or not
+applicable, the controls it has no read for on one line, and what a
+one-person project cannot meet on one line, never as a failure. No score,
+badge or file comes of it, and it reads and writes no note.
 
 The last run is kept in one note on this machine,
 $XDG_CACHE_HOME/plinth/<host>-<owner>-<repo>/floor.json (~/.cache without
@@ -455,6 +463,80 @@ def report(doc: dict, prev: dict | None, now: dict | None, adopt: bool = False, 
     return out
 
 
+# The view's four states, and a check's states under each (#1116): a WARN is
+# a fail here, its line keeping the check's own mark.
+FAILING, UNREAD = ("fail", "warn"), ("unknown", "review")
+# What a one-person project cannot meet outside Baseline, on the same line.
+ONE_PERSON_ELSE = "two-person review, SLSA Source level 4's two-person agreement and a bus factor of 2"
+
+
+def control(rs: list[dict]) -> tuple[str, str]:
+    """One control's state and its line's words, from the results of the
+    checks that read it: any FAIL or WARN fails it, then any SKIP leaves it
+    not evaluated, then any PASS passes it, then an INFO leaves it not
+    evaluated with what it said; N/A alone does not apply. A
+    failing or unread line says what the checks said; a passing one names them."""
+    tops = [r for r in rs if not r["message"].startswith("  ")]
+    def said(states: tuple[str, ...]) -> str:
+        return "; ".join(f"{r['shown']} {first_line(r)}" for r in tops if r["state"] in states)
+    states = {r["state"] for r in tops}
+    if states & set(FAILING):
+        return "fail", said(FAILING)
+    if states & set(UNREAD):
+        return "not evaluated", said(UNREAD)
+    if "pass" in states:
+        return "pass", "; ".join(dict.fromkeys(r["name"] for r in tops if r["state"] == "pass"))
+    # An INFO is a fact, not a verdict: the check ran, so its words are shown.
+    if "info" in states:
+        return "not evaluated", said(("info",))
+    if "not_applicable" in states:
+        return "not applicable", said(("not_applicable",))
+    return "not evaluated", "not read in this run"
+
+
+def standards(doc: dict, level: int) -> list[str]:
+    # beside this file; the view is the only reader of it here
+    from floor_check import registry
+    controls = [c for n in range(1, level + 1) for c in registry.OSPS_LEVELS[n]]
+    readers: dict[str, list[str]] = {}
+    for i, e in registry.REGISTRY.items():
+        for c in e["baseline"]:
+            readers.setdefault(c, []).append(i)
+    lines, counts = [], dict.fromkeys(("pass", "fail", "not evaluated", "not applicable"), 0)
+    unread, alone = [], [c for c in controls if c in registry.ONE_PERSON]
+    for c in controls:
+        if c in registry.ONE_PERSON:
+            continue
+        if c in ("OSPS-QA-01.01", "OSPS-QA-01.02") and doc.get("private") is True:
+            state, words = "not applicable", "a private repository: Baseline asks a publicly readable one"
+        elif c in readers:
+            state, words = control([r for r in doc["results"] if r["id"] in readers[c]])
+            if words == "not read in this run":
+                names = "; ".join(registry.REGISTRY[i]["name"] for i in readers[c])
+                words += f" (another host, archetype or flag): {names}"
+        else:
+            unread.append(c)
+            continue
+        counts[state] += 1
+        lines.append(f"  {state:<15} {c}  {words}")
+    out = []
+    if doc.get("crashed"):
+        out.append(f"The check stopped early ({doc['crashed']['error']}): this is what it read before. Nothing was changed.")
+    wider = {1: " (`/plinth:floor-check standards 2` or `/plinth:floor-check standards 3` for more)",
+             2: " (`/plinth:floor-check standards 3` for more)"}.get(level, "")
+    out.append(f"OSPS Baseline {registry.OSPS_BASELINE}, level {level}{wider}: its {len(controls)} controls, by what "
+               "floor-check reads. No score and no badge: a signal, not a certification.")
+    out.append(f"Of the controls floor-check reads, {sum(counts.values())} at this level: "
+               + ", ".join(f"{n} {s}" for s, n in counts.items()) + ".")
+    out += lines
+    if unread:
+        out.append(f"Not evaluated, floor-check has no read for them ({len(unread)}): {', '.join(unread)}.")
+    named = "".join(f"{c} ({registry.ONE_PERSON[c]}), " for c in alone)
+    out.append(f"Not for a one-person project, never a failure here: {named}{ONE_PERSON_ELSE}; "
+               "plinth's agent reviewer is not a second person.")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run", nargs="?", help="the --format json document; stdin when left out")
@@ -462,6 +544,9 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="every result, the PASS lines included")
     ap.add_argument("--area", help="one area's results, every line")
     ap.add_argument("--no-note", action="store_true", help="neither read nor write the last-run note")
+    ap.add_argument("--standards", action="store_true", help="the standards view: OSPS Baseline controls by level")
+    ap.add_argument("--level", type=int, choices=(1, 2, 3), default=1,
+                    help="with --standards, the controls of levels 1 to this one (default 1)")
     ap.add_argument("--unasked", action="store_true",
                     help="the person did not start this check in this turn: end with no question and no offer")
     a = ap.parse_args()
@@ -471,6 +556,9 @@ def main() -> int:
     except ValueError:
         print("The check printed no report this can read (it may have stopped on a usage error). Nothing was changed.")
         return 2
+    if a.standards:
+        print("\n".join(standards(doc, a.level)))
+        return 0
     if a.all or a.area:
         res = [r for r in doc["results"] if not a.area or r["area"] == a.area]
         if a.area and not res:

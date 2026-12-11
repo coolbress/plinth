@@ -151,6 +151,10 @@ as the `--sandbox` item says. For `floor-check records`, give `floor-check.py`
 `--records` (`--all`: every record) and the report `--area records`; it keeps
 `records.json` beside the note: the next run's window.
 
+For `floor-check standards [2|3]`, add `--standards` to `floor-check.py` and
+give the report `--standards --level <n>` (1 when none); give its output whole,
+ids as printed. Never call it a score, a badge or a conformance claim.
+
 The hand-off of each row, as the registry names it:
 
 | Registry `handoff` | Row |

@@ -10,6 +10,7 @@
 #   - every entry that .plinth-adoption.yml may not keep is listed with why (#1112);
 #   - every `baseline` id is in the OSPS Baseline release OSPS_BASELINE names
 #     (tests/fixtures/osps-baseline/<release>.txt);
+#   - OSPS_LEVELS is that list's levels, in its order, and ONE_PERSON names its ids;
 #   - every entry whose view is not `report` is listed with why, and with
 #     whether `ci / floor-check` prints it.
 #   - every entry's `docs` link names a heading of the file it names.
@@ -133,6 +134,24 @@ else:
            f"({mapped} entries carry one)")
     else:
         bad(f"baseline ids not in OSPS Baseline {fc.OSPS_BASELINE}", unknown or ["(the control list is empty)"])
+    # The levels the standards view picks from (#1116), as the list's "# Level N" lines group it.
+    levels: dict[int, list[str]] = {}
+    level = 0
+    for ln in osps.read_text(encoding="utf-8").splitlines():
+        if m := re.fullmatch(r"# Level (\d)", ln.strip()):
+            level = int(m[1])
+        elif re.fullmatch(r"OSPS-[A-Z]{2}-\d\d\.\d\d", ln.strip()):
+            levels.setdefault(level, []).append(ln.strip())
+    held = {k: list(v) for k, v in fc.OSPS_LEVELS.items()}
+    if held == levels and 0 not in levels:
+        ok(f"OSPS_LEVELS is the list's levels, in its order ({', '.join(f'{k}: {len(v)}' for k, v in levels.items())})")
+    else:
+        bad("OSPS_LEVELS differs from the control list's levels", [f"registry {held}", f"list {levels}"])
+    off_list = [c for c in fc.ONE_PERSON if c not in controls]
+    if not off_list:
+        ok("every control the standards view calls not for a one-person project is in the list")
+    else:
+        bad("ONE_PERSON names controls not in the list", off_list)
 
 # Views: what is not in the report, and why.
 off = [i for i, e in reg.items() if e["view"] != "report"]
