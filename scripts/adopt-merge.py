@@ -66,6 +66,7 @@ NO_TOML = ("check needed: this Python cannot read TOML (no tomllib before 3.11):
 REQUIREMENT = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)[ \t]*(?:\[([^\]]*)\])?[ \t]*([^;]*?)[ \t]*(?:;[ \t]*(.*))?$")
 SPECIFIER = re.compile(r"^(?:(?:===|==|!=|~=|<=|>=|<|>)[ \t]*[A-Za-z0-9.*+!_-]+)$")
 REQUIREMENTS = "requirements.txt"
+PACKAGING = ("project", "build-system")
 
 
 class Unsure(Exception):
@@ -272,6 +273,12 @@ def merge_pyproject(mine: str, theirs: str) -> dict:
             conflict.append(f"`{header}`: a table this does not read; not added")
             continue
         name = ".".join(path)
+        if at(md, path) is None and path[0] in PACKAGING:
+            # Decided 2026-12-11 on #1115 (narrowing the append): packaging metadata is never
+            # appended, so a Poetry or setup.py package, or a field yours lists in `dynamic`,
+            # does not change how it builds.
+            conflict.append(f"`[{name}]`: packaging metadata, never appended; not added")
+            continue
         if at(md, path) is None:
             comes.append(f"the table `[{name}]`")
             added.append("\n".join(tlines[start:end]).rstrip("\n"))
@@ -509,8 +516,10 @@ def body(files: dict, gone: list[str]) -> str:
     return ("Merges plinth's template into files this repository already had when it adopted the template. "
             "Each merged file keeps all of its text, byte for byte, as its start: only what the template's "
             "version has and it lacks is appended. A licence is never written, and the project's code and "
-            "tests are not touched.\n\n"
-            f"{fence}text\n{lines}\n{fence}\n")
+            "tests are not touched."
+            + "".join(f" `{p}` is removed: it says what `pyproject.toml`'s `[project]` `dependencies` say."
+                      for p, f in files.items() if f.get("remove"))
+            + f"\n\n{fence}text\n{lines}\n{fence}\n")
 
 
 def main(argv: list[str] | None = None) -> int:

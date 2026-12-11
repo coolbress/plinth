@@ -203,6 +203,16 @@ printf '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n' > "$vr/pyproj
 mplan --record; rec="$(cat "$work/out")"; mplan --plan
 ! grep -qF "FC-C01" <<<"$rec" && grep -qxF "pyproject.toml: merged" "$work/out" && ! grep -qF "stays kept" "$work/out" \
   && ok "no conflict left: pyproject.toml leaves kept" || bad "leaves kept"
+variant pypkg; vrender pypkg
+printf '[tool.poetry]\nname = "mine"\nversion = "1.2.0"\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\nversion = "0.1.0"\n\n[project.urls]\nHomepage = "https://example.org"\n\n[build-system]\nrequires = ["hatchling"]\n\n[tool.ruff]\nline-length = 100\n' > "$vr/pyproject.toml"
+mplan --plan; cp "$work/out" "$work/plan-pkg"; mplan --file pyproject.toml
+grep -qxF "    the table \`[tool.ruff]\`" "$work/plan-pkg" && ! grep -qF "the table \`[project" "$work/plan-pkg" && ! grep -qF "the table \`[build-system]\`" "$work/plan-pkg" \
+  && grep -qxF "    \`[project]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && grep -qxF "    \`[project.urls]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && grep -qxF "    \`[build-system]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && ! grep -qF "hatchling" "$work/out" && ! grep -qF "[project" "$work/out" && grep -qF "pyproject.toml\` stays kept" "$work/plan-pkg" \
+  && ok "no [project] or [build-system] of yours (a Poetry package): neither appended, each reported; [tool.ruff] appended; still kept" || { cp "$work/plan-pkg" "$work/out"; bad "packaging tables"; }
 variant pyinline; vrender pyinline; printf '[project]\nname = "x"\n\n[tool]\nruff = { line-length = 88 }\n' > "$v/pyproject.toml"; commit
 printf '[project]\nname = "x"\n\n[tool.ruff.lint]\nselect = ["E"]\n' > "$vr/pyproject.toml"
 mplan --plan; mplan --paths
@@ -235,6 +245,9 @@ grep -qxF "requirements.txt: offered for removal: the same requirements as \`pyp
 mplan --remove requirements.txt --plan; p1="$(cat "$work/out")"; mplan --remove requirements.txt --paths
 grep -qxF "requirements.txt: removed: the same requirements as \`pyproject.toml\`'s \`[project]\` \`dependencies\`" <<<"$p1" && grep -qxF "remove	requirements.txt" "$work/out" \
   && ok "--remove requirements.txt: the plan removes it" || bad "--remove"
+mplan --remove requirements.txt --body
+head -1 "$work/out" | grep -qF "\`requirements.txt\` is removed: it says what \`pyproject.toml\`'s \`[project]\` \`dependencies\` say." \
+  && ok "--body says requirements.txt is removed, in its prose" || bad "body removal"
 for c in "spec|requests>=2.0,<4\n|[\"requests<3,>=2.0\"]|only in \`requirements.txt\`: \`requests>=2.0,<4\`" \
          "extra|requests[socks]>=2\n|[\"requests>=2\"]|only in \`pyproject.toml\`: \`requests>=2\`" \
          "marker|requests>=2; sys_platform == \"linux\"\n|[\"requests>=2\"]|only in \`requirements.txt\`: \`requests>=2; sys_platform == \"linux\"\`"; do
