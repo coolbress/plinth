@@ -53,6 +53,9 @@ kept:
     why: "the repository's own file, left untouched by the adopt pull request"
 REC
   git -C "$repo" init -q -b main && gt add -A && gt commit -qm init
+  # The identity the script's commit uses, in the test repository alone (user.* is on the
+  # allowed list): a CI runner has none of its own, and no global setting is touched.
+  git -C "$repo" config user.name t && git -C "$repo" config user.email t@t
   gt update-ref refs/remotes/origin/main HEAD && gt symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 }
 approve() { # the plan as the person saw it
