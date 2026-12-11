@@ -68,6 +68,12 @@ REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]
 # git deletes a file another checkout pulls as removed from the index: say so where it is decided.
 DOTENV_PULL = ("In every other checkout, pulling this change once merged deletes these files from disk: "
                "copy them aside before pulling.")
+# Untracking keeps a value out of later commits only: rotation is the person's (Decided 2026-12-11 on #1115).
+DOTENV_ROTATE = ("These files are still in the git history: untracking keeps their values out of later commits only. "
+                 "Rotate every key and password in them at its issuer (make a new one, revoke the old), "
+                 "whether or not the history read above found it.")
+# The body shows no history read, so its line names none above (Decided 2026-12-11 on #1115).
+DOTENV_ROTATE_BODY = DOTENV_ROTATE.replace("the history read above found it", "the history read found it")
 
 
 class Unsure(Exception):
@@ -370,7 +376,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor, file
         out += ["", "## Still open after this pull request", ""]
         out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still] + ([ZIZMOR_PINS] if zizmor else [])
     if dotenv:
-        out += ["", DOTENV_PULL]
+        out += ["", DOTENV_PULL, "", DOTENV_ROTATE_BODY]
     out += ["", "## What stays", "",
             ("Every file marked unchanged above is left as it is. The ones marked `kept as` are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
@@ -408,6 +414,8 @@ def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
     if history["by_hand"]:
         out += [("The repository's own .gitleaksignore is left untouched; add these lines to it yourself, for the keys "
                  "you said are revoked:")] + [f"  {fp}" for fp in history["by_hand"]]
+    if dotenv:
+        out += [DOTENV_ROTATE]  # after the history read it names
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
             ZIZMOR_PLAN if CI_CALLER in preview["new"] else ZIZMOR_KEPT_CI, "",
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]

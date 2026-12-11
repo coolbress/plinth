@@ -60,6 +60,14 @@ grep -qxF -- "- new: \`.plinth-adoption.yml\`" "$work/body" && grep -qxF -- "- u
   && grep -qxF "In every other checkout, pulling this change once merged deletes these files from disk: copy them aside before pulling." "$work/body" \
   && grep -qF "Your code and tests: 0 lines changed · new 4 · left untouched 1 · retirement candidates 1" "$work/body" \
   && ok "the body's change map: new, unchanged (kept), untracked only, retirement candidate, and the summary line" || bad "change map"
+# A tracked .env: key rotation is handed to the person, in the plan and the body (Decided 2026-12-11 on #1115).
+rot="These files are still in the git history: untracking keeps their values out of later commits only. Rotate every key and password in them at its issuer (make a new one, revoke the old), whether or not the history read above found it."
+rotb="${rot/ history read above / history read }"
+grep -qxF "$rot" "$work/out" && grep -qxF "$rotb" "$work/body" && ! grep -qF "history read above" "$work/body" \
+  && [ "$(grep -nxF "$rot" "$work/out" | head -1 | cut -d: -f1)" -gt "$(grep -nF "Tracked .env files, untracked" "$work/out" | cut -d: -f1)" ] && ok "a tracked .env: the plan (after the history read, which it names above) and the body (naming none above) hand key rotation to the person" || bad "rotation line"
+noenv="$work/noenv"; cp -R "$repo" "$noenv"; git -C "$noenv" rm -q --cached .env && git -C "$noenv" -c user.name=t -c user.email=t@t commit -qm untrack
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$noenv" --today 2026-12-02 --plan > "$work/out" 2> "$work/err"
+[ "$?" = 0 ] && ! grep -qF "Rotate every key" "$work/out" && ok "no tracked .env: no rotation line" || bad "rotation without .env"
 map="$(sed -n '/^## Change map/,/^## /p' "$work/body")"
 grep -qxF -- "- unchanged: \`requirements.txt\`" <<<"$map" && grep -qxF -- "- unchanged: \`src/\` (1 file)" <<<"$map" \
   && ! grep -qF '`.github/`' <<<"$map" && [ "$(grep -c '^- ' <<<"$map")" = 10 ] \

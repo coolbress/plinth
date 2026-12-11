@@ -474,18 +474,18 @@ STEP_USES = re.compile(r"^(?:actions/checkout|actions/setup-python|astral-sh/set
 # the one regular expression it replaces backtracked exponentially on `uv run --- --- …`).
 # The arguments are read by value too (#1545 review round 2): after each tool, only options that
 # change no check (output, stopping early) and, for ruff and mypy, `.`; anything else (an option
-# that adds checks, a path, a marker) is what ci.yml does not do. An install takes package names
-# and `.`, `-e .`, `-r <file>`, never an index or a URL.
+# that adds checks, a path, a marker) is what ci.yml does not do. An install is taken only when it
+# is the one the rendered ci.yml runs: the python-ci.yml it calls installs the project with
+# `uv sync --locked` in every job (tests/adopt-merge-cases.sh holds that for each `uv sync` line,
+# in a block or not; its other installs are its own hash-pinned tools); extras, groups, an added
+# package or a requirements file install more than ci.yml does (Decided 2026-12-11 on #1115).
+# `uvx` installs a tool's latest release, not the locked one `uv run` uses: not on the list either.
 TOOLS = {("pytest",): ("-q", "-v", "-vv", "-x", "--quiet", "--verbose", "--exitfirst", "--tb=short", "--color=yes"),
          ("ruff", "check"): ("-q", "--quiet", "--output-format=github", "."),
          ("ruff", "format", "--check"): ("-q", "--quiet", "."),
          ("mypy",): (".",)}
 UV_RUN = ("--frozen", "--locked")
-INSTALLS = {("pip", "install"): ("-e", "-r", "-U", "--upgrade", "-q", "--quiet"),
-            ("uv", "pip", "install"): ("-e", "-r", "-U", "--upgrade", "-q", "--quiet"),
-            ("uv", "sync"): ("--frozen", "--locked", "--all-extras", "--dev", "-q", "--quiet"),
-            ("uv", "venv"): ()}
-PACKAGE = re.compile(r"^(?:\.|\.\[[\w,-]+\]|[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[\w,-]+\])?(?:[=<>!~]=?[\w.*+!-]+)?|[\w./-]+\.txt)$")
+CI_INSTALL = ["uv", "sync", "--locked"]
 # No `env` anywhere: a variable can carry options (PYTEST_ADDOPTS) (#1545 review round 2).
 TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency")
 JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "concurrency")
@@ -684,32 +684,27 @@ def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
 
 def run_allowed(cmd: str) -> bool:
     """Is a run command one of what ci.yml does: pytest, ruff or mypy, alone or after
-    `python -m`, `uvx` or `uv run --frozen/--locked`, with only the options that change no
-    check; or a pip or uv install of packages? No `;`, `&`, `|`, `<`, `>`, backtick or `$`.
+    `python -m` or `uv run --frozen/--locked`, with only the options that change no
+    check; or the install ci.yml runs, `uv sync --locked`? No `;`, `&`, `|`, `<`, `>`, backtick or `$`.
     Read token by token, in time linear in its length (#1545 CodeQL)."""
     if any(c in cmd for c in ";&|<>`$"):
         return False
     tok = cmd.split()
 
-    def tool(rest: list[str], table: dict[tuple[str, ...], tuple[str, ...]], packages: bool = False) -> bool:
+    def tool(rest: list[str], table: dict[tuple[str, ...], tuple[str, ...]]) -> bool:
         for name, allowed in table.items():
             if tuple(rest[:len(name)]) == name:
-                args = rest[len(name):]
-                return all(a in allowed or (packages and not a.startswith("-") and PACKAGE.match(a) is not None)
-                           for a in args)
+                return all(a in allowed for a in rest[len(name):])
         return False
 
     if tok[:2] in (["python", "-m"], ["python3", "-m"]):
-        pip: dict[tuple[str, ...], tuple[str, ...]] = {("pip", "install"): INSTALLS[("pip", "install")]}
-        return tool(tok[2:], TOOLS) or tool(tok[2:], pip, packages=True)
-    if tok[:1] == ["uvx"]:
-        return tool(tok[1:], TOOLS)
+        return tool(tok[2:], TOOLS)
     if tok[:2] == ["uv", "run"]:
         i = 2
         while i < len(tok) and tok[i] in UV_RUN:
             i += 1
         return tool(tok[i:], TOOLS)
-    return tool(tok, TOOLS) or tool(tok, INSTALLS, packages=tok[:2] != ["uv", "venv"])
+    return tok == CI_INSTALL or tool(tok, TOOLS)
 
 
 def ci_green(checks: Path | None, head: str) -> str | None:
