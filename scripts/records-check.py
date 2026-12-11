@@ -1088,8 +1088,9 @@ NS_START = re.compile(r"^#{2,3}[ \t]+Not sure yet[ \t]*$", re.IGNORECASE)
 NS_ITEM = re.compile(r"^[ \t]*(?:[-*]|[0-9]+[.)])[ \t]+")
 NS_NONE = re.compile(r"^(?:[-*][ \t]+)?(?:_no response_|none)(?:[^a-z]|$)", re.IGNORECASE)
 NS_DEFAULT = re.compile(r"\bdefault[ \t]*:", re.IGNORECASE)
-# A line that says nothing is open ("Nothing open.") is no question (#1527).
-NS_NOTHING = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask)(?:[^a-z]|$)",
+# A line that says only that nothing is open ("Nothing open.") is no question (#1527); one that
+# goes on ("Nothing open, but: should x?") is read as any other line.
+NS_NOTHING = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask)[ \t]*[.!]?[ \t]*$",
                         re.IGNORECASE)
 
 

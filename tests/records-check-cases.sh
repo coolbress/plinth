@@ -1383,6 +1383,10 @@ cases = [
     ("## Not sure yet\n\nNothing open.\n\n- Whether a or b?\n", 1),
     ("## Not sure yet\n\nNothing open.\n\nWhether a or b?\n", 1),
     ("## Not sure yet\n\nNothing opens the file before b?\n", 1),
+    # A line that goes on past the sentence is read as any other line (#1527 review).
+    ("## Not sure yet\n\n- Nothing open yet, but: should export include headers?\n", 1),
+    ("## Not sure yet\n\nNothing open — whether to quote fields?\n", 1),
+    ("## Not sure yet\n\nNOTHING OPEN!\n", 0),
     ("## Not sure yet\n\nNone.\n", 0),
     ("### Not sure yet\n\n_No response_\n", 0),
     ("## Not sure yet\n\n- Keep a draft? Default: no.\n- Quote every field?\n", 1),
