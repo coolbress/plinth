@@ -54,7 +54,7 @@ OPEN_STATES = ("fail", "warn", "unknown")
 PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \((.*)\))?$")
 # A there line's comparison with the template's version (adopt-preview.sh's compare()).
 THERE_CLAUSE = re.compile(r"the repository has it: left untouched; (the same as the template's|"
-                          r"the template's differs: (?:\+(\d+) -(\d+) lines|binary)|not compared)")
+                          r"the template's differs: (?:\+(\d+) -(\d+) lines|binary|file mode only)|not compared)")
 KEPT_WHY = {"deliberately-different": "the repository's own file, left untouched by the adopt pull request",
             "not-applicable": "the repository's own file, left untouched: the template's version does not apply here",
             "later": "the repository's own file, left untouched until it is compared with the template's"}
@@ -114,7 +114,8 @@ def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
                 raise Unsure(f"a there line with no comparison read: {line!r}")
             out["compare"][m.group(2)] = ("same" if c.group(1).startswith("the same") else
                                           (int(c.group(2)), int(c.group(3))) if c.group(2) else
-                                          "binary" if c.group(1).endswith("binary") else "unread")
+                                          "binary" if c.group(1).endswith("binary") else
+                                          "mode" if c.group(1).endswith("file mode only") else "unread")
     return out
 
 
@@ -124,6 +125,8 @@ def compared(c) -> str:
         return "the same as the template's version"
     if c == "binary":
         return "the template's version differs (binary)"
+    if c == "mode":
+        return "the template's version differs in file mode only"
     if c == "unread":
         return "not compared with the template's version"
     return f"the template's version adds {c[0]} lines and removes {c[1]} against this one"
@@ -341,8 +344,8 @@ def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
            "New files:"] + [f"  {p}" for p in preview["new"]] + ["  .plinth-adoption.yml"]
     out += ["Left untouched (the repository's own):"] + ([f"  {p}" for p in preview["there"]] or ["  none"])
     if kept:
-        out += [("Each one .plinth-adoption.yml keeps differs from the template's version, and is kept as "
-                 "deliberately-different unless you say not-applicable or later for it.")]
+        out += [("Each one .plinth-adoption.yml keeps is not the same as the template's version (it differs, or was "
+                 "not compared), and is kept as deliberately-different unless you say not-applicable or later for it.")]
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
     out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     if dotenv:

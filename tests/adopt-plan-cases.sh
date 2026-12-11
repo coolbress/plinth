@@ -154,7 +154,8 @@ run --plan; grep -qF "kept as deliberately-different unless you say not-applicab
   && ok "the plan says a kept file's reason is deliberately-different unless the person says otherwise" || bad "kept reason in the plan"
 cp "$pv" "$work/pv.keep"
 for c in "the same as the template's|the same as the template's version" "the template's differs: binary|the template's version differs (binary)" \
-         "not compared|not compared with the template's version"; do
+         "not compared|not compared with the template's version" \
+         "the template's differs: file mode only|the template's version differs in file mode only"; do
   sed "s#; the template's differs: +40 -1 lines)#; ${c%%|*})#" "$work/pv.keep" > "$pv"
   run --body; b="$(cat "$work/out")"; run --record
   case "$c" in the\ same*) kept=no ;; *) kept=yes ;; esac

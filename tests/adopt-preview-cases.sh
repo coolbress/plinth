@@ -63,6 +63,12 @@ git -C "$bin" add -A && git -C "$bin" -c user.name=t -c user.email=t@t commit -q
 grep -qxF "  there    logo.bin  (the repository has it: left untouched; the template's differs: binary)" "$work/out" \
   && grep -qxF "  there    README.md  (the repository has it: left untouched; the template's differs: +0 -2 lines)" "$work/out" && [ ! -e "$work/evil-ran" ] \
   && ok "a binary file compared as binary; the repository's text conversion not run, its counts as without it" || bad "binary and diff driver"
+# A file both have that differs in its mode only (the executable bit), not counted as +0 -0 lines.
+mode="$work/project-mode"; cp -R "$repo" "$mode"; echo x > "$mode/AGENTS.md"; chmod +x "$mode/AGENTS.md"
+git -C "$mode" add -A && git -C "$mode" -c user.name=t -c user.email=t@t commit -qm mode
+"$root/scripts/adopt-preview.sh" --archetype cli --root "$mode" > "$work/out" 2>&1
+grep -qxF "  there    AGENTS.md  (the repository has it: left untouched; the template's differs: file mode only)" "$work/out" \
+  && ok "a file differing in its mode only: said so, not +0 -0 lines" || bad "mode only"
 cp "$work/out.main" "$work/out"
 grep -qE '^-- new 4 · already there 2 · leftover candidates 1; your code and tests: 0 lines changed' "$work/out" \
   && ok "one summary line: new, already there, leftover candidates" || bad "summary line"

@@ -105,7 +105,8 @@ compare() { # <path>: one clause for the there line
          -- "$root/$1" "$tmp/render/$1" 2>/dev/null)"
   case $? in
     0) echo "the same as the template's" ;;
-    1) if [[ "$o" =~ ^([0-9]+)$'\t'([0-9]+)$'\t' ]] && [ "$(grep -c . <<<"$o")" = 1 ]; then
+    1) if [[ "$o" =~ ^0$'\t'0$'\t' ]] && [ "$(grep -c . <<<"$o")" = 1 ]; then echo "the template's differs: file mode only"
+       elif [[ "$o" =~ ^([0-9]+)$'\t'([0-9]+)$'\t' ]] && [ "$(grep -c . <<<"$o")" = 1 ]; then
          echo "the template's differs: +${BASH_REMATCH[1]} -${BASH_REMATCH[2]} lines"
        elif [[ "$o" == -$'\t'-$'\t'* ]]; then echo "the template's differs: binary"
        else echo "not compared"; fi ;;
