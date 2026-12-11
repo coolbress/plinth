@@ -1367,6 +1367,39 @@ r, d = load(sys.argv[1]), load(sys.argv[2])
 sys.exit(not (r.VOICE == d.VOICE and all(len(p.split()) > 1 for p, _ in r.VOICE)))
 PY
 
+# ---- Not sure yet (#1527): FC-R18 and the story read open_questions(); the
+# guide's `unsure` (jq in guide-state.sh) must count the same on every body.
+python3 - "$checker" "$root/scripts/guide-state.sh" <<'PY' && ok "open_questions() and guide-state.sh's unsure give each Not sure yet body its expected count" || bad "open_questions() and guide-state.sh's unsure disagree, or miss a count"
+import importlib.util, json, re, subprocess, sys
+s = importlib.util.spec_from_file_location("rc", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+jq = re.search(r"^unsure='(.*?)'$", open(sys.argv[2]).read(), re.M | re.S).group(1)
+cases = [
+    ("## Not sure yet\n\nNothing open.\n", 0),
+    ("## Not sure yet\n\n- Nothing open.\n", 0),
+    ("### Not sure yet\n\nNothing is open.\n\n### Not building\n\n- y\n", 0),
+    ("## Not sure yet\n\nNo open questions.\n", 0),
+    # The sentence in a body that also has <!-- in a code span (#1322's misread).
+    ("## What to build\n\nDrop `<!--` here.\n\n## Not sure yet\n\nNothing open.\n", 0),
+    ("## Not sure yet\n\nNothing open.\n\n- Whether a or b?\n", 1),
+    ("## Not sure yet\n\nNothing open.\n\nWhether a or b?\n", 1),
+    ("## Not sure yet\n\nNothing opens the file before b?\n", 1),
+    # A line that goes on past the sentence is read as any other line (#1527 review).
+    ("## Not sure yet\n\n- Nothing open yet, but: should export include headers?\n", 1),
+    ("## Not sure yet\n\nNothing open — whether to quote fields?\n", 1),
+    ("## Not sure yet\n\nNOTHING OPEN!\n", 0),
+    ("## Not sure yet\n\nNone.\n", 0),
+    ("### Not sure yet\n\n_No response_\n", 0),
+    ("## Not sure yet\n\n- Keep a draft? Default: no.\n- Quote every field?\n", 1),
+    ("## What to build\n\nx\n", 0),
+]
+bodies = json.dumps([{"body": b} for b, _ in cases])
+got = json.loads(subprocess.run(["jq", "-c", jq + " [.[] | unsure]"], input=bodies, capture_output=True, text=True, check=True).stdout)
+bad = [(b, want, m.open_questions(b), g) for (b, want), g in zip(cases, got) if not want == m.open_questions(b) == g]
+for b, want, py, g in bad:
+    print(f"        {b!r}: want {want}, open_questions {py}, unsure {g}")
+sys.exit(bool(bad))
+PY
+
 n="$(cat "$root/.github/workflows/python-ci.yml" "$root/gitlab/python-ci.yml" | grep -c 'records-check')"
 [ "$n" = 0 ] && ok "records-check appears 0 times in python-ci.yml and gitlab/python-ci.yml" || bad "records-check named $n times in CI"
 
