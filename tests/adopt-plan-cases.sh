@@ -86,6 +86,65 @@ if python3 "$root/scripts/floor-check.py" --root "$adopt" --print-adoption > "$w
     && ok "floor-check reads the record and it passes the schema" || bad "record vs schema"
 else bad "floor-check did not read the record"; fi
 
+echo "-- FC-D01 and zizmor (Decided 2026-12-11): not reported twice in the body, the read itself unchanged"
+run --plan; grep -qxF "The repository's own workflows are read by zizmor in \`ci / lint\` once its earlier steps pass: first on this pull request." "$work/out" \
+  && ok "the plan says zizmor reads the repository's own workflows in ci / lint once its earlier steps pass" || bad "zizmor in the plan"
+zline="- actions or reusable workflows not pinned to a commit: \`ci / lint\` fails on them at zizmor (\`unpinned-uses\`), which reads this repository's own workflows once its earlier steps pass"
+pins() { # <name> <workflow steps...>: a copy of the fixture whose workflow uses them; floor JSON in $work/<name>.json
+  local r="$work/pins-$1"; shift; rm -rf "$r"; cp -R "$repo" "$r"
+  { printf 'on: [push]\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n'; for u in "$@"; do printf '      - uses: %s\n' "$u"; done; } > "$r/.github/workflows/build.yml"
+  git -C "$r" -c user.name=t -c user.email=t@t commit -qam pins
+  python3 "$root/scripts/floor-check.py" --root "$r" --no-network --format json > "$work/$(basename "$r").json" 2>/dev/null
+  floor="$work/$(basename "$r").json"; prepo="$r"
+}
+d01() { python3 -c 'import json,sys; print(" ".join(sorted({r["state"]+":"+r["key"] for r in json.load(open(sys.argv[1]))["results"] if r["id"]=="FC-D01"})))' "$floor"; }
+pin="actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+pins actions actions/checkout@v4 someone/repo/.github/workflows/x.yml@v1
+[ "$(d01)" = "info:sha warn:bad" ] && ok "floor-check's own read: actions and a reusable workflow on tags are FC-D01 warnings, as before" || bad "FC-D01 read: $(d01)"
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+still="$(sed -n '/^## Still open/,/^## /p' "$work/out")"
+grep -qxF -- "$zline" <<<"$still" && ! grep -qF "FC-D01" "$work/out" \
+  && ok "FC-D01 open only for actions and reusable workflows: the zizmor line in its place under what is still open" || bad "zizmor line in place of FC-D01"
+for c in "image docker://alpine:3" "both actions/checkout@v4 docker://alpine:3" "form weird@v1"; do
+  # shellcheck disable=SC2086 # a name and its uses
+  pins $c
+  python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+  [[ "$(d01)" == *warn:bad* ]] && grep -qxF -- "- \`FC-D01\`: every action is pinned to a commit" "$work/out" && ! grep -qF -- "$zline" "$work/out" \
+    && ok "FC-D01 open for ${c%% *} (an image, or a pin zizmor is not known to block): FC-D01 stays, no zizmor line" || bad "FC-D01 stays (${c%% *}): $(d01)"
+done
+# A uses: FC-D01 could not read (here inside a flow mapping), beside a tag zizmor blocks: FC-D01 stays.
+pins unread actions/checkout@v4; printf '      - {uses: someone/act@v1}\n' >> "$prepo/.github/workflows/build.yml"
+git -C "$prepo" -c user.name=t -c user.email=t@t commit -qam unread
+python3 "$root/scripts/floor-check.py" --root "$prepo" --no-network --format json > "$floor" 2>/dev/null
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+[[ "$(d01)" == *unknown:unread* ]] && grep -qxF -- "- \`FC-D01\`: every action is pinned to a commit" "$work/out" && ! grep -qF -- "$zline" "$work/out" \
+  && ok "FC-D01 names a uses: it could not read: FC-D01 stays, no zizmor line" || bad "unread uses: $(d01)"
+# zizmor in ci / lint is what the line names: only on a pull request adding the template's ci.yml,
+# and only where the repository's own zizmor setup cannot turn unpinned-uses off (#1106 review).
+stays() { # <description>: FC-D01 named, no zizmor line, in $work/out
+  [[ "$(d01)" == *warn:bad* ]] && grep -qxF -- "- \`FC-D01\`: every action is pinned to a commit" "$work/out" && ! grep -qF -- "$zline" "$work/out" \
+    && ok "$1: FC-D01 stays, no zizmor line" || bad "$1: $(d01)"
+}
+pins ownci actions/checkout@v4
+sed 's#^  new      .github/workflows/ci.yml$#  there    .github/workflows/ci.yml  (the repository has it: left untouched)#' "$pv" > "$work/pv-ownci"
+python3 "$plan" --floor "$floor" --preview "$work/pv-ownci" --archetype cli --root "$prepo" --today 2026-12-02 --plan > "$work/out" 2>&1
+stays "the repository keeps its own ci.yml, so ci / lint does not run"
+grep -qxF "The repository keeps its own .github/workflows/ci.yml, so plinth's \`ci / lint\`, and the zizmor read of the repository's workflows in it, do not run on this pull request." "$work/out" \
+  && ! grep -qF "are read by zizmor in" "$work/out" && ok "its own ci.yml kept: the plan says ci / lint and its zizmor read do not run here" || bad "plan with its own ci.yml"
+for cfg in .github/zizmor.yml zizmor.yaml; do
+  pins "cfg$RANDOM" actions/checkout@v4; mkdir -p "$prepo/.github"; printf 'rules:\n  unpinned-uses:\n    disable: true\n' > "$prepo/$cfg"
+  git -C "$prepo" add -A && git -C "$prepo" -c user.name=t -c user.email=t@t commit -qm cfg
+  python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+  stays "a zizmor config of the repository's own ($cfg)"
+done
+pins ignore "actions/checkout@v4 # zizmor: ignore[unpinned-uses]"
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+stays "a zizmor: ignore comment in a workflow"
+pins pinned "$pin"
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$prepo" --today 2026-12-02 --body > "$work/out" 2>&1
+! grep -qF "FC-D01" "$work/out" && ! grep -qF -- "$zline" "$work/out" && ok "every pin on a commit: neither FC-D01 nor the zizmor line" || bad "pinned"
+floor="$work/floor.json"
+
 echo "-- nothing from the machine, and nothing the checker quoted"
 # The machine's results and every message carry a home path and an account name;
 # a result the registry lacks, and a renamed one, try to put text in the body.
