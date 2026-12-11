@@ -37,6 +37,7 @@ RECORD = ".plinth-adoption.yml"
 CODE_TOPS = ("src", "tests")
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(```|~~~)")
+SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]*$")
 FROM_TEMPLATE = "# From plinth's template"
 
@@ -72,32 +73,43 @@ def with_newline(text: str) -> str:
 def merge_gitignore(mine: str, theirs: str) -> dict:
     """A union: the template's pattern lines the repository lacks, appended under one
     comment. A line that would undo one of the repository's (`!x` against `x`, or `x`
-    against `!x`) is a conflict, reported and not added."""
+    against `!x`, the same pattern up to a leading or trailing slash) is a conflict,
+    reported and not added."""
     have = {line.rstrip() for line in mine.splitlines()}
+    base = lambda line: line.lstrip("!").strip("/")
+    ignored = {base(h) for h in have if h.strip() and not h.startswith(("#", "!"))}
+    unignored = {base(h) for h in have if h.startswith("!")}
     comes: list[str] = []
     conflict: list[str] = []
     for line in (raw.rstrip() for raw in theirs.splitlines()):
         if not line.strip() or line.lstrip().startswith("#") or line in have or line in comes:
             continue
-        undo = line[1:] if line.startswith("!") else "!" + line
-        (conflict if undo in have else comes).append(line)
+        undo = base(line) in (ignored if line.startswith("!") else unignored)
+        (conflict if undo else comes).append(line)
     merged = with_newline(mine) + "\n".join(["", FROM_TEMPLATE, *comes]) + "\n" if comes else mine
     return {"stays": f"all of yours ({len(mine.splitlines())} lines)",
-            "comes": [f"`{c}`" for c in comes], "conflict": [f"`{c}`: it would undo your `{c[1:] if c.startswith('!') else '!' + c}`; not added"
+            "comes": [f"`{c}`" for c in comes], "conflict": [f"`{c}`: it would undo a line of yours; not added"
                                                             for c in conflict], "merged": merged}
 
 
 def sections(text: str) -> list[tuple[int, str, int, int]]:
-    """Headings outside code fences: (level, title, first line, line after the section)."""
-    lines, heads, fence = text.splitlines(), [], None
+    """Headings outside code fences, ATX (`## Title`) and setext (a title over `===` or
+    `---`): (level, title, first line, line after the section)."""
+    lines, fence = text.splitlines(), None
+    heads: list[tuple[int, str, int]] = []
     for n, line in enumerate(lines):
         f = FENCE.match(line)
         if f:
             fence = None if fence == f.group(1) else (fence or f.group(1))
             continue
-        h = HEADING.match(line) if fence is None else None
+        if fence is not None:
+            continue
+        h = HEADING.match(line)
+        under = SETEXT.match(lines[n + 1]) if n + 1 < len(lines) else None
         if h and h.group(2):
             heads.append((len(h.group(1)), h.group(2), n))
+        elif under and line.strip() and not FENCE.match(line) and not SETEXT.match(line):
+            heads.append((1 if under.group(1)[0] == "=" else 2, line.strip(), n))
     out = []
     for i, (level, title, start) in enumerate(heads):
         end = next((s for lv, _, s in heads[i + 1:] if lv <= level), len(lines))

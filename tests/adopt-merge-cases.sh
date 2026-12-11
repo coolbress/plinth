@@ -62,7 +62,7 @@ run --plan
   && grep -qxF "CHANGELOG.md: nothing to merge: the same as the template's" "$work/out" \
   && ! grep -qF "AGENTS.md" "$work/out" && ! grep -qF ".copier-answers.yml" "$work/out" \
   && ok "each file both have, with its verdict: merged, a licence never overwritten, code never touched, a later step, the same" || bad "plan verdicts (rc $rc)"
-grep -qxF "    \`!dist/\`: it would undo your \`dist/\`; not added" "$work/out" && grep -qxF "    \`__pycache__/\`" "$work/out" \
+grep -qxF "    \`!dist/\`: it would undo a line of yours; not added" "$work/out" && grep -qxF "    \`__pycache__/\`" "$work/out" \
   && grep -qxF "    the section \`## Security\`" "$work/out" && grep -qxF "    the section \`## Licence\`" "$work/out" \
   && ! grep -qF "## Usage" "$work/out" && ! grep -qF "## Development" "$work/out" && ! grep -qF "not a heading" "$work/out" \
   && ok "comes in and conflict lines: the template's lines and sections the repository lacks, a line that would undo one of its own" || bad "comes in / conflict"
@@ -104,6 +104,19 @@ grep -qxF "kept: []" "$work/out" && ! grep -qF "FC-A02" "$work/out" && ok "the l
 
 [ "$(git -C "$repo" status --porcelain=v1 --ignored; git -C "$repo" rev-parse HEAD; cksum "$repo/.gitignore" "$repo/README.md" "$repo/.plinth-adoption.yml")" = "$before" ] \
   && ok "the repository is as it was: nothing written" || bad "the repository changed"
+
+echo "-- forms the reading must not miss (#1115 review)"
+# A setext heading counts as a heading of the repository's; a negation written with or
+# without a leading or trailing slash still undoes the repository's own line.
+forms="$work/forms"; cp -R "$repo" "$forms"
+printf 'My tool\n=======\n\nSecurity\n--------\n\nmine\n\n---\n\nnot a heading above\n' > "$forms/README.md"
+printf 'dist/\n' > "$forms/.gitignore"; git -C "$forms" -c user.name=t -c user.email=t@t commit -qam forms
+formsr="$work/forms-render"; cp -R "$render" "$formsr"; printf '!/dist/\n!dist\nbuild/\n' > "$formsr/.gitignore"
+python3 "$merge" --render "$formsr" --root "$forms" --plan > "$work/out" 2>&1
+grep -qxF "    the section \`## Licence\`" "$work/out" && ! grep -qF "the section \`## Security\`" "$work/out" \
+  && grep -qxF "    \`!/dist/\`: it would undo a line of yours; not added" "$work/out" && grep -qxF "    \`!dist\`: it would undo a line of yours; not added" "$work/out" \
+  && grep -qxF "    \`build/\`" "$work/out" \
+  && ok "a setext heading is one of the repository's; !/dist/ and !dist undo its dist/ (a conflict, not added)" || bad "setext and negation forms"
 
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
