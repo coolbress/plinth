@@ -472,12 +472,24 @@ TRIGGER_KEYS = ("branches", "branches-ignore", "paths", "paths-ignore", "types")
 STEP_USES = re.compile(r"^(?:actions/checkout|actions/setup-python|astral-sh/setup-uv|actions/cache)@[\w.-]+$")
 # A run command on the list, read token by token in time linear in its length (#1545 CodeQL:
 # the one regular expression it replaces backtracked exponentially on `uv run --- --- …`).
-TOOLS = (("pytest",), ("ruff",), ("mypy",))
-INSTALLS = (("pip", "install"), ("uv", "sync"), ("uv", "pip", "install"), ("uv", "venv"))
-OPTION = re.compile(r"--[\w-]+(?:=\S+)?")
-TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency", "env")
+# The arguments are read by value too (#1545 review round 2): after each tool, only options that
+# change no check (output, stopping early) and, for ruff and mypy, `.`; anything else (an option
+# that adds checks, a path, a marker) is what ci.yml does not do. An install takes package names
+# and `.`, `-e .`, `-r <file>`, never an index or a URL.
+TOOLS = {("pytest",): ("-q", "-v", "-vv", "-x", "--quiet", "--verbose", "--exitfirst", "--tb=short", "--color=yes"),
+         ("ruff", "check"): ("-q", "--quiet", "--output-format=github", "."),
+         ("ruff", "format", "--check"): ("-q", "--quiet", "."),
+         ("mypy",): (".",)}
+UV_RUN = ("--frozen", "--locked")
+INSTALLS = {("pip", "install"): ("-e", "-r", "-U", "--upgrade", "-q", "--quiet"),
+            ("uv", "pip", "install"): ("-e", "-r", "-U", "--upgrade", "-q", "--quiet"),
+            ("uv", "sync"): ("--frozen", "--locked", "--all-extras", "--dev", "-q", "--quiet"),
+            ("uv", "venv"): ()}
+PACKAGE = re.compile(r"^(?:\.|\.\[[\w,-]+\]|[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[\w,-]+\])?(?:[=<>!~]=?[\w.*+!-]+)?|[\w./-]+\.txt)$")
+# No `env` anywhere: a variable can carry options (PYTEST_ADDOPTS) (#1545 review round 2).
+TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency")
 JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "concurrency")
-STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "timeout-minutes", "if", "env")
+STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "timeout-minutes", "if")
 # The values the template's ci.yml runs with (#1115 review): its runner, and the inputs of the
 # actions on the list it would set the same way. A python-version is the repository's
 # .python-version; any other value or input is what ci.yml does not do.
@@ -656,7 +668,8 @@ def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
                     out.append(f"`with` on `{s['uses']}` in job `{j}`, which this does not read")
                     w = {}
                 for k, val in w.items():
-                    if k not in allowed or (k == "python-version" and (python is None or str(val) != python)):
+                    if k not in allowed or (k == "python-version" and (python is None or str(val) != python)) \
+                            or (k == "python-version-file" and str(val) != ".python-version"):
                         out.append(f"`{k}: {val}` on `{s['uses']}` in job `{j}`")
             elif "with" in s:
                 out.append(f"`with` on a step without `uses` in job `{j}`")
@@ -671,34 +684,32 @@ def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
 
 def run_allowed(cmd: str) -> bool:
     """Is a run command one of what ci.yml does: pytest, ruff or mypy, alone or after
-    `python -m`, `uvx` or `uv run` with its options, or a pip or uv install? Its arguments
-    are free, but no `;`, `&`, `|`, `<`, `>`, a backtick or `$` anywhere."""
+    `python -m`, `uvx` or `uv run --frozen/--locked`, with only the options that change no
+    check; or a pip or uv install of packages? No `;`, `&`, `|`, `<`, `>`, backtick or `$`.
+    Read token by token, in time linear in its length (#1545 CodeQL)."""
     if any(c in cmd for c in ";&|<>`$"):
         return False
     tok = cmd.split()
 
-    def tool(rest: list[str], installs: bool) -> bool:
-        return any(tuple(rest[:len(x)]) == x for x in TOOLS + (INSTALLS if installs else ()))
+    def tool(rest: list[str], table: dict[tuple[str, ...], tuple[str, ...]], packages: bool = False) -> bool:
+        for name, allowed in table.items():
+            if tuple(rest[:len(name)]) == name:
+                args = rest[len(name):]
+                return all(a in allowed or (packages and not a.startswith("-") and PACKAGE.match(a) is not None)
+                           for a in args)
+        return False
 
     if tok[:2] in (["python", "-m"], ["python3", "-m"]):
-        return tool(tok[2:], False) or tok[2:4] == ["pip", "install"]
+        pip: dict[tuple[str, ...], tuple[str, ...]] = {("pip", "install"): INSTALLS[("pip", "install")]}
+        return tool(tok[2:], TOOLS) or tool(tok[2:], pip, packages=True)
     if tok[:1] == ["uvx"]:
-        return tool(tok[1:], False)
+        return tool(tok[1:], TOOLS)
     if tok[:2] == ["uv", "run"]:
-        # Each option is `--x`, `--x=v` or `--x v`: the positions the tool may start at, walked
-        # once from left to right.
-        at = {2}
-        for i in range(2, len(tok)):
-            if i not in at:
-                continue
-            if tool(tok[i:], False):
-                return True
-            if OPTION.fullmatch(tok[i]):
-                at.add(i + 1)
-                if "=" not in tok[i]:
-                    at.add(i + 2)
-        return False
-    return tool(tok, True)
+        i = 2
+        while i < len(tok) and tok[i] in UV_RUN:
+            i += 1
+        return tool(tok[i:], TOOLS)
+    return tool(tok, TOOLS) or tool(tok, INSTALLS, packages=tok[:2] != ["uv", "venv"])
 
 
 def ci_green(checks: Path | None, head: str) -> str | None:

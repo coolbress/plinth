@@ -323,7 +323,7 @@ grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no toml
 
 echo "-- an overlapping workflow: offered for removal only when ci.yml does all it does, nothing names it, and ci is green (Decided 2026-12-11)"
 CIYML='name: ci\non: [push, pull_request]\njobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1\n'
-TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy src\n'
+TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy .\n'
 wf() { # <name> <test.yml text>: a repository with the template's ci.yml and its own test.yml
   variant "w-$1"; vrender "w-$1"; mkdir -p "$v/.github/workflows" "$vr/.github/workflows"
   printf -- "$CIYML" > "$vr/.github/workflows/ci.yml"; cp "$vr/.github/workflows/ci.yml" "$v/.github/workflows/ci.yml"
@@ -382,6 +382,21 @@ for c in "schedule|name: T\non:\n  push:\n  schedule:\n    - cron: \"0 0 * * *\"
   IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
   wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported as what ci.yml does not do" || bad "not ci: $label"
 done
+# Options and inputs are read by their values, not by their names (#1545 review round 2): an
+# option that adds checks, a python-version-file other than .python-version, and env, which
+# can carry options (PYTEST_ADDOPTS), are what ci.yml does not do.
+for c in "doctest|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest --doctest-modules tests\n|it does what \`ci.yml\` does not: \`run: pytest --doctest-modules tests\` in job \`t\`" \
+         "pvfile|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version-file: .python-version-min\n      - run: pytest\n|it does what \`ci.yml\` does not: \`python-version-file: .python-version-min\` on \`actions/setup-python@v5\` in job \`t\`" \
+         "env|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n        env:\n          PYTEST_ADDOPTS: --doctest-modules\n|it does what \`ci.yml\` does not: \`env\` on a step in job \`t\`" \
+         "jobenv|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    env:\n      MYPYFLAGS: --strict\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`env\` in job \`t\`" \
+         "topenv|name: T\non: push\nenv:\n  X: 1\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`env\` at the top" \
+         "uvpython|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: uv run --python 3.11 pytest\n|it does what \`ci.yml\` does not: \`run: uv run --python 3.11 pytest\` in job \`t\`"; do
+  IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
+  wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported" || bad "value: $label"
+done
+wf pvsame 'name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version-file: .python-version\n      - run: pytest -q\n'; wplan --plan
+grep -qF ".github/workflows/test.yml: offered for removal:" "$work/out" && ok "python-version-file: .python-version and pytest -q: still offered" || bad "pv same"
+
 # A run line read in time linear in its length (#1545 CodeQL): `uv run ---` and ` --- ---` many
 # times ends at once, as not on the list; the forms the list takes still read the same.
 python3 - "$merge" <<'PY2'
@@ -390,12 +405,17 @@ s = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util
 t0 = time.monotonic()
 bad = m.run_allowed("uv run ---" + " --- ---" * 40 + " !")
 ok = (not bad and time.monotonic() - t0 < 1
-      and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest", "uv run --with pytest pytest",
-                                         "uv run --python=3.12 mypy src", "uvx ruff check .", "ruff format --check .",
+      and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest -x", "uv run --locked mypy .",
+                                         "uvx ruff check .", "ruff format --check .", "ruff check --output-format=github .",
                                          "python3 -m pip install -e .", "pip install -r requirements.txt", "uv sync --frozen",
-                                         "uv pip install x", "uv venv"])
+                                         "uv pip install pytest", "uv venv", "pytest -v --tb=short"])
       and not any(m.run_allowed(c) for c in ["make lint", "uv run python x.py", "uvx twine upload", "pytest > log",
-                                             "pytestx", "uv run --opt", "python -m twine", "uv pip list"]))
+                                             "pytestx", "uv run --opt", "python -m twine", "uv pip list",
+                                             "pytest --doctest-modules", "pytest -m gpu", "pytest -k slow", "pytest tests/integration",
+                                             "mypy --strict .", "mypy src", "uv run --with hypothesis pytest",
+                                             "uv run --python=3.11 pytest", "ruff check --select ALL .", "ruff check --fix .",
+                                             "pip install --index-url https://x/simple pkg", "pip install git+https://x/p.git",
+                                             "uv sync --group integration"]))
 sys.exit(0 if ok else 1)
 PY2
 [ "$?" = 0 ] && ok "a run line of uv run --- and --- --- repeated ends at once; the listed forms read as before" || bad "run line time"
