@@ -72,6 +72,8 @@ DOTENV_PULL = ("In every other checkout, pulling this change once merged deletes
 DOTENV_ROTATE = ("These files are still in the git history: untracking keeps their values out of later commits only. "
                  "Rotate every key and password in them at its issuer (make a new one, revoke the old), "
                  "whether or not the history read above found it.")
+# The body shows no history read, so its line names none above (Decided 2026-12-11 on #1115).
+DOTENV_ROTATE_BODY = DOTENV_ROTATE.replace("the history read above found it", "the history read found it")
 
 
 class Unsure(Exception):
@@ -374,7 +376,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor, file
         out += ["", "## Still open after this pull request", ""]
         out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still] + ([ZIZMOR_PINS] if zizmor else [])
     if dotenv:
-        out += ["", DOTENV_PULL, "", DOTENV_ROTATE]
+        out += ["", DOTENV_PULL, "", DOTENV_ROTATE_BODY]
     out += ["", "## What stays", "",
             ("Every file marked unchanged above is left as it is. The ones marked `kept as` are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
