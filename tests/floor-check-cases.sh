@@ -6921,7 +6921,7 @@ git -C "$rmrg" init -q -b main && git -C "$rmrg" add -A && GIT_COMMITTER_DATE=20
   git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm base
 git -C "$rmrg" checkout -q -b side && printf 'side\n' > "$rmrg/side.txt" && git -C "$rmrg" add -A \
   && GIT_COMMITTER_DATE=2025-12-15T00:00:00Z GIT_AUTHOR_DATE=2025-12-15T00:00:00Z git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm side
-git -C "$rmrg" checkout -q main && git -C "$rmrg" merge -q --no-ff --no-commit side
+git -C "$rmrg" checkout -q main && git -C "$rmrg" -c user.name=t -c user.email=t@t merge -q --no-ff --no-commit side
 printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Outcome`, saying what was verified.\n' > "$rmrg/AGENTS.md"
 git -C "$rmrg" add -A && GIT_COMMITTER_DATE=2026-01-01T00:00:00Z GIT_AUTHOR_DATE=2026-01-01T00:00:00Z \
   git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm merge
