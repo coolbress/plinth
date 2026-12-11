@@ -1328,8 +1328,9 @@ is its shape; `floor-check.py --print-adoption` prints the file in that shape.
 `floor-check.py --guess-archetype` (#1106, a flag `ci / floor-check` never
 passes) prints the record's `origin` as the files show it: `plinth` when
 `.copier-answers.yml`'s `_src_path` is the door's template,
-`other-template:<_src_path>` for another (`other-template:local` for a local
-path, which is not printed), `none` with no answers file or no `_src_path`,
+`other-template:<_src_path>` for another when it is a `gh:<owner>/<name>` or
+`https://<host>/<owner>/<name>` address (`other-template:local` for anything
+else, which is not printed), `none` with no answers file or no `_src_path`,
 `unknown` when the door's own template cannot be read beside the checker. It also prints the archetype the files point to, each piece of
 evidence with the archetypes it fits:
 
@@ -1346,8 +1347,9 @@ hand; dependencies are `[project]`'s `dependencies` and the requirements
 files, by each entry's package name. A place it does not read is evidence
 that fits no archetype: `pyproject.toml` on an older Python or one that does
 not parse, a field declared `dynamic`, gui-scripts or other entry points,
-Poetry's tables, `setup.py`, `setup.cfg`'s `[options]`, an option line in a
-requirements file (`-r` and the like), a framework among optional
+Poetry's tables, `setup.py`, `setup.cfg`'s `[options]`, a requirements
+line that is not one plain requirement on one line (an option such as `-r`
+or `-e`, a continued line, a URL or path, a hash, or one it does not parse), a framework among optional
 dependencies.
 The guess is the one archetype every piece fits. Evidence that points two
 ways, a place not read, or none makes no guess. Either way it is a guess for the person to
