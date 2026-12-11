@@ -58,7 +58,8 @@ run --plan
   && grep -qxF "LICENSE: not merged: a licence is never overwritten" "$work/out" \
   && grep -qxF "    the template's licence text differs from yours; yours is kept and the template's is not written" "$work/out" \
   && grep -qxF "src/app.py: not merged: the project's code and tests are never touched" "$work/out" \
-  && grep -qxF "pyproject.toml: not merged in this step" "$work/out" \
+  && grep -qxF "pyproject.toml: nothing to merge: no table of the template's is missing from yours" "$work/out" \
+  && grep -qxF "    \`[project]\` \`name\`: yours stays; the template's line is \`name = \"x\"\`" "$work/out" \
   && grep -qxF "CHANGELOG.md: nothing to merge: the same as the template's" "$work/out" \
   && ! grep -qF "AGENTS.md" "$work/out" && ! grep -qF ".copier-answers.yml" "$work/out" \
   && ok "each file both have, with its verdict: merged, a licence never overwritten, code never touched, a later step, the same" || bad "plan verdicts (rc $rc)"
@@ -170,6 +171,155 @@ git -C "$al" -c user.name=t -c user.email=t@t commit -qam al
 python3 "$merge" --render "$render" --root "$al" --plan > "$work/out" 2>&1
 grep -qxF "README.md: merged" "$work/out" && ! grep -qF "the section \`## Security\`" "$work/out" && grep -qxF "    the section \`## Licence\`" "$work/out" \
   && ok "an autolink is not HTML, and a heading indented three spaces is yours: merged without it" || bad "autolink and indented heading"
+
+echo "-- pyproject.toml: the template's tables yours lacks appended, yours never rewritten (Decided 2026-12-11)"
+variant() { # <name>: a copy of the repository, to change and commit
+  v="$work/v-$1"; rm -rf "$v"; cp -R "$repo" "$v"; }
+commit() { git -C "$v" -c user.name=t -c user.email=t@t add -A && git -C "$v" -c user.name=t -c user.email=t@t commit -qm v; }
+vrender() { # <name>: a copy of the render
+  vr="$work/r-$1"; rm -rf "$vr"; cp -R "$render" "$vr"; }
+mplan() { python3 "$merge" --render "$vr" --root "$v" "$@" > "$work/out" 2> "$work/err"; rc=$?; }
+nottoml="$work/no-tomllib"; mkdir -p "$nottoml"; printf 'raise ImportError("not in this Python")\n' > "$nottoml/tomllib.py"
+
+variant py; vrender py
+printf '[project]\nname = "mine"\ndependencies = ["requests>=2"]\n\n[tool.black]\nline-length = 88\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\nrequires-python = ">=3.12"\ndependencies = ["requests>=2"]\n\n# Lint settings, read by ruff.\n[tool.ruff]\nline-length = 100\n\n[tool.ruff.lint]\nselect = ["E"]\n' > "$vr/pyproject.toml"
+mplan --plan; cp "$work/out" "$work/plan-py"
+grep -qxF "pyproject.toml: merged" "$work/plan-py" && grep -qxF "    the table \`[tool.ruff]\`" "$work/plan-py" && grep -qxF "    the table \`[tool.ruff.lint]\`" "$work/plan-py" \
+  && grep -qxF "    \`[project]\` \`name\`: yours stays; the template's line is \`name = \"x\"\`" "$work/plan-py" \
+  && grep -qxF "    \`[project]\` \`requires-python\`: only the template's has it (\`requires-python = \">=3.12\"\`); not added" "$work/plan-py" \
+  && ! grep -qF "dependencies" "$work/plan-py" \
+  && ok "the plan: each table appended, a differing key yours stays, a key only the template's has not added" || { cp "$work/plan-py" "$work/out"; bad "pyproject plan"; }
+mplan --file pyproject.toml
+mine_len="$(wc -c < "$v/pyproject.toml")"
+[ "$rc" = 0 ] && [ "$(head -c "$mine_len" "$work/out")" = "$(cat "$v/pyproject.toml")" ] \
+  && [ "$(tail -n +7 "$work/out")" = "$(printf '\n# Lint settings, read by ruff.\n[tool.ruff]\nline-length = 100\n\n[tool.ruff.lint]\nselect = ["E"]')" ] \
+  && ok "the merged file: all of yours byte for byte, then the tables with the comment above them" || bad "pyproject merged"
+mplan --record
+grep -qxF "  - id: FC-C01" "$work/out" && grep -qxF ".plinth-adoption.yml: \`pyproject.toml\` stays kept: a conflict is left" "$work/plan-py" \
+  && ok "a conflict left: pyproject.toml stays kept, and the plan says so" || bad "kept with a conflict"
+variant pyclean; vrender pyclean; printf '[project]\nname = "x"\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n' > "$vr/pyproject.toml"
+mplan --record; rec="$(cat "$work/out")"; mplan --plan
+! grep -qF "FC-C01" <<<"$rec" && grep -qxF "pyproject.toml: merged" "$work/out" && ! grep -qF "stays kept" "$work/out" \
+  && ok "no conflict left: pyproject.toml leaves kept" || bad "leaves kept"
+variant pypkg; vrender pypkg
+printf '[tool.poetry]\nname = "mine"\nversion = "1.2.0"\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\nversion = "0.1.0"\n\n[project.urls]\nHomepage = "https://example.org"\n\n[build-system]\nrequires = ["hatchling"]\n\n[tool.ruff]\nline-length = 100\n' > "$vr/pyproject.toml"
+mplan --plan; cp "$work/out" "$work/plan-pkg"; mplan --file pyproject.toml
+grep -qxF "    the table \`[tool.ruff]\`" "$work/plan-pkg" && ! grep -qF "the table \`[project" "$work/plan-pkg" && ! grep -qF "the table \`[build-system]\`" "$work/plan-pkg" \
+  && grep -qxF "    \`[project]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && grep -qxF "    \`[project.urls]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && grep -qxF "    \`[build-system]\`: packaging metadata, never appended; not added" "$work/plan-pkg" \
+  && ! grep -qF "hatchling" "$work/out" && ! grep -qF "[project" "$work/out" && grep -qF "pyproject.toml\` stays kept" "$work/plan-pkg" \
+  && ok "no [project] or [build-system] of yours (a Poetry package): neither appended, each reported; [tool.ruff] appended; still kept" || { cp "$work/plan-pkg" "$work/out"; bad "packaging tables"; }
+variant pyinline; vrender pyinline; printf '[project]\nname = "x"\n\n[tool]\nruff = { line-length = 88 }\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\n\n[tool.ruff.lint]\nselect = ["E"]\n' > "$vr/pyproject.toml"
+mplan --plan; mplan --paths
+grep -qxF "merge	.gitignore" "$work/out" && ! grep -qF "pyproject" "$work/out" && mplan --plan \
+  && grep -qxF "pyproject.toml: check needed: with the template's tables appended it does not read as yours plus those tables; not merged" "$work/out" \
+  && ok "a table appended that would not read (yours an inline table): check needed, the file as it was" || bad "re-read fails"
+variant pyarr; vrender pyarr; printf '[project]\nname = "x"\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\n\n[[tool.mypy.overrides]]\nmodule = "a"\n' > "$vr/pyproject.toml"
+mplan --plan
+grep -qxF "    \`[[tool.mypy.overrides]]\`: a table this does not read; not added" "$work/out" && ok "an array of tables: reported, not added" || bad "array of tables"
+variant pybad; vrender pybad; printf '[project\nname = "x"\n' > "$v/pyproject.toml"; commit
+mplan --plan
+grep -qxF "pyproject.toml: check needed: yours or the template's does not read as TOML; not merged" "$work/out" && ok "yours does not read as TOML: check needed" || bad "bad toml"
+variant py; vrender py; printf '[project]\nname = "mine"\n' > "$v/pyproject.toml"; commit
+printf '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n' > "$vr/pyproject.toml"
+PYTHONPATH="$nottoml" python3 "$merge" --render "$vr" --root "$v" --plan > "$work/out" 2>&1
+grep -qxF "pyproject.toml: check needed: this Python cannot read TOML (no tomllib before 3.11): run the plan again with Python 3.11 or later; not merged" "$work/out" \
+  && ok "no tomllib: check needed, saying to run it again with Python 3.11 or later" || bad "no tomllib"
+
+echo "-- requirements.txt: compared whole with [project] dependencies, removed only on --remove (Decided 2026-12-11)"
+req() { # <name> <requirements.txt> <dependencies array>: a repository with both
+  variant "$1"; printf -- "$2" > "$v/requirements.txt"
+  printf '[project]\nname = "x"\ndependencies = %s\n' "$3" > "$v/pyproject.toml"; commit; vr="$render"; }
+req same '# runtime\nRequests[Socks,security] >= 2.0, <3 ; python_version >= '"'"'3.9'"'"'\n\nclick==8.1.7  # cli\n' \
+  '["click == 8.1.7", "requests[security,socks]<3,>=2.0; python_version >= \"3.9\""]'
+mplan --plan
+grep -qxF "requirements.txt: offered for removal: the same requirements as \`pyproject.toml\`'s \`[project]\` \`dependencies\`; removed only with \`--remove requirements.txt\`" "$work/out" \
+  && mplan --paths && ! grep -qF "requirements.txt" "$work/out" \
+  && ok "the same requirements (name per PEP 503, extras, specifiers and marker in any order; comments left out): offered, not removed unasked" || bad "same"
+mplan --remove requirements.txt --plan; p1="$(cat "$work/out")"; mplan --remove requirements.txt --paths
+grep -qxF "requirements.txt: removed: the same requirements as \`pyproject.toml\`'s \`[project]\` \`dependencies\`" <<<"$p1" && grep -qxF "remove	requirements.txt" "$work/out" \
+  && ok "--remove requirements.txt: the plan removes it" || bad "--remove"
+mplan --remove requirements.txt --body
+head -1 "$work/out" | grep -qF "\`requirements.txt\` is removed: it says what \`pyproject.toml\`'s \`[project]\` \`dependencies\` say." \
+  && ok "--body says requirements.txt is removed, in its prose" || bad "body removal"
+for c in "spec|requests>=2.0,<4\n|[\"requests<3,>=2.0\"]|only in \`requirements.txt\`: \`requests>=2.0,<4\`" \
+         "extra|requests[socks]>=2\n|[\"requests>=2\"]|only in \`pyproject.toml\`: \`requests>=2\`" \
+         "marker|requests>=2; sys_platform == \"linux\"\n|[\"requests>=2\"]|only in \`requirements.txt\`: \`requests>=2; sys_platform == \"linux\"\`"; do
+  IFS='|' read -r label rt deps line <<<"$c"; req "d-$label" "$rt" "$deps"; mplan --plan
+  grep -qxF "requirements.txt: not offered for removal: it differs from \`pyproject.toml\`'s \`[project]\` \`dependencies\`" "$work/out" && grep -qxF "    $line" "$work/out" \
+    && ok "a different $label: not offered, the line only one side has named" || bad "differs: $label"
+done
+for c in "opt|-r base.txt\nrequests\n|line 1 is an option line (\`-r base.txt\`)" \
+         "index|--index-url https://example.org/simple\nrequests\n|line 1 is an option line (\`--index-url https://example.org/simple\`)" \
+         "hash|requests==2.0 --hash=sha256:abc\n|line 1 does not read as a requirement (\`requests==2.0 --hash=sha256:abc\`)" \
+         "url|pkg @ https://example.org/pkg.whl\n|line 1 is a URL, a path or a VCS line, or goes on (\`pkg @ https://example.org/pkg.whl\`)" \
+         "vcs|git+https://example.org/pkg.git\n|line 1 is a URL, a path or a VCS line, or goes on (\`git+https://example.org/pkg.git\`)" \
+         "bad|requests >>> 2\n|line 1 does not read as a requirement (\`requests >>> 2\`)"; do
+  IFS='|' read -r label rt why <<<"$c"; req "u-$label" "$rt" '["requests"]'; mplan --plan
+  grep -qxF "requirements.txt: check needed: $why; not offered for removal" "$work/out" && ok "a $label line: check needed" || bad "unsure: $label"
+done
+req named 'requests>=2\n' '["requests>=2"]'; mkdir -p "$v/.github/workflows"
+printf 'COPY requirements.txt .\n' > "$v/Dockerfile"; printf 'run: pip install -r requirements.txt\n' > "$v/.github/workflows/build.yml"; commit
+mplan --plan
+grep -qxF "requirements.txt: not offered for removal: the same requirements as \`pyproject.toml\`'s, but other tracked files name it" "$work/out" \
+  && grep -qxF "    \`.github/workflows/build.yml\` names \`requirements.txt\`" "$work/out" && grep -qxF "    \`Dockerfile\` names \`requirements.txt\`" "$work/out" \
+  && ok "the same, but a Dockerfile and a workflow name it: not offered, both named" || bad "named elsewhere"
+python3 "$merge" --render "$vr" --root "$v" --remove requirements.txt --plan > "$work/out" 2> "$work/err"
+[ "$?" = 1 ] && [ ! -s "$work/out" ] && grep -qF "does not offer it for removal" "$work/err" && ok "--remove for a file not offered: refused, nothing printed" || bad "remove refused"
+# What "the same" and "nothing else uses it" must not miss (#1544 review): quoted marker text is
+# compared as written; a symlink to it, a file naming it in another encoding or case or past
+# 1 MB, a glob that could match it, a tool that reads it by its presence, or a submodule
+# whose files are not read, each keep it from being offered.
+req quoted 'demo; platform_version == "#1 SMP  PREEMPT"\n' '["demo; platform_version == \"#1 SMP PREEMPT\""]'
+mplan --plan
+grep -qxF "requirements.txt: not offered for removal: it differs from \`pyproject.toml\`'s \`[project]\` \`dependencies\`" "$work/out" \
+  && ok "two spaces inside a quoted marker value are not one: not the same" || bad "quoted marker"
+req quoted2 'demo; python_version>="3.9"\n' '["demo ; python_version >= '"'"'3.9'"'"'"]'
+mplan --plan
+grep -qF "requirements.txt: offered for removal" "$work/out" && ok "spacing and quote marks outside the quoted value do not count" || bad "marker outside quotes"
+req symlink 'requests>=2\n' '["requests>=2"]'; ln -s requirements.txt "$v/deploy.txt"; printf 'RUN pip install -r deploy.txt\n' > "$v/Dockerfile"; commit
+mplan --plan
+grep -qxF "    \`deploy.txt\` is a symlink to \`requirements.txt\`" "$work/out" && grep -qF "requirements.txt: not offered for removal" "$work/out" \
+  && ok "a tracked symlink to it: not offered, the symlink named" || bad "symlink"
+for c in "latin1|Procfile.in|\xe9 pip install -r requirements.txt\n|names \`requirements.txt\`" \
+         "case|Makefile|install:\n\tpip install -r REQUIREMENTS.TXT\n|names \`requirements.txt\`" \
+         "glob|Dockerfile|COPY *.txt /app/\n|names \`requirements.txt\`" \
+         "presence|Procfile|web: gunicorn app:app\n|is read by a tool that uses it by its presence"; do
+  IFS='|' read -r label file body how <<<"$c"
+  req "n-$label" 'requests>=2\n' '["requests>=2"]'; printf -- "$body" > "$v/$file"; commit; mplan --plan
+  grep -qxF "    \`$file\` $how" "$work/out" \
+    && grep -qF "requirements.txt: not offered for removal" "$work/out" && ok "$label: not offered, $file named" || bad "named: $label"
+done
+# A file in UTF-16 or UTF-32 holds the name with NUL bytes between its letters (#1544 review
+# round 2): read with the NULs left out. An image beside it does not make it a check needed.
+for enc in utf-16 utf-16-be utf-32; do
+  req "w-$enc" 'requests>=2\n' '["requests>=2"]'
+  python3 -c "import sys; open(sys.argv[1],'wb').write('pip install -r requirements.txt\r\n'.encode(sys.argv[2]))" "$v/install.ps1" "$enc"
+  printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x01\0' > "$v/logo.png"; commit; mplan --plan
+  grep -qxF "    \`install.ps1\` names \`requirements.txt\`" "$work/out" && ! grep -qF "logo.png" "$work/out" \
+    && ok "$enc: the name found, the file named; a binary image beside it named nowhere" || bad "encoding: $enc"
+done
+req image 'requests>=2\n' '["requests>=2"]'; printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR' > "$v/logo.png"; commit; mplan --plan
+grep -qF "requirements.txt: offered for removal" "$work/out" && ok "a binary image alone: still offered" || bad "image alone"
+req big 'requests>=2\n' '["requests>=2"]'; python3 -c "import sys; open(sys.argv[1],'w').write('x'*1_100_000 + '\npip install -r requirements.txt\n')" "$v/setup.sh"; commit
+mplan --plan
+grep -qxF "    \`setup.sh\` names \`requirements.txt\`" "$work/out" && ok "a file past 1 MB is read too" || bad "big file"
+req sub 'requests>=2\n' '["requests>=2"]'; inner="$work/inner"; rm -rf "$inner"; git init -q "$inner"; printf 'x\n' > "$inner/f"
+git -C "$inner" -c user.name=t -c user.email=t@t add -A; git -C "$inner" -c user.name=t -c user.email=t@t commit -qm i
+git -C "$v" -c protocol.file.allow=always submodule add -q "$inner" vendor/inner 2>/dev/null; commit
+mplan --plan
+grep -qxF "requirements.txt: check needed: a submodule (\`vendor/inner\`) is not read, so what uses \`requirements.txt\` is not known; not offered for removal" "$work/out" \
+  && ok "a submodule: check needed" || bad "submodule"
+req notoml 'requests>=2\n' '["requests>=2"]'
+PYTHONPATH="$nottoml" python3 "$merge" --render "$vr" --root "$v" --plan > "$work/out" 2>&1
+grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no tomllib before 3.11): run the plan again with Python 3.11 or later; not offered for removal" "$work/out" \
+  && ok "no tomllib: requirements.txt is a check needed too" || bad "requirements no tomllib"
 
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
