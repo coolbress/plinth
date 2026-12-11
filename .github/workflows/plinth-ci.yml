@@ -598,6 +598,9 @@ jobs:
       - name: The merge plan keeps every byte of a repository's own file, appends only what it lacks, and reports a conflict
         run: ./tests/adopt-merge-cases.sh
 
+      - name: An approved merge plan is applied on one branch, each merged file keeping its old text as its start
+        run: ./tests/adopt-merge-apply-cases.sh
+
       - name: Ruleset creation on an existing repository stops, creating nothing, where it could lock it
         run: ./tests/create-ruleset-guard.sh
 
