@@ -38,7 +38,8 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
     """Each convention rule's cut-off (#1109): when any of its texts, as records-check.py reads
     them from this checkout's own files, first entered the history in any file (`git log -S`
     with no path, so a rule moved between files keeps its first date), the earliest of the
-    author and committer times (a rewrite moves only the second). Always the earliest, so as
+    author and committer times (a rewrite moves only the second). A merge commit is read against
+    its first parent, so a rule first written in the merge itself is dated by it (#1379). Always the earliest, so as
     little as possible counts as old debt. A shallow clone's history is cut, a rule whose text
     no commit added has none, and one read that fails gives the rule none: every record of
     that rule is then judged, never counted away (#1109 review). Returns the --cutoff args."""
@@ -63,7 +64,8 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
                 break
             try:
                 pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
-                g = experimental.git(root, "log", "--no-textconv", "--format=%at %ct", *pick,
+                g = experimental.git(root, "log", "--no-textconv", "--diff-merges=first-parent", "--no-patch",
+                        "--format=%at %ct", *pick,
                         capture_output=True, text=True, timeout=120)
                 ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
             except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
