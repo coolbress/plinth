@@ -95,10 +95,28 @@ rm -rf "$tmp/render/.git"
 # What the repository has is what git tracks (#1106 review): an ignored or local file is not
 # the repository's, and a symlink is a path like any other.
 tracked="$(gitq ls-files 2>/dev/null)" || { echo "adopt-preview: the tracked files could not be read; nothing compared" >&2; exit 1; }
+# A file both have, compared with the template's version: lines the template's adds and removes
+# against the repository's (#1106: the body shows a kept file as a comparison). No setting of
+# this repository or this machine reaches the diff: it runs outside the repository, with no
+# global or system config, no text conversion and no external diff.
+compare() { # <path>: one clause for the there line
+  local o
+  o="$(cd "$tmp" && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git diff --no-index --numstat --no-textconv --no-ext-diff \
+         -- "$root/$1" "$tmp/render/$1" 2>/dev/null)"
+  case $? in
+    0) echo "the same as the template's" ;;
+    1) if [[ "$o" =~ ^0$'\t'0$'\t' ]] && [ "$(grep -c . <<<"$o")" = 1 ]; then echo "the template's differs: file mode only"
+       elif [[ "$o" =~ ^([0-9]+)$'\t'([0-9]+)$'\t' ]] && [ "$(grep -c . <<<"$o")" = 1 ]; then
+         echo "the template's differs: +${BASH_REMATCH[1]} -${BASH_REMATCH[2]} lines"
+       elif [[ "$o" == -$'\t'-$'\t'* ]]; then echo "the template's differs: binary"
+       else echo "not compared"; fi ;;
+    *) echo "not compared" ;;
+  esac
+}
 new=0; there=0; left=0
 echo "-- preview: plinth-template ${template_sha:0:7}, archetype $arch, against $(basename "$root"), answers name=$name owner=${owner:--} license=$license (nothing written)"
 while IFS= read -r p; do
-  if grep -qxF -- "$p" <<<"$tracked"; then echo "  there    $p  (the repository has it: left untouched)"; there=$((there + 1))
+  if grep -qxF -- "$p" <<<"$tracked"; then echo "  there    $p  (the repository has it: left untouched; $(compare "$p"))"; there=$((there + 1))
   else echo "  new      $p"; new=$((new + 1)); fi
 done < <(cd "$tmp/render" && find . \( -type f -o -type l \) ! -name .copier-answers.yml | sed 's|^\./||' | LC_ALL=C sort)
 # The repository's own workflows the template does not render. Only where the template's

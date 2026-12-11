@@ -22,6 +22,7 @@ echo "uvx $*" >> "$MOCK_LOG"
 [ -z "${MOCK_COPIER_FAIL:-}" ] || { echo "copier: could not fetch the template" >&2; exit 1; }
 out="${*: -1}"; mkdir -p "$out/.github/workflows" "$out/.git"
 for f in README.md AGENTS.md pyproject.toml uv.lock .github/workflows/ci.yml .copier-answers.yml; do echo x > "$out/$f"; done
+[ -z "${MOCK_BINARY:-}" ] || printf 'a\0b' > "$out/logo.bin"
 ln -s AGENTS.md "$out/CLAUDE.md"   # the template renders CLAUDE.md as a symlink (_preserve_symlinks)
 MOCK
 chmod +x "$work/bin/uv" "$work/bin/uvx"
@@ -33,7 +34,7 @@ bad() { fail=$((fail+1)); echo "  FAIL  $1"; sed 's/^/        /' "$work/out"; }
 
 # A repository plinth did not make: its own README and two workflows of its own.
 repo="$work/project"; mkdir -p "$repo/.github/workflows" "$repo/src"
-echo "# mine" > "$repo/README.md"; echo x > "$repo/src/app.py"
+printf '# mine\nmore\nx\n' > "$repo/README.md"; echo x > "$repo/src/app.py"
 echo x > "$repo/.github/workflows/build.yml"; echo x > "$repo/.github/workflows/ci.yml"
 printf 'uv.lock\n' > "$repo/.gitignore"
 git -C "$repo" init -q && git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@t commit -qm init
@@ -44,15 +45,31 @@ run() { : > "$MOCK_LOG"; "$root/scripts/adopt-preview.sh" "$@" > "$work/out" 2>&
 
 run --archetype cli --root "$repo"; rc=$?
 if [ "$rc" = 0 ] && grep -qxF "  new      AGENTS.md" "$work/out" && grep -qxF "  new      pyproject.toml" "$work/out" \
-   && grep -qxF "  there    README.md  (the repository has it: left untouched)" "$work/out" \
-   && grep -qxF "  there    .github/workflows/ci.yml  (the repository has it: left untouched)" "$work/out" \
+   && grep -qxF "  there    README.md  (the repository has it: left untouched; the template's differs: +0 -2 lines)" "$work/out" \
+   && grep -qxF "  there    .github/workflows/ci.yml  (the repository has it: left untouched; the same as the template's)" "$work/out" \
    && grep -qxF "  new      CLAUDE.md" "$work/out" && grep -qxF "  new      uv.lock" "$work/out" \
    && ! grep -qF ".copier-answers.yml" "$work/out"; then
-  ok "a clean tree: each rendered path, a symlink too, is new or tracked here (left untouched); an ignored local file is not the repository's"
+  ok "a clean tree: each rendered path, a symlink too, is new or tracked here (left untouched, compared with the template's: lines it adds and removes, or the same); an ignored local file is not the repository's"
 else bad "clean tree (exit $rc)"; fi
 if grep -qxF "  leftover .github/workflows/build.yml  (a workflow the template does not render; the repository's own ci.yml stays)" "$work/out"; then
   ok "the repository's own workflow the template does not render is a leftover candidate; its own ci.yml stays"
 else bad "leftover workflow"; fi
+# A binary file both have; and a repository setting that would change a diff (an external diff
+# conversion, here one that writes a file) reaches no comparison.
+cp "$work/out" "$work/out.main"; bin="$work/project-bin"; cp -R "$repo" "$bin"; printf 'a\0c' > "$bin/logo.bin"
+printf '*.md diff=evil\n' > "$bin/.gitattributes"; git -C "$bin" config diff.evil.textconv "touch $work/evil-ran; cat"
+git -C "$bin" add -A && git -C "$bin" -c user.name=t -c user.email=t@t commit -qm bin
+: > "$MOCK_LOG"; MOCK_BINARY=1 "$root/scripts/adopt-preview.sh" --archetype cli --root "$bin" > "$work/out" 2>&1
+grep -qxF "  there    logo.bin  (the repository has it: left untouched; the template's differs: binary)" "$work/out" \
+  && grep -qxF "  there    README.md  (the repository has it: left untouched; the template's differs: +0 -2 lines)" "$work/out" && [ ! -e "$work/evil-ran" ] \
+  && ok "a binary file compared as binary; the repository's text conversion not run, its counts as without it" || bad "binary and diff driver"
+# A file both have that differs in its mode only (the executable bit), not counted as +0 -0 lines.
+mode="$work/project-mode"; cp -R "$repo" "$mode"; echo x > "$mode/AGENTS.md"; chmod +x "$mode/AGENTS.md"
+git -C "$mode" add -A && git -C "$mode" -c user.name=t -c user.email=t@t commit -qm mode
+"$root/scripts/adopt-preview.sh" --archetype cli --root "$mode" > "$work/out" 2>&1
+grep -qxF "  there    AGENTS.md  (the repository has it: left untouched; the template's differs: file mode only)" "$work/out" \
+  && ok "a file differing in its mode only: said so, not +0 -0 lines" || bad "mode only"
+cp "$work/out.main" "$work/out"
 grep -qE '^-- new 4 · already there 2 · leftover candidates 1; your code and tests: 0 lines changed' "$work/out" \
   && ok "one summary line: new, already there, leftover candidates" || bad "summary line"
 grep -qF -- "--archetype" "$work/out" && bad "the archetype flag leaked into the output" || :

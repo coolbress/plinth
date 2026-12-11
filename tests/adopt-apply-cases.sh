@@ -104,6 +104,21 @@ before="$(state)"; MOCK_FLOOR_EXIT=0 run --history "$work/history"
 [ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
   && ok "a revoked key the plan named, left out of the apply: nothing written" || bad "revoked left out (rc $rc)"
 
+echo "-- a kept file's reason the person named"
+fixture "$work/project"; approve
+python3 "$p/scripts/adopt-plan.py" --floor "$work/floor.json" --preview "$work/preview" --archetype cli --root "$repo" \
+  --today 2026-12-02 --kept README.md=later --plan > "$work/approved"
+MOCK_FLOOR_EXIT=0 run --kept README.md=later
+[ "$rc" = 0 ] && git -C "$repo" show plinth/adopt:.plinth-adoption.yml | grep -qxF "    reason: later" \
+  && [ -z "$(git -C "$repo" diff main plinth/adopt -- README.md src/app.py)" ] \
+  && ok "--kept README.md=later: the record keeps it as later; the README and the code: 0 lines changed" || bad "--kept applied (rc $rc)"
+fixture "$work/project"; approve
+python3 "$p/scripts/adopt-plan.py" --floor "$work/floor.json" --preview "$work/preview" --archetype cli --root "$repo" \
+  --today 2026-12-02 --kept README.md=later --plan > "$work/approved"
+before="$(state)"; MOCK_FLOOR_EXIT=0 run
+[ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && [ "$(state)" = "$before" ] \
+  && ok "a reason the plan named, left out of the apply: nothing written" || bad "kept left out (rc $rc)"
+
 echo "-- not approved: nothing written"
 fixture "$work/project"; approve; before="$(state)"
 sed -i.bak 's/^Adopt plan: /Adopt plan:  /' "$work/approved"; run

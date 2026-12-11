@@ -55,7 +55,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-preview.sh" --archetype <archetype> --
   --name <name> --owner <owner> --license <licence> > <work>/preview
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-plan.py" --floor <work>/floor.json --preview <work>/preview \
   --archetype <archetype> --origin <origin> --root . --today <today> --history <work>/history \
-  [--revoked <fingerprint>]... --plan > <work>/plan && cat <work>/plan
+  [--revoked <fingerprint>]... [--kept <path>=<reason>]... --plan > <work>/plan && cat <work>/plan
 ```
 
 An exit of 1 from `adopt-plan.py` printed nothing: say the plan could not be
@@ -66,7 +66,8 @@ built, with what it wrote to stderr, and stop; never write a plan of your own.
 Give the person the plan as printed, whole, in its order. Translate the
 prose into their language; keep paths, file names, ids and commands as
 printed. Then one question, last: apply this plan as one pull request? Say
-that another archetype, name, owner or licence is an answer too. With
+that another archetype, name, owner or licence is an answer too, and so is
+`not-applicable` or `later` for a kept file (`--kept <path>=<reason>`). With
 `FC-C30` (step 1), the same question asks first whether to adopt the
 repository as one Python package, giving the message of its `none` line (the one that counts the tracked
 `.py` files) as printed;
@@ -86,7 +87,7 @@ With the same answers, `<origin>`, `<work>` and `<today>`:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-apply.sh" --approved <work>/plan --floor <work>/floor.json \
   --archetype <archetype> --name <name> --owner <owner> --license <licence> \
   --origin <origin> --today <today> --repo <repo> --root . \
-  --history <work>/history [--revoked <fingerprint>]...
+  --history <work>/history [--revoked <fingerprint>]... [--kept <path>=<reason>]...
 ```
 
 It builds the plan again and writes nothing when that is not the approved
