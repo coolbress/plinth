@@ -118,6 +118,15 @@ grep -qxF "    the section \`## Licence\`" "$work/out" && ! grep -qF "the sectio
   && grep -qxF "    \`build/\`" "$work/out" \
   && ok "a setext heading is one of the repository's; !/dist/ and !dist undo its dist/ (a conflict, not added)" || bad "setext and negation forms"
 
+# A four-backtick fence holding a three-backtick one: the inner fence does not close the outer,
+# so a "## Security" inside it is not a heading of the repository's (#1541 review).
+fence4="$work/fence4"; cp -R "$repo" "$fence4"
+printf '# my project\n\n````md\n```python\n## Security\n```\n````\n\n~~~\n## Licence\n~~~~\n' > "$fence4/README.md"
+git -C "$fence4" -c user.name=t -c user.email=t@t commit -qam fence4
+python3 "$merge" --render "$render" --root "$fence4" --plan > "$work/out" 2>&1
+grep -qxF "    the section \`## Security\`" "$work/out" && grep -qxF "    the section \`## Licence\`" "$work/out" \
+  && ok "a ## line inside a longer fence, or a ~~~ fence closed by a longer one, is not a heading: the template's section comes in" || bad "fence length"
+
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
 git -C "$same" -c user.name=t -c user.email=t@t commit -qam same

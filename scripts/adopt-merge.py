@@ -36,7 +36,9 @@ HERE = Path(__file__).resolve().parent
 RECORD = ".plinth-adoption.yml"
 CODE_TOPS = ("src", "tests")
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
-FENCE = re.compile(r"^ {0,3}(```|~~~)")
+# A fence's whole run of backticks or tildes, and what follows it: a fence closes only on
+# the same character, at least as long, with nothing after it (CommonMark; #1541 review).
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]*$")
 FROM_TEMPLATE = "# From plinth's template"
@@ -99,8 +101,12 @@ def sections(text: str) -> list[tuple[int, str, int, int]]:
     heads: list[tuple[int, str, int]] = []
     for n, line in enumerate(lines):
         f = FENCE.match(line)
-        if f:
-            fence = None if fence == f.group(1) else (fence or f.group(1))
+        if f and fence is None and not (f.group(1)[0] == "`" and "`" in f.group(2)):
+            fence = f.group(1)
+            continue
+        if f and fence is not None:
+            if f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip():
+                fence = None
             continue
         if fence is not None:
             continue
