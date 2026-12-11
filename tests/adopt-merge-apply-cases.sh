@@ -114,6 +114,19 @@ fixture "$work/j"; echo y >> "$repo/src/app.py"; gt commit -qam local; approve; 
 fixture "$work/k"; gt symbolic-ref --delete refs/remotes/origin/HEAD; approve; h="$(gt rev-parse HEAD)"; run
 [ "$rc" = 1 ] && grep -qF "origin's default branch is not known here" "$work/out" && untouched "$h" && ok "no origin/HEAD: not guessed, nothing written" || bad "no origin/HEAD (rc $rc)"
 
+# requirements.txt saying what pyproject.toml says: removed in the same commit only on --remove,
+# the same answer the plan was approved with (Decided 2026-12-11 on #1115).
+fixture "$work/r"; printf 'requests>=2\n' > "$repo/requirements.txt"; printf '[project]\nname = "x"\ndependencies = ["requests>=2"]\n' > "$repo/pyproject.toml"
+gt add -A; gt commit -qm req; gt update-ref refs/remotes/origin/main HEAD
+rm -rf "$work/seen"; "$p/scripts/adopt-preview.sh" --archetype cli --root "$repo" --name my-proj --keep "$work/seen" > /dev/null 2>&1
+python3 "$p/scripts/adopt-merge.py" --render "$work/seen" --root "$repo" --remove requirements.txt --plan > "$work/approved"
+h="$(gt rev-parse HEAD)"; run
+[ "$rc" = 1 ] && grep -qF "is not the approved one" "$work/out" && untouched "$h" && ok "approved with --remove, applied without it: nothing written" || bad "remove not passed (rc $rc)"
+bash "$apply" --approved "$work/approved" --archetype cli --name my-proj --root "$repo" --remove requirements.txt > "$work/out" 2>&1; rc=$?
+[ "$rc" = 0 ] && [ "$(gt diff --name-status HEAD~1 HEAD | LC_ALL=C sort)" = "$(printf 'D\trequirements.txt\nM\t.gitignore\nM\t.plinth-adoption.yml\nM\tREADME.md')" ] \
+  && [ ! -e "$repo/requirements.txt" ] && grep -qF "removed requirements.txt" "$work/out" \
+  && ok "--remove requirements.txt: removed in the one commit, beside the merged files" || { gt diff --name-status HEAD~1 HEAD >> "$work/out"; bad "remove (rc $rc)"; }
+
 echo "-- a README whose headings are not read with certainty stays as it is, and kept"
 fixture "$work/h"; printf '# mine\n\n<!--\n## Security\n-->\n' > "$repo/README.md"; gt commit -qam html; gt update-ref refs/remotes/origin/main HEAD; approve
 grep -qxF "README.md: check needed: yours: line 3 starts an HTML block or comment, whose headings are not read here; not merged" "$work/approved" \

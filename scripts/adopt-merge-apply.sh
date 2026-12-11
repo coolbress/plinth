@@ -5,7 +5,10 @@
 # It opens nothing: it prints the push and the pull-request lines, with the body.
 #
 #   adopt-merge-apply.sh --approved <plan file> --archetype <a> --name <project>
-#                        [--owner <owner>] [--license <spdx>] [--root .]
+#                        [--owner <owner>] [--license <spdx>] [--root .] [--remove <path>]...
+#
+# --remove is the person's answer for a file the plan offers for removal (requirements.txt
+# when it says what pyproject.toml says): the same answer the approved plan was built with.
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte (scripts/adopt-merge.py --plan): a plan that changed was not
@@ -15,8 +18,8 @@
 # it stops after writing, it says where things stand, and going back is the person's.
 set -euo pipefail
 
-usage="usage: adopt-merge-apply.sh --approved <plan> --archetype <a> --name <project> [--owner <o>] [--license <spdx>] [--root <dir>]"
-root="."; approved=""; arch=""; name=""; owner=""; license="MIT"
+usage="usage: adopt-merge-apply.sh --approved <plan> --archetype <a> --name <project> [--owner <o>] [--license <spdx>] [--root <dir>] [--remove <path>]..."
+root="."; approved=""; arch=""; name=""; owner=""; license="MIT"; remove=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -25,6 +28,7 @@ while [ $# -gt 0 ]; do
     --owner) owner="${2:?$usage}"; shift 2 ;;
     --license) license="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
+    --remove) remove+=(--remove "${2:?$usage}"); shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
@@ -55,22 +59,23 @@ trap 'rm -rf "$tmp"' EXIT
 # dirty tree, so nothing has changed since the plan was shown that it would not see.
 "$here/adopt-preview.sh" --archetype "$arch" --root "$root" --name "$name" ${owner:+--owner "$owner"} --license "$license" \
   --keep "$tmp/render" > /dev/null || { say "the preview did not run; nothing written"; exit 1; }
-merge() { python3 "$here/adopt-merge.py" --render "$tmp/render" --root "$root" "$@"; }
+merge() { python3 "$here/adopt-merge.py" --render "$tmp/render" --root "$root" ${remove[@]+"${remove[@]}"} "$@"; }
 merge --plan > "$tmp/plan" || { say "the plan could not be built again; nothing written"; exit 1; }
 cmp -s "$tmp/plan" "$approved" || { say "the plan built now is not the approved one (the repository, the template or an answer changed): show the new plan and ask again; nothing written"; exit 1; }
 { merge --paths > "$tmp/paths" && merge --record > "$tmp/record" && merge --body > "$tmp/body"; } \
   || { say "the plan's parts could not be built; nothing written"; exit 1; }
 
-# Every check before the first write: each merged path a tracked regular file, its merged text built.
-paths=(); mkdir -p "$tmp/merged"
+# Every check before the first write: each path a tracked regular file, each merged text built.
+paths=(); gone=(); mkdir -p "$tmp/merged"
 while IFS=$'\t' read -r kind p; do
-  [ "$kind" = merge ] || { say "a path line not read; nothing written"; exit 1; }
+  case "$kind" in merge|remove) ;; *) say "a path line not read; nothing written"; exit 1 ;; esac
   [ -n "$(g ls-files -- "$p")" ] && [ -f "$root/$p" ] && [ ! -L "$root/$p" ] \
     || { say "$p is not a tracked regular file here; nothing written"; exit 1; }
+  if [ "$kind" = remove ]; then gone+=("$p"); continue; fi
   merge --file "$p" > "$tmp/merged/$((${#paths[@]}))" || { say "$p's merged text could not be built; nothing written"; exit 1; }
   paths+=("$p")
 done < "$tmp/paths"
-[ "${#paths[@]}" -gt 0 ] || { say "the plan merges no file; nothing written"; exit 1; }
+[ "$(( ${#paths[@]} + ${#gone[@]} ))" -gt 0 ] || { say "the plan merges no file; nothing written"; exit 1; }
 own=(); cmp -s "$tmp/record" "$root/.plinth-adoption.yml" || own=(.plinth-adoption.yml)
 
 wrote=(); committed=0
@@ -82,27 +87,29 @@ where() {
 }
 stopped() { say "stopped after writing: $*"; where >&2; exit 1; }
 g switch -q -c "$branch" || { say "the branch could not be made; nothing written"; exit 1; }
-for i in "${!paths[@]}"; do
+for i in ${paths[@]+"${!paths[@]}"}; do
   cp "$tmp/merged/$i" "$root/${paths[$i]}" || stopped "${paths[$i]} could not be written"
   wrote+=("${paths[$i]}")
 done
 if [ "${#own[@]}" = 1 ]; then cp "$tmp/record" "$root/.plinth-adoption.yml" || stopped ".plinth-adoption.yml could not be written"; wrote+=(.plinth-adoption.yml); fi
-g add -- "${paths[@]}" ${own[@]+"${own[@]}"} || stopped "the merged files could not be added"
+[ "$(( ${#paths[@]} + ${#own[@]} ))" = 0 ] || g add -- ${paths[@]+"${paths[@]}"} ${own[@]+"${own[@]}"} || stopped "the merged files could not be added"
+[ "${#gone[@]}" = 0 ] || g rm -q -- "${gone[@]}" || stopped "a file offered for removal could not be removed"
 title="chore: merge plinth's template into the files this repository already had"
 g commit -q --no-gpg-sign -m "$title" || stopped "the commit failed (is git's user.name and user.email set?)"
 committed=1
 rm -f -- "$body"; cp "$tmp/body" "$body" || stopped "the pull request's body could not be written to $body"
 
 # The commit holds exactly what the plan said, and each merged file starts with its old bytes.
-expect="$(for p in "${paths[@]}" ${own[@]+"${own[@]}"}; do printf 'M\t%s\n' "$p"; done | LC_ALL=C sort)"
+expect="$( { for p in ${paths[@]+"${paths[@]}"} ${own[@]+"${own[@]}"}; do printf 'M\t%s\n' "$p"; done
+             for p in ${gone[@]+"${gone[@]}"}; do printf 'D\t%s\n' "$p"; done; } | LC_ALL=C sort)"
 got="$(g diff --no-renames --name-status HEAD~1 HEAD | LC_ALL=C sort)"
 [ "$got" = "$expect" ] || stopped "the commit holds other changes than the plan's"
-for p in "${paths[@]}"; do
+for p in ${paths[@]+"${paths[@]}"}; do
   g show "HEAD~1:$p" > "$tmp/old" || stopped "$p's old text could not be read"
   head -c "$(wc -c < "$tmp/old" | tr -d ' ')" "$root/$p" | cmp -s - "$tmp/old" || stopped "$p does not start with its old text"
 done
 
-echo "-- merged on $branch: ${#paths[@]} files (${paths[*]})${own[*]:+, and .plinth-adoption.yml}; each keeps all of its text as its start"
+echo "-- merged on $branch: ${#paths[@]} files (${paths[*]:-none})${own[*]:+, and .plinth-adoption.yml}${gone[*]:+, removed ${gone[*]}}; each merged file keeps all of its text as its start"
 echo "-- to open it (the push runs no hook of the repository's):"
 printf '  git -c core.hooksPath=/dev/null push -u origin %s\n' "$branch"
 printf "  gh pr create --head %s --title %q --body-file %q\n" "$branch" "$title" "$body"
