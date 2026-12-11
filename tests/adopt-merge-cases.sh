@@ -127,6 +127,18 @@ python3 "$merge" --render "$render" --root "$fence4" --plan > "$work/out" 2>&1
 grep -qxF "    the section \`## Security\`" "$work/out" && grep -qxF "    the section \`## Licence\`" "$work/out" \
   && ok "a ## line inside a longer fence, or a ~~~ fence closed by a longer one, is not a heading: the template's section comes in" || bad "fence length"
 
+# A README that ends inside a fence never closed: a section appended would read as code, so
+# it is not merged, shown as a check needed, and stays in kept (fail-safe; #1541 review).
+openf="$work/openf"; cp -R "$repo" "$openf"; printf '# my project\n\n```python\nprint(1)\n' > "$openf/README.md"
+git -C "$openf" -c user.name=t -c user.email=t@t commit -qam openf
+python3 "$merge" --render "$render" --root "$openf" --plan > "$work/out" 2>&1
+plan_open="$(cat "$work/out")"
+python3 "$merge" --render "$render" --root "$openf" --record > "$work/rec-open" 2>&1
+python3 "$merge" --render "$render" --root "$openf" --paths > "$work/paths-open" 2>&1
+grep -qxF "README.md: check needed: it ends inside a code fence that is not closed, so a section appended would read as code; not merged" <<<"$plan_open" \
+  && ! grep -qF "README.md" "$work/paths-open" && grep -qxF "  - id: FC-A02" "$work/rec-open" \
+  && ok "a README ending inside an unclosed fence: check needed, not merged, still kept" || { printf '%s\n' "$plan_open" > "$work/out"; bad "unclosed fence"; }
+
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
 git -C "$same" -c user.name=t -c user.email=t@t commit -qam same

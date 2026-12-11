@@ -94,9 +94,25 @@ def merge_gitignore(mine: str, theirs: str) -> dict:
                                                             for c in conflict], "merged": merged}
 
 
+def ends_in_fence(text: str) -> bool:
+    """Does the text end inside a code fence that is never closed?"""
+    return scan(text)[1] is not None
+
+
 def sections(text: str) -> list[tuple[int, str, int, int]]:
     """Headings outside code fences, ATX (`## Title`) and setext (a title over `===` or
     `---`): (level, title, first line, line after the section)."""
+    heads, _ = scan(text)
+    lines = text.splitlines()
+    out = []
+    for i, (level, title, start) in enumerate(heads):
+        end = next((s for lv, _, s in heads[i + 1:] if lv <= level), len(lines))
+        out.append((level, title, start, end))
+    return out
+
+
+def scan(text: str) -> tuple[list[tuple[int, str, int]], str | None]:
+    """The headings outside fences, and the fence still open at the end (None if none)."""
     lines, fence = text.splitlines(), None
     heads: list[tuple[int, str, int]] = []
     for n, line in enumerate(lines):
@@ -116,11 +132,7 @@ def sections(text: str) -> list[tuple[int, str, int, int]]:
             heads.append((len(h.group(1)), h.group(2), n))
         elif under and line.strip() and not FENCE.match(line) and not SETEXT.match(line):
             heads.append((1 if under.group(1)[0] == "=" else 2, line.strip(), n))
-    out = []
-    for i, (level, title, start) in enumerate(heads):
-        end = next((s for lv, _, s in heads[i + 1:] if lv <= level), len(lines))
-        out.append((level, title, start, end))
-    return out
+    return heads, fence
 
 
 def key(title: str) -> str:
@@ -153,6 +165,10 @@ def plan_file(path: str, mine: str | None, theirs: str | None) -> dict:
     if path == "LICENSE":
         return {"verdict": "not merged: a licence is never overwritten", "stays": "yours, as it is",
                 "conflict": ["the template's licence text differs from yours; yours is kept and the template's is not written"]}
+    if path == "README.md" and (ends_in_fence(mine) or ends_in_fence(theirs)):
+        # Fail-safe (#1541 review): a section appended after a fence never closed reads as code.
+        return {"verdict": "check needed: it ends inside a code fence that is not closed, so a section appended "
+                           "would read as code; not merged", "stays": "yours, as it is"}
     rule = {".gitignore": merge_gitignore, "README.md": merge_readme}.get(path)
     if rule is None:
         return {"verdict": "not merged in this step", "stays": "yours, as it is"}
