@@ -323,7 +323,7 @@ grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no toml
 
 echo "-- an overlapping workflow: offered for removal only when ci.yml does all it does, nothing names it, and ci is green (Decided 2026-12-11)"
 CIYML='name: ci\non: [push, pull_request]\njobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1\n'
-TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy .\n'
+TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - uses: astral-sh/setup-uv@v5\n      - name: Install\n        run: |\n          uv sync --locked\n\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy .\n'
 wf() { # <name> <test.yml text>: a repository with the template's ci.yml and its own test.yml
   variant "w-$1"; vrender "w-$1"; mkdir -p "$v/.github/workflows" "$vr/.github/workflows"
   printf -- "$CIYML" > "$vr/.github/workflows/ci.yml"; cp "$vr/.github/workflows/ci.yml" "$v/.github/workflows/ci.yml"
@@ -397,6 +397,14 @@ done
 wf pvsame 'name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version-file: .python-version\n      - run: pytest -q\n'; wplan --plan
 grep -qF ".github/workflows/test.yml: offered for removal:" "$work/out" && ok "python-version-file: .python-version and pytest -q: still offered" || bad "pv same"
 
+# An install is taken only when it is the one the rendered ci.yml runs (Decided 2026-12-11 on #1115):
+# python-ci.yml's own install lines, which ci.yml calls, are `uv sync --locked` and nothing else.
+installs="$(grep -E '^ +run: (uv sync|uv pip install|pip install)' "$root/.github/workflows/python-ci.yml" | sed 's/^ *run: //' | sort -u)"
+[ "$installs" = "uv sync --locked" ] && ok "python-ci.yml's own install line is uv sync --locked, the one install taken" || bad "python-ci installs: $installs"
+wf extras "$(printf -- "$TESTYML" | sed 's/uv sync --locked/uv sync --locked --all-extras/')"; wplan --plan
+wl "    it does what \`ci.yml\` does not: \`run: uv sync --locked --all-extras\` in job \`test\`" && ! grep -qF "offered for removal:" "$work/out" \
+  && ok "an install with --all-extras: reported, not offered" || bad "all-extras"
+
 # A run line read in time linear in its length (#1545 CodeQL): `uv run ---` and ` --- ---` many
 # times ends at once, as not on the list; the forms the list takes still read the same.
 python3 - "$merge" <<'PY2'
@@ -407,15 +415,17 @@ bad = m.run_allowed("uv run ---" + " --- ---" * 40 + " !")
 ok = (not bad and time.monotonic() - t0 < 1
       and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest -x", "uv run --locked mypy .",
                                          "uvx ruff check .", "ruff format --check .", "ruff check --output-format=github .",
-                                         "python3 -m pip install -e .", "pip install -r requirements.txt", "uv sync --frozen",
-                                         "uv pip install pytest", "uv venv", "pytest -v --tb=short"])
+                                         "uv sync --locked", "pytest -v --tb=short"])
       and not any(m.run_allowed(c) for c in ["make lint", "uv run python x.py", "uvx twine upload", "pytest > log",
                                              "pytestx", "uv run --opt", "python -m twine", "uv pip list",
                                              "pytest --doctest-modules", "pytest -m gpu", "pytest -k slow", "pytest tests/integration",
                                              "mypy --strict .", "mypy src", "uv run --with hypothesis pytest",
                                              "uv run --python=3.11 pytest", "ruff check --select ALL .", "ruff check --fix .",
                                              "pip install --index-url https://x/simple pkg", "pip install git+https://x/p.git",
-                                             "uv sync --group integration"]))
+                                             "uv sync --group integration", "uv sync --frozen", "uv sync",
+                                             "uv sync --all-extras", "uv sync --locked --all-extras", "uv sync --locked --dev",
+                                             "pip install pytest-django", "pip install -r requirements-dev.txt", "pip install -e .",
+                                             "python3 -m pip install -e .", "uv pip install hypothesis", "uv venv"]))
 sys.exit(0 if ok else 1)
 PY2
 [ "$?" = 0 ] && ok "a run line of uv run --- and --- --- repeated ends at once; the listed forms read as before" || bad "run line time"

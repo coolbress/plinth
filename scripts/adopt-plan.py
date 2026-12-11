@@ -68,6 +68,10 @@ REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]
 # git deletes a file another checkout pulls as removed from the index: say so where it is decided.
 DOTENV_PULL = ("In every other checkout, pulling this change once merged deletes these files from disk: "
                "copy them aside before pulling.")
+# Untracking keeps a value out of later commits only: rotation is the person's (Decided 2026-12-11 on #1115).
+DOTENV_ROTATE = ("These files are still in the git history: untracking keeps their values out of later commits only. "
+                 "Rotate every key and password in them at its issuer (make a new one, revoke the old), "
+                 "whether or not the history read above found it.")
 
 
 class Unsure(Exception):
@@ -370,7 +374,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor, file
         out += ["", "## Still open after this pull request", ""]
         out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still] + ([ZIZMOR_PINS] if zizmor else [])
     if dotenv:
-        out += ["", DOTENV_PULL]
+        out += ["", DOTENV_PULL, "", DOTENV_ROTATE]
     out += ["", "## What stays", "",
             ("Every file marked unchanged above is left as it is. The ones marked `kept as` are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
@@ -399,7 +403,7 @@ def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
     out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     if dotenv:
-        out += [DOTENV_PULL]
+        out += [DOTENV_PULL, DOTENV_ROTATE]
     if history["lines"]:
         out += ["Secrets in the history, read as `ci / secrets` will read them (on this machine, not in the pull request):"]
         out += [f"  {line}" for line in history["lines"]]
