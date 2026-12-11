@@ -474,8 +474,16 @@ STEP_RUN = re.compile(r"^(?:(?:python3? -m |uv run (?:--[\w-]+(?:[ =][^ ;&|<>`$]
                       r"(?:pytest|ruff check|ruff format --check|ruff|mypy)"
                       r"|(?:python3? -m )?pip install|uv (?:sync|pip install|venv))(?: [^;&|<>`$]*)?$")
 TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency", "env")
-JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "defaults", "concurrency")
-STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "working-directory", "timeout-minutes", "if", "env")
+JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "concurrency")
+STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "timeout-minutes", "if", "env")
+# The values the template's ci.yml runs with (#1115 review): its runner, and the inputs of the
+# actions on the list it would set the same way. A python-version is the repository's
+# .python-version; any other value or input is what ci.yml does not do.
+RUNNER = "ubuntu-latest"
+WITH_KEYS = {"actions/checkout": ("fetch-depth", "persist-credentials"),
+             "actions/setup-python": ("python-version", "python-version-file", "cache"),
+             "astral-sh/setup-uv": ("enable-cache", "cache-dependency-glob"),
+             "actions/cache": ("path", "key", "restore-keys")}
 
 
 class NotRead(Exception):
@@ -600,7 +608,7 @@ def read_only(perm) -> bool:
     return perm in (None, {}, "read-all") or (isinstance(perm, dict) and all(v in ("read", "none") for v in perm.values()))
 
 
-def not_ci(wf: dict, text: str) -> list[str]:
+def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
     """What the workflow does that the template's ci.yml does not, as lines for the plan."""
     out = []
     on = wf.get("on")
@@ -616,7 +624,7 @@ def not_ci(wf: dict, text: str) -> list[str]:
     out += [f"`{k}` at the top" for k in wf if k not in TOP_KEYS]
     if not read_only(wf.get("permissions")):
         out.append("write `permissions`")
-    if re.search(r"\$\{\{[^}]*\bsecrets\.", text):
+    if re.search(r"\$\{\{[^}]*\bsecrets\b", text):
         out.append("secrets")
     jobs = wf.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
@@ -630,6 +638,8 @@ def not_ci(wf: dict, text: str) -> list[str]:
                 out.append(f"`{'strategy.matrix' if k == 'strategy' else k}` in job `{j}`")
         if not read_only(job.get("permissions")):
             out.append(f"write `permissions` in job `{j}`")
+        if job.get("runs-on") != RUNNER:
+            out.append(f"`runs-on: {job.get('runs-on')}` in job `{j}`")
         for s in job.get("steps") or []:
             if not isinstance(s, dict):
                 out.append(f"a step in job `{j}` this does not read")
@@ -637,6 +647,19 @@ def not_ci(wf: dict, text: str) -> list[str]:
             out += [f"`{k}` on a step in job `{j}`" for k in s if k not in STEP_KEYS]
             if "uses" in s and not STEP_USES.match(str(s["uses"])):
                 out.append(f"`uses: {s['uses']}` in job `{j}`")
+            elif "uses" in s:
+                allowed = WITH_KEYS[str(s["uses"]).split("@")[0]]
+                w = s.get("with") or {}
+                if not isinstance(w, dict):
+                    out.append(f"`with` on `{s['uses']}` in job `{j}`, which this does not read")
+                    w = {}
+                for k, val in w.items():
+                    if k not in allowed or (k == "python-version" and (python is None or str(val) != python)):
+                        out.append(f"`{k}: {val}` on `{s['uses']}` in job `{j}`")
+            elif "with" in s:
+                out.append(f"`with` on a step without `uses` in job `{j}`")
+            if s.get("shell", "bash") != "bash":
+                out.append(f"`shell: {s['shell']}` in job `{j}`")
             for cmd in re.split(r"\n|&&", str(s.get("run") or "")):
                 cmd = " ".join(cmd.split())
                 if cmd and not STEP_RUN.match(cmd):
@@ -690,7 +713,8 @@ def plan_workflow(root: Path, render: Path, tracked: set[str], path: str, checks
     mine_ci, their_ci = text_of(root / CI), text_of(render / CI)
     if mine_ci is None or their_ci is None or mine_ci != their_ci:
         why.append("`ci.yml` here is not the template's as it renders, so it does not take this file's role")
-    why += [f"it does what `ci.yml` does not: {x}" for x in not_ci(wf, text)]
+    pv = text_of(root / ".python-version") if ".python-version" in tracked else None
+    why += [f"it does what `ci.yml` does not: {x}" for x in not_ci(wf, text, pv.strip() if pv else None)]
     base = path.rsplit("/", 1)[-1].encode()
     name = wf.get("name")
     for p in sorted(tracked - {path}):
@@ -707,7 +731,8 @@ def plan_workflow(root: Path, render: Path, tracked: set[str], path: str, checks
     if why:
         return {**none, "verdict": "not offered for removal", "conflict": why}
     jobs = wf["jobs"]
-    notes = ["its jobs: " + ", ".join(f"`{j}`" for j in jobs),
+    # The check names a ruleset requires are the jobs' `name:`, or the job id without one.
+    notes = ["its checks: " + ", ".join(f"`{job.get('name') or j}`" for j, job in jobs.items()),
              "if a ruleset requires these check names, take that requirement out first"]
     same = "`ci.yml` does all it does, and `ci` is green on the default branch"
     if remove:

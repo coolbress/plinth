@@ -323,11 +323,11 @@ grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no toml
 
 echo "-- an overlapping workflow: offered for removal only when ci.yml does all it does, nothing names it, and ci is green (Decided 2026-12-11)"
 CIYML='name: ci\non: [push, pull_request]\njobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1\n'
-TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy src\n'
+TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy src\n'
 wf() { # <name> <test.yml text>: a repository with the template's ci.yml and its own test.yml
   variant "w-$1"; vrender "w-$1"; mkdir -p "$v/.github/workflows" "$vr/.github/workflows"
   printf -- "$CIYML" > "$vr/.github/workflows/ci.yml"; cp "$vr/.github/workflows/ci.yml" "$v/.github/workflows/ci.yml"
-  printf -- "$2" > "$v/.github/workflows/test.yml"; commit
+  printf -- "$2" > "$v/.github/workflows/test.yml"; printf '3.12\n' > "$v/.python-version"; commit
   green "$work/checks-$1"; checks="$work/checks-$1"; }
 green() { # <file> [conclusion] [sha]: the check runs gh api --paginate prints, two pages
   local sha="${3:-$(git -C "$v" rev-parse HEAD)}"
@@ -338,9 +338,9 @@ wl() { grep -qxF -- "$1" "$work/out"; }
 
 wf same "$TESTYML"; wplan --plan
 wl ".github/workflows/test.yml: offered for removal: \`ci.yml\` does all it does, and \`ci\` is green on the default branch; removed only with \`--remove .github/workflows/test.yml\`" \
-  && wl "    its jobs: \`test\`, \`types\`" && wl "    if a ruleset requires these check names, take that requirement out first" \
+  && wl "    its checks: \`Unit tests\`, \`types\`" && wl "    if a ruleset requires these check names, take that requirement out first" \
   && wplan --paths && ! grep -qF "test.yml" "$work/out" \
-  && ok "push and pull_request, checkout, setup, install, pytest, ruff, mypy; ci green over two pages: offered, its jobs and the ruleset line printed, not removed unasked" || bad "workflow offered"
+  && ok "push and pull_request, checkout, setup (python-version as .python-version), install, pytest, ruff, mypy; ci green over two pages: offered, its check names and the ruleset line printed, not removed unasked" || bad "workflow offered"
 wplan --remove .github/workflows/test.yml --paths; p1="$(cat "$work/out")"; wplan --remove .github/workflows/test.yml --body
 grep -qxF "remove	.github/workflows/test.yml" <<<"$p1" && head -1 "$work/out" | grep -qF "\`.github/workflows/test.yml\` is removed: \`ci.yml\` does all it did" \
   && ok "--remove: the plan removes it, and the body says so" || bad "workflow remove"
@@ -371,6 +371,13 @@ for c in "schedule|name: T\non:\n  push:\n  schedule:\n    - cron: \"0 0 * * *\"
          "upload|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest --cov\n      - uses: codecov/codecov-action@v4\n|it does what \`ci.yml\` does not: \`uses: codecov/codecov-action@v4\` in job \`t\`" \
          "artifact|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - uses: actions/upload-artifact@v4\n|it does what \`ci.yml\` does not: \`uses: actions/upload-artifact@v4\` in job \`t\`" \
          "publish|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: twine upload dist/*\n|it does what \`ci.yml\` does not: \`run: twine upload dist/*\` in job \`t\`" \
+         "windows|name: T\non: push\njobs:\n  t:\n    runs-on: windows-latest\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`runs-on: windows-latest\` in job \`t\`" \
+         "gpu|name: T\non: push\njobs:\n  t:\n    runs-on: [self-hosted, gpu]\n    steps:\n      - run: pytest -m gpu\n|it does what \`ci.yml\` does not: \`runs-on: ['self-hosted', 'gpu']\` in job \`t\`" \
+         "otherrepo|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          repository: org/other\n      - run: pytest\n|it does what \`ci.yml\` does not: \`repository: org/other\` on \`actions/checkout@v4\` in job \`t\`" \
+         "workdir|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: services/api\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`defaults\` in job \`t\`" \
+         "oldpy|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.8\"\n      - run: pytest\n|it does what \`ci.yml\` does not: \`python-version: 3.8\` on \`actions/setup-python@v5\` in job \`t\`" \
+         "shell|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n        shell: python {0}\n|it does what \`ci.yml\` does not: \`shell: python {0}\` in job \`t\`" \
+         "bracket|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest tests/integration\n        env:\n          API_KEY: \${{ secrets['API_KEY'] }}\n|it does what \`ci.yml\` does not: secrets" \
          "piped|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest > log\n|it does what \`ci.yml\` does not: \`run: pytest > log\` in job \`t\`"; do
   IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
   wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported as what ci.yml does not do" || bad "not ci: $label"
