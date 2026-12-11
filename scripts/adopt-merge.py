@@ -2,7 +2,7 @@
 """The merge plan for files a repository plinth did not make already had (#1115).
 
     adopt-merge.py --render <the template's render, as adopt-preview.sh --keep leaves it>
-                   [--root .] [--remove requirements.txt]
+                   [--root .] [--remove <path>]... [--checks <check runs>]
                    (--plan | --paths | --file <path> | --record | --body)
 
 After the adopt pull request (#1106) is merged, each file the repository has
@@ -27,6 +27,12 @@ removal only when the two say the same and no other tracked file names it, remov
 only on --remove (plan_requirements). Both need tomllib (Python 3.11 or later); without
 it they are a check needed.
 
+Decided 2026-12-11 on #1115, then: a workflow of the repository's the template does
+not render is offered for removal only when every part of it is on the list of what
+the template's ci.yml does, no other tracked file names it, and `ci` is green on the
+default branch in the check runs given with --checks (gh api --paginate's output; this
+uses no network); removed only on --remove (plan_workflow).
+
 --plan prints the plan; --paths one `merge<TAB>path` line per merged file;
 --file the merged text of one; --record .plinth-adoption.yml with each merged
 file's entry taken out of `kept`; --body the merge pull request's body (the
@@ -37,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -455,6 +462,259 @@ def plan_requirements(root: Path, tracked: set[str], pyproject: str | None, remo
             "offered": True}
 
 
+# An overlapping workflow (Decided 2026-12-11 on #1115): a workflow of the repository's the
+# template does not render, offered for removal only when every part of it is on the list of
+# what the template's ci.yml does, nothing else names it, and `ci` is green on the default branch.
+WORKFLOW = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
+CI = ".github/workflows/ci.yml"
+TRIGGERS = ("push", "pull_request")
+TRIGGER_KEYS = ("branches", "branches-ignore", "paths", "paths-ignore", "types")
+STEP_USES = re.compile(r"^(?:actions/checkout|actions/setup-python|astral-sh/setup-uv|actions/cache)@[\w.-]+$")
+STEP_RUN = re.compile(r"^(?:(?:python3? -m |uv run (?:--[\w-]+(?:[ =][^ ;&|<>`$]+)? )*|uvx )?"
+                      r"(?:pytest|ruff check|ruff format --check|ruff|mypy)"
+                      r"|(?:python3? -m )?pip install|uv (?:sync|pip install|venv))(?: [^;&|<>`$]*)?$")
+TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency", "env")
+JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "defaults", "concurrency")
+STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "working-directory", "timeout-minutes", "if", "env")
+
+
+class NotRead(Exception):
+    """A workflow line this reader does not read: the file is a check needed."""
+
+
+def yaml_text(raw: str) -> str:
+    """A line with its comment left out (a # after a space, outside quotes)."""
+    q = None
+    for i, c in enumerate(raw):
+        if q:
+            q = None if c == q else q
+        elif c in "'\"":
+            q = c
+        elif c == "#" and (i == 0 or raw[i - 1] in " \t"):
+            return raw[:i].rstrip()
+    return raw.rstrip()
+
+
+def yaml_scalar(s: str, n: int):
+    s = s.strip()
+    if not s:
+        return None
+    if s[0] in "{&*!?@`|>%" or s.startswith("<<"):
+        raise NotRead(n)
+    if s[0] == "[":
+        if not s.endswith("]"):
+            raise NotRead(n)
+        inner = s[1:-1].strip()
+        return [yaml_scalar(x, n) for x in inner.split(",")] if inner else []
+    if s[0] in "'\"":
+        if len(s) < 2 or s[-1] != s[0] or s[0] in s[1:-1]:
+            raise NotRead(n)
+        return s[1:-1]
+    return s
+
+
+def yaml_split(s: str, n: int) -> tuple[str, str] | None:
+    """`key: rest` outside quotes, or None when the line is not a mapping entry."""
+    m = re.match(r"^([A-Za-z0-9_.-]+|\"[^\"]*\"|'[^']*'):(?:[ \t]+(.*)|)$", s)
+    if not m:
+        return None
+    k = m.group(1).strip("\"'")
+    if k == "<<":
+        raise NotRead(n)
+    return k, (m.group(2) or "")
+
+
+def yaml_block(lines: list[tuple[int, int, str]], i: int, indent: int):
+    """A restricted block-YAML reader: mappings, sequences, plain and quoted scalars, flow
+    lists of scalars, and | or > text. Anything else is NotRead (a check needed)."""
+    if i >= len(lines) or lines[i][1] < indent:
+        return None, i
+    n, ind, s = lines[i]
+    if s == "-" or s.startswith("- "):
+        out = []
+        while i < len(lines) and lines[i][1] == ind and (lines[i][2] == "-" or lines[i][2].startswith("- ")):
+            n, _, s = lines[i]
+            rest = s[1:].lstrip()
+            sub = ind + (len(s) - len(rest))
+            if yaml_split(rest, n):
+                lines[i] = (n, sub, rest)
+                v, i = yaml_block(lines, i, sub)
+            elif rest:
+                v, i = yaml_scalar(rest, n), i + 1
+            else:
+                v, i = yaml_block(lines, i + 1, ind + 1)
+            out.append(v)
+        if i < len(lines) and lines[i][1] > ind:
+            raise NotRead(lines[i][0])
+        return out, i
+    out_d: dict = {}
+    while i < len(lines) and lines[i][1] == ind:
+        n, _, s = lines[i]
+        kv = yaml_split(s, n)
+        if kv is None or kv[0] in out_d:
+            raise NotRead(n)
+        k, rest = kv
+        if rest[:1] in ("|", ">"):
+            if not re.fullmatch(r"[|>][-+]?", rest):
+                raise NotRead(n)
+            j, text = i + 1, []
+            while j < len(lines) and lines[j][1] > ind:
+                text.append(lines[j][2])
+                j += 1
+            out_d[k], i = "\n".join(text), j
+        elif rest:
+            out_d[k], i = yaml_scalar(rest, n), i + 1
+        else:
+            out_d[k], i = yaml_block(lines, i + 1, ind + 1)
+    if i < len(lines) and lines[i][1] > ind:
+        raise NotRead(lines[i][0])
+    return out_d, i
+
+
+def read_workflow(text: str) -> dict:
+    lines = []
+    raw_lines = text.splitlines()
+    block_at = None
+    for n, raw in enumerate(raw_lines, 1):
+        body = raw.rstrip()
+        ind = len(body) - len(body.lstrip(" "))
+        if block_at is not None and (not body.strip() or ind > block_at):
+            lines.append((n, ind if body.strip() else block_at + 1, body.strip()))
+            continue
+        block_at = None
+        s = yaml_text(raw)
+        if not s.strip():
+            continue
+        if "\t" in s[: len(s) - len(s.lstrip())] or s.strip() in ("---", "..."):
+            raise NotRead(n)
+        lines.append((n, ind, s.strip()))
+        if re.search(r":[ \t]+[|>][-+]?$", s):
+            block_at = ind if not s.lstrip().startswith("- ") else ind + 2
+    v, i = yaml_block(lines, 0, 0)
+    if i != len(lines) or not isinstance(v, dict):
+        raise NotRead(lines[i][0] if i < len(lines) else 0)
+    return v
+
+
+def read_only(perm) -> bool:
+    return perm in (None, {}, "read-all") or (isinstance(perm, dict) and all(v in ("read", "none") for v in perm.values()))
+
+
+def not_ci(wf: dict, text: str) -> list[str]:
+    """What the workflow does that the template's ci.yml does not, as lines for the plan."""
+    out = []
+    on = wf.get("on")
+    trig = {on: None} if isinstance(on, str) else dict.fromkeys(on) if isinstance(on, list) else on
+    if not isinstance(trig, dict) or not trig:
+        out.append("triggers this does not read")
+    else:
+        for k, v in trig.items():
+            if k not in TRIGGERS:
+                out.append(f"the trigger `{k}`")
+            elif v is not None and (not isinstance(v, dict) or any(x not in TRIGGER_KEYS for x in v)):
+                out.append(f"the trigger `{k}` with settings beyond branches, paths and types")
+    out += [f"`{k}` at the top" for k in wf if k not in TOP_KEYS]
+    if not read_only(wf.get("permissions")):
+        out.append("write `permissions`")
+    if re.search(r"\$\{\{[^}]*\bsecrets\.", text):
+        out.append("secrets")
+    jobs = wf.get("jobs")
+    if not isinstance(jobs, dict) or not jobs:
+        return out + ["jobs this does not read"]
+    for j, job in jobs.items():
+        if not isinstance(job, dict):
+            out.append(f"job `{j}`, which this does not read")
+            continue
+        for k in job:
+            if k not in JOB_KEYS:
+                out.append(f"`{'strategy.matrix' if k == 'strategy' else k}` in job `{j}`")
+        if not read_only(job.get("permissions")):
+            out.append(f"write `permissions` in job `{j}`")
+        for s in job.get("steps") or []:
+            if not isinstance(s, dict):
+                out.append(f"a step in job `{j}` this does not read")
+                continue
+            out += [f"`{k}` on a step in job `{j}`" for k in s if k not in STEP_KEYS]
+            if "uses" in s and not STEP_USES.match(str(s["uses"])):
+                out.append(f"`uses: {s['uses']}` in job `{j}`")
+            for cmd in re.split(r"\n|&&", str(s.get("run") or "")):
+                cmd = " ".join(cmd.split())
+                if cmd and not STEP_RUN.match(cmd):
+                    out.append(f"`run: {cmd}` in job `{j}`")
+    return out
+
+
+def ci_green(checks: Path | None, head: str) -> str | None:
+    """Why `ci` is not green on the default branch, or None when it is: every check run read
+    is of `head`, at least one is `ci / …`, and every `ci / …` run completed with success."""
+    if checks is None:
+        return "`ci` on the default branch is not read (the plan was built without --checks)"
+    try:
+        text, dec, i, runs = checks.read_text(encoding="utf-8"), json.JSONDecoder(), 0, []
+        while i < len(text):
+            if text[i].isspace():
+                i += 1
+                continue
+            page, i = dec.raw_decode(text, i)
+            runs += page["check_runs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "the check runs given with --checks do not read"
+    if not isinstance(runs, list) or any(not isinstance(r, dict) for r in runs):
+        return "the check runs given with --checks do not read"
+    if any(r.get("head_sha") != head for r in runs):
+        return f"the check runs given are not all of this checkout's commit `{head[:12]}`"
+    ci = [r for r in runs if str(r.get("name", "")).startswith("ci / ")]
+    if not ci:
+        return "no `ci / …` check ran on the default branch's commit"
+    bad = [r["name"] for r in ci if r.get("status") != "completed" or r.get("conclusion") != "success"]
+    return f"`ci` is not green on the default branch: {', '.join(f'`{b}`' for b in bad)}" if bad else None
+
+
+def names_text(path: Path, needle: bytes) -> bool:
+    """Do a file's bytes, NUL bytes left out, hold `needle` (any case) as a whole word?"""
+    data = path.read_bytes().replace(b"\0", b"")
+    return re.search(rb"(?i)(?<![\w-])" + re.escape(needle) + rb"(?![\w-])", data) is not None
+
+
+def plan_workflow(root: Path, render: Path, tracked: set[str], path: str, checks: Path | None, head: str,
+                  remove: bool) -> dict:
+    none = {"stays": "yours, as it is"}
+    text = text_of(root / path)
+    if text is None:
+        return {**none, "verdict": "check needed: not a UTF-8 text file (a symlink, perhaps); not offered for removal"}
+    try:
+        wf = read_workflow(text)
+    except NotRead as e:
+        return {**none, "verdict": f"check needed: line {e.args[0]} is not read here; not offered for removal"}
+    why = []
+    mine_ci, their_ci = text_of(root / CI), text_of(render / CI)
+    if mine_ci is None or their_ci is None or mine_ci != their_ci:
+        why.append("`ci.yml` here is not the template's as it renders, so it does not take this file's role")
+    why += [f"it does what `ci.yml` does not: {x}" for x in not_ci(wf, text)]
+    base = path.rsplit("/", 1)[-1].encode()
+    name = wf.get("name")
+    for p in sorted(tracked - {path}):
+        f = root / p
+        if f.is_symlink() or not f.is_file():
+            continue
+        if names_text(f, base):
+            why.append(f"`{p}` names `{path.rsplit('/', 1)[-1]}`")
+        elif isinstance(name, str) and WORKFLOW.match(p) and names_text(f, name.encode()):
+            why.append(f"`{p}` names the workflow `{name}`")
+    green = ci_green(checks, head)
+    if green:
+        why.append(green)
+    if why:
+        return {**none, "verdict": "not offered for removal", "conflict": why}
+    jobs = wf["jobs"]
+    notes = ["its jobs: " + ", ".join(f"`{j}`" for j in jobs),
+             "if a ruleset requires these check names, take that requirement out first"]
+    same = "`ci.yml` does all it does, and `ci` is green on the default branch"
+    if remove:
+        return {"verdict": f"removed: {same}", "stays": "nothing: the file is removed", "remove": True, "note": notes}
+    return {**none, "verdict": f"offered for removal: {same}; removed only with `--remove {path}`", "note": notes}
+
+
 def plan_file(path: str, mine: str | None, theirs: str | None) -> dict:
     """One file both have: what stays, what comes in, any conflict, and the merged text
     (None when nothing is written)."""
@@ -523,7 +783,8 @@ def record_without(text: str, paths: set[str], fc) -> tuple[str, list[str]]:
     return new, gone
 
 
-def build(root: Path, render: Path, fc, remove: list[str] | None = None) -> tuple[dict, str, list[str]]:
+def build(root: Path, render: Path, fc, remove: list[str] | None = None,
+          checks: Path | None = None) -> tuple[dict, str, list[str]]:
     rec = root / RECORD
     record_text = text_of(rec)
     if record_text is None:
@@ -546,7 +807,15 @@ def build(root: Path, render: Path, fc, remove: list[str] | None = None) -> tupl
         py = files.get("pyproject.toml", {}).get("merged") or (text_of(root / "pyproject.toml")
                                                                if "pyproject.toml" in tracked else None)
         files[REQUIREMENTS] = plan_requirements(root, tracked, py, REQUIREMENTS in (remove or []))
-        files = dict(sorted(files.items()))
+    leftovers = sorted(p for p in tracked if WORKFLOW.match(p) and p != CI
+                       and not ((render / p).exists() or (render / p).is_symlink()))
+    if leftovers:
+        h = fc.git(root, "rev-parse", "HEAD", capture_output=True, timeout=30, encoding="utf-8")
+        if h is None or h.returncode != 0:
+            raise Unsure("git could not read HEAD")
+        for p in leftovers:
+            files[p] = plan_workflow(root, render, tracked, p, checks, h.stdout.strip(), p in (remove or []))
+    files = dict(sorted(files.items()))
     for p in remove or []:
         if not files.get(p, {}).get("remove"):
             raise Unsure(f"--remove {p}: the plan does not offer it for removal")
@@ -566,6 +835,8 @@ def plan(files: dict, gone: list[str]) -> str:
             out += ["  comes in:"] + [f"    {c}" for c in f["comes"]]
         if f.get("conflict"):
             out += ["  conflict:"] + [f"    {c}" for c in f["conflict"]]
+        if f.get("note"):
+            out += ["  note:"] + [f"    {c}" for c in f["note"]]
     if not files:
         out.append("No file this repository has is one the template also renders.")
     kept_on = [p for p, f in files.items() if f.get("merged") is not None and f.get("keep_kept")]
@@ -585,6 +856,8 @@ def body(files: dict, gone: list[str]) -> str:
             "version has and it lacks is appended. A licence is never written, and the project's code and "
             "tests are not touched."
             + "".join(f" `{p}` is removed: it says what `pyproject.toml`'s `[project]` `dependencies` say."
+                      if p == REQUIREMENTS else
+                      f" `{p}` is removed: `ci.yml` does all it did, and `ci` was green on the default branch."
                       for p, f in files.items() if f.get("remove"))
             + f"\n\n{fence}text\n{lines}\n{fence}\n")
 
@@ -594,6 +867,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--render", required=True)
     ap.add_argument("--root", default=".")
     ap.add_argument("--remove", action="append", default=[], help="a file the plan offers for removal")
+    ap.add_argument("--checks", help="the default branch's check runs, as gh api --paginate prints them")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--paths", action="store_true")
@@ -603,7 +877,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         fc = checker()
-        files, new_record, gone = build(Path(a.root), Path(a.render), fc, a.remove)
+        files, new_record, gone = build(Path(a.root), Path(a.render), fc, a.remove,
+                                        Path(a.checks) if a.checks else None)
         if a.file is not None:
             if files.get(a.file, {}).get("merged") is None:
                 raise Unsure(f"{a.file} is not a file this plan merges")

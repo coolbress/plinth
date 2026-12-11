@@ -127,6 +127,21 @@ bash "$apply" --approved "$work/approved" --archetype cli --name my-proj --root 
   && [ ! -e "$repo/requirements.txt" ] && grep -qF "removed requirements.txt" "$work/out" \
   && ok "--remove requirements.txt: removed in the one commit, beside the merged files" || { gt diff --name-status HEAD~1 HEAD >> "$work/out"; bad "remove (rc $rc)"; }
 
+# A workflow ci.yml does all of, with ci green: removed only on --remove, with the same check runs.
+fixture "$work/w"; mkdir -p "$repo/.github/workflows" "$MOCK_RENDER/.github/workflows"
+printf 'name: ci\non: [push, pull_request]\njobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1\n' > "$MOCK_RENDER/.github/workflows/ci.yml"
+cp "$MOCK_RENDER/.github/workflows/ci.yml" "$repo/.github/workflows/ci.yml"
+printf 'name: Tests\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: pytest\n' > "$repo/.github/workflows/test.yml"
+gt add -A; gt commit -qm wf; gt update-ref refs/remotes/origin/main HEAD
+printf '{"total_count":1,"check_runs":[{"name":"ci / test","head_sha":"%s","status":"completed","conclusion":"success"}]}\n' "$(gt rev-parse HEAD)" > "$work/checks"
+rm -rf "$work/seen"; "$p/scripts/adopt-preview.sh" --archetype cli --root "$repo" --name my-proj --keep "$work/seen" > /dev/null 2>&1
+python3 "$p/scripts/adopt-merge.py" --render "$work/seen" --root "$repo" --checks "$work/checks" --remove .github/workflows/test.yml --plan > "$work/approved"
+bash "$apply" --approved "$work/approved" --archetype cli --name my-proj --root "$repo" --checks "$work/checks" --remove .github/workflows/test.yml > "$work/out" 2>&1; rc=$?
+[ "$rc" = 0 ] && [ ! -e "$repo/.github/workflows/test.yml" ] && [ -e "$repo/.github/workflows/ci.yml" ] \
+  && [ "$(gt diff --name-status HEAD~1 HEAD | grep -c '^D')" = 1 ] && grep -qF "removed .github/workflows/test.yml" "$work/out" \
+  && ok "--checks and --remove a workflow: removed in the one commit, ci.yml kept" || { gt diff --name-status HEAD~1 HEAD >> "$work/out"; bad "workflow remove (rc $rc)"; }
+rm -f "$MOCK_RENDER/.github/workflows/ci.yml"
+
 echo "-- a README whose headings are not read with certainty stays as it is, and kept"
 fixture "$work/h"; printf '# mine\n\n<!--\n## Security\n-->\n' > "$repo/README.md"; gt commit -qam html; gt update-ref refs/remotes/origin/main HEAD; approve
 grep -qxF "README.md: check needed: yours: line 3 starts an HTML block or comment, whose headings are not read here; not merged" "$work/approved" \
