@@ -94,11 +94,21 @@ def read_preview(text: str, archetype: str) -> dict[str, list[str]]:
     return out
 
 
-def read_history(text: str | None, revoked: list[str], root: Path) -> dict:
-    """adopt-history-secrets.sh's lines, the secrets it found, and the fingerprints
-    the person says are revoked: written into a new .gitleaksignore, or listed to add
-    by hand when the repository has one."""
-    out = {"lines": [], "found": 0, "write": [], "by_hand": []}
+def reached(fc, root: Path, fp: str | None) -> bool:
+    """Does ci / secrets fail on this finding? Only one whose commit HEAD reaches
+    (the adopt branch starts at HEAD); one only another ref holds is a warning there.
+    A finding with no fingerprint, or a commit git cannot place, counts as reached, as there."""
+    if fp is None:
+        return True
+    r = fc.git(root, "merge-base", "--is-ancestor", fp.split(":", 1)[0], "HEAD", capture_output=True, timeout=30)
+    return r is None or r.returncode != 1
+
+
+def read_history(text: str | None, revoked: list[str], root: Path, fc) -> dict:
+    """adopt-history-secrets.sh's lines, the secrets ci / secrets would fail on, and
+    the fingerprints the person says are revoked: written into a new .gitleaksignore,
+    or listed to add by hand when the repository has one."""
+    out: dict = {"lines": [], "red": 0, "write": [], "by_hand": []}
     if text is None:
         if revoked:
             raise Unsure("--revoked names a fingerprint, with no --history it was read from")
@@ -107,16 +117,18 @@ def read_history(text: str | None, revoked: list[str], root: Path) -> dict:
     if not lines or not lines[0].startswith("history read: "):
         raise Unsure("the history read is not adopt-history-secrets.sh's output")
     m = re.match(r"history read: (\d+) secrets found ", lines[0])
-    fps = [f.group(1) for line in lines[1:] if (f := HISTORY_FINDING.match(line)) and f.group(1)]
-    if m and int(m.group(1)) != sum(1 for line in lines[1:] if HISTORY_FINDING.match(line)):
+    findings = [f.group(1) for line in lines[1:] if (f := HISTORY_FINDING.match(line))]
+    fps = [fp for fp in findings if fp]
+    if m and int(m.group(1)) != len(findings):
         raise Unsure("the history read's count is not its number of findings")
     for fp in revoked:
         if fp not in fps:
             raise Unsure(f"--revoked {fp!r} is not a fingerprint the history read printed")
     chosen = list(dict.fromkeys(revoked))
     here = root / ".gitleaksignore"
-    out.update(lines=lines, found=int(m.group(1)) if m else 0)
     out["by_hand" if here.exists() or here.is_symlink() else "write"] = chosen
+    # Counted by finding, not by fingerprint: two findings can share one, and one line silences both.
+    out.update(lines=lines, red=sum(1 for fp in findings if fp not in out["write"] and reached(fc, root, fp)))
     return out
 
 
@@ -213,10 +225,10 @@ def body(a, preview, ids, registry, kept_map, present, dotenv, history) -> str:
              "this one is not split, so that all the files and the record arrive together."),
             ("- `ci / deps`: GitHub's dependency graph is off on a repository that never turned it on, and dependency "
              "review answers Forbidden until a repository admin turns it on in the repository's security settings.")]
-    left = history["found"] - len(history["write"])
-    if left > 0:
-        out.append(f"- `ci / secrets`: gitleaks finds {left} secrets in this repository's history that `.gitleaksignore` "
-                   "does not list. Revoke each at its issuer first: removing it from the history does not undo its exposure.")
+    if history["red"]:
+        out.append(f"- `ci / secrets`: gitleaks finds {history['red']} secrets that `.gitleaksignore` does not list in the "
+                   "commits this pull request reaches. Revoke each at its issuer first: removing it from the history does "
+                   "not undo its exposure.")
     return "\n".join(out) + "\n"
 
 
@@ -266,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         kept_map = presence_ids(registry, fc.AREAS, keepable=True)
         dotenv = tracked_dotenv(fc, Path(a.root))
         history = read_history(None if a.history is None else Path(a.history).read_text(encoding="utf-8"),
-                               a.revoked, Path(a.root))
+                               a.revoked, Path(a.root), fc)
         if history["write"] and ".gitleaksignore" in preview["new"] + preview["there"]:
             raise Unsure("the template renders a .gitleaksignore: the revoked keys' file is not built over it")
         rec = record(a, preview, kept_map)

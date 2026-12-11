@@ -141,12 +141,24 @@ plan, body = (open(p, encoding="utf-8").read() for p in sys.argv[1:])
 sys.exit(0 if body in plan else 1)
 PY2
 grep -qxF -- "- new: \`.gitleaksignore\` (1 keys of the history's, revoked at their issuer)" "$work/hbody" \
-  && grep -qF -- "- \`ci / secrets\`: gitleaks finds 1 secrets in this repository's history that \`.gitleaksignore\` does not list." "$work/hbody" \
+  && grep -qF -- "- \`ci / secrets\`: gitleaks finds 1 secrets that \`.gitleaksignore\` does not list in the commits this pull request reaches." "$work/hbody" \
   && ! grep -qE 'notes\.txt|old\.env|0123456|89abcde' "$work/hbody" \
   && ok "the body names the new .gitleaksignore and the key left red, and no file, commit or fingerprint of the history" || { cp "$work/hbody" "$work/out"; bad "the body with the history"; }
 run --body --history "$work/history" --revoked "$fpa" --revoked "$fpb"
 ! grep -qF "ci / secrets" "$work/out" && grep -qF "(2 keys of the history's" "$work/out" \
   && ok "every key revoked: ci / secrets is not expected to fail" || bad "all revoked"
+# ci / secrets fails only on a finding whose commit HEAD reaches; one only another ref holds is a warning there.
+side="$(git -C "$repo" -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -m side)"; head="$(git -C "$repo" rev-parse HEAD)"
+cat > "$work/history-refs" <<HIST
+history read: 3 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):
+  a.env, commit ${side:0:7}, rule r, fingerprint $side:a.env:r:1
+  b.env, commit ${head:0:7}, rule r, fingerprint $head:b.env:r:1
+  b.env, commit ${head:0:7}, rule r, fingerprint $head:b.env:r:1
+HIST
+run --body --history "$work/history-refs"
+grep -qF "gitleaks finds 2 secrets that \`.gitleaksignore\` does not list in the commits this pull request reaches" "$work/out" \
+  && run --body --history "$work/history-refs" --revoked "$head:b.env:r:1" && ! grep -qF "ci / secrets" "$work/out" \
+  && ok "ci / secrets expected red only for findings HEAD reaches, counted by finding: two sharing a revoked fingerprint both silenced" || bad "reached findings"
 echo "history read: no secret found by gitleaks 8.30.1 in any ref's history" > "$work/history-none"
 run --body --history "$work/history-none"; b="$(cat "$work/out")"; run --body
 [ "$b" = "$(cat "$work/out")" ] && run --paths --history "$work/history-none" && ! grep -qF gitleaksignore "$work/out" \
