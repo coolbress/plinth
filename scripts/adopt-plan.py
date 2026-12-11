@@ -158,6 +158,25 @@ def open_ids(floor: dict, registry: dict, areas: dict) -> list[str]:
     return ids
 
 
+# The body's line in place of FC-D01 when zizmor in ci / lint blocks every pin it names (Decided
+# 2026-12-11 on #1106): zizmor 1.33.1 at medium reports an action or reusable workflow pinned to a
+# tag or branch (unpinned-uses, high), not a docker:// image pinned to a tag; FC-D01 stays when it
+# names a docker:// image or a uses: it could not read.
+ZIZMOR_PINS = ("- actions or reusable workflows not pinned to a commit: `ci / lint` fails on them at zizmor "
+               "(`unpinned-uses`), which reads this repository's own workflows once its earlier steps pass")
+ZIZMOR_PLAN = ("The repository's own workflows are read by zizmor in `ci / lint` once its earlier steps pass: "
+               "first on this pull request.")
+
+
+def pins_zizmor_blocks(floor: dict) -> bool:
+    """FC-D01 open only for actions or reusable workflows not pinned to a commit: its
+    open result is `bad`, and each pin it names has the `sha` hint. An image (`docker`),
+    a ref not in owner/repo@ref form (`form`) or a uses not read (`unread`) keeps it."""
+    rows = [r for r in floor["results"] if isinstance(r, dict) and r.get("id") == "FC-D01"]
+    keys = {r.get("key") for r in rows if r.get("state") != "pass"}
+    return "bad" in keys and "sha" in keys and keys <= {"bad", "sha"}
+
+
 def presence_ids(registry: dict, areas: dict, keepable: bool = False) -> dict[str, str]:
     """A file's path to the id that reads its presence (`<path> present` or
     `<path> committed`); with
@@ -193,7 +212,7 @@ def record(a, preview, kept_map) -> str:
     return "\n".join(lines) + "\n"
 
 
-def body(a, preview, ids, registry, kept_map, present, dotenv, history) -> str:
+def body(a, preview, ids, registry, kept_map, present, dotenv, history, zizmor) -> str:
     n = {k: len(preview[k]) for k in ("new", "there", "leftover")}
     # An id is answered here only when this pull request adds the file it reads
     # (or untracks the .env it names); every other open id stays open, named as such.
@@ -213,9 +232,13 @@ def body(a, preview, ids, registry, kept_map, present, dotenv, history) -> str:
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
     out += ["", "## Why each change", ""]
     out += [f"- `{cid}`: {registry[cid]['name']}" for cid in answered] or ["- none of floor-check's open items is answered by a new file"]
-    if still:
+    if zizmor and "FC-D01" in still:
+        still.remove("FC-D01")
+    else:
+        zizmor = False
+    if still or zizmor:
         out += ["", "## Still open after this pull request", ""]
-        out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still]
+        out += [f"- `{cid}`: {registry[cid]['name']}" for cid in still] + ([ZIZMOR_PINS] if zizmor else [])
     if dotenv:
         out += ["", DOTENV_PULL]
     out += ["", "## What stays", "",
@@ -253,6 +276,7 @@ def plan(a, preview, rec, bod, dotenv, history) -> str:
         out += [("The repository's own .gitleaksignore is left untouched; add these lines to it yourself, for the keys "
                  "you said are revoked:")] + [f"  {fp}" for fp in history["by_hand"]]
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
+            ZIZMOR_PLAN, "",
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
     return "\n".join(out) + "\n"
 
@@ -286,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Unsure("the template renders a .gitleaksignore: the revoked keys' file is not built over it")
         rec = record(a, preview, kept_map)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
-                   presence_ids(registry, fc.AREAS), dotenv, history)
+                   presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor))
         paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv]
                         + (["write\t.gitleaksignore\n"] if history["write"] else []))
         text = (rec if a.record else bod if a.body else paths if a.paths else gitleaksignore(history) if a.gitleaksignore
