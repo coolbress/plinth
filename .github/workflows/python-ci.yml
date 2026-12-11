@@ -3352,7 +3352,10 @@ jobs:
       # lockfile, every package checked against its integrity hash, and runs
       # no install script. The package.json's `overrides` raise what
       # `@lhci/cli` 0.15.1 pins (Lighthouse 12.6.1 and older packages with
-      # published advisories): Lighthouse runs as 13.5.0.
+      # published advisories): Lighthouse runs as 13.5.0. `chrome-launcher`
+      # 1.2.2 replaces the 0.13.4 `@lhci/cli` asks for, which brought
+      # `rimraf` 3 and a vulnerable `glob` 7 (#1524); the entry can go when
+      # `@lhci/cli` is raised to 0.17.0 or later, which asks for ^1.2.3.
       - name: Install Lighthouse CI and axe-core from plinth's lockfile
         id: tools
         if: inputs.web && steps.node.outcome == 'success'
