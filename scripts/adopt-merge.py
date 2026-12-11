@@ -2,7 +2,7 @@
 """The merge plan for files a repository plinth did not make already had (#1115).
 
     adopt-merge.py --render <the template's render, as adopt-preview.sh --keep leaves it>
-                   [--root .] (--plan | --paths | --file <path> | --record)
+                   [--root .] (--plan | --paths | --file <path> | --record | --body)
 
 After the adopt pull request (#1106) is merged, each file the repository has
 that the template also renders is still the repository's own. This reads both
@@ -21,7 +21,8 @@ start of a merged file, or the file is not merged.
 
 --plan prints the plan; --paths one `merge<TAB>path` line per merged file;
 --file the merged text of one; --record .plinth-adoption.yml with each merged
-file's entry taken out of `kept`. Unsure, it stops: input it cannot read exits
+file's entry taken out of `kept`; --body the merge pull request's body (the
+plan's lines). scripts/adopt-merge-apply.sh writes them after the person's yes. Unsure, it stops: input it cannot read exits
 1 with nothing printed.
 """
 from __future__ import annotations
@@ -35,7 +36,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RECORD = ".plinth-adoption.yml"
 CODE_TOPS = ("src", "tests")
-HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+# A line outside fences that starts an HTML block or comment (CommonMark's kinds: a comment,
+# a processing instruction, a declaration, CDATA, or a tag). What is inside one is not read
+# as headings here, so a README with one is a check needed (#1541 review round 3). An
+# autolink (`<https://...>`) is not a tag: its name stops at the colon.
+HTML_START = re.compile(r"^ {0,3}<(?:!--|\?|![A-Za-z]|!\[CDATA\[|/?[A-Za-z][A-Za-z0-9-]*(?:[ \t/>]|$))")
 # A fence's whole run of backticks or tildes, and what follows it: a fence closes only on
 # the same character, at least as long, with nothing after it (CommonMark; #1541 review).
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -94,15 +100,21 @@ def merge_gitignore(mine: str, theirs: str) -> dict:
                                                             for c in conflict], "merged": merged}
 
 
-def ends_in_fence(text: str) -> bool:
-    """Does the text end inside a code fence that is never closed?"""
-    return scan(text)[1] is not None
+def unsure_headings(text: str) -> str | None:
+    """Why the headings of this Markdown are not read with certainty, or None. Fail-safe:
+    a README is merged only when nothing in it could hide or fake a heading."""
+    _, fence, html = scan(text)
+    if fence is not None:
+        return "it ends inside a code fence that is not closed, so a section appended would read as code"
+    if html is not None:
+        return f"line {html + 1} starts an HTML block or comment, whose headings are not read here"
+    return None
 
 
 def sections(text: str) -> list[tuple[int, str, int, int]]:
     """Headings outside code fences, ATX (`## Title`) and setext (a title over `===` or
     `---`): (level, title, first line, line after the section)."""
-    heads, _ = scan(text)
+    heads, _, _ = scan(text)
     lines = text.splitlines()
     out = []
     for i, (level, title, start) in enumerate(heads):
@@ -111,9 +123,10 @@ def sections(text: str) -> list[tuple[int, str, int, int]]:
     return out
 
 
-def scan(text: str) -> tuple[list[tuple[int, str, int]], str | None]:
-    """The headings outside fences, and the fence still open at the end (None if none)."""
-    lines, fence = text.splitlines(), None
+def scan(text: str) -> tuple[list[tuple[int, str, int]], str | None, int | None]:
+    """The headings outside fences, the fence still open at the end (None if none), and
+    the first line outside fences that starts HTML (None if none)."""
+    lines, fence, html = text.splitlines(), None, None
     heads: list[tuple[int, str, int]] = []
     for n, line in enumerate(lines):
         f = FENCE.match(line)
@@ -126,13 +139,15 @@ def scan(text: str) -> tuple[list[tuple[int, str, int]], str | None]:
             continue
         if fence is not None:
             continue
+        if html is None and HTML_START.match(line):
+            html = n
         h = HEADING.match(line)
         under = SETEXT.match(lines[n + 1]) if n + 1 < len(lines) else None
         if h and h.group(2):
             heads.append((len(h.group(1)), h.group(2), n))
         elif under and line.strip() and not FENCE.match(line) and not SETEXT.match(line):
             heads.append((1 if under.group(1)[0] == "=" else 2, line.strip(), n))
-    return heads, fence
+    return heads, fence, html
 
 
 def key(title: str) -> str:
@@ -165,10 +180,12 @@ def plan_file(path: str, mine: str | None, theirs: str | None) -> dict:
     if path == "LICENSE":
         return {"verdict": "not merged: a licence is never overwritten", "stays": "yours, as it is",
                 "conflict": ["the template's licence text differs from yours; yours is kept and the template's is not written"]}
-    if path == "README.md" and (ends_in_fence(mine) or ends_in_fence(theirs)):
-        # Fail-safe (#1541 review): a section appended after a fence never closed reads as code.
-        return {"verdict": "check needed: it ends inside a code fence that is not closed, so a section appended "
-                           "would read as code; not merged", "stays": "yours, as it is"}
+    if path == "README.md":
+        # Fail-safe (#1541 review): merged only when the headings of both are read with certainty.
+        for side, text in (("yours", mine), ("the template's", theirs)):
+            why = unsure_headings(text)
+            if why:
+                return {"verdict": f"check needed: {side}: {why}; not merged", "stays": "yours, as it is"}
     rule = {".gitignore": merge_gitignore, "README.md": merge_readme}.get(path)
     if rule is None:
         return {"verdict": "not merged in this step", "stays": "yours, as it is"}
@@ -255,6 +272,18 @@ def plan(files: dict, gone: list[str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def body(files: dict, gone: list[str]) -> str:
+    """The merge pull request's body: what it does, then the plan's lines as printed, in a
+    fence longer than any run of backticks they hold."""
+    lines = plan(files, gone).split("\n", 2)[2].rstrip("\n")
+    fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`+", lines)), default=0))
+    return ("Merges plinth's template into files this repository already had when it adopted the template. "
+            "Each merged file keeps all of its text, byte for byte, as its start: only what the template's "
+            "version has and it lacks is appended. A licence is never written, and the project's code and "
+            "tests are not touched.\n\n"
+            f"{fence}text\n{lines}\n{fence}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--render", required=True)
@@ -263,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--paths", action="store_true")
     mode.add_argument("--record", action="store_true")
+    mode.add_argument("--body", action="store_true")
     mode.add_argument("--file")
     a = ap.parse_args(argv)
     try:
@@ -276,6 +306,8 @@ def main(argv: list[str] | None = None) -> int:
             text = "".join(f"merge\t{p}\n" for p, f in files.items() if f.get("merged") is not None)
         elif a.record:
             text = new_record
+        elif a.body:
+            text = body(files, gone)
         else:
             text = plan(files, gone)
     except (Unsure, OSError, ValueError, KeyError) as exc:

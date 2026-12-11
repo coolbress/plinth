@@ -83,6 +83,12 @@ mine_len="$(wc -c < "$repo/README.md")"
 run --paths
 [ "$rc" = 0 ] && [ "$(cat "$work/out")" = "$(printf 'merge\t.gitignore\nmerge\tREADME.md')" ] && ok "--paths: the merged files only" || bad "--paths"
 
+run --body
+[ "$rc" = 0 ] && head -1 "$work/out" | grep -qF "Merges plinth's template into files this repository already had" \
+  && grep -qxF '```text' "$work/out" && grep -qxF "README.md: merged" "$work/out" && [ "$(tail -1 "$work/out")" = '```' ] \
+  && ! grep -qF "Nothing is written before your yes" "$work/out" \
+  && ok "--body: what it does, then the plan's lines in a fence" || bad "--body"
+
 echo "-- the record: a merged kept file leaves kept, every other line as it was"
 run --record; cp "$work/out" "$work/record"
 diff <(cat "$repo/.plinth-adoption.yml") "$work/record" | grep -E '^[<>]' > "$work/diff"
@@ -135,9 +141,35 @@ python3 "$merge" --render "$render" --root "$openf" --plan > "$work/out" 2>&1
 plan_open="$(cat "$work/out")"
 python3 "$merge" --render "$render" --root "$openf" --record > "$work/rec-open" 2>&1
 python3 "$merge" --render "$render" --root "$openf" --paths > "$work/paths-open" 2>&1
-grep -qxF "README.md: check needed: it ends inside a code fence that is not closed, so a section appended would read as code; not merged" <<<"$plan_open" \
+grep -qxF "README.md: check needed: yours: it ends inside a code fence that is not closed, so a section appended would read as code; not merged" <<<"$plan_open" \
   && ! grep -qF "README.md" "$work/paths-open" && grep -qxF "  - id: FC-A02" "$work/rec-open" \
   && ok "a README ending inside an unclosed fence: check needed, not merged, still kept" || { printf '%s\n' "$plan_open" > "$work/out"; bad "unclosed fence"; }
+
+# Headings not read with certainty, on either side: an HTML comment or block outside fences
+# is a check needed, not merged, and README.md stays kept (fail-safe; #1541 review round 3).
+# An autolink at the start of a line is not HTML, and a heading indented up to three spaces
+# is one of the repository's.
+for c in "comment|yours: line 3|# my project\n\n<!--\n## Security\nTODO\n-->\n" \
+         "block|yours: line 3|# my project\n\n<details>\n\n## Security\n\n</details>\n" \
+         "pi|yours: line 3|# my project\n\n<?php echo 1; ?>\n"; do
+  IFS='|' read -r label where text <<<"$c"
+  h="$work/html-$label"; cp -R "$repo" "$h"; printf "$text" > "$h/README.md"
+  git -C "$h" -c user.name=t -c user.email=t@t commit -qam html
+  python3 "$merge" --render "$render" --root "$h" --plan > "$work/out" 2>&1
+  python3 "$merge" --render "$render" --root "$h" --record > "$work/rec-html" 2>&1
+  grep -qxF "README.md: check needed: $where starts an HTML block or comment, whose headings are not read here; not merged" "$work/out" \
+    && grep -qxF "  - id: FC-A02" "$work/rec-html" \
+    && ok "an HTML $label in yours: check needed, not merged, still kept" || bad "html $label"
+done
+hr="$work/html-render"; cp -R "$render" "$hr"; printf '# x\n\n## Security\n\n<div>\n\n## Hidden\n\n</div>\n' > "$hr/README.md"
+python3 "$merge" --render "$hr" --root "$repo" --plan > "$work/out" 2>&1
+grep -qxF "README.md: check needed: the template's: line 5 starts an HTML block or comment, whose headings are not read here; not merged" "$work/out" \
+  && ok "an HTML block in the template's: check needed too" || bad "html in the template's"
+al="$work/autolink"; cp -R "$repo" "$al"; printf '# my project\n\n<https://example.org> is the site.\n\n   ## Security\n' > "$al/README.md"
+git -C "$al" -c user.name=t -c user.email=t@t commit -qam al
+python3 "$merge" --render "$render" --root "$al" --plan > "$work/out" 2>&1
+grep -qxF "README.md: merged" "$work/out" && ! grep -qF "the section \`## Security\`" "$work/out" && grep -qxF "    the section \`## Licence\`" "$work/out" \
+  && ok "an autolink is not HTML, and a heading indented three spaces is yours: merged without it" || bad "autolink and indented heading"
 
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
