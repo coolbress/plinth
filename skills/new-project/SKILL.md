@@ -127,7 +127,8 @@ Every choice that changes the wall is a flag, and the script asks nothing: a
 flag it is not given takes its default. So before running it, ask for each
 choice the arguments (`$ARGUMENTS`) do not give, in the order below, and wait
 for each answer. A choice given as a flag is never asked; arguments that give
-every choice are asked nothing. Values that only tune a check
+every choice are asked nothing, yet the table, what starts off, the command
+and the run's length are still said (step 9). Values that only tune a check
 (`max-diff-lines`, `deps-fail-on-severity`, `extra-python-versions`) are not
 asked: their defaults fit most projects, and the project's README says how to
 change them.
