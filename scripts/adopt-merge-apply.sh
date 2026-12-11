@@ -6,9 +6,11 @@
 #
 #   adopt-merge-apply.sh --approved <plan file> --archetype <a> --name <project>
 #                        [--owner <owner>] [--license <spdx>] [--root .] [--remove <path>]...
+#                        [--checks <file>]
 #
 # --remove is the person's answer for a file the plan offers for removal (requirements.txt
-# when it says what pyproject.toml says): the same answer the approved plan was built with.
+# when it says what pyproject.toml says, a workflow ci.yml does all of): the same answer the
+# approved plan was built with. --checks is the check-runs file the plan was built with.
 #
 # The plan is built again from a new render, with the same answers, and must be the
 # approved one byte for byte (scripts/adopt-merge.py --plan): a plan that changed was not
@@ -18,8 +20,8 @@
 # it stops after writing, it says where things stand, and going back is the person's.
 set -euo pipefail
 
-usage="usage: adopt-merge-apply.sh --approved <plan> --archetype <a> --name <project> [--owner <o>] [--license <spdx>] [--root <dir>] [--remove <path>]..."
-root="."; approved=""; arch=""; name=""; owner=""; license="MIT"; remove=()
+usage="usage: adopt-merge-apply.sh --approved <plan> --archetype <a> --name <project> [--owner <o>] [--license <spdx>] [--root <dir>] [--remove <path>]... [--checks <file>]"
+root="."; approved=""; arch=""; name=""; owner=""; license="MIT"; remove=(); checks=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --approved) approved="${2:?$usage}"; shift 2 ;;
@@ -29,6 +31,7 @@ while [ $# -gt 0 ]; do
     --license) license="${2:?$usage}"; shift 2 ;;
     --root) root="${2:?$usage}"; shift 2 ;;
     --remove) remove+=(--remove "${2:?$usage}"); shift 2 ;;
+    --checks) checks=(--checks "${2:?$usage}"); shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
@@ -59,7 +62,7 @@ trap 'rm -rf "$tmp"' EXIT
 # dirty tree, so nothing has changed since the plan was shown that it would not see.
 "$here/adopt-preview.sh" --archetype "$arch" --root "$root" --name "$name" ${owner:+--owner "$owner"} --license "$license" \
   --keep "$tmp/render" > /dev/null || { say "the preview did not run; nothing written"; exit 1; }
-merge() { python3 "$here/adopt-merge.py" --render "$tmp/render" --root "$root" ${remove[@]+"${remove[@]}"} "$@"; }
+merge() { python3 "$here/adopt-merge.py" --render "$tmp/render" --root "$root" ${remove[@]+"${remove[@]}"} ${checks[@]+"${checks[@]}"} "$@"; }
 merge --plan > "$tmp/plan" || { say "the plan could not be built again; nothing written"; exit 1; }
 cmp -s "$tmp/plan" "$approved" || { say "the plan built now is not the approved one (the repository, the template or an answer changed): show the new plan and ask again; nothing written"; exit 1; }
 { merge --paths > "$tmp/paths" && merge --record > "$tmp/record" && merge --body > "$tmp/body"; } \

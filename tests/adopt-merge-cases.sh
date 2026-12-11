@@ -321,6 +321,118 @@ PYTHONPATH="$nottoml" python3 "$merge" --render "$vr" --root "$v" --plan > "$wor
 grep -qxF "requirements.txt: check needed: this Python cannot read TOML (no tomllib before 3.11): run the plan again with Python 3.11 or later; not offered for removal" "$work/out" \
   && ok "no tomllib: requirements.txt is a check needed too" || bad "requirements no tomllib"
 
+echo "-- an overlapping workflow: offered for removal only when ci.yml does all it does, nothing names it, and ci is green (Decided 2026-12-11)"
+CIYML='name: ci\non: [push, pull_request]\njobs:\n  ci:\n    uses: coolbress/plinth/.github/workflows/python-ci.yml@v1\n'
+TESTYML='name: Tests\non:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  test:\n    name: Unit tests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: "3.12"\n          cache: pip\n      - name: Install\n        run: |\n          python -m pip install --upgrade pip\n\n          pip install -e . && pip install pytest\n      - run: pytest -q  # the tests\n      - run: ruff check .\n  types:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: astral-sh/setup-uv@v5\n      - run: uv run mypy .\n'
+wf() { # <name> <test.yml text>: a repository with the template's ci.yml and its own test.yml
+  variant "w-$1"; vrender "w-$1"; mkdir -p "$v/.github/workflows" "$vr/.github/workflows"
+  printf -- "$CIYML" > "$vr/.github/workflows/ci.yml"; cp "$vr/.github/workflows/ci.yml" "$v/.github/workflows/ci.yml"
+  printf -- "$2" > "$v/.github/workflows/test.yml"; printf '3.12\n' > "$v/.python-version"; commit
+  green "$work/checks-$1"; checks="$work/checks-$1"; }
+green() { # <file> [conclusion] [sha]: the check runs gh api --paginate prints, two pages
+  local sha="${3:-$(git -C "$v" rev-parse HEAD)}"
+  printf '{"total_count":3,"check_runs":[{"name":"ci / lint","head_sha":"%s","status":"completed","conclusion":"success"}]}\n{"total_count":3,"check_runs":[{"name":"ci / test","head_sha":"%s","status":"completed","conclusion":"%s"},{"name":"label","head_sha":"%s","status":"completed","conclusion":"failure"}]}\n' \
+    "$sha" "$sha" "${2:-success}" "$sha" > "$1"; }
+wplan() { python3 "$merge" --render "$vr" --root "$v" --checks "$checks" "$@" > "$work/out" 2> "$work/err"; rc=$?; }
+wl() { grep -qxF -- "$1" "$work/out"; }
+
+wf same "$TESTYML"; wplan --plan
+wl ".github/workflows/test.yml: offered for removal: \`ci.yml\` does all it does, and \`ci\` is green on the default branch; removed only with \`--remove .github/workflows/test.yml\`" \
+  && wl "    its checks: \`Unit tests\`, \`types\`" && wl "    if a ruleset requires these check names, take that requirement out first" \
+  && wplan --paths && ! grep -qF "test.yml" "$work/out" \
+  && ok "push and pull_request, checkout, setup (python-version as .python-version), install, pytest, ruff, mypy; ci green over two pages: offered, its check names and the ruleset line printed, not removed unasked" || bad "workflow offered"
+wplan --remove .github/workflows/test.yml --paths; p1="$(cat "$work/out")"; wplan --remove .github/workflows/test.yml --body
+grep -qxF "remove	.github/workflows/test.yml" <<<"$p1" && head -1 "$work/out" | grep -qF "\`.github/workflows/test.yml\` is removed: \`ci.yml\` does all it did" \
+  && ok "--remove: the plan removes it, and the body says so" || bad "workflow remove"
+python3 "$merge" --render "$vr" --root "$v" --plan > "$work/out" 2>&1
+wl "    \`ci\` on the default branch is not read (the plan was built without --checks)" && ok "no --checks: not offered, and why" || bad "no checks"
+for c in "skipped|    \`ci\` is not green on the default branch: \`ci / test\`" "neutral|    \`ci\` is not green on the default branch: \`ci / test\`" \
+         "failure|    \`ci\` is not green on the default branch: \`ci / test\`"; do
+  IFS='|' read -r concl line <<<"$c"; green "$checks" "$concl"; wplan --plan
+  wl "$line" && ! grep -qF "offered for removal:" "$work/out" && ok "ci / test $concl: not green, not offered" || bad "conclusion $concl"
+done
+green "$checks" success 0000000000000000000000000000000000000000; wplan --plan
+wl "    the check runs given are not all of this checkout's commit \`$(git -C "$v" rev-parse HEAD | cut -c1-12)\`" && ok "check runs of another commit: not offered" || bad "other sha"
+printf '{"total_count":1,"check_runs":[{"name":"ci / lint","head_sha":"%s","status":"in_progress","conclusion":null}]}' "$(git -C "$v" rev-parse HEAD)" > "$checks"; wplan --plan
+wl "    \`ci\` is not green on the default branch: \`ci / lint\`" && ok "a ci run in progress: not green" || bad "in progress"
+printf '{"total_count":1,"check_runs":[{"name":"build","head_sha":"%s","status":"completed","conclusion":"success"}]}' "$(git -C "$v" rev-parse HEAD)" > "$checks"; wplan --plan
+wl "    no \`ci / …\` check ran on the default branch's commit" && ok "no ci / check: not green" || bad "no ci check"
+printf 'not json' > "$checks"; wplan --plan
+wl "    the check runs given with --checks do not read" && ok "check runs that do not read: not offered" || bad "bad checks"
+
+for c in "schedule|name: T\non:\n  push:\n  schedule:\n    - cron: \"0 0 * * *\"\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: the trigger \`schedule\`" \
+         "dispatch|name: T\non: [push, workflow_dispatch]\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: the trigger \`workflow_dispatch\`" \
+         "target|name: T\non: pull_request_target\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: the trigger \`pull_request_target\`" \
+         "matrix|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n        py: [\"3.11\", \"3.12\"]\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`strategy.matrix\` in job \`t\`" \
+         "environment|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    environment: prod\n    services:\n      db:\n        image: postgres\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`environment\` in job \`t\`" \
+         "continue|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    continue-on-error: true\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`continue-on-error\` in job \`t\`" \
+         "secrets|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest\n        env:\n          TOKEN: \${{ secrets.TOKEN }}\n|it does what \`ci.yml\` does not: secrets" \
+         "write|name: T\non: push\npermissions:\n  contents: write\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: write \`permissions\`" \
+         "upload|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest --cov\n      - uses: codecov/codecov-action@v4\n|it does what \`ci.yml\` does not: \`uses: codecov/codecov-action@v4\` in job \`t\`" \
+         "artifact|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - uses: actions/upload-artifact@v4\n|it does what \`ci.yml\` does not: \`uses: actions/upload-artifact@v4\` in job \`t\`" \
+         "publish|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: twine upload dist/*\n|it does what \`ci.yml\` does not: \`run: twine upload dist/*\` in job \`t\`" \
+         "windows|name: T\non: push\njobs:\n  t:\n    runs-on: windows-latest\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`runs-on: windows-latest\` in job \`t\`" \
+         "gpu|name: T\non: push\njobs:\n  t:\n    runs-on: [self-hosted, gpu]\n    steps:\n      - run: pytest -m gpu\n|it does what \`ci.yml\` does not: \`runs-on: ['self-hosted', 'gpu']\` in job \`t\`" \
+         "otherrepo|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          repository: org/other\n      - run: pytest\n|it does what \`ci.yml\` does not: \`repository: org/other\` on \`actions/checkout@v4\` in job \`t\`" \
+         "workdir|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: services/api\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`defaults\` in job \`t\`" \
+         "oldpy|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.8\"\n      - run: pytest\n|it does what \`ci.yml\` does not: \`python-version: 3.8\` on \`actions/setup-python@v5\` in job \`t\`" \
+         "shell|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n        shell: python {0}\n|it does what \`ci.yml\` does not: \`shell: python {0}\` in job \`t\`" \
+         "bracket|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest tests/integration\n        env:\n          API_KEY: \${{ secrets['API_KEY'] }}\n|it does what \`ci.yml\` does not: secrets" \
+         "piped|name: T\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest > log\n|it does what \`ci.yml\` does not: \`run: pytest > log\` in job \`t\`"; do
+  IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
+  wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported as what ci.yml does not do" || bad "not ci: $label"
+done
+# Options and inputs are read by their values, not by their names (#1545 review round 2): an
+# option that adds checks, a python-version-file other than .python-version, and env, which
+# can carry options (PYTEST_ADDOPTS), are what ci.yml does not do.
+for c in "doctest|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest --doctest-modules tests\n|it does what \`ci.yml\` does not: \`run: pytest --doctest-modules tests\` in job \`t\`" \
+         "pvfile|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version-file: .python-version-min\n      - run: pytest\n|it does what \`ci.yml\` does not: \`python-version-file: .python-version-min\` on \`actions/setup-python@v5\` in job \`t\`" \
+         "env|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n        env:\n          PYTEST_ADDOPTS: --doctest-modules\n|it does what \`ci.yml\` does not: \`env\` on a step in job \`t\`" \
+         "jobenv|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    env:\n      MYPYFLAGS: --strict\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`env\` in job \`t\`" \
+         "topenv|name: T\non: push\nenv:\n  X: 1\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n|it does what \`ci.yml\` does not: \`env\` at the top" \
+         "uvpython|name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: uv run --python 3.11 pytest\n|it does what \`ci.yml\` does not: \`run: uv run --python 3.11 pytest\` in job \`t\`"; do
+  IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
+  wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported" || bad "value: $label"
+done
+wf pvsame 'name: T\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version-file: .python-version\n      - run: pytest -q\n'; wplan --plan
+grep -qF ".github/workflows/test.yml: offered for removal:" "$work/out" && ok "python-version-file: .python-version and pytest -q: still offered" || bad "pv same"
+
+# A run line read in time linear in its length (#1545 CodeQL): `uv run ---` and ` --- ---` many
+# times ends at once, as not on the list; the forms the list takes still read the same.
+python3 - "$merge" <<'PY2'
+import importlib.util, sys, time
+s = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+t0 = time.monotonic()
+bad = m.run_allowed("uv run ---" + " --- ---" * 40 + " !")
+ok = (not bad and time.monotonic() - t0 < 1
+      and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest -x", "uv run --locked mypy .",
+                                         "uvx ruff check .", "ruff format --check .", "ruff check --output-format=github .",
+                                         "python3 -m pip install -e .", "pip install -r requirements.txt", "uv sync --frozen",
+                                         "uv pip install pytest", "uv venv", "pytest -v --tb=short"])
+      and not any(m.run_allowed(c) for c in ["make lint", "uv run python x.py", "uvx twine upload", "pytest > log",
+                                             "pytestx", "uv run --opt", "python -m twine", "uv pip list",
+                                             "pytest --doctest-modules", "pytest -m gpu", "pytest -k slow", "pytest tests/integration",
+                                             "mypy --strict .", "mypy src", "uv run --with hypothesis pytest",
+                                             "uv run --python=3.11 pytest", "ruff check --select ALL .", "ruff check --fix .",
+                                             "pip install --index-url https://x/simple pkg", "pip install git+https://x/p.git",
+                                             "uv sync --group integration"]))
+sys.exit(0 if ok else 1)
+PY2
+[ "$?" = 0 ] && ok "a run line of uv run --- and --- --- repeated ends at once; the listed forms read as before" || bad "run line time"
+wf badge "$TESTYML"; printf '# mine\n\n![tests](https://github.com/o/r/actions/workflows/test.yml/badge.svg)\n' > "$v/README.md"; commit; green "$checks"; wplan --plan
+wl "    \`README.md\` names \`test.yml\`" && ok "a README badge names the file: not offered, README.md named" || bad "badge"
+wf run "$TESTYML"; printf 'name: After\non:\n  workflow_run:\n    workflows: [Tests]\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: pytest\n' > "$v/.github/workflows/after.yml"; commit; green "$checks"; wplan --plan
+wl "    \`.github/workflows/after.yml\` names the workflow \`Tests\`" && ok "a workflow_run names its name: not offered, that workflow named" || bad "workflow_run"
+wf ownci "$TESTYML"; printf 'name: ci\non: push\njobs: {}\n' > "$v/.github/workflows/ci.yml"; commit; green "$checks"; wplan --plan
+wl "    \`ci.yml\` here is not the template's as it renders, so it does not take this file's role" && ok "a ci.yml of the repository's own: not offered" || bad "own ci"
+wf anchor 'name: T\non: push\njobs:\n  t: &base\n    runs-on: x\n' ; wplan --plan
+wl ".github/workflows/test.yml: check needed: line 4 is not read here; not offered for removal" && ok "YAML this does not read (an anchor): check needed" || bad "anchor"
+wf flow 'name: T\non: push\njobs: { t: { runs-on: x } }\n'; wplan --plan
+wl ".github/workflows/test.yml: check needed: line 3 is not read here; not offered for removal" && ok "a flow mapping: check needed" || bad "flow"
+wf refuse "$TESTYML"; printf 'jobs: []\n' > /dev/null; green "$checks" failure
+python3 "$merge" --render "$vr" --root "$v" --checks "$checks" --remove .github/workflows/test.yml --plan > "$work/out" 2> "$work/err"
+[ "$?" = 1 ] && [ ! -s "$work/out" ] && grep -qF "does not offer it for removal" "$work/err" && ok "--remove for a workflow not offered: refused, nothing printed" || bad "workflow remove refused"
+
 echo "-- nothing to merge, and unsure: nothing printed"
 same="$work/same"; cp -R "$repo" "$same"; cp "$render/.gitignore" "$same/.gitignore"; printf '# mine\n\n## Development\n\n## Usage\n\n## Security\n\n## licence\n' > "$same/README.md"
 git -C "$same" -c user.name=t -c user.email=t@t commit -qam same
