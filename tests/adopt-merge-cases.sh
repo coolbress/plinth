@@ -399,8 +399,10 @@ grep -qF ".github/workflows/test.yml: offered for removal:" "$work/out" && ok "p
 
 # An install is taken only when it is the one the rendered ci.yml runs (Decided 2026-12-11 on #1115):
 # python-ci.yml's own install lines, which ci.yml calls, are `uv sync --locked` and nothing else.
-installs="$(grep -E '^ +run: (uv sync|uv pip install|pip install)' "$root/.github/workflows/python-ci.yml" | sed 's/^ *run: //' | sort -u)"
-[ "$installs" = "uv sync --locked" ] && ok "python-ci.yml's own install line is uv sync --locked, the one install taken" || bad "python-ci installs: $installs"
+# Every line that runs `uv sync`, a `run:` value or a line of a `run: |` block, is read.
+installs="$(grep -E '^ +(run: |- run: )?uv sync' "$root/.github/workflows/python-ci.yml" | sed -E 's/^ +(- )?(run: )?//; s/ +$//' | sort -u)"
+syncs="$(grep -cE '^ +(run: |- run: )?uv sync' "$root/.github/workflows/python-ci.yml")"
+[ "$installs" = "uv sync --locked" ] && [ "$syncs" -ge 1 ] && ok "every uv sync line of python-ci.yml, in a block or not, is uv sync --locked, the one install taken" || bad "python-ci installs: $installs"
 wf extras "$(printf -- "$TESTYML" | sed 's/uv sync --locked/uv sync --locked --all-extras/')"; wplan --plan
 wl "    it does what \`ci.yml\` does not: \`run: uv sync --locked --all-extras\` in job \`test\`" && ! grep -qF "offered for removal:" "$work/out" \
   && ok "an install with --all-extras: reported, not offered" || bad "all-extras"
@@ -414,8 +416,8 @@ t0 = time.monotonic()
 bad = m.run_allowed("uv run ---" + " --- ---" * 40 + " !")
 ok = (not bad and time.monotonic() - t0 < 1
       and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest -x", "uv run --locked mypy .",
-                                         "uvx ruff check .", "ruff format --check .", "ruff check --output-format=github .",
-                                         "uv sync --locked", "pytest -v --tb=short"])
+                                         "ruff format --check .", "ruff check --output-format=github .",
+                                         "uv sync --locked", "pytest -v --tb=short", "python -m pytest -q"])
       and not any(m.run_allowed(c) for c in ["make lint", "uv run python x.py", "uvx twine upload", "pytest > log",
                                              "pytestx", "uv run --opt", "python -m twine", "uv pip list",
                                              "pytest --doctest-modules", "pytest -m gpu", "pytest -k slow", "pytest tests/integration",
@@ -425,7 +427,8 @@ ok = (not bad and time.monotonic() - t0 < 1
                                              "uv sync --group integration", "uv sync --frozen", "uv sync",
                                              "uv sync --all-extras", "uv sync --locked --all-extras", "uv sync --locked --dev",
                                              "pip install pytest-django", "pip install -r requirements-dev.txt", "pip install -e .",
-                                             "python3 -m pip install -e .", "uv pip install hypothesis", "uv venv"]))
+                                             "python3 -m pip install -e .", "uv pip install hypothesis", "uv venv",
+                                             "uvx ruff check .", "uvx pytest", "python -m pip install -e ."]))
 sys.exit(0 if ok else 1)
 PY2
 [ "$?" = 0 ] && ok "a run line of uv run --- and --- --- repeated ends at once; the listed forms read as before" || bad "run line time"

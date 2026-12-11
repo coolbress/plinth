@@ -475,9 +475,11 @@ STEP_USES = re.compile(r"^(?:actions/checkout|actions/setup-python|astral-sh/set
 # The arguments are read by value too (#1545 review round 2): after each tool, only options that
 # change no check (output, stopping early) and, for ruff and mypy, `.`; anything else (an option
 # that adds checks, a path, a marker) is what ci.yml does not do. An install is taken only when it
-# is the one the rendered ci.yml runs: the python-ci.yml it calls installs with `uv sync --locked`
-# and nothing else (tests/adopt-merge-cases.sh holds that); extras, groups, an added package or a
-# requirements file install more than ci.yml does (Decided 2026-12-11 on #1115).
+# is the one the rendered ci.yml runs: the python-ci.yml it calls installs the project with
+# `uv sync --locked` in every job (tests/adopt-merge-cases.sh holds that for each `uv sync` line,
+# in a block or not; its other installs are its own hash-pinned tools); extras, groups, an added
+# package or a requirements file install more than ci.yml does (Decided 2026-12-11 on #1115).
+# `uvx` installs a tool's latest release, not the locked one `uv run` uses: not on the list either.
 TOOLS = {("pytest",): ("-q", "-v", "-vv", "-x", "--quiet", "--verbose", "--exitfirst", "--tb=short", "--color=yes"),
          ("ruff", "check"): ("-q", "--quiet", "--output-format=github", "."),
          ("ruff", "format", "--check"): ("-q", "--quiet", "."),
@@ -682,7 +684,7 @@ def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
 
 def run_allowed(cmd: str) -> bool:
     """Is a run command one of what ci.yml does: pytest, ruff or mypy, alone or after
-    `python -m`, `uvx` or `uv run --frozen/--locked`, with only the options that change no
+    `python -m` or `uv run --frozen/--locked`, with only the options that change no
     check; or the install ci.yml runs, `uv sync --locked`? No `;`, `&`, `|`, `<`, `>`, backtick or `$`.
     Read token by token, in time linear in its length (#1545 CodeQL)."""
     if any(c in cmd for c in ";&|<>`$"):
@@ -697,8 +699,6 @@ def run_allowed(cmd: str) -> bool:
 
     if tok[:2] in (["python", "-m"], ["python3", "-m"]):
         return tool(tok[2:], TOOLS)
-    if tok[:1] == ["uvx"]:
-        return tool(tok[1:], TOOLS)
     if tok[:2] == ["uv", "run"]:
         i = 2
         while i < len(tok) and tok[i] in UV_RUN:

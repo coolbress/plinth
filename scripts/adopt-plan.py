@@ -403,7 +403,7 @@ def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
     out += ["Retirement candidates, not changed:"] + ([f"  {p}" for p in preview["leftover"]] or ["  none"])
     out += ["Tracked .env files, untracked with `git rm --cached` (kept on disk here, never deleted):"] + ([f"  {p}" for p in dotenv] or ["  none"])
     if dotenv:
-        out += [DOTENV_PULL, DOTENV_ROTATE]
+        out += [DOTENV_PULL]
     if history["lines"]:
         out += ["Secrets in the history, read as `ci / secrets` will read them (on this machine, not in the pull request):"]
         out += [f"  {line}" for line in history["lines"]]
@@ -412,6 +412,8 @@ def plan(a, preview, rec, bod, dotenv, history, kept) -> str:
     if history["by_hand"]:
         out += [("The repository's own .gitleaksignore is left untouched; add these lines to it yourself, for the keys "
                  "you said are revoked:")] + [f"  {fp}" for fp in history["by_hand"]]
+    if dotenv:
+        out += [DOTENV_ROTATE]  # after the history read it names
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
             ZIZMOR_PLAN if CI_CALLER in preview["new"] else ZIZMOR_KEPT_CI, "",
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
