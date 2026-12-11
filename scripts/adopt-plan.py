@@ -166,15 +166,42 @@ ZIZMOR_PINS = ("- actions or reusable workflows not pinned to a commit: `ci / li
                "(`unpinned-uses`), which reads this repository's own workflows once its earlier steps pass")
 ZIZMOR_PLAN = ("The repository's own workflows are read by zizmor in `ci / lint` once its earlier steps pass: "
                "first on this pull request.")
+ZIZMOR_KEPT_CI = ("The repository keeps its own .github/workflows/ci.yml, so plinth's `ci / lint`, and the zizmor "
+                  "read of the repository's workflows in it, do not run on this pull request.")
+CI_CALLER = ".github/workflows/ci.yml"
+ZIZMOR_CONFIG = re.compile(r"^(?:\.github/)?zizmor\.ya?ml$")
 
 
-def pins_zizmor_blocks(floor: dict) -> bool:
-    """FC-D01 open only for actions or reusable workflows not pinned to a commit: its
-    open result is `bad`, and each pin it names has the `sha` hint. An image (`docker`),
-    a ref not in owner/repo@ref form (`form`) or a uses not read (`unread`) keeps it."""
+def zizmor_tuned(fc, root: Path) -> bool:
+    """Does the repository's own zizmor setup reach the audit: a zizmor config it
+    tracks, or a `zizmor: ignore` comment in a workflow? Either can turn unpinned-uses
+    off, and the adopt pull request leaves both as they are. Unread is tuned."""
+    r = fc.git(root, "ls-files", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
+    if r is None or r.returncode != 0:
+        return True
+    files = [f for f in r.stdout.split("\0") if f]
+    if any(ZIZMOR_CONFIG.match(f) for f in files):
+        return True
+    for f in files:
+        if re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", f):
+            try:
+                if "zizmor:" in (root / f).read_text(encoding="utf-8", errors="replace"):
+                    return True
+            except OSError:
+                return True
+    return False
+
+
+def pins_zizmor_blocks(floor: dict, preview: dict, fc, root: Path) -> bool:
+    """FC-D01 open only for actions or reusable workflows not pinned to a commit (its
+    open result is `bad`, and each pin it names has the `sha` hint), on a pull request
+    that adds the template's ci.yml (whose `ci / lint` runs zizmor), in a repository whose
+    own zizmor setup does not reach the audit. An image (`docker`), a ref not in
+    owner/repo@ref form (`form`) or a uses not read (`unread`) keeps FC-D01."""
     rows = [r for r in floor["results"] if isinstance(r, dict) and r.get("id") == "FC-D01"]
     keys = {r.get("key") for r in rows if r.get("state") != "pass"}
-    return "bad" in keys and "sha" in keys and keys <= {"bad", "sha"}
+    return ("bad" in keys and "sha" in keys and keys <= {"bad", "sha"} and CI_CALLER in preview["new"]
+            and not zizmor_tuned(fc, root))
 
 
 def presence_ids(registry: dict, areas: dict, keepable: bool = False) -> dict[str, str]:
@@ -276,7 +303,7 @@ def plan(a, preview, rec, bod, dotenv, history) -> str:
         out += [("The repository's own .gitleaksignore is left untouched; add these lines to it yourself, for the keys "
                  "you said are revoked:")] + [f"  {fp}" for fp in history["by_hand"]]
     out += ["", ".plinth-adoption.yml will say:", "", rec, "The pull request's body, as it will be sent:", "", bod,
-            ZIZMOR_PLAN, "",
+            ZIZMOR_PLAN if CI_CALLER in preview["new"] else ZIZMOR_KEPT_CI, "",
             "Nothing is written before your yes: then one branch and one pull request, with floor-check run again on the branch before it opens."]
     return "\n".join(out) + "\n"
 
@@ -310,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Unsure("the template renders a .gitleaksignore: the revoked keys' file is not built over it")
         rec = record(a, preview, kept_map)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept_map,
-                   presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor))
+                   presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor, preview, fc, Path(a.root)))
         paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv]
                         + (["write\t.gitleaksignore\n"] if history["write"] else []))
         text = (rec if a.record else bod if a.body else paths if a.paths else gitleaksignore(history) if a.gitleaksignore
