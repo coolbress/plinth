@@ -45,7 +45,10 @@ ARCHETYPES = ("cli", "library", "backend", "data-ml", "web", "dashboard")
 ANSWERED_AREAS = ("files", "agent", "project", "ci")
 OPEN_STATES = ("fail", "warn", "unknown")
 PREVIEW_LINE = re.compile(r"^  (new|there|leftover) +(\S.*?)(?:  \(.*\))?$")
-HISTORY_FINDING = re.compile(r"^  (?:\S.*), commit [0-9a-f]{7}, rule \S+, (?:fingerprint (\S.*)|fingerprint not read)$")
+# A finding's line; its fingerprint is captured only in the shape adopt-history-secrets.sh builds
+# (full commit, file, rule, line): "fingerprint not read" has none, so nothing to revoke (#1537 review).
+HISTORY_FINDING = re.compile(r"^  (?:\S.*), commit [0-9a-f]{7}, rule \S+, "
+                             r"(?:fingerprint not read|fingerprint ([0-9a-f]{40}(?:[0-9a-f]{24})?:\S.*:[A-Za-z0-9_.-]{1,80}:\d+))$")
 REPO_PATH = re.compile(r"^(?![/~])(?!.*(?:^|/)\.\.(?:/|$))[\x21-\x7e][\x20-\x7e]*$")
 
 

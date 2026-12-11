@@ -165,6 +165,11 @@ run --body --history "$work/history-none"; b="$(cat "$work/out")"; run --body
   && ok "nothing found: the body and the paths are those of no history read" || bad "nothing found"
 refused "a --revoked fingerprint the history read did not print" --body --history "$work/history" --revoked "0123456789abcdef0123456789abcdef01234567:x:y:1"
 refused "a --revoked with no --history" --body --revoked "$fpa"
+# A finding whose fingerprint was not read has none to revoke: "not read" is not one (#1537 review).
+printf 'history read: 1 secrets found by gitleaks 8.30.1 in the history, named by file, commit and rule (never the value):\n  b.env, commit 0123456, rule r, fingerprint not read\n' > "$work/history-notread"
+refused "--revoked \"not read\", the words of a finding with no fingerprint" --gitleaksignore --history "$work/history-notread" --revoked "not read"
+run --body --history "$work/history-notread"
+grep -qF -- "- \`ci / secrets\`: gitleaks finds 1 secrets" "$work/out" && ok "a finding with no fingerprint stays counted as a ci / secrets red" || bad "no-fingerprint finding counted"
 sed "1s/: 2 secrets/: 3 secrets/" "$work/history" > "$work/history-bad"
 refused "a history read whose count is not its number of findings" --body --history "$work/history-bad"
 echo "something else" > "$work/history-bad"; refused "a history file that is not the history read's output" --body --history "$work/history-bad"
