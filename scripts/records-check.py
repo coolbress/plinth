@@ -1088,14 +1088,18 @@ NS_START = re.compile(r"^#{2,3}[ \t]+Not sure yet[ \t]*$", re.IGNORECASE)
 NS_ITEM = re.compile(r"^[ \t]*(?:[-*]|[0-9]+[.)])[ \t]+")
 NS_NONE = re.compile(r"^(?:[-*][ \t]+)?(?:_no response_|none)(?:[^a-z]|$)", re.IGNORECASE)
 NS_DEFAULT = re.compile(r"\bdefault[ \t]*:", re.IGNORECASE)
+# A line that says nothing is open ("Nothing open.") is no question (#1527).
+NS_NOTHING = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask)(?:[^a-z]|$)",
+                        re.IGNORECASE)
 
 
 def open_questions(body: str) -> int:
     """The questions with no default under a body's "Not sure yet" heading, as
     scripts/guide-state.sh's `unsure` counts them on the raw body (#1389):
     every such section's non-blank lines; none when there are none or the
-    first is `_No response_` or `None`; else its list items (or its lines,
-    when it has none) that do not state a `Default:`."""
+    first is `_No response_` or `None`; else, past the lines that say nothing
+    is open (#1527), its list items (or its lines, when it has none) that do
+    not state a `Default:`. FC-R18 and the story both count with it."""
     sec, on = [], False
     for ln in body.split("\n"):
         ln = ln.removesuffix("\r")
@@ -1105,6 +1109,7 @@ def open_questions(body: str) -> int:
             sec.append(ln)
     if not sec or NS_NONE.match(sec[0]):
         return 0
+    sec = [ln for ln in sec if not NS_NOTHING.match(ln)]
     items = [ln for ln in sec if NS_ITEM.match(ln)] or sec
     return sum(not NS_DEFAULT.search(ln) for ln in items)
 
@@ -1612,9 +1617,6 @@ STORY_SHARE = {10: {"purpose": 1, "direction": 2, "decisions": 3, "threads": 2, 
 # the median and 1,735 at most.
 STORY_WIDTH = 140
 STORY_TOPIC = 60   # a decision's record title, before the decision, at most
-# A Not sure yet that says nothing is open is no question for the story (#1523 review).
-NOTHING_OPEN = re.compile(r"^\s*(?:[-*+]\s+)?(?:nothing(?: is)?(?: left)? open|no open questions?|nothing to ask|none)\b",
-                          re.IGNORECASE)
 STORY_READS = 10   # earlier story lines' records read one by one, past the window, in a run
 DECIDED = re.compile(r"^\s{0,3}(?:[-*+]\s+)?(?:\*\*)?Decided\s+(\d{4}-\d\d-\d\d)\b[^:\n]{0,80}:(?:\*\*)?\s*(.*)$")
 STORY_PARTS = ("purpose", "direction", "decisions", "threads", "recent")
@@ -1803,10 +1805,9 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
         waits = []
         if "needs-info" in labels(o):
             waits.append("needs-info")
-        # The raw body, as open_questions() reads it: one the comment scanner misreads (#1322)
-        # still says its own "Nothing open." (#1523 review).
-        ns = section(o.get("raw") or o.get("body") or "", {"not sure yet"}).strip()
-        q = 0 if NOTHING_OPEN.match(ns) else open_questions(o.get("raw") or "")
+        # The raw body, as FC-R18 and the guide read it: one the comment scanner misreads (#1322)
+        # still says its own "Nothing open." (#1523 review, #1527).
+        q = open_questions(o.get("raw") or o.get("body") or "")
         if q:
             waits.append(f"{q} question(s) in Not sure yet")
         # Blocked by as /plinth:guide reads it: its section, unless that opens with "None", and a
