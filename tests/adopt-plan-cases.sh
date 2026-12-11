@@ -60,6 +60,10 @@ grep -qxF -- "- new: \`.plinth-adoption.yml\`" "$work/body" && grep -qxF -- "- u
   && grep -qxF "In every other checkout, pulling this change once merged deletes these files from disk: copy them aside before pulling." "$work/body" \
   && grep -qF "Your code and tests: 0 lines changed · new 4 · left untouched 1 · retirement candidates 1" "$work/body" \
   && ok "the body's change map: new, unchanged (kept), untracked only, retirement candidate, and the summary line" || bad "change map"
+map="$(sed -n '/^## Change map/,/^## /p' "$work/body")"
+grep -qxF -- "- unchanged: \`requirements.txt\`" <<<"$map" && grep -qxF -- "- unchanged: \`src/\` (1 file)" <<<"$map" \
+  && ! grep -qF '`.github/`' <<<"$map" && [ "$(grep -c '^- ' <<<"$map")" = 10 ] \
+  && ok "the change map's rest of the tree: each tracked file not named above, unchanged, by top-level entry" || bad "rest of the tree: $map"
 # Only an id whose file this pull request adds (or the .env it untracks) is a reason;
 # every other open one is named as still open (#1106 review: LICENSE is not added here).
 why="$(sed -n '/^## Why each change/,/^## /p' "$work/body")"; still="$(sed -n '/^## Still open/,/^## /p' "$work/body")"
@@ -181,6 +185,38 @@ refused "--kept a file the same as the template's (nothing to keep)" --record --
 sed "s#; the template's differs: +40 -1 lines)#)#" "$work/pv.keep" > "$pv"
 refused "a there line with no comparison" --body
 cp "$work/pv.keep" "$pv"
+
+echo "-- the rest of the tree, by top-level entry, whatever the repository's size"
+big="$work/big"; rm -rf "$big"; cp -R "$repo" "$big"; mkdir -p "$big/data" "$big/.github/actions"
+for i in $(seq 1 1500); do echo x > "$big/data/f$i.txt"; done
+echo x > "$big/.github/actions/a.yml"; echo x > "$big/$(printf '\xeb\xa9\x94\xeb\xaa\xa8').txt"; echo x > "$big/odd\`name.md"
+git -C "$big" add -A && git -C "$big" -c user.name=t -c user.email=t@t commit -qm big
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$big" --today 2026-12-02 --body > "$work/out" 2>"$work/err"; rc=$?
+map="$(sed -n '/^## Change map/,/^## /p' "$work/out")"
+[ "$rc" = 0 ] && grep -qxF -- "- unchanged: \`data/\` (1500 files)" <<<"$map" && grep -qxF -- "- unchanged: \`.github/\` (1 more file)" <<<"$map" \
+  && grep -qxF -- "- unchanged: 2 more files, under names not shown here" <<<"$map" && ! grep -qF 'odd' "$work/out" \
+  && [ "$(wc -c < "$work/out")" -lt 6000 ] \
+  && ok "1500 files in one folder: one line; a folder with a named path: its other files as more; a name not plain or with a backtick: counted, not shown" || bad "big tree (rc $rc)"
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$big" --today 2026-12-02 --plan > "$work/bigplan" 2>/dev/null
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$big" --today 2026-12-02 --body > "$work/bigbody" 2>/dev/null
+# Many top-level files: one counted line past 50, so the body stays within GitHub's 65,536 characters (#1106 review).
+flat="$work/flat"; rm -rf "$flat"; cp -R "$repo" "$flat"; for i in $(seq 1 3000); do echo x > "$flat/notes-$i.md"; done
+git -C "$flat" add -A && git -C "$flat" -c user.name=t -c user.email=t@t commit -qm flat
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$flat" --today 2026-12-02 --body > "$work/out" 2>/dev/null
+grep -qxF -- "- unchanged: 3001 more files at the top level, not named one by one" "$work/out" && ! grep -qF 'notes-1.md' "$work/out" \
+  && grep -qxF -- "- unchanged: \`src/\` (1 file)" "$work/out" && [ "$(wc -c < "$work/out")" -lt 65536 ] \
+  && ok "3001 top-level files: one counted line, folders still one line each, the body under GitHub's limit" || bad "many top-level files"
+dirs="$work/dirs"; rm -rf "$dirs"; cp -R "$repo" "$dirs"; for i in $(seq 1 3000); do mkdir -p "$dirs/pkg$i"; echo x > "$dirs/pkg$i/a.py"; done
+git -C "$dirs" add -A && git -C "$dirs" -c user.name=t -c user.email=t@t commit -qm dirs
+python3 "$plan" --floor "$floor" --preview "$pv" --archetype cli --root "$dirs" --today 2026-12-02 --body > "$work/out" 2>/dev/null
+grep -qxF -- "- unchanged: 3001 more files in 3001 top-level folders, not named one by one" "$work/out" && ! grep -qF 'pkg1/' "$work/out" \
+  && grep -qxF -- "- unchanged: \`requirements.txt\`" "$work/out" && [ "$(wc -c < "$work/out")" -lt 65536 ] \
+  && ok "3001 top-level folders: one counted line, the body under GitHub's limit" || bad "many top-level folders"
+python3 - "$work/bigplan" "$work/bigbody" <<'PY2' && ok "the plan shows the same change map: the body, byte for byte" || bad "plan's change map"
+import sys
+plan, body = (open(p, encoding="utf-8").read() for p in sys.argv[1:])
+sys.exit(0 if "## Change map" in body and body in plan else 1)
+PY2
 
 echo "-- nothing from the machine, and nothing the checker quoted"
 # The machine's results and every message carry a home path and an account name;

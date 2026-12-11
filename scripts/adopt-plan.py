@@ -267,13 +267,62 @@ def presence_ids(registry: dict, areas: dict, keepable: bool = False) -> dict[st
     return out
 
 
-def tracked_dotenv(fc, root: Path) -> list[str]:
-    """Tracked .env files, read as the checker's FC-A28 reads them."""
+def tracked_files(fc, root: Path) -> list[str]:
     r = fc.git(root, "ls-files", "-z", capture_output=True, timeout=30, encoding="utf-8", errors="replace")
     if r is None or r.returncode != 0:
         raise Unsure("git could not list the tracked files")
-    return sorted(plain_path(f) for f in r.stdout.split("\0") if f
-                  and (n := f.rsplit("/", 1)[-1]) not in fc.DOTENV_PLACEHOLDERS and (n == ".env" or n.startswith(".env.")))
+    return [f for f in r.stdout.split("\0") if f]
+
+
+def tracked_dotenv(fc, files: list[str]) -> list[str]:
+    """Tracked .env files, read as the checker's FC-A28 reads them."""
+    return sorted(plain_path(f) for f in files
+                  if (n := f.rsplit("/", 1)[-1]) not in fc.DOTENV_PLACEHOLDERS and (n == ".env" or n.startswith(".env.")))
+
+
+TOP_SHOWN = 50
+
+
+def rest_of_tree(files: list[str], listed: list[str], new: list[str]) -> list[str]:
+    """The change map's rest of the repository's tree: every tracked file the lines above
+    do not name, unchanged, by top-level entry (Decided 2026-12-11 on #1106: a top-level
+    file as itself, a folder with its count, so the body's size does not grow with the
+    repository). Past TOP_SHOWN top-level files, or folders, they are one counted line too, so
+    the body stays within GitHub's limit whatever the repository holds. A name that is
+    not a plain repository path, or holds a backtick, is counted, not shown. A folder
+    with a path named above (new ones included) counts its other files as more."""
+    named = set(listed)
+    tops_named = {p.split("/", 1)[0] for p in [*listed, *new] if "/" in p}
+    folders: dict[str, int] = {}
+    tops: list[str] = []
+    hidden = 0
+    for f in files:
+        if f in named:
+            continue
+        top, sep, _ = f.partition("/")
+        if not REPO_PATH.match(top) or "`" in top:
+            hidden += 1
+        elif sep:
+            folders[top] = folders.get(top, 0) + 1
+        else:
+            tops.append(top)
+    out = []
+    many = len(tops) > TOP_SHOWN
+    many_dirs = len(folders) > TOP_SHOWN
+    for name in sorted((set() if many else set(tops)) | (set() if many_dirs else set(folders))):
+        if name in folders and not many_dirs:
+            n = folders[name]
+            out.append(f"- unchanged: `{name}/` ({n} {'more ' if name in tops_named else ''}file{'s' * (n != 1)})")
+        if name in tops and not many:
+            out.append(f"- unchanged: `{name}`")
+    if many_dirs:
+        n = sum(folders.values())
+        out.append(f"- unchanged: {n} more file{'s' * (n != 1)} in {len(folders)} top-level folders, not named one by one")
+    if many:
+        out.append(f"- unchanged: {len(tops)} more files at the top level, not named one by one")
+    if hidden:
+        out.append(f"- unchanged: {hidden} more file{'s' * (hidden != 1)}, under names not shown here")
+    return out
 
 
 def record(a, kept) -> str:
@@ -291,7 +340,7 @@ def record(a, kept) -> str:
     return "\n".join(lines) + "\n"
 
 
-def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor) -> str:
+def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor, files) -> str:
     n = {k: len(preview[k]) for k in ("new", "there", "leftover")}
     # An id is answered here only when this pull request adds the file it reads
     # (or untracks the .env it names); every other open id stays open, named as such.
@@ -310,6 +359,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor) -> s
             + f": {compared(preview['compare'][p])}" for p in preview["there"]]
     out += [f"- untracked only: `{p}` (removed from git, kept on disk here)" for p in dotenv]
     out += [f"- retirement candidate: `{p}` (not changed here)" for p in preview["leftover"]]
+    out += rest_of_tree(files, [*preview["there"], *dotenv, *preview["leftover"]], preview["new"])
     out += ["", "## Why each change", ""]
     out += [f"- `{cid}`: {registry[cid]['name']}" for cid in answered] or ["- none of floor-check's open items is answered by a new file"]
     if zizmor and "FC-D01" in still:
@@ -322,7 +372,7 @@ def body(a, preview, ids, registry, kept, present, dotenv, history, zizmor) -> s
     if dotenv:
         out += ["", DOTENV_PULL]
     out += ["", "## What stays", "",
-            ("Every other file this repository already has is left as it is. The ones marked `kept as` above are listed "
+            ("Every file marked unchanged above is left as it is. The ones marked `kept as` are listed "
              "under `kept` in `.plinth-adoption.yml`. The wall (the default branch's rules) is later: it is set after "
              "the first green `ci / *` run on the default branch."),
             "", "Merging starts the `ci / *` checks. Closing this pull request unmerged changes nothing.",
@@ -387,7 +437,8 @@ def main(argv: list[str] | None = None) -> int:
         floor = json.loads(Path(a.floor).read_text(encoding="utf-8"))
         preview = read_preview(Path(a.preview).read_text(encoding="utf-8"), a.archetype)
         kept_map = presence_ids(registry, fc.AREAS, keepable=True)
-        dotenv = tracked_dotenv(fc, Path(a.root))
+        files = tracked_files(fc, Path(a.root))
+        dotenv = tracked_dotenv(fc, files)
         history = read_history(None if a.history is None else Path(a.history).read_text(encoding="utf-8"),
                                a.revoked, Path(a.root), fc)
         if history["write"] and ".gitleaksignore" in preview["new"] + preview["there"]:
@@ -395,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         kept = kept_entries(preview, kept_map, a.kept, fc.adoption_record.KEEP_REASONS)
         rec = record(a, kept)
         bod = body(a, preview, open_ids(floor, registry, fc.AREAS), registry, kept,
-                   presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor, preview, fc, Path(a.root)))
+                   presence_ids(registry, fc.AREAS), dotenv, history, pins_zizmor_blocks(floor, preview, fc, Path(a.root)), files)
         paths = "".join([f"new\t{p}\n" for p in preview["new"]] + [f"untrack\t{p}\n" for p in dotenv]
                         + (["write\t.gitleaksignore\n"] if history["write"] else []))
         text = (rec if a.record else bod if a.body else paths if a.paths else gitleaksignore(history) if a.gitleaksignore
