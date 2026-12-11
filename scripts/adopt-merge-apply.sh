@@ -39,6 +39,15 @@ body="$(g rev-parse --absolute-git-dir)/plinth-adopt-merge-body.md"
 if g rev-parse -q --verify "refs/heads/$branch" >/dev/null; then say "a branch $branch already exists; nothing written"; exit 1; fi
 from="$(g symbolic-ref -q --short HEAD)" || { say "HEAD is not on a branch; nothing written"; exit 1; }
 adopt_git_checked adopt-merge-apply || exit 1
+# It starts from the default branch as origin has it, so the merge pull request holds the merge
+# alone (#1115 review): not from plinth/adopt before that pull request is merged, and not from
+# local commits nobody pushed. A default branch it cannot read is not guessed.
+base="$(g symbolic-ref -q --short refs/remotes/origin/HEAD)" \
+  || { say "origin's default branch is not known here (git remote set-head origin --auto sets it); nothing written"; exit 1; }
+[ "$from" = "${base#origin/}" ] \
+  || { say "on $from, not on the default branch ${base#origin/}: the merge starts there once the adopt pull request is merged; nothing written"; exit 1; }
+[ "$(g rev-parse HEAD)" = "$(g rev-parse "$base")" ] \
+  || { say "$from is not where $base is (pull, or push what is yours first); nothing written"; exit 1; }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/plinth-adopt-merge.XXXXXX")" || { say "no temporary folder"; exit 1; }
 trap 'rm -rf "$tmp"' EXIT

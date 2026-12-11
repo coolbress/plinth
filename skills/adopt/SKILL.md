@@ -43,7 +43,7 @@ in `<work>/floor.json` (no packaging metadata): build the plan; step 2 asks.
 
 The answers: the archetype is the printed guess (none: ask which of `cli`,
 `library`, `web` or `dashboard` fits, with its evidence, and wait); the name
-and owner are `<repo>`'s parts; the licence `MIT`. Then:
+and owner are `<repo>`'s parts, the licence `MIT`. Then:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-preview.sh" --archetype <archetype> --root . \
@@ -95,19 +95,19 @@ what it prints:
 - **Exit 1 after writing:** give the `-- where things stand` line as printed.
   Going back is the person's: you write no command for it.
 
-Do not merge, and do not run a git command it did not print.
+Never merge, or run a git command it did not print.
 
 ## 4. Merge the files it already had
 
-The adopt pull request merged, `<archetype>` is the record's `archetype:`.
-Run step 1's `adopt-preview.sh` with `--license MIT --keep <work>/render`, then:
+On the default branch, pulled, `<archetype>` the record's `archetype:`, run
+step 1's `adopt-preview.sh` with `--license MIT --keep <work>/render`, then:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-merge.py" --render <work>/render --plan > <work>/merge && cat <work>/merge
 ```
 
-No `: merged` line: say nothing is merged; stop. Else show and ask as in
-step 2 (a `check needed` file stays as it is). After the yes, relay as in step 3:
+Exit 1: as in step 1. No `: merged` line: say nothing is merged; stop. Else
+show it and ask if it applies (a `check needed` file stays as it is). After the yes, relay as in step 3:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/adopt-merge-apply.sh" --approved <work>/merge --archetype <archetype> --name <name> --owner <owner>

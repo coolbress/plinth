@@ -53,6 +53,7 @@ kept:
     why: "the repository's own file, left untouched by the adopt pull request"
 REC
   git -C "$repo" init -q -b main && gt add -A && gt commit -qm init
+  gt update-ref refs/remotes/origin/main HEAD && gt symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 }
 approve() { # the plan as the person saw it
   rm -rf "$work/seen"
@@ -96,12 +97,22 @@ fixture "$work/e"; approve; h="$(gt rev-parse HEAD)"; gt config core.hooksPath .
   && ok "a config key outside the allowed list: nothing written" || bad "config key (rc $rc)"
 fixture "$work/f"; approve; h="$(gt rev-parse HEAD)"; gt checkout -q --detach; run
 [ "$rc" = 1 ] && grep -qF "HEAD is not on a branch; nothing written" "$work/out" && [ "$(gt rev-parse HEAD)" = "$h" ] && ok "a detached HEAD: nothing written" || bad "detached"
-fixture "$work/g"; cp "$MOCK_RENDER/README.md" "$repo/README.md"; cp "$MOCK_RENDER/.gitignore" "$repo/.gitignore"; gt commit -qam same
+fixture "$work/g"; cp "$MOCK_RENDER/README.md" "$repo/README.md"; cp "$MOCK_RENDER/.gitignore" "$repo/.gitignore"; gt commit -qam same; gt update-ref refs/remotes/origin/main HEAD
 approve; h="$(gt rev-parse HEAD)"; run
 [ "$rc" = 1 ] && grep -qF "the plan merges no file; nothing written" "$work/out" && untouched "$h" && ok "nothing to merge: nothing written" || bad "nothing to merge (rc $rc)"
 
+# Only from the default branch where origin has it (#1115 review): on plinth/adopt before that
+# pull request is merged, the merge pull request would carry the adopt commit too.
+fixture "$work/i"; gt switch -q -c plinth/adopt; echo x > "$repo/AGENTS.md"; gt add AGENTS.md; gt commit -qm adopt; approve; h="$(gt rev-parse HEAD)"; run
+[ "$rc" = 1 ] && grep -qF "on plinth/adopt, not on the default branch main" "$work/out" && [ "$(gt rev-parse HEAD)" = "$h" ] \
+  && ! gt rev-parse -q --verify refs/heads/plinth/adopt-merge >/dev/null && ok "on plinth/adopt: nothing written" || bad "on plinth/adopt (rc $rc)"
+fixture "$work/j"; echo y >> "$repo/src/app.py"; gt commit -qam local; approve; h="$(gt rev-parse HEAD)"; run
+[ "$rc" = 1 ] && grep -qF "main is not where origin/main is" "$work/out" && untouched "$h" && ok "a local commit not pushed: nothing written" || bad "ahead (rc $rc)"
+fixture "$work/k"; gt symbolic-ref --delete refs/remotes/origin/HEAD; approve; h="$(gt rev-parse HEAD)"; run
+[ "$rc" = 1 ] && grep -qF "origin's default branch is not known here" "$work/out" && untouched "$h" && ok "no origin/HEAD: not guessed, nothing written" || bad "no origin/HEAD (rc $rc)"
+
 echo "-- a README whose headings are not read with certainty stays as it is, and kept"
-fixture "$work/h"; printf '# mine\n\n<!--\n## Security\n-->\n' > "$repo/README.md"; gt commit -qam html; approve
+fixture "$work/h"; printf '# mine\n\n<!--\n## Security\n-->\n' > "$repo/README.md"; gt commit -qam html; gt update-ref refs/remotes/origin/main HEAD; approve
 grep -qxF "README.md: check needed: yours: line 3 starts an HTML block or comment, whose headings are not read here; not merged" "$work/approved" \
   && run && [ "$(gt diff --name-status HEAD~1 HEAD)" = "$(printf 'M\t.gitignore')" ] && grep -qF "FC-A02" "$repo/.plinth-adoption.yml" \
   && ok "only .gitignore merged; README.md and the record as they were" || bad "html readme"
