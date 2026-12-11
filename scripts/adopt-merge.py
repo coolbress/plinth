@@ -470,9 +470,11 @@ CI = ".github/workflows/ci.yml"
 TRIGGERS = ("push", "pull_request")
 TRIGGER_KEYS = ("branches", "branches-ignore", "paths", "paths-ignore", "types")
 STEP_USES = re.compile(r"^(?:actions/checkout|actions/setup-python|astral-sh/setup-uv|actions/cache)@[\w.-]+$")
-STEP_RUN = re.compile(r"^(?:(?:python3? -m |uv run (?:--[\w-]+(?:[ =][^ ;&|<>`$]+)? )*|uvx )?"
-                      r"(?:pytest|ruff check|ruff format --check|ruff|mypy)"
-                      r"|(?:python3? -m )?pip install|uv (?:sync|pip install|venv))(?: [^;&|<>`$]*)?$")
+# A run command on the list, read token by token in time linear in its length (#1545 CodeQL:
+# the one regular expression it replaces backtracked exponentially on `uv run --- --- …`).
+TOOLS = (("pytest",), ("ruff",), ("mypy",))
+INSTALLS = (("pip", "install"), ("uv", "sync"), ("uv", "pip", "install"), ("uv", "venv"))
+OPTION = re.compile(r"--[\w-]+(?:=\S+)?")
 TOP_KEYS = ("name", "on", "jobs", "permissions", "concurrency", "env")
 JOB_KEYS = ("name", "runs-on", "steps", "timeout-minutes", "needs", "permissions", "if", "concurrency")
 STEP_KEYS = ("name", "id", "uses", "with", "run", "shell", "timeout-minutes", "if", "env")
@@ -662,9 +664,41 @@ def not_ci(wf: dict, text: str, python: str | None = None) -> list[str]:
                 out.append(f"`shell: {s['shell']}` in job `{j}`")
             for cmd in re.split(r"\n|&&", str(s.get("run") or "")):
                 cmd = " ".join(cmd.split())
-                if cmd and not STEP_RUN.match(cmd):
+                if cmd and not run_allowed(cmd):
                     out.append(f"`run: {cmd}` in job `{j}`")
     return out
+
+
+def run_allowed(cmd: str) -> bool:
+    """Is a run command one of what ci.yml does: pytest, ruff or mypy, alone or after
+    `python -m`, `uvx` or `uv run` with its options, or a pip or uv install? Its arguments
+    are free, but no `;`, `&`, `|`, `<`, `>`, a backtick or `$` anywhere."""
+    if any(c in cmd for c in ";&|<>`$"):
+        return False
+    tok = cmd.split()
+
+    def tool(rest: list[str], installs: bool) -> bool:
+        return any(tuple(rest[:len(x)]) == x for x in TOOLS + (INSTALLS if installs else ()))
+
+    if tok[:2] in (["python", "-m"], ["python3", "-m"]):
+        return tool(tok[2:], False) or tok[2:4] == ["pip", "install"]
+    if tok[:1] == ["uvx"]:
+        return tool(tok[1:], False)
+    if tok[:2] == ["uv", "run"]:
+        # Each option is `--x`, `--x=v` or `--x v`: the positions the tool may start at, walked
+        # once from left to right.
+        at = {2}
+        for i in range(2, len(tok)):
+            if i not in at:
+                continue
+            if tool(tok[i:], False):
+                return True
+            if OPTION.fullmatch(tok[i]):
+                at.add(i + 1)
+                if "=" not in tok[i]:
+                    at.add(i + 2)
+        return False
+    return tool(tok, True)
 
 
 def ci_green(checks: Path | None, head: str) -> str | None:

@@ -382,6 +382,23 @@ for c in "schedule|name: T\non:\n  push:\n  schedule:\n    - cron: \"0 0 * * *\"
   IFS='|' read -r label text line <<<"$c"; wf "$label" "$text"; wplan --plan
   wl "    $line" && ! grep -qF "offered for removal:" "$work/out" && ok "$label: not offered, reported as what ci.yml does not do" || bad "not ci: $label"
 done
+# A run line read in time linear in its length (#1545 CodeQL): `uv run ---` and ` --- ---` many
+# times ends at once, as not on the list; the forms the list takes still read the same.
+python3 - "$merge" <<'PY2'
+import importlib.util, sys, time
+s = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+t0 = time.monotonic()
+bad = m.run_allowed("uv run ---" + " --- ---" * 40 + " !")
+ok = (not bad and time.monotonic() - t0 < 1
+      and all(m.run_allowed(c) for c in ["pytest -q", "python -m pytest", "uv run --frozen pytest", "uv run --with pytest pytest",
+                                         "uv run --python=3.12 mypy src", "uvx ruff check .", "ruff format --check .",
+                                         "python3 -m pip install -e .", "pip install -r requirements.txt", "uv sync --frozen",
+                                         "uv pip install x", "uv venv"])
+      and not any(m.run_allowed(c) for c in ["make lint", "uv run python x.py", "uvx twine upload", "pytest > log",
+                                             "pytestx", "uv run --opt", "python -m twine", "uv pip list"]))
+sys.exit(0 if ok else 1)
+PY2
+[ "$?" = 0 ] && ok "a run line of uv run --- and --- --- repeated ends at once; the listed forms read as before" || bad "run line time"
 wf badge "$TESTYML"; printf '# mine\n\n![tests](https://github.com/o/r/actions/workflows/test.yml/badge.svg)\n' > "$v/README.md"; commit; green "$checks"; wplan --plan
 wl "    \`README.md\` names \`test.yml\`" && ok "a README badge names the file: not offered, README.md named" || bad "badge"
 wf run "$TESTYML"; printf 'name: After\non:\n  workflow_run:\n    workflows: [Tests]\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: pytest\n' > "$v/.github/workflows/after.yml"; commit; green "$checks"; wplan --plan
