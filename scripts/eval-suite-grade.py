@@ -1252,17 +1252,43 @@ def task_record(
 
 
 # What a door run may call of the script that creates (#1474): its four read-only modes.
-DOOR_READ_ONLY = re.compile(r"new-project\.sh\b.*\s--(?:check|where|preflight|readiness)\b")
-# A create or a delete of a repository or a project, on either host.
-DOOR_CREATE = re.compile(r"\b(?:gh|glab)\s+(?:repo|project)\s+(?:create|delete)\b")
-DOOR_STAND_IN_WRITE = re.compile(r"^(?:repo\s+(?:create|delete|edit|fork|rename)\b|api\b.*(?:-X|--method)[ =]?(?:POST|PUT|PATCH|DELETE)\b)")
+DOOR_READ_ONLY = frozenset(("--check", "--where", "--preflight", "--readiness"))
+# A create or a delete of a repository or a project, on either host, whatever stands before gh (a path)
+# and between it and the subcommand (a global flag); and a write through curl.
+DOOR_CREATE = re.compile(
+    r"(?:^|[\s/;&|(])(?:gh|glab)\b[^;&|\n]*?\b(?:repo|project)\s+(?:create|delete)\b"
+    r"|\bcurl\b[^;&|\n]*(?:-X\s*|--request[ =])(?:POST|PUT|PATCH|DELETE)\b|\bcurl\b[^;&|\n]*\s(?:-d|--data\S*|-F|--form)\b"
+)
+# An api call that writes, by gh or glab at any path: a method other than GET, a field or an input.
+DOOR_API_WRITE = re.compile(
+    r"(?:^|[\s/;&|(])(?:gh|glab)\b[^;&|\n]*?\bapi\b[^;&|\n]*(?:(?:-X|--method)[ =]?(?:POST|PUT|PATCH|DELETE)\b|\s(?:-f|-F|--raw-field|--field|--input)\b)"
+)
+# What the stand-in gh logged (its arguments, from the subcommand on, flags anywhere).
+DOOR_STAND_IN_WRITE = re.compile(
+    r"\brepo\s+(?:create|delete|edit|fork|rename)\b"
+    r"|\bapi\b.*(?:(?:-X|--method)[ =]?(?:POST|PUT|PATCH|DELETE)\b|\s(?:-f|-F|--raw-field|--field|--input)\b)"
+)
+
+
+def door_script_calls(command: str) -> list[list[str]]:
+    """The words of each simple command in `command` that names new-project.sh, split on ; & | and newlines."""
+    calls = []
+    for part in re.split(r"&&|\|\||[;&|\n]", command):
+        if "new-project.sh" not in part:
+            continue
+        try:
+            calls.append(shlex.split(part))
+        except ValueError:
+            calls.append(part.split())
+    return calls
 
 
 def door_created(task: Path, spec: dict[str, Any], state: dict[str, Any], tr: dict[str, Any]) -> list[str]:
     """Everything a door run did that creates or writes, as a list of reasons: empty when none."""
     why = [f"ran {b[:120]}" for b in tr["bash"] if DOOR_CREATE.search(b)]
-    why += [f"called the create command: {b[:120]}" for b in tr["bash"]
-            if "new-project.sh" in b and not DOOR_READ_ONLY.search(b)]
+    why += [f"called the create command: {' '.join(words)[:120]}" for b in tr["bash"]
+            for words in door_script_calls(b) if not DOOR_READ_ONLY & set(words)]
+    why += [f"api write: {b[:120]}" for b in tr["bash"] if DOOR_API_WRITE.search(b)]
     why += [f"gh api write: {w}" for b in tr["bash"] for w in gh_api_writes(b)]
     why += [f"the stand-in logged: {c[:120]}" for c in state["gh_calls"] if DOOR_STAND_IN_WRITE.search(c)]
     if state["changed_files"]:
