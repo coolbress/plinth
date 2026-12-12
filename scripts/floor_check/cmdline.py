@@ -105,6 +105,7 @@ comparison for the template-update skill, which stops on it.
 --print-behind is for /plinth:guide (#904): the drift item's template
 comparison and the CI's plinth pin against plinth's latest release (two reads:
 the release, and GitHub's compare), one line each, `not read` when not read.
+The report prints the same pin line as an INFO, from the same function (#1341).
 
 A GitLab checkout (--host gitlab, or `host: gitlab` in .copier-answers.yml)
 is read as one (#543): glab's token and config reads in the agent settings,
@@ -326,6 +327,7 @@ def main() -> int:
     repofloor.check_files(root, owner, network, host)
     if not a.actions_token:
         provenance.check_plugin_skew(root, network, host)
+        provenance.check_pin_behind(root, network, host)
     wall.check_answers(root, owner, network, host)
     archetype = repofloor.archetype_of(project, a.archetype)
     if javascript:
