@@ -1183,8 +1183,8 @@ has "a GitHub parent is read beside another one ## Parent names" "issues/21 is o
 # The questions rotate across the checks and through more than two runs (#1339): each run is
 # given the keys the one before it printed.
 rotate() { # <runs> <python, as edge_run's> -- the url numbers asked about, in $asked
-  local k keys=""; asked=""
-  for k in $(seq 1 "$1"); do
+  local keys=""; asked=""
+  for _ in $(seq 1 "$1"); do
     edge_run "$2" --format json --asked "$keys"
     keys="$(jq -r '.asked | join(",")' <<<"$out")"
     asked="$asked $(jq -r '.results[] | select(.kind == "INFO" and (.msg | endswith("?"))) | .msg' <<<"$out" | grep -oE 'issues/[0-9]+' | sort -u | tr '\n' ' ')|"
