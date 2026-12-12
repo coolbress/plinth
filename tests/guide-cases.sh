@@ -817,6 +817,24 @@ printf '{"status":"ahead","ahead_by":28,"behind_by":0}' > "$api/compare/$pin...v
 printf 'name: Label\non: pull_request_target\njobs:\n  label:\n    uses: coolbress/plinth/.github/workflows/pr-label.yml@%040d\n' 8 > "$d/.github/workflows/label.yml"
 state "two pins that disagree: not read, with floor-check's reason" "$d" "!plinth pin: $pin, behind" "!command: merge"
 grep -q '^plinth pin: not read (workflow pins disagree' <<<"$(MOCK_DIR="$d" "$script" "$d" 2>&1)" && ok "two pins: floor-check's reason" || bad "two pins: no reason"
+# One reader (#1341): the state's two lines are the report's verdicts, read by the same functions.
+printf 'name: Label\non: pull_request_target\njobs:\n  label:\n    uses: coolbress/plinth/.github/workflows/pr-label.yml@%s # v2.28.0\n' "$pin" > "$d/.github/workflows/label.yml"
+same_as_report() { # <description> <guide's template line> <the report's template text>
+  local out rep line; out="$(MOCK_DIR="$d" "$script" "$d" 2>&1)"; rep="$(python3 "$root/scripts/floor-check.py" --root "$d" 2>&1)"
+  line="$(grep '^plinth pin: ' <<<"$out")"
+  if [ -n "$line" ] && grep -qxF "  INFO  $line" <<<"$rep" && grep -qxF "$2" <<<"$out" && grep -qF "  $3" <<<"$rep"; then ok "$1"
+  else bad "$1: guide [$(grep -E '^(template|plinth pin): ' <<<"$out")] report [$(grep -E 'template|plinth pin' <<<"$rep")]"; fi
+}
+same_as_report "behind: the guide's lines are the report's verdicts" \
+  "template: v1.28.0, behind $target, the tag this plinth targets" "WARN  template: v1.28.0 is behind $target"
+printf 'not json' > "$api/releases/latest.json"
+same_as_report "the release not read: the guide and the report both say so" \
+  "template: v1.28.0, behind $target, the tag this plinth targets" "WARN  template: v1.28.0 is behind $target"
+release v2.31.0
+printf '{"status":"identical","ahead_by":0,"behind_by":0}' > "$api/compare/$pin...v2.31.0?per_page=1&page=2.json"
+printf '_commit: %s\n_src_path: gh:coolbress/plinth-template\narchetype: cli\n' "$target" > "$d/.copier-answers.yml"
+same_as_report "current: the guide and the report both say so" \
+  "template: $target, the tag this plinth targets" "PASS  template: the recorded tag is the target tag ($target)"
 
 d="$(repo triage)"
 put "$d/merged.json" "$(pr 2 'docs: first' false SUCCESS)" "$(pr 7 'feat: x' false SUCCESS)"

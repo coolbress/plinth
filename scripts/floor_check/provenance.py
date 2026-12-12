@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import core, leftovers, registry, render, web
+from . import adoption_record, core, leftovers, registry, render, web
 
 # --- Where a repository came from, and its archetype's guess (#1106) -----------------
 # Each piece of evidence names the archetypes it fits; the guess is the one archetype
@@ -265,14 +265,20 @@ def resolve_gitlab_pin(root: Path) -> tuple[str | None, str | None, str | None]:
     return sha, integrity, None
 
 
+# What both the report and --print-behind say of an adopted repository (#1341).
+ADOPTED = "adopted: no template to drift from"
+
+
 def template_drift(root: Path, host: str | None = None, network: bool = False, move: bool = False) -> dict:
     """Where this repository stands against the template tag plinth is
     tested with, and the one `copier update` command that moves it there
     (#219). Offline but for the one compare named at the end. The drift item below prints it; --print-update-command
     prints the command alone for the template-update skill (#232), so the
     command that runs is the one this item prints, never a second
-    construction of it. `state` is skip, ahead, current or behind; `reason`
-    says why a skip was not verified; `cmd` is set only when behind and the
+    construction of it. `state` is skip, adopted, ahead, current or behind;
+    adopted is a repository with .plinth-adoption.yml that plinth's template
+    did not make (#1341); `reason` says why a skip was not verified, or why
+    there is no template to compare; `cmd` is set only when behind and the
     plinth pin is established, and `why_not` says why it is not. At the
     target tag on GitHub with an owner answer recorded true, `state` is
     current and `cmd` a same-tag line, which owner_shared keeps only when
@@ -288,16 +294,18 @@ def template_drift(root: Path, host: str | None = None, network: bool = False, m
     template_repo, target, target_sha, copier_version = pin
     out: dict = {"template_repo": template_repo, "target": target, "target_sha": target_sha}
 
+    adopted = "adopted" if (root / adoption_record.ADOPTION_FILE).is_file() else "skip"
     answers = leftovers.copier_answers(root)
     if answers is None:
-        return {**out, "state": "skip", "reason": "no .copier-answers.yml: not made by the door"}
+        return {**out, "state": adopted, "reason": "no .copier-answers.yml: not made by the door"}
     src_path = answers.get("_src_path", "")
     # Exactly what the door writes, not a substring: a foreign source such as
     # a local checkout at .../coolbress/plinth-template would otherwise pass
     # too, and copier update would then pull from it, not the real template
     # (#233 review).
     if src_path != f"gh:{template_repo}":
-        return {**out, "state": "skip", "reason": f"_src_path {src_path!r} is not gh:{template_repo}, the door's own form"}
+        # With no source named, what made it is not known: not "adopted".
+        return {**out, "state": adopted if src_path else "skip", "reason": f"_src_path {src_path!r} is not gh:{template_repo}, the door's own form"}
     if "_commit" not in answers:
         return {**out, "state": "skip", "reason": ".copier-answers.yml has no _commit"}
     recorded = answers["_commit"]
@@ -868,6 +876,9 @@ def check_template_drift(root: Path, network: bool, host: str | None = None, own
     matches it file for file: another archetype, inherited forms or a
     hand-made edit can mean a changed template file was never rendered here."""
     d = template_drift(root, host, network)
+    if d["state"] == "adopted":
+        registry.emit("FC-F01", "info", "adopted", {"line": ADOPTED})
+        return
     if d["state"] == "skip":
         registry.emit("FC-F01", "unknown", "unread", {"reason": d["reason"]}, reason="template drift not read")
         return
@@ -1004,7 +1015,7 @@ def plugin_skew(root: Path, network: bool, host: str | None = None) -> dict:
     (`why`: the release was not read and the pin named nothing newer); `note`
     says the pin was not compared beside a release that was."""
     d = template_drift(root, host, network)
-    if d["state"] == "skip":
+    if d["state"] in ("skip", "adopted"):
         return {"state": "skip"}
     gitlab = (host or (leftovers.copier_answers(root) or {}).get("host")) == "gitlab"
     out: dict = {"target": d["target"]}
@@ -1099,43 +1110,27 @@ def print_plugin_skew(root: Path, network: bool = True, host: str | None = None)
     return 0
 
 
-def print_behind(root: Path, network: bool = True, host: str | None = None) -> int:
-    """--print-behind: for /plinth:guide (#904), two lines, exit 0. The
-    template line is the drift item's comparison (template_drift): the
-    recorded tag against the tag this plinth targets, read from files. The
-    pin line is the plinth commit the CI calls (resolve_plinth_pin, or the
-    GitLab include) against plinth's latest release, by GitHub's compare. A
-    read that fails, or a run without the network, is `not read (<why>)`,
-    never a guess."""
-    d = template_drift(root, host, network)
-    target = d.get("target")
-    if d["state"] == "skip":
-        print(f"template: not read ({d['reason']})")
-    elif d["state"] == "behind":
-        print(f"template: {d['recorded']}, behind {target}, the tag this plinth targets")
-    elif d["state"] == "ahead":
-        print(f"template: {d['recorded']}, ahead of {target}, the tag this plinth targets")
-    else:
-        print(f"template: {d['recorded']}, the tag this plinth targets")
-
+def pin_behind(root: Path, network: bool, host: str | None = None) -> str:
+    """The plinth commit the CI calls (resolve_plinth_pin, or the GitLab
+    include) against plinth's latest release, by GitHub's compare: the one
+    `plinth pin:` line that the report (FC-F10) and --print-behind both print
+    (#1341). A read that fails, or a run without the network, is `not read
+    (<why>)`, never a guess."""
     if (host or (leftovers.copier_answers(root) or {}).get("host")) == "gitlab":
         pin, _, why = resolve_gitlab_pin(root)
     else:
         pin, why = resolve_plinth_pin(root)
     if pin is None:
-        print(f"plinth pin: not read ({why})")
-        return 0
+        return f"plinth pin: not read ({why})"
     pin = pin.lower()
     if not network:
-        print(f"plinth pin: {pin}, not read against the latest release (no network read)")
-        return 0
+        return f"plinth pin: {pin}, not read against the latest release (no network read)"
     release = web.api(f"repos/{core.PLINTH_REPO}/releases/latest", network)
     tag = release.get("tag_name") if isinstance(release, dict) else None
     if not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
         why = ("not found" if release is web.ABSENT else "offline or API error" if release is web.ERROR
                else "an unexpected release response")
-        print(f"plinth pin: {pin}, not read against the latest release (the release: {why})")
-        return 0
+        return f"plinth pin: {pin}, not read against the latest release (the release: {why})"
     # Page 2 of one commit: the status and counts without the file list,
     # which page 1 carries (half a megabyte across a few releases, measured).
     cmp = web.api(f"repos/{core.PLINTH_REPO}/compare/{pin}...{tag}?per_page=1&page=2", network)
@@ -1143,15 +1138,42 @@ def print_behind(root: Path, network: bool = True, host: str | None = None) -> i
     if status == "ahead":
         n = cmp.get("ahead_by")
         by = f", {n} commit(s) behind" if isinstance(n, int) else ""
-        print(f"plinth pin: {pin}, behind {tag}, the latest plinth release{by}")
-    elif status == "identical":
-        print(f"plinth pin: {pin}, at {tag}, the latest plinth release")
-    elif status == "behind":
-        print(f"plinth pin: {pin}, ahead of {tag}, the latest plinth release")
+        return f"plinth pin: {pin}, behind {tag}, the latest plinth release{by}"
+    if status == "identical":
+        return f"plinth pin: {pin}, at {tag}, the latest plinth release"
+    if status == "behind":
+        return f"plinth pin: {pin}, ahead of {tag}, the latest plinth release"
+    why = ("the two have diverged" if status == "diverged" else "the compare was not found" if cmp is web.ABSENT
+           else "offline or API error" if cmp is web.ERROR else "an unexpected compare response")
+    return f"plinth pin: {pin}, not read against {tag}, the latest plinth release ({why})"
+
+
+def check_pin_behind(root: Path, network: bool, host: str | None = None) -> None:
+    """Beside the template drift item, the line guide prints (#1341). An INFO
+    whatever it says: Dependabot raises the pin, weekly and three days after
+    a release, so a pin behind is usually nothing for a person to fix. Not in
+    `ci / floor-check`, as check_plugin_skew is not."""
+    registry.emit("FC-F10", "info", "line", {"line": pin_behind(root, network, host)})
+
+
+def print_behind(root: Path, network: bool = True, host: str | None = None) -> int:
+    """--print-behind: for /plinth:guide (#904), two lines, exit 0. The
+    template line is the drift item's comparison (template_drift): the
+    recorded tag against the tag this plinth targets, read from files. The
+    pin line is pin_behind's, as the report prints it."""
+    d = template_drift(root, host, network)
+    target = d.get("target")
+    if d["state"] == "adopted":
+        print(f"template: {ADOPTED}")
+    elif d["state"] == "skip":
+        print(f"template: not read ({d['reason']})")
+    elif d["state"] == "behind":
+        print(f"template: {d['recorded']}, behind {target}, the tag this plinth targets")
+    elif d["state"] == "ahead":
+        print(f"template: {d['recorded']}, ahead of {target}, the tag this plinth targets")
     else:
-        why = ("the two have diverged" if status == "diverged" else "the compare was not found" if cmp is web.ABSENT
-               else "offline or API error" if cmp is web.ERROR else "an unexpected compare response")
-        print(f"plinth pin: {pin}, not read against {tag}, the latest plinth release ({why})")
+        print(f"template: {d['recorded']}, the tag this plinth targets")
+    print(pin_behind(root, network, host))
     return 0
 
 
@@ -1246,6 +1268,7 @@ def print_update_command(root: Path, network: bool = True, host: str | None = No
         return 0
     why = {
         "skip": lambda: f"template drift not verified ({d['reason']})",
+        "adopted": lambda: f"template drift not verified ({d['reason']})",
         "ahead": lambda: f"the recorded tag {d['recorded']} is ahead of {d['target']}, the tag plinth is tested with",
         "current": lambda: f"the recorded tag is the target tag ({d['target']})" + (
             f"; a recorded owner answer is true, and no line re-renders for it: {d['why_not']}" if d.get("why_not")
@@ -1391,7 +1414,7 @@ def print_move_command(root: Path, new: str, network: bool = True, host: str | N
     if old == new:
         return no(f"the recorded archetype is already {new}")
     d = template_drift(root, host, network, move=True)
-    if d["state"] == "skip":
+    if d["state"] in ("skip", "adopted"):
         return no(f"template drift not verified ({d['reason']})")
     if d["state"] == "ahead":
         return no(f"the recorded tag {d['recorded']} is newer than {d['target']}, the tag plinth targets; "

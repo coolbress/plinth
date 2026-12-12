@@ -311,7 +311,8 @@ is not reported before a merge.
 
 What it leaves out: the project's own lockfile, scripts and source are not
 read, and no JavaScript or TypeScript check exists to stand in for the Python
-ones. Template drift is a SKIP as for any repository the door did not make.
+ones. Template drift is a SKIP as for any repository the door did not make,
+or the adopter's INFO once it is adopted.
 A repository that also holds a `pyproject.toml`, one whose Python project is
 one directory down (the `--project` line stands), and a GitLab checkout are
 read as before. `ci / floor-check` is not involved: it runs only from
@@ -1272,7 +1273,10 @@ still shows the line, said to be not verified, and `/plinth:template-update`
 refuses to run it until it is (#519). When that pin cannot be
 established (no such `uses:` line, or two that disagree) the tags and file
 list still print, with no command. A repository the door did not make, or
-whose recorded tag is not an exact release tag, is a SKIP, not a PASS. It
+whose recorded tag is not an exact release tag, is a SKIP, not a PASS. An
+adopted repository (`.plinth-adoption.yml` is there, and `.copier-answers.yml`
+is absent or names another template) gets an INFO in place of that SKIP,
+`template: adopted: no template to drift from` (#1341). It
 never runs `copier update`; `/plinth:template-update` runs that line, the
 user's to start, and resolves a conflict only on a person's word for that
 file before it opens a draft pull request.
@@ -1285,6 +1289,14 @@ and GitLab alike. A tag only the pin carries is said to be in no release
 yet: the commands may find nothing until one ships. A release that cannot be
 read is an INFO naming the target. `ci / floor-check` says neither: its
 checker is the pin's (#843).
+
+After it, one INFO line compares the plinth commit the repository's CI calls
+with the latest plinth release (two reads: the release and GitHub's compare):
+behind with the number of commits, at it, ahead of it, or `not read` with why.
+It is the `plinth pin:` line `/plinth:guide` prints, from the same function,
+as the template's verdict is (#1341). Behind is an INFO, not a WARN: Dependabot
+raises the pin, looking once a week and waiting three days after a release, so
+until then there is nothing to fix. `ci / floor-check` does not print it.
 
 A repository made before this item shipped hears about it two ways: an agent
 running an updated plugin's `/plinth:floor-check` by hand, or its own

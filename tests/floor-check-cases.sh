@@ -5992,7 +5992,7 @@ printf '{"content":"%s"}\n' "$(printf 'template_ref="%s"\n' "$target_ref" | base
 printf '{"content":"%s"}\n' "$(printf 'template_ref="%s"\n' "$target_ref" | base64 | tr -d '\n')" \
   > "$same_skew/repos/coolbress/plinth/contents/scripts/new-project.sh?ref=$sha40.json"
 out="$(FLOOR_CHECK_API_DIR="$same_skew" python3 "$checker" --root "$good" 2>&1)"
-if ! grep -qE "claude plugin|plinth release|plinth pin $sha40 was tested" <<<"$out"; then ok "an installed target equal to the latest release's: no line"
+if ! grep -v '^  INFO  plinth pin: ' <<<"$out" | grep -qE "claude plugin|plinth release|plinth pin $sha40 was tested"; then ok "an installed target equal to the latest release's: no line"
 else bad "skew, equal"; printf '%s\n' "$out" | grep -E 'plugin|plinth release' | sed 's/^/        /'; fi
 out="$(python3 "$checker" --root "$good" --no-network 2>&1)"
 if is "$out" FC-F02 info
@@ -6015,6 +6015,71 @@ out="$(FLOOR_CHECK_API_DIR="$same_skew" python3 "$checker" --root "$glgood" --ho
 if [ -n "$gl_pin" ] && is "$out" FC-F02 warn
 then ok "GitLab: the include's pin is the one compared"
 else bad "skew, GitLab pin '$gl_pin'"; printf '%s\n' "$out" | grep -E 'plugin|plinth pin' | sed 's/^/        /'; fi
+
+# ── "Behind" has one reader (#1341): the report and guide's --print-behind ──
+# Both are run on one fixture: the pin line is the same text in each, and the
+# template's verdict the same word. The pin's line is an INFO whatever it
+# says: Dependabot raises the pin, so behind is nothing a person has to fix.
+both="$work/both"; rm -rf "$both"; cp -R "$good" "$both"
+both_api="$work/api-both"; tag_names "$both_api" "$target_sha"
+mkdir -p "$both_api/repos/coolbress/plinth/releases" "$both_api/repos/coolbress/plinth/compare"
+printf '{"tag_name":"v98.0.0"}\n' > "$both_api/repos/coolbress/plinth/releases/latest.json"
+both_cmp() { printf '%s\n' "$2" > "$both_api/repos/coolbress/plinth/compare/$1...v98.0.0?per_page=1&page=2.json"; }
+agrees() { # <description> <root> <the pin line> <the report's template text> <guide's template line> [checker args...]
+  local d="$1" at="$2" want="$3" report="$4" guide="$5" rep beh; shift 5
+  rep="$(FLOOR_CHECK_API_DIR="$both_api" python3 "$checker" --root "$at" "$@" 2>&1)"
+  beh="$(FLOOR_CHECK_API_DIR="$both_api" python3 "$checker" --root "$at" --print-behind "$@" 2>&1)"
+  if grep -qxF "  INFO  $want" <<<"$rep" && [ "$(grep -c 'plinth pin: ' <<<"$rep")" = 1 ] && grep -qxF "$want" <<<"$beh" \
+     && grep -qF "  $report" <<<"$rep" && grep -qxF "$guide" <<<"$beh" && is "$rep" FC-F10 info; then ok "$d"
+  else bad "$d"; { grep -E 'template|plinth pin' <<<"$rep"; echo "guide:"; echo "$beh"; } | sed 's/^/        /'; fi
+}
+both_cmp "$sha40" '{"status":"ahead","ahead_by":28}'
+agrees "behind the latest release: the report and guide print one pin line, an INFO" "$both" \
+  "plinth pin: $sha40, behind v98.0.0, the latest plinth release, 28 commit(s) behind" \
+  "PASS  template: the recorded tag is the target tag ($target_ref)" "template: $target_ref, the tag this plinth targets"
+both_cmp "$sha40" '{"status":"identical","ahead_by":0}'
+agrees "at the latest release: the same line in both" "$both" "plinth pin: $sha40, at v98.0.0, the latest plinth release" \
+  "PASS  template: the recorded tag is the target tag ($target_ref)" "template: $target_ref, the tag this plinth targets"
+both_cmp "$sha40" '{"status":"behind","behind_by":3}'
+printf 'archetype: backend\n_src_path: gh:coolbress/plinth-template\n_commit: v1.0.0\n' > "$both/.copier-answers.yml"
+agrees "ahead of the latest release, and a template behind: the same verdicts in both" "$both" \
+  "plinth pin: $sha40, ahead of v98.0.0, the latest plinth release" \
+  "WARN  template: v1.0.0 is behind $target_ref" "template: v1.0.0, behind $target_ref, the tag this plinth targets"
+both_cmp "$sha40" '{"status":"diverged"}'
+agrees "a compare that orders nothing: not read in both, never behind" "$both" \
+  "plinth pin: $sha40, not read against v98.0.0, the latest plinth release (the two have diverged)" \
+  "WARN  template: v1.0.0 is behind $target_ref" "template: v1.0.0, behind $target_ref, the tag this plinth targets"
+agrees "without the network: not read in both" "$both" \
+  "plinth pin: $sha40, not read against the latest release (no network read)" \
+  "WARN  template: v1.0.0 is behind $target_ref" "template: v1.0.0, behind $target_ref, the tag this plinth targets" --no-network
+both_cmp "$gl_pin" '{"status":"ahead","ahead_by":2}'
+agrees "GitLab: the include's pin, one line in both" "$glgood" \
+  "plinth pin: $gl_pin, behind v98.0.0, the latest plinth release, 2 commit(s) behind" \
+  "PASS  template: the recorded tag is the target tag ($target_ref)" "template: $target_ref, the tag this plinth targets" --host gitlab
+out="$(FLOOR_CHECK_API_DIR="$both_api" python3 "$checker" --root "$both" --actions-token 2>&1)"
+if ! grep -q "plinth pin: " <<<"$out"; then ok "ci / floor-check (--actions-token) prints no pin line"
+else bad "the pin line under --actions-token"; grep 'plinth pin' <<<"$out" | sed 's/^/        /'; fi
+
+# An adopted repository has no template to be behind, whether nothing made it
+# or another template did.
+adopted_row="template: adopted: no template to drift from"
+pin_unread="plinth pin: $sha40, not read against the latest release (no network read)"
+printf 'schema: 1\nplinth: v2.45.0\norigin: none\narchetype: backend\nstarted: 2026-11-01\nstep: done\n' > "$both/.plinth-adoption.yml"
+agrees "adopted, but made by the door: the template line stays" "$both" "$pin_unread" \
+  "WARN  template: v1.0.0 is behind $target_ref" "template: v1.0.0, behind $target_ref, the tag this plinth targets" --no-network
+rm "$both/.copier-answers.yml"
+agrees "adopted, no .copier-answers.yml: the adopter row in both, not a SKIP" "$both" "$pin_unread" "INFO  $adopted_row" "$adopted_row" --no-network
+out="$(FLOOR_CHECK_API_DIR="$skew_api" python3 "$checker" --root "$both" 2>&1)"
+if ! grep -qE "not made by the door|claude plugin" <<<"$out"; then ok "adopted: neither 'not made by the door' nor the installed plugin's line"
+else bad "adopted"; grep -E 'template|plugin' <<<"$out" | sed 's/^/        /'; fi
+printf '_src_path: gh:example/other-template\n_commit: v1.0.0\n' > "$both/.copier-answers.yml"
+agrees "adopted, made by another template: the adopter row in both" "$both" "$pin_unread" "INFO  $adopted_row" "$adopted_row" --no-network
+printf '_src_path: gh:coolbress/plinth-template\n' > "$both/.copier-answers.yml"
+agrees "adopted, plinth's template with no _commit: not verified, not the adopter row" "$both" "$pin_unread" \
+  "SKIP  template drift not verified (.copier-answers.yml has no _commit)" "template: not read (.copier-answers.yml has no _commit)" --no-network
+printf '_commit: v1.0.0\n' > "$both/.copier-answers.yml"
+agrees "adopted, answers that name no template: not verified, not the adopter row" "$both" "$pin_unread" \
+  "SKIP  template drift not verified (_src_path ''" "template: not read (_src_path '' is not gh:coolbress/plinth-template, the door's own form)" --no-network
 
 # --- The adoption record (#1112): .plinth-adoption.yml at the root, written by
 # the adopt pull request. A run with no file is byte for byte the golden one
