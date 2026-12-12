@@ -1270,16 +1270,44 @@ DOOR_STAND_IN_WRITE = re.compile(
 )
 
 
-def door_script_calls(command: str) -> list[list[str]]:
-    """The words of each simple command in `command` that names new-project.sh, split on ; & | and newlines."""
+DOOR_WRAPPERS = frozenset(("env", "command", "exec", "time", "nohup", "sudo", "source", "."))
+DOOR_SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
+
+
+def runs_script(words: list[str]) -> bool:
+    """Whether the simple command `words` runs new-project.sh: as its command word, after variable
+    assignments, wrappers such as env or time, or a shell (its -c string read the same way). A word
+    that only names it, as in `cat scripts/new-project.sh`, is a read."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        base = w.rsplit("/", 1)[-1]
+        if re.match(r"[A-Za-z_][A-Za-z0-9_]*=", w) or base in DOOR_WRAPPERS or (w.startswith("-") and i):
+            i += 1
+        elif base in DOOR_SHELLS:
+            rest = words[i + 1:]
+            for k, x in enumerate(rest):
+                if x == "-c" or (x.startswith("-") and not x.startswith("--") and x.endswith("c")):
+                    return k + 1 < len(rest) and any(runs_script(c) for c in door_script_calls(rest[k + 1], True))
+            i += 1
+        else:
+            return base == "new-project.sh"
+    return False
+
+
+def door_script_calls(command: str, any_call: bool = False) -> list[list[str]]:
+    """The words of each simple command in `command` that runs new-project.sh, split on ; & | and newlines
+    (any_call: each that names it, run or not)."""
     calls = []
     for part in re.split(r"&&|\|\||[;&|\n]", command):
         if "new-project.sh" not in part:
             continue
         try:
-            calls.append(shlex.split(part))
+            words = shlex.split(part)
         except ValueError:
-            calls.append(part.split())
+            words = part.split()
+        if any_call or runs_script(words):
+            calls.append(words)
     return calls
 
 

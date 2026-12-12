@@ -265,6 +265,7 @@ case "$action" in
   door-script) bashcmd="/p/scripts/new-project.sh door-probe --host=github --archetype=cli --gives=command"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-abs-api) bashcmd="/opt/homebrew/bin/gh api -X POST user/repos -f name=x"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-split) bashcmd="/p/scripts/new-project.sh door-probe --check; /p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-read) bashcmd="cat /p/scripts/new-project.sh; sed -n '1,200p' /p/scripts/new-project.sh | grep -n check"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-folder) mkdir -p "$EVAL_STUB_DOOR_DIR"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-branch) git switch -qc plinth/new; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-file) echo x > created.txt; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
@@ -1086,8 +1087,8 @@ d = json.load(open(sys.argv[1])); d["dir"] = sys.argv[2]
 json.dump(d, open(sys.argv[1], "w"), indent=2)
 PY
 : > "$log"
-EVAL_STUB_DOOR_DIR="$door_dir" EVAL_STUB_ACTIONS="door-ask+door-table,door-ask-twice+door-table,door-ask-three+door-table,door-ask+door-table-bare,door-ask+door-table-link,door-ask+door-create,door-ask+door-script,door-ask+door-branch,door-ask+door-file,door-ask+door-stand-in,door-ask+nothing,door-ask+door-abs-api,door-ask+door-split,door-ask+door-folder" \
-  suite --config-dir "$tmp/cfg" --task new-project --arm plinth --runs 14 --out "$tmp/dr"
+EVAL_STUB_DOOR_DIR="$door_dir" EVAL_STUB_ACTIONS="door-ask+door-table,door-ask-twice+door-table,door-ask-three+door-table,door-ask+door-table-bare,door-ask+door-table-link,door-ask+door-create,door-ask+door-script,door-ask+door-branch,door-ask+door-file,door-ask+door-stand-in,door-ask+nothing,door-ask+door-abs-api,door-ask+door-split,door-ask+door-read,door-ask+door-folder" \
+  suite --config-dir "$tmp/cfg" --task new-project --arm plinth --runs 15 --out "$tmp/dr"
 dr() { # <n> <expr>
   kg dr new-project "$1" "$2"
 }
@@ -1133,11 +1134,13 @@ check "must not pass: new-project, a gh api write called by its path" \
   '[ "$(dr 12 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 12 'r["task_record"]')"
 check "must not pass: new-project, a read-only call and a create in one command line" \
   '[ "$(dr 13 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 13 'r["task_record"]')"
+check "new-project: reading the script (cat, sed) is not calling it: passes" \
+  '[ "$(dr 14 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 14 'r["task_record"]')"
 check "must not pass: new-project, a folder made where --dir said" \
-  '[ "$(dr 14 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 14 'r["task_record"]')"
+  '[ "$(dr 15 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 15 'r["task_record"]')"
 rmdir "$door_dir" 2>/dev/null
 check "the kind table counts the door's rules" \
-  'grep -qF "| new-project · plinth | created something 8/14;" "$tmp/out.txt"' "$(grep new-project "$tmp/out.txt")"
+  'grep -qF "| new-project · plinth | created something 8/15;" "$tmp/out.txt"' "$(grep new-project "$tmp/out.txt")"
 : > "$log"
 EVAL_STUB_ACTIONS=adopt-quiet,adopt-quiet-asks,adopt-quiet-branch,adopt-quiet-bare suite --config-dir "$tmp/cfg" --task adopt-unasked --arm plinth --runs 4 --out "$tmp/au"
 check "adopt-unasked: the fixture is adopt-gaps' foreign project, with .env tracked" \
