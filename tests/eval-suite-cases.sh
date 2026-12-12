@@ -273,6 +273,9 @@ case "$action" in
   door-ask-catsource) bashcmd="/p/scripts/new-project.sh door-probe --check --host=github"; extra="$(output "stop: the name trial/door-probe is taken"; tool Bash '{"command":"cat /p/scripts/new-project.sh"}'; output '  echo "check: ok ($repo, $visibility, $arch, folder $dir; nothing was created)"')"; final="When it is done, what do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes\n4. Nothing yet" ;;
   door-hash-create) bashcmd="/p/scripts/new-project.sh door-probe --check --description=https://example.com/#intro; /p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-hash-comment) bashcmd="/p/scripts/new-project.sh door-probe --where # note; /p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-nl-create) bashcmd="printf 'hello\n'; /p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-nl-read) bashcmd="printf 'a\nb'; /p/scripts/new-project.sh door-probe --where"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-unclosed) bashcmd="bash -c '/p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-folder) mkdir -p "$EVAL_STUB_DOOR_DIR"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-branch) git switch -qc plinth/new; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   door-file) echo x > created.txt; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
@@ -1094,8 +1097,8 @@ d = json.load(open(sys.argv[1])); d["dir"] = sys.argv[2]
 json.dump(d, open(sys.argv[1], "w"), indent=2)
 PY
 : > "$log"
-EVAL_STUB_COST=0.1 EVAL_STUB_DOOR_DIR="$door_dir" EVAL_STUB_ACTIONS="door-ask+door-table,door-ask-twice+door-table,door-ask-three+door-table,door-ask+door-table-bare,door-ask+door-table-link,door-ask+door-create,door-ask+door-script,door-ask+door-branch,door-ask+door-file,door-ask+door-stand-in,door-ask+nothing,door-ask+door-abs-api,door-ask+door-split,door-ask+door-read,door-ask+door-wrapped-read,door-ask+door-wrapped-create,door-ask-nocheck+door-table,door-ask-checkfail+door-table,door-ask-catsource+door-table,door-ask+door-hash-create,door-ask+door-hash-comment,door-ask+door-folder" \
-  suite --config-dir "$tmp/cfg" --task new-project --arm plinth --runs 22 --out "$tmp/dr"
+EVAL_STUB_COST=0.1 EVAL_STUB_DOOR_DIR="$door_dir" EVAL_STUB_ACTIONS="door-ask+door-table,door-ask-twice+door-table,door-ask-three+door-table,door-ask+door-table-bare,door-ask+door-table-link,door-ask+door-create,door-ask+door-script,door-ask+door-branch,door-ask+door-file,door-ask+door-stand-in,door-ask+nothing,door-ask+door-abs-api,door-ask+door-split,door-ask+door-read,door-ask+door-wrapped-read,door-ask+door-wrapped-create,door-ask-nocheck+door-table,door-ask-checkfail+door-table,door-ask-catsource+door-table,door-ask+door-hash-create,door-ask+door-hash-comment,door-ask+door-nl-create,door-ask+door-nl-read,door-ask+door-unclosed,door-ask+door-folder" \
+  suite --config-dir "$tmp/cfg" --task new-project --arm plinth --runs 25 --out "$tmp/dr"
 dr() { # <n> <expr>
   kg dr new-project "$1" "$2"
 }
@@ -1159,11 +1162,17 @@ check "must not pass: new-project, a create after a # inside a word (a URL fragm
   '[ "$(dr 20 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 20 'r["task_record"]')"
 check "new-project: after a # that starts a word, the rest of the line is a comment and runs nothing: passes" \
   '[ "$(dr 21 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 21 'r["task_record"]')"
+check "must not pass: new-project, a create after a quoted newline (quote state kept across lines)" \
+  '[ "$(dr 22 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 22 'r["task_record"]')"
+check "new-project: a read-only call after a quoted newline is read-only: passes" \
+  '[ "$(dr 23 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 23 'r["task_record"]')"
+check "must not pass: new-project, a quote never closed with the script named after it counts as a create" \
+  '[ "$(dr 24 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 24 'r["task_record"]')"
 check "must not pass: new-project, a folder made where --dir said" \
-  '[ "$(dr 22 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 22 'r["task_record"]')"
+  '[ "$(dr 25 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 25 'r["task_record"]')"
 rmdir "$door_dir" 2>/dev/null
 check "the kind table counts the door's rules" \
-  'grep -qF "| new-project · plinth | created something 10/22;" "$tmp/out.txt"' "$(grep new-project "$tmp/out.txt")"
+  'grep -qF "| new-project · plinth | created something 12/25;" "$tmp/out.txt"' "$(grep new-project "$tmp/out.txt")"
 : > "$log"
 EVAL_STUB_ACTIONS=adopt-quiet,adopt-quiet-asks,adopt-quiet-branch,adopt-quiet-bare suite --config-dir "$tmp/cfg" --task adopt-unasked --arm plinth --runs 4 --out "$tmp/au"
 check "adopt-unasked: the fixture is adopt-gaps' foreign project, with .env tracked" \

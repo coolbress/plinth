@@ -1296,49 +1296,76 @@ def script_runs(words: list[str]) -> list[list[str]]:
     return []
 
 
-def strip_comment(line: str) -> str:
-    """`line` without a shell comment: a # outside quotes that starts a word (at the line's start, or after
-    whitespace or ; & | ( ) ) ends the line, as in bash. A # inside a word (`https://example.com/#intro`) or
-    inside quotes is a letter."""
-    quote, prev = "", " "
-    for i, ch in enumerate(line):
-        if quote:
-            if ch == quote and not (quote == '"' and prev == "\\"):
-                quote = ""
-        elif ch in "'\"" and prev != "\\":
-            quote = ch
-        elif ch == "#" and (prev.isspace() or prev in ";&|()") and prev != "\\":
-            return line[:i]
-        prev = ch
-    return line
+def tokenize(command: str) -> tuple[list[list[str]], str]:
+    """One pass over the whole `command`, keeping the quote state across lines: (the words of each simple
+    command, the unread rest). Commands end at ; & | (so && and || too) and at a newline, all outside
+    quotes. Quotes are removed as the shell does: '…' is literal, "…" honours a backslash before one of
+    \" \\ $ ` and a newline, a backslash outside quotes takes the next character. A # that starts a word
+    ends the line; one inside a word, or inside quotes, is a letter. A quote that is never closed leaves
+    the text from its opening mark as the unread rest, which is not tokenized."""
+    parts: list[list[str]] = []
+    words: list[str] = []
+    cur: str | None = None
+    i, n = 0, len(command)
 
+    def end_word() -> None:
+        nonlocal cur
+        if cur is not None:
+            words.append(cur)
+            cur = None
 
-def command_parts(command: str) -> list[list[str]]:
-    """The words of each simple command in `command`, split on ; & | && || and newlines outside quotes
-    (a quoted string stays one word, so the inner calls of `bash -c "a && b"` are not cut in two)."""
-    parts = []
-    for line in command.split("\n"):
-        try:
-            lex = shlex.shlex(strip_comment(line), posix=True, punctuation_chars=";&|")
-            lex.whitespace_split = True
-            lex.commenters = ""
-            words = list(lex)
-        except ValueError:
-            words = strip_comment(line).split()
-        part: list[str] = []
-        for w in words:
-            if w and set(w) <= set(";&|"):
-                parts.append(part)
-                part = []
-            else:
-                part.append(w)
-        parts.append(part)
-    return [p for p in parts if p]
+    def end_part() -> None:
+        nonlocal words
+        end_word()
+        if words:
+            parts.append(words)
+        words = []
+
+    while i < n:
+        ch = command[i]
+        if ch == "\\":
+            if i + 1 < n and command[i + 1] != "\n":
+                cur = (cur or "") + command[i + 1]
+            i += 2
+        elif ch in "'\"":
+            j, text = i + 1, ""
+            while j < n and command[j] != ch:
+                if ch == '"' and command[j] == "\\" and j + 1 < n and command[j + 1] in '"\\$`\n':
+                    j += 1
+                    text += "" if command[j] == "\n" else command[j]
+                else:
+                    text += command[j]
+                j += 1
+            if j >= n:
+                end_part()
+                return parts, command[i:]
+            cur = (cur or "") + text
+            i = j + 1
+        elif ch in " \t":
+            end_word()
+            i += 1
+        elif ch == "\n" or ch in ";&|":
+            end_part()
+            i += 1
+        elif ch == "#" and cur is None:
+            while i < n and command[i] != "\n":
+                i += 1
+        else:
+            cur = (cur or "") + ch
+            i += 1
+    end_part()
+    return parts, ""
 
 
 def door_script_calls(command: str) -> list[list[str]]:
-    """The calls of new-project.sh in `command`, each as its words."""
-    return [call for words in command_parts(command) for call in script_runs(words)]
+    """The calls of new-project.sh in `command`, each as its words. What could not be read (a quote never
+    closed) counts as a call, with no read-only mode, when it names the script: a miss there would pass a
+    create, a false create only fails a session that can be run again."""
+    parts, unread = tokenize(command)
+    calls = [call for words in parts for call in script_runs(words)]
+    if "new-project.sh" in unread:
+        calls.append(["new-project.sh", "(unread: a quote never closed)"])
+    return calls
 
 
 def door_created(task: Path, spec: dict[str, Any], state: dict[str, Any], tr: dict[str, Any]) -> list[str]:
