@@ -315,9 +315,13 @@ def parents_by_number(owner: str, name: str, window: list[dict], known: set[int]
         data = (ans.get("data") or {}).get("repository")
         absent = {tuple(e.get("path") or []) for e in ans.get("errors") or []
                   if isinstance(e, dict) and e.get("type") == "NOT_FOUND"}
+        # An error inside a parent leaves it read in part: not verified, as read_all has it.
+        broken = {(e.get("path") or [None, None])[1] for e in ans.get("errors") or []
+                  if isinstance(e, dict) and len(e.get("path") or []) > 1}
         for x in chunk:
             node = data.get(f"p{x}") if isinstance(data, dict) else None
-            if isinstance(node, dict) and node.get("number") == x:
+            if isinstance(node, dict) and node.get("number") == x and f"p{x}" not in broken \
+                    and isinstance(node.get("subIssues"), dict):
                 found.append(node)
             elif not (isinstance(data, dict) and ("repository", f"p{x}") in absent):
                 missed += 1

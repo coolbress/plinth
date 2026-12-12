@@ -369,6 +369,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
                  and "is not read, so not verified (--all reads them)" not in str(x.get("msg", ""))   # FC-R03 in any window
                  for x in doc.get("results") or [])
     shown = [x for x in doc.get("asked") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)]
+    if every or not advance:
+        # --all and --since do not go through the window's questions in turn: what the default
+        # runs showed stays shown (a key no longer asked goes at the next default run).
+        shown = list(dict.fromkeys(asked_keys + shown))
     asked_out = {"asked": shown} if shown else {}
     told = doc.get("story") if isinstance(doc.get("story"), dict) else None
     keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None

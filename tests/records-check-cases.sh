@@ -1175,6 +1175,9 @@ edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20"
 hasnt "a parent number that is a pull request or nothing is not a failed read" "could not be read, so not verified"
 edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": None}; errors = [{"type": "FORBIDDEN", "path": ["repository", "p20"], "message": "x"}]'
 has "any other error for a parent's number is a failed read" "SKIP  parent: 1 parents outside the window could not be read, so not verified"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": {**issue(20, "OPEN"), "subIssues": None}}; errors = [{"type": "INTERNAL", "path": ["repository", "p20", "subIssues"], "message": "x"}]'
+has "a parent answered with an error inside it is a failed read" "SKIP  parent: 1 parents outside the window could not be read, so not verified"
+hasnt "and no one is asked to close it" "issues/20 is open and every"
 edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n", parent={"number": 21, "url": U + "/issues/21", "state": "OPEN"})]; parents = {"p20": issue(20, "CLOSED"), "p21": issue(21, "OPEN", subIssues=kid(10))}'
 has "a GitHub parent is read beside another one ## Parent names" "issues/21 is open and every one of its 1 children is closed"
 # The questions rotate across the checks and through more than two runs (#1339): each run is

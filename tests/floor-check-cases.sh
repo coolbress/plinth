@@ -6737,6 +6737,18 @@ second="$(grep -oE 'parent: https://github.com/o/r/issues/3[1-4] ' <<<"$out" | s
 [ "$first" = "parent: https://github.com/o/r/issues/31 parent: https://github.com/o/r/issues/32 parent: https://github.com/o/r/issues/33 " ] \
   && grep -q 'parent: https://github.com/o/r/issues/34 ' <<<"$second" && grep -q 'questions: 1 more for a later run' <<<"$out" \
   && ok "--records: a run with four questions asks three, and the next default run asks the fourth first" || bad "records rotation: [$first] then [$second]"
+# A --since run or --all between two default runs keeps the questions already shown (#1339 review).
+# In a git checkout: --since writes the state file only with a story, whose anchor is a commit.
+rgit="$work/rec-rotate"; rm -rf "$rgit"; cp -R "$rroot" "$rgit"; git -C "$rgit" init -q && git -C "$rgit" add -A \
+  && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE=2026-06-01T00:00:00Z git -C "$rgit" -c user.name=t -c user.email=t@t commit -qm records
+for mid in "--since 2026-11-30" --all; do
+  rm -rf "$rcache"
+  for args in "" "$mid" ""; do   # shellcheck disable=SC2086
+    out="$(RECORDS_CHECK_API_DIR="$eapi" "${renv[@]}" python3 "$checker" --root "$rgit" --no-network --repo o/r --records $args 2>&1)"
+  done
+  grep -q 'parent: https://github.com/o/r/issues/34 ' <<<"$out" \
+    && ok "--records: the fourth question is asked by the next default run with a $mid run between" || bad "records rotation across $mid: $(grep 'parent' <<<"$out")"
+done
 # FC-R02 (#1109): an issue saying it reverses an earlier one that does not say so is
 # a question (review), read by the person who knows whether it is a reversal.
 rm -rf "$work/rec-api3"; cp -R "$rapi" "$work/rec-api3"
