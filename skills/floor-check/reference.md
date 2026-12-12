@@ -1275,7 +1275,8 @@ established (no such `uses:` line, or two that disagree) the tags and file
 list still print, with no command. A repository the door did not make, or
 whose recorded tag is not an exact release tag, is a SKIP, not a PASS. An
 adopted repository (`.plinth-adoption.yml` is there, and `.copier-answers.yml`
-is absent or names another template) gets an INFO in place of that SKIP,
+is absent or names another template by a `gh:`, `gl:` or `https://` address;
+a local path or an SSH address stays the SKIP) gets an INFO in place of that SKIP,
 `template: adopted: no template to drift from` (#1341). It
 never runs `copier update`; `/plinth:template-update` runs that line, the
 user's to start, and resolves a conflict only on a person's word for that
@@ -1296,7 +1297,8 @@ behind with the number of commits, at it, ahead of it, or `not read` with why.
 It is the `plinth pin:` line `/plinth:guide` prints, from the same function,
 as the template's verdict is (#1341). Behind is an INFO, not a WARN: Dependabot
 raises the pin, looking once a week and waiting three days after a release, so
-until then there is nothing to fix. `ci / floor-check` does not print it.
+until then there is nothing to fix; on GitLab, where Dependabot does not run,
+a person raises the include's commit and `integrity`. `ci / floor-check` does not print it.
 
 A repository made before this item shipped hears about it two ways: an agent
 running an updated plugin's `/plinth:floor-check` by hand, or its own

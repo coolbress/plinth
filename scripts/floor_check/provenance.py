@@ -304,8 +304,12 @@ def template_drift(root: Path, host: str | None = None, network: bool = False, m
     # too, and copier update would then pull from it, not the real template
     # (#233 review).
     if src_path != f"gh:{template_repo}":
-        # With no source named, what made it is not known: not "adopted".
-        return {**out, "state": adopted if src_path else "skip", "reason": f"_src_path {src_path!r} is not gh:{template_repo}, the door's own form"}
+        # Adopted only when the source names another repository: plinth's under
+        # another spelling, a local path or an SSH address may be behind.
+        m = re.fullmatch(r"(?:gh:|gl:|https://[^/]+/)([^/]+/.+)", src_path)
+        other = m and m.group(1).rstrip("/").removesuffix(".git").lower() != template_repo.lower()
+        return {**out, "state": adopted if other else "skip",
+                "reason": f"_src_path {src_path!r} is not gh:{template_repo}, the door's own form"}
     if "_commit" not in answers:
         return {**out, "state": "skip", "reason": ".copier-answers.yml has no _commit"}
     recorded = answers["_commit"]
@@ -1151,7 +1155,8 @@ def pin_behind(root: Path, network: bool, host: str | None = None) -> str:
 def check_pin_behind(root: Path, network: bool, host: str | None = None) -> None:
     """Beside the template drift item, the line guide prints (#1341). An INFO
     whatever it says: Dependabot raises the pin, weekly and three days after
-    a release, so a pin behind is usually nothing for a person to fix. Not in
+    a release, so a pin behind is usually nothing for a person to fix (on
+    GitLab, where Dependabot does not run, a person raises it). Not in
     `ci / floor-check`, as check_plugin_skew is not."""
     registry.emit("FC-F10", "info", "line", {"line": pin_behind(root, network, host)})
 

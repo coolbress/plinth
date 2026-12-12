@@ -1385,7 +1385,8 @@ def _plinth() -> tuple[dict, ...]:
                         "note": "template: {note}"}),
         check("FC-F10", "the plinth commit the CI calls against the latest plinth release", states=("info",),
               handoff="person", docs=DRIFT_DOCS, needs=net, ci_visible=False,
-              fix="merge the Dependabot pull request that raises the plinth pin", messages={"line": "{line}"}),
+              fix="merge the Dependabot pull request that raises the plinth pin; on GitLab, raise the include's commit and "
+                  "integrity by hand", messages={"line": "{line}"}),
         check("FC-F03", "third_party_review: true has its workflow", states=("pass", "warn", "info"),
               handoff="agent", docs=BESIDE_DOCS, hosts=gh,
               fix="bring back .github/workflows/third-party.yml, or record third_party_review: false",

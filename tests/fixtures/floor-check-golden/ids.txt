@@ -180,3 +180,4 @@ FC-R09 every decision the last project story showed still holds
 FC-A32 no executable or compiled code is tracked
 FC-A33 SECURITY.md says how soon a report is answered
 FC-C31 release.yml signs what it publishes
+FC-F10 the plinth commit the CI calls against the latest plinth release

@@ -4188,7 +4188,7 @@ lacks "a plinth uses: on a tag is the action-pins WARN, not repeated here" "pins
 lower_a="$(printf 'a%.0s' $(seq 40))"; upper_a="$(printf 'A%.0s' $(seq 40))"; upper_b="$(printf 'B%.0s' $(seq 40))"
 pins "    uses: coolbress/plinth/.github/workflows/pr-label.yml@$upper_a"
 sed -i.bak "s/$sha40/$lower_a/" "$work/pins/.github/workflows/ci.yml" && rm "$work/pins/.github/workflows/ci.yml.bak"
-out="$(python3 "$checker" --root "$work/pins" --no-network 2>&1)"
+out="$(python3 "$checker" --root "$work/pins" --no-network 2>&1 | grep -v '^  INFO  plinth pin: ')"   # FC-F10's own line (#1341)
 lacks "the same SHA in upper case in label.yml and lower case in ci.yml: the item prints nothing" "pins disagree|pins not compared"
 printf 'jobs:\n  label:\n    uses: coolbress/plinth/.github/workflows/pr-label.yml@%s\n' "$upper_b" > "$work/pins/.github/workflows/label.yml"
 out="$(python3 "$checker" --root "$work/pins" --no-network 2>&1)"
@@ -4707,7 +4707,7 @@ then ok "--print-update-command with the live pin newer: the live line, the comp
 else bad "--print-update-command, live ahead (rc=$rc, stdout '$printed')"; fi
 
 pin_api "$sha40" -; pin_out
-if [ "$lines" = 1 ] && grep -qF "$live_line" <<<"$out" && ! grep -q "plinth pin:" <<<"$out"
+if [ "$lines" = 1 ] && grep -qF "$live_line" <<<"$out" && ! grep -q "INFO    plinth pin:" <<<"$out"
 then ok "live pin equal to the tested one: one line, no comparison"
 else bad "equal ($lines lines)"; printf '%s\n' "$out" | grep -E 'plinth|copier' | sed 's/^/        /'; fi
 
@@ -6074,6 +6074,15 @@ if ! grep -qE "not made by the door|claude plugin" <<<"$out"; then ok "adopted: 
 else bad "adopted"; grep -E 'template|plugin' <<<"$out" | sed 's/^/        /'; fi
 printf '_src_path: gh:example/other-template\n_commit: v1.0.0\n' > "$both/.copier-answers.yml"
 agrees "adopted, made by another template: the adopter row in both" "$both" "$pin_unread" "INFO  $adopted_row" "$adopted_row" --no-network
+printf '_src_path: https://gitlab.com/group/sub/other-template.git\n' > "$both/.copier-answers.yml"
+agrees "adopted, made by a template at an https:// address: the adopter row in both" "$both" "$pin_unread" "INFO  $adopted_row" "$adopted_row" --no-network
+# Plinth's template under another spelling, or a source that cannot be told, may be behind: never "no template".
+for src in https://github.com/coolbress/plinth-template.git gh:Coolbress/plinth-template.git https://github.com/coolbress/plinth-template/ \
+           git@github.com:coolbress/plinth-template.git ../plinth-template; do
+  printf '_src_path: %s\n_commit: v1.0.0\n' "$src" > "$both/.copier-answers.yml"
+  agrees "adopted, _src_path $src: not verified, not the adopter row" "$both" "$pin_unread" \
+    "SKIP  template drift not verified (_src_path '$src'" "template: not read (_src_path '$src' is not gh:coolbress/plinth-template, the door's own form)" --no-network
+done
 printf '_src_path: gh:coolbress/plinth-template\n' > "$both/.copier-answers.yml"
 agrees "adopted, plinth's template with no _commit: not verified, not the adopter row" "$both" "$pin_unread" \
   "SKIP  template drift not verified (.copier-answers.yml has no _commit)" "template: not read (.copier-answers.yml has no _commit)" --no-network
