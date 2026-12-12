@@ -1296,17 +1296,35 @@ def script_runs(words: list[str]) -> list[list[str]]:
     return []
 
 
+def strip_comment(line: str) -> str:
+    """`line` without a shell comment: a # outside quotes that starts a word (at the line's start, or after
+    whitespace or ; & | ( ) ) ends the line, as in bash. A # inside a word (`https://example.com/#intro`) or
+    inside quotes is a letter."""
+    quote, prev = "", " "
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and not (quote == '"' and prev == "\\"):
+                quote = ""
+        elif ch in "'\"" and prev != "\\":
+            quote = ch
+        elif ch == "#" and (prev.isspace() or prev in ";&|()") and prev != "\\":
+            return line[:i]
+        prev = ch
+    return line
+
+
 def command_parts(command: str) -> list[list[str]]:
     """The words of each simple command in `command`, split on ; & | && || and newlines outside quotes
     (a quoted string stays one word, so the inner calls of `bash -c "a && b"` are not cut in two)."""
     parts = []
     for line in command.split("\n"):
         try:
-            lex = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+            lex = shlex.shlex(strip_comment(line), posix=True, punctuation_chars=";&|")
             lex.whitespace_split = True
+            lex.commenters = ""
             words = list(lex)
         except ValueError:
-            words = line.split()
+            words = strip_comment(line).split()
         part: list[str] = []
         for w in words:
             if w and set(w) <= set(";&|"):
