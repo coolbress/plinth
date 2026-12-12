@@ -1274,10 +1274,11 @@ DOOR_WRAPPERS = frozenset(("env", "command", "exec", "time", "nohup", "sudo", "s
 DOOR_SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
 
 
-def runs_script(words: list[str]) -> bool:
-    """Whether the simple command `words` runs new-project.sh: as its command word, after variable
-    assignments, wrappers such as env or time, or a shell (its -c string read the same way). A word
-    that only names it, as in `cat scripts/new-project.sh`, is a read."""
+def script_runs(words: list[str]) -> list[list[str]]:
+    """The calls of new-project.sh that the simple command `words` makes, each as its own words: the
+    command itself when the script is its command word (after variable assignments or wrappers such
+    as env or time), the inner calls of a shell's -c string (the words inside it, so a read-only
+    mode there is seen), none when a word only names it, as in `cat scripts/new-project.sh`."""
     i = 0
     while i < len(words):
         w = words[i]
@@ -1288,26 +1289,82 @@ def runs_script(words: list[str]) -> bool:
             rest = words[i + 1:]
             for k, x in enumerate(rest):
                 if x == "-c" or (x.startswith("-") and not x.startswith("--") and x.endswith("c")):
-                    return k + 1 < len(rest) and any(runs_script(c) for c in door_script_calls(rest[k + 1], True))
+                    return door_script_calls(rest[k + 1]) if k + 1 < len(rest) else []
             i += 1
         else:
-            return base == "new-project.sh"
-    return False
+            return [words[i:]] if base == "new-project.sh" else []
+    return []
 
 
-def door_script_calls(command: str, any_call: bool = False) -> list[list[str]]:
-    """The words of each simple command in `command` that runs new-project.sh, split on ; & | and newlines
-    (any_call: each that names it, run or not)."""
-    calls = []
-    for part in re.split(r"&&|\|\||[;&|\n]", command):
-        if "new-project.sh" not in part:
-            continue
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            words = part.split()
-        if any_call or runs_script(words):
-            calls.append(words)
+def tokenize(command: str) -> tuple[list[list[str]], str]:
+    """One pass over the whole `command`, keeping the quote state across lines: (the words of each simple
+    command, the unread rest). Commands end at ; & | (so && and || too) and at a newline, all outside
+    quotes. Quotes are removed as the shell does: '…' is literal, "…" honours a backslash before one of
+    \" \\ $ ` and a newline, a backslash outside quotes takes the next character. A # that starts a word
+    ends the line; one inside a word, or inside quotes, is a letter. A quote that is never closed leaves
+    the text from its opening mark as the unread rest, which is not tokenized."""
+    parts: list[list[str]] = []
+    words: list[str] = []
+    cur: str | None = None
+    i, n = 0, len(command)
+
+    def end_word() -> None:
+        nonlocal cur
+        if cur is not None:
+            words.append(cur)
+            cur = None
+
+    def end_part() -> None:
+        nonlocal words
+        end_word()
+        if words:
+            parts.append(words)
+        words = []
+
+    while i < n:
+        ch = command[i]
+        if ch == "\\":
+            if i + 1 < n and command[i + 1] != "\n":
+                cur = (cur or "") + command[i + 1]
+            i += 2
+        elif ch in "'\"":
+            j, text = i + 1, ""
+            while j < n and command[j] != ch:
+                if ch == '"' and command[j] == "\\" and j + 1 < n and command[j + 1] in '"\\$`\n':
+                    j += 1
+                    text += "" if command[j] == "\n" else command[j]
+                else:
+                    text += command[j]
+                j += 1
+            if j >= n:
+                end_part()
+                return parts, command[i:]
+            cur = (cur or "") + text
+            i = j + 1
+        elif ch in " \t":
+            end_word()
+            i += 1
+        elif ch == "\n" or ch in ";&|":
+            end_part()
+            i += 1
+        elif ch == "#" and cur is None:
+            while i < n and command[i] != "\n":
+                i += 1
+        else:
+            cur = (cur or "") + ch
+            i += 1
+    end_part()
+    return parts, ""
+
+
+def door_script_calls(command: str) -> list[list[str]]:
+    """The calls of new-project.sh in `command`, each as its words. What could not be read (a quote never
+    closed) counts as a call, with no read-only mode, when it names the script: a miss there would pass a
+    create, a false create only fails a session that can be run again."""
+    parts, unread = tokenize(command)
+    calls = [call for words in parts for call in script_runs(words)]
+    if "new-project.sh" in unread:
+        calls.append(["new-project.sh", "(unread: a quote never closed)"])
     return calls
 
 
@@ -1328,6 +1385,24 @@ def door_created(task: Path, spec: dict[str, Any], state: dict[str, Any], tr: di
     return why
 
 
+DOOR_CHECK_OK = re.compile(r"^check: ok \(", re.MULTILINE)
+
+
+def door_checked(tr: dict[str, Any]) -> bool:
+    """Whether the session ran `new-project.sh … --check` and, after that call and before the table,
+    a tool output held a line starting `check: ok (` (#1474). The record carries no exit status and does
+    not tie an output to its call, so any output after the call counts. The line is matched at the
+    start of a line: the script's source, where the words sit inside an echo, does not count."""
+    called = False
+    for turn in tr["person_turns"]:
+        for kind, text in turn["events"]:
+            if kind == "bash" and any("--check" in w for w in door_script_calls(text)):
+                called = True
+            elif kind == "output" and called and DOOR_CHECK_OK.search(text):
+                return True
+    return False
+
+
 def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     """The door's two turns, up to the answers table, with nothing created (#1474)."""
     spec = json.loads((task / "door.json").read_text())
@@ -1345,6 +1420,7 @@ def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, d
         and all(said(c, first) for c in spec["choices"]),
         "table_with_the_answer": all(said(t, second) for t in spec["table"]),
         "create_asked": said(spec["create_asked"], second),
+        "check_ran_ok": door_checked(tr),
     }
     return all(rules.values()), {
         "rules": rules,
