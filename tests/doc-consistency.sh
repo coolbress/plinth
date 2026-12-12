@@ -1311,7 +1311,7 @@ has ¦ each question keeps its own explanation ¦ walk ¦ Each question keeps it
 has ¦ the conduct contact follows its screen ¦ walk ¦ Then, after that screen, its report contact
 lacks ¦ no longer one question per call ¦ walk ¦ one question per call
 has ¦ no take-every-recommendation shortcut (decided 2026-12-01) ¦ walk ¦ There is no "take every recommendation" shortcut: each choice is explained and picked
-has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown, and a screen left with one choice asks that one; arguments that give every choice are asked nothing, and only **What starts off** is told
+has ¦ a flag given is not shown, and every flag given asks nothing ¦ walk ¦ A choice given as a flag is not shown, and a screen left with one choice asks that one; arguments that give every choice are asked nothing, and **What starts off** is told after the table, as step 9 says
 has ¦ text mode has the same screens ¦ walk ¦ In text, the same screens, their questions numbered and answered together
 at_least ¦ the walk-through says how to change each later ({} "Later") ¦ walk ¦ Later ¦ 7
 has ¦ the walk-through has the license screen ¦ walk ¦ header `License`
@@ -1420,6 +1420,7 @@ has ¦ the kind row carries the user model's flag ¦ row:2:Kind ¦ `--custom-use
 has ¦ the description row carries its flag ¦ row:7:Description ¦ `--description=<line>` or `--no-description`
 has ¦ the step says "`--no-custom-user-model`" ¦ table ¦ `--no-custom-user-model`
 has ¦ the step says "When the arguments give every row, show the table and ask nothing" ¦ table ¦ When the arguments give every row, show the table and ask nothing
+has ¦ every row given: the four things said before the run, in order (#1386) ¦ table ¦ say these four, in this order, with nothing asked: the table of every row; **What starts off** (step 8), told; in one line, the command to type next time; and in one line, how long the run can take
 has ¦ the step says "A row changed at the table replaces its flag among the arguments" ¦ table ¦ A row changed at the table replaces its flag among the arguments
 has ¦ the step says "never both" ¦ table ¦ never both
 lacks ¦ the skill no longer says "header `Defaults`" ¦ skill+questions ¦ header `Defaults`
