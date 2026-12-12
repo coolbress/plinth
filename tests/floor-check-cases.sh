@@ -6350,8 +6350,19 @@ printf '[project]\nname = "lib"\ndependencies = ["httpx"]\n\n[project.optional-d
 gcase optdep "a framework among optional dependencies makes no guess" "archetype: no guess (a place this guess does not read)" \
   "  evidence: FastAPI among optional dependencies, which may or may not run; fits no archetype"
 printf '_src_path: /Users/someone/my tmpl\n' > "$gfix/local/.copier-answers.yml"
-gcase local "a local template path is not printed" "origin: other-template:local (.copier-answers.yml _src_path is a local path or not printable (not printed))"
+gcase local "a local template path is not printed" "origin: other-template:local (.copier-answers.yml _src_path is not a gh: or https:// repository address (not printed))"
 grep -q someone <<<"$out" && bad "the local path's folder printed" || ok "the local path's folder is not in the output"
+# Only a source it can show is printed (#1390): gh:<owner>/<name> and https://<host>/<owner>/<name>,
+# anything else as other-template:local, never as written.
+for src in "C:/Users/someone/template" "templates/someone-private" "git@github.com:someone/tmpl.git" "gh:../someone"; do
+  printf '_src_path: %s\n' "$src" > "$gfix/local/.copier-answers.yml"
+  gcase local "a source that is not a gh: or https:// address is not printed ($src)" \
+    "origin: other-template:local (.copier-answers.yml _src_path is not a gh: or https:// repository address (not printed))"
+  grep -q someone <<<"$out" && bad "the source $src printed" || ok "the source $src is not in the output"
+done
+printf '_src_path: https://gitlab.example.com/team/tmpl.git\n' > "$gfix/local/.copier-answers.yml"
+gcase local "an https:// repository address is printed as written" \
+  "origin: other-template:https://gitlab.example.com/team/tmpl.git (.copier-answers.yml _src_path https://gitlab.example.com/team/tmpl.git)"
 printf 'django  # the web app\n' > "$gfix/reqcomment/requirements.txt"
 gcase reqcomment "a requirements line with a comment is read" "archetype: web (a guess for the person to confirm)"
 printf 'streamlit\n' > "$gfix/render/requirements.txt"; : > "$gfix/render/render.yaml"
@@ -6383,6 +6394,33 @@ printf -- '-r deploy/runtime.txt\n' > "$gfix/reqinclude/requirements.txt"; print
 gcase reqinclude "a requirements file that includes another (-r) makes no guess, never cli beside an unread Django" \
   "archetype: no guess (a place this guess does not read)" \
   "  evidence: requirements.txt has an option line (-r), which this guess does not follow; fits no archetype"
+# A requirements line counts only when it is one plain requirement on one line (#1390): any other
+# form, beside a [project.scripts] entry, makes no guess and names the file, never cli beside an
+# unread dependency. Round 4's case is a continued line (`django \` then `>=5`).
+reqform() { # <name> <requirements text> <evidence seen>
+  mkdir -p "$gfix/$1"; printf '[project]\nname = "t"\ndependencies = []\n\n[project.scripts]\nt = "t:main"\n' > "$gfix/$1/pyproject.toml"
+  printf '%s' "$2" > "$gfix/$1/requirements.txt"
+  gcase "$1" "requirements.txt with $3 makes no guess, never cli" "archetype: no guess (a place this guess does not read)" \
+    "  evidence: requirements.txt has $3, which this guess does not read; fits no archetype"
+}
+reqform reqcont $'django \\\n>=5\n' "a continued line"
+reqform reqcontcomment $'flask>=3 # web \\\ndjango\n' "a continued line"
+reqform requrl $'django @ https://example.com/django-5.0.tar.gz\n' "a URL or path"
+reqform reqpath $'./vendor/django\n' "a URL or path"
+reqform reqwhl $'Django-5.0-py3-none-any.whl\n' "a URL or path"
+reqform reqtgz $'Django-5.0.tar.gz\n' "a URL or path"
+reqform reqhash $'django==5.0 --hash=sha256:0000\n' "a hash"
+reqform reqparse $'django>=5 and more\n' "a line this guess does not parse"
+reqform reqenv $'django>=${DJANGO_VERSION}\n' "a line this guess does not parse"
+mkdir -p "$gfix/reqedit"; cp "$gfix/reqinclude/pyproject.toml" "$gfix/reqedit/"; printf -- '-e ./src\n' > "$gfix/reqedit/requirements.txt"
+gcase reqedit "an editable install (-e) in a requirements file makes no guess" "archetype: no guess (a place this guess does not read)" \
+  "  evidence: requirements.txt has an option line (-e), which this guess does not follow; fits no archetype"
+# The plain forms still read: extras, a version list, parentheses, markers, a comment line.
+mkdir -p "$gfix/reqplain"; printf '# web\n\nDjango[argon2] (>=5,<6) ; python_version >= "3.10"  # pinned\nuvicorn[standard]==0.30.*\n' > "$gfix/reqplain/requirements.txt"
+mkdir -p "$gfix/reqbom"; printf '\xef\xbb\xbfdjango>=5\n' > "$gfix/reqbom/requirements.txt"
+gcase reqbom "a requirements file that starts with a byte-order mark is read, as pip reads it" "archetype: web (a guess for the person to confirm)"
+gcase reqplain "plain requirement lines (extras, a version list, markers, comments) are read" "archetype: web (a guess for the person to confirm)" \
+  "  evidence: a Django dependency; fits web"
 out="$(python3 "$checker" --root "$gfix/service" --guess-archetype --format json)"
 jq -e '.origin == "none" and .archetype == "backend" and (.evidence | length) == 2' <<<"$out" >/dev/null \
   && ok "--guess-archetype --format json carries the same verdicts and evidence" || bad "guess json"

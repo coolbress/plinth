@@ -40,9 +40,9 @@ def repository_origin(root: Path) -> tuple[str, str]:
     template, `other-template:<_src_path>` (the adoption record's form) when it
     names another, `none` with no answers file or no `_src_path` in it, and
     `unknown` when the door's own template cannot be read here (#1106 review:
-    never `other-template` for what may be the door's). A source that is a local
-    path, or that holds a space or a character that does not print, is not
-    printed: it may name the owner's machine."""
+    never `other-template` for what may be the door's). Only a `gh:` or
+    `https://` repository address is printed (#1390); any other source is
+    `other-template:local`, not printed: it may name the owner's machine."""
     answers = leftovers.copier_answers(root)
     if answers is None:
         return "none", "no .copier-answers.yml"
@@ -54,8 +54,11 @@ def repository_origin(root: Path) -> tuple[str, str]:
         return "unknown", "the door's template could not be read beside the checker: check needed"
     if src == f"gh:{pin[0]}":
         return "plinth", f".copier-answers.yml _src_path {src}"
-    if not src.isprintable() or re.search(r"\s", src) or src.startswith(("/", "~", ".")) or re.match(r"[A-Za-z]:\\", src):
-        return "other-template:local", ".copier-answers.yml _src_path is a local path or not printable (not printed)"
+    # Only a source it can show is printed (#1390): a gh: or https:// repository address.
+    # Anything else (a Windows or relative path, an SSH address) may name the owner's machine.
+    seg = r"[A-Za-z0-9][A-Za-z0-9_.-]*"
+    if not (re.fullmatch(rf"gh:{seg}/{seg}", src) or re.fullmatch(rf"https://{seg}/{seg}/{seg}", src)):
+        return "other-template:local", ".copier-answers.yml _src_path is not a gh: or https:// repository address (not printed)"
     return f"other-template:{src}", f".copier-answers.yml _src_path {src}"
 
 
@@ -64,6 +67,38 @@ def _dist_name(entry: object) -> str | None:
     as PEP 503 does, or None for anything else (an option line, a URL, a path)."""
     m = re.match(r"\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:[\[<>=!~;@(]|$)", str(entry))
     return re.sub(r"[-_.]+", "-", m.group(1)).lower() if m else None
+
+
+_REQ_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+_REQ_VERSIONS = r"(?:===|~=|==|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+(?:\s*,\s*(?:===|~=|==|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+)*"
+# One plain requirement (#1390): a name, extras, a version specifier, markers. The checker reads
+# with the standard library only, so any other line is not read for certain.
+_REQ_PLAIN = re.compile(rf"{_REQ_NAME}\s*(?:\[\s*(?:{_REQ_NAME}(?:\s*,\s*{_REQ_NAME})*)?\s*\])?"
+                        rf"\s*(?:\(\s*{_REQ_VERSIONS}\s*\)|{_REQ_VERSIONS})?\s*(?:;\s*\S.*)?")
+
+
+def _requirements_line(raw: str) -> tuple[str | None, str | None]:
+    """(the distribution name, None) for a line read for certain, (None, what
+    it is) for any other non-empty line, and (None, None) for a blank or
+    comment line. pip joins a line ending in a backslash with the next unless
+    it is a whole comment, and drops a comment from a `#` at the start or after
+    a space; a plain line is one requirement as `_REQ_PLAIN` reads it."""
+    if raw.endswith("\\") and not raw.lstrip().startswith("#"):
+        return None, "a continued line"
+    ln = re.sub(r"(^|\s)#.*$", "", raw).strip()
+    if not ln:
+        return None, None
+    if ln.startswith("-"):
+        return None, f"an option line ({ln.split()[0]})"
+    if re.search(r"\s--?hash\b", ln):
+        return None, "a hash"
+    if "@" in ln or "://" in ln or "/" in ln or "\\" in ln or ln.startswith((".", "~")) \
+            or re.search(r"\.(?:whl|zip|tar|tgz|tbz|txz|tlz|tar\.(?:gz|bz2|xz|lz|lzma))$", ln.split(";")[0].strip(), re.IGNORECASE):
+        # pip reads a name ending in an archive's extension as a file beside it (#1390 review)
+        return None, "a URL or path"
+    if "${" in ln or not _REQ_PLAIN.fullmatch(ln):   # pip expands ${VAR}: a value not read here
+        return None, "a line this guess does not parse"
+    return _dist_name(ln), None
 
 
 def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, ...]]]]:
@@ -116,12 +151,21 @@ def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, 
             extras |= {n for n in map(_dist_name, group if isinstance(group, list) else []) if n}
     for rf in sorted([*root.glob("requirements*.txt"), *root.glob("requirements/*.txt")]):
         if rf.is_file():
-            for ln in render.read(rf).splitlines():
-                ln = re.sub(r"(^|\s)#.*$", "", ln).strip()   # a comment, whole-line or after a space
-                if ln.startswith("-"):   # -r, -c, -e and the rest: a source not read, so no guess (#1378 review)
-                    ev.append((f"{rf.name} has an option line ({ln.split()[0]}), which this guess does not follow", ()))
-                elif ln and (n := _dist_name(ln)):
+            told: set[str] = set()
+            joined = False   # this line ends one a backslash continued: told once, as that line
+            for raw in render.read(rf).removeprefix("\ufeff").splitlines():   # pip drops a byte-order mark
+                n, what = _requirements_line(raw)
+                if joined:
+                    joined = what == "a continued line"
+                    continue
+                joined = what == "a continued line"
+                if n:
                     deps.add(n)
+                elif what and what not in told:   # not read for certain: no guess (#1378 review, #1390)
+                    told.add(what)
+                    # -r, -c, -e and the rest: a source not followed (#1378 review)
+                    verb = "follow" if what.startswith("an option line") else "read"
+                    ev.append((f"{rf.relative_to(root).as_posix()} has {what}, which this guess does not {verb}", ()))
     for name, fits, shown in FRAMEWORKS:
         if name in deps:
             ev.append((f"a {shown} dependency", fits))
