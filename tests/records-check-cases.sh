@@ -1127,11 +1127,80 @@ w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 w("graphql/issues-1.json", conn("issues", [issue(20, "x\n", "OPEN", "2026-11-20T00:00:00Z"),
     issue(21, "## Parent\n\n#20\n", "CLOSED", "2026-11-20T00:00:00Z"), issue(22, "## Parent\n\n#20\n", "OPEN", "2026-10-01T00:00:00Z")]))
 w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/open-1.json", conn("issues", []))   # its open issues are all among the issues above
 w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number": 22}]}, "p": {"nodes": []}, "dd": {"nodes": []}}}})
 PY
 out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
 hasnt "a child outside the window still counts: an open child means no question" "issues/20 is open and every"
-has "and the parent's check passes" "PASS  parent: every parent's state agrees with its children"
+# In a window the parent check is never a pass (#1339): a child outside it that names its parent
+# only in its own ## Parent may be one this read did not get.
+has "and the parent's check is not verified in a window, never a pass" "SKIP  parent: a closed issue outside the window that names its parent only in ## Parent is not read, so not verified (--all reads them)"
+# Across the window's edge (#1339): each case's fixture serves only the window's records.
+ecapi="$work/ecapi"
+edge_run() { # <python that sets window, opened, parents, errors; opened None: the open list is not served> [args...]
+  rm -rf "$ecapi"; mkdir -p "$ecapi/graphql"
+  python3 - "$ecapi" "$1" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+def conn(nodes, field="issues"):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+def issue(n, state, body="x\n", labels=(), **more):
+    return {"number": n, "url": f"{U}/issues/{n}", "title": f"t{n}", "state": state, "stateReason": "COMPLETED" if state == "CLOSED" else None,
+            "updatedAt": "2026-11-20T00:00:00Z", "body": body, "labels": {"totalCount": len(labels), "nodes": [{"name": x} for x in labels]},
+            "subIssues": {"totalCount": 0, "nodes": []}, **more}
+kid = lambda n: {"totalCount": 1, "nodes": [{"number": n, "url": f"{U}/issues/{n}", "state": "CLOSED"}]}
+v = {"window": [], "opened": [], "parents": {}, "errors": [], "issue": issue, "kid": kid, "U": U}
+exec(sys.argv[2], v)
+w = lambda p, d: open(f"{api}/graphql/{p}.json", "w").write(json.dumps(d))
+w("issues-1", conn(v["window"])); w("pulls-1", conn([], "pullRequests"))
+if v["opened"] is not None:
+    w("open-1", conn(v["opened"]))
+if v["parents"] or v["errors"]:
+    w("parents-o-r-1", {"data": {"repository": v["parents"]}, "errors": v["errors"]})
+PY
+  out="$(RECORDS_CHECK_API_DIR="$ecapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 "${@:2}" 2>&1)"
+}
+inside='window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": issue(20, "OPEN")}'
+edge_run "$inside"
+has "a parent outside the window, its one child closed inside: read by number and asked" "issues/20 is open and every one of its 1 children is closed"
+edge_run "$inside; opened = [issue(20, 'OPEN'), issue(11, 'OPEN', '## Parent\n\n#20\n')]"
+hasnt "an open child outside the window, from the open issues read: no question to close its parent" "issues/20 is open and every"
+has "and the parent check is not verified in a window" "SKIP  parent: a closed issue outside the window that names its parent only in ## Parent is not read"
+edge_run "$inside; opened = None"
+hasnt "the open issues not read: no question to close a parent that may have an open child" "issues/20 is open and every"
+has "and the parent check is not verified" "SKIP  parent: the open issues were not all read, so not verified"
+edge_run 'window = [issue(20, "CLOSED")]; opened = [issue(11, "OPEN", "## Parent\n\n#20\n")]'
+has "a parent closed in the window with an open child outside it is asked about" "issues/20 is closed while its child https://github.com/o/r/issues/11 is open"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": None}; errors = [{"type": "NOT_FOUND", "path": ["repository", "p20"], "message": "x"}]'
+hasnt "a parent number that is a pull request or nothing is not a failed read" "could not be read, so not verified"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": None}; errors = [{"type": "FORBIDDEN", "path": ["repository", "p20"], "message": "x"}]'
+has "any other error for a parent's number is a failed read" "SKIP  parent: 1 parents outside the window could not be read, so not verified"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": {**issue(20, "OPEN"), "subIssues": None}}; errors = [{"type": "INTERNAL", "path": ["repository", "p20", "subIssues"], "message": "x"}]'
+has "a parent answered with an error inside it is a failed read" "SKIP  parent: 1 parents outside the window could not be read, so not verified"
+hasnt "and no one is asked to close it" "issues/20 is open and every"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n", parent={"number": 21, "url": U + "/issues/21", "state": "OPEN"})]; parents = {"p20": issue(20, "CLOSED"), "p21": issue(21, "OPEN", subIssues=kid(10))}'
+has "a GitHub parent is read beside another one ## Parent names" "issues/21 is open and every one of its 1 children is closed"
+# The questions rotate across the checks and through more than two runs (#1339): each run is
+# given the keys the one before it printed.
+rotate() { # <runs> <python, as edge_run's> -- the url numbers asked about, in $asked
+  local keys=""; asked=""
+  for _ in $(seq 1 "$1"); do
+    edge_run "$2" --format json --asked "$keys"
+    keys="$(jq -r '.asked | join(",")' <<<"$out")"
+    asked="$asked $(jq -r '.results[] | select(.kind == "INFO" and (.msg | endswith("?"))) | .msg' <<<"$out" | grep -oE 'issues/[0-9]+' | sort -u | tr '\n' ' ')|"
+  done
+}
+rotate 3 'window = [issue(30, "CLOSED")] + [issue(n, "OPEN", subIssues=kid(30)) for n in range(31, 38)]; opened = [i for i in window if i["state"] == "OPEN"]'
+[ "$(for n in 31 32 33 34 35 36 37; do grep -q "issues/$n " <<<"$asked" && printf x; done)" = xxxxxxx ] \
+  && ok "seven questions of one check are all asked in three runs" || bad "rotation in one check: $asked"
+rotate 2 'window = [issue(30, "CLOSED"), issue(31, "OPEN", subIssues=kid(30)), issue(32, "OPEN", subIssues=kid(30)), issue(41, "CLOSED", "## Acceptance criteria\n\n- [ ] a\n\n## Outcome\n\ndone\n", ("task",)), issue(42, "CLOSED", "## Acceptance criteria\n\n- [ ] a\n\n## Outcome\n\ndone\n", ("task",))]; opened = window[1:3]'
+[ "$(for n in 31 32 41 42; do grep -q "issues/$n " <<<"$asked" && printf x; done)" = xxxx ] \
+  && ok "four questions of two checks are all asked in two runs" || bad "rotation across checks: $asked"
+mixed='window = [issue(30, "CLOSED"), issue(31, "OPEN", "## Not sure yet\n\n- which one?\n", ("ready-for-agent",), subIssues=kid(30), title="alpha beta gamma delta"), issue(41, "CLOSED", "## Acceptance criteria\n\n- [ ] a\n\n## Outcome\n\ndone\n", ("task",)), issue(51, "OPEN", title="alpha beta gamma delta")]; opened = [window[1], window[3]]'
+edge_run "$mixed" --format json; first="$(jq -r '.asked | join(",")' <<<"$out")"
+edge_run "$mixed" --format json --asked "$first"
+jq -e '[.results[].msg | select(test("are they the same work"))] | length == 1' <<<"$out" >/dev/null \
+  && ok "a fourth check's only question is asked in the second run" || bad "rotation, one question a check: $(jq -r '.results[].msg' <<<"$out" | grep '?$')"
 # An issue outside the window is cleaned too: a reason to stay open hidden in a comment does not count.
 python3 - "$wcapi" <<'PY'
 import json, sys

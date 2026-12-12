@@ -945,7 +945,8 @@ do. Each line it prints comes out as one result:
   record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
   `filterBy.since`, and pull requests newest first until a page reaches
   past the window; the search API is never used (it stops at 1,000
-  results). The state file holds the repository and a time, no record text,
+  results). The state file holds the repository, a time, the story's ids and
+  the shown questions' hashes, no record text,
   and moves forward only when no record in the window went unread and no
   question was left for a later run; after `--all` that left either, the
   next run reads every record again.
@@ -984,9 +985,17 @@ do. Each line it prints comes out as one result:
   taken in turn from each check (FC-R13 asks whether a pull request with no
   trailer was made without AI); the rest are one "N more for a later run"
   line, and while any are left the window is kept, so their records are read
-  again. A parent's children are its GitHub sub-issues and the
+  again; the next run asks first the records-check.py questions not shown yet,
+  whatever their check, until each was shown (the state file keeps the shown
+  ones as short hashes, no text, #1339). CHANGELOG.md's slot does not rotate.
+  A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
-  parent is asked about when it or a child is in the window. One with more
+  parent is asked about when it or a child is in the window. In a window, a
+  parent outside it that a child inside names is read by number (one that
+  cannot be read is not verified, and keeps the window), and an open child
+  outside it is found among the open issues. A closed one that names its
+  parent only in its own `## Parent` is not read, so FC-R03 is not verified in
+  a window, never a pass (`--all` reads them). One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
   A `## Parent` section names its parent as `#N`, or as `owner/name#N`
   when that is the audited repository, in any case (#1337); one that names
@@ -1116,8 +1125,8 @@ do. Each line it prints comes out as one result:
     window that starts later, even by hours, the counts start at the
     window, and the line names the window's start (to the minute when it
     is not midnight) beside the anchor.
-- The state file keeps only the anchor's SHA and the ids of the decisions
-  the story showed (`#N@YYYY-MM-DD`). The next run re-checks those first
+- Of the story, the state file keeps only the anchor's SHA and the ids of
+  the decisions it showed (`#N@YYYY-MM-DD`). The next run re-checks those first
   (FC-R09): a later dated reversed-by line on the record is an INFO, the
   documented way to change a decision; the Decided line gone with no such
   line, or the record gone, is a WARN that says to restore the line or
