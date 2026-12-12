@@ -602,6 +602,14 @@ path, yml = sys.argv[1:3]
 text = open(path).read().replace('"@copier.yml"', '"%s"' % base64.b64encode(open(yml, "rb").read()).decode())
 open(path, "w").write(text)
 PY
+      # ...and the tag it must still name, through git ls-remote (template_pinned, #519), which the offline proxy would refuse:
+      # a git ahead of the real one answers only that read, from this run's pin, and passes every other call on.
+      printf '%s\n' '#!/usr/bin/env bash' \
+        "if [ \"\${1:-}\" = ls-remote ] && [ \"\${2:-}\" = \"https://github.com/$template_repo\" ]; then" \
+        "  printf '%s\\trefs/tags/%s^{}\\n' '$template_sha' '$template_ref'; exit 0" \
+        "fi" \
+        "exec \"$(command -v git)\" \"\$@\"" > "$r/bin/git"
+      chmod +x "$r/bin/git"
     fi
     path="$r/bin:$PATH"
   fi

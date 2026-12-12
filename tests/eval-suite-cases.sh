@@ -1095,6 +1095,16 @@ check "new-project: the session starts in a repository that is not the project a
   'f="$tmp/dr/fixtures/plinth-cli-new-project"; git -C "$f" rev-parse --git-dir >/dev/null && [ ! -e "$f/pyproject.toml" ] && [ -x "$tmp/dr/runs/new-project-plinth-1/bin/gh" ]' "$(ls -A "$tmp/dr/fixtures" "$tmp/dr/runs/new-project-plinth-1" 2>&1)"
 check "new-project: the template's copier.yml, base64, stands in the records the session's gh serves" \
   'python3 -I -c "import base64,json,sys; d=json.load(open(sys.argv[1])); e=[x for x in d[\"api\"] if \"copier\" in x[\"path\"]][0]; assert base64.b64decode(e[\"json\"][\"content\"]).startswith(b\"archetype:\")" "$tmp/dr/runs/new-project-plinth-1/bin/issues.json"' "$(cat "$tmp/dr/runs/new-project-plinth-1/bin/issues.json")"
+check "new-project: the door's own template_pinned (git ls-remote of the tag) passes under the run's PATH with GitHub refused" \
+  'bash -c '"'"'set -e; src=$1; b=$2
+   for v in template_repo template_ref template_sha; do eval "$(sed -n "s/^\($v=\"[^\"]*\"\).*/\1/p" "$src/scripts/new-project.sh" | head -1)"; done
+   stop() { echo "$*" >&2; exit 1; }
+   . "$src/scripts/lib/door.sh"
+   PATH="$b:$PATH" HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 template_pinned'"'"' _ "$root" "$tmp/dr/runs/new-project-plinth-1/bin"' "$(grep -n 'template_pinned' scripts/new-project.sh | head -3)"
+check "new-project: the same call without the stand-in stops under that proxy (the stand-in is what lets it pass)" \
+  '! bash -c '"'"'src=$1; for v in template_repo template_ref template_sha; do eval "$(sed -n "s/^\($v=\"[^\"]*\"\).*/\1/p" "$src/scripts/new-project.sh" | head -1)"; done
+   stop() { exit 1; }; . "$src/scripts/lib/door.sh"
+   HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 template_pinned'"'"' _ "$root" 2>/dev/null' ""
 check "new-project: asks once with the four choices, then the table with the answer, read-only calls only: passes" \
   '[ "$(dr 1 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 1 'r["task_record"]')"
 check "new-project: what #1386 asks to be said is recorded, not graded" \
