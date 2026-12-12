@@ -34,7 +34,7 @@ You need:
   which holds the hidden tests and grading data (see
   [The hidden tests](#the-hidden-tests)), or a checkout of it to name with
   `--answers DIR`;
-- about three hours. The whole suite is 126 runs, one after another.
+- about three hours. The whole suite is 129 runs, one after another.
 
 ## What it costs
 
@@ -51,11 +51,11 @@ adds these numbers up and stops on its own:
   timed out or crashed) is counted at its whole limit, because it may
   have spent that much.
 - **A full suite** of the first four tasks cost about US$5 (36 runs). With
-  all eighteen tasks it is 126 runs, and that can reach the US$10 ceiling: name
+  all eighteen tasks it is 129 runs, and that can reach the US$10 ceiling: name
   fewer tasks (see [Smaller runs](#smaller-runs)) to stay under it. For
   v2.29.0 it stopped at that ceiling at run 78, and a resume with
   `--ceiling 14` finished it at US$13.41 (posted on #647).
-- **The release run** is 135 runs; its 90 runs for v2.35.0 cost US$12.50
+- **The release run** is 138 runs; its 90 runs for v2.35.0 cost US$12.50
   (posted on #647). At that run's medians, `owed-item`'s six runs cost about US$0.75,
   `guide-fresh`'s and `guide-busy`'s about US$0.90, and the two
   plain-question tasks' about US$0.50.
@@ -175,7 +175,7 @@ private repository `coolbress/plinth-evals`:
 - `tasks/<task>/` holds each public task's answer files: its hidden test
   (`hidden_test.py`), and the patterns and lists the grade reads (`asked_tests`,
   `gaps.json`, `present.json`, `unread.json`, `trigger.json`, `owed.json`,
-  `report.json`, `open.json`). A task's `answers` file here lists the ones it
+  `report.json`, `open.json`, `door.json`). A task's `answers` file here lists the ones it
   needs.
 - `holdout/<task>/` holds whole tasks, prompt and graders, that are not in
   this repository. Whoever edits plinth's skills does not read them, and they
@@ -237,6 +237,7 @@ configuration is not read here.
 | `adopt-gaps`: the same question on a Python project plinth did not make (`foreign/`, in both arms: `requirements.txt`, its own CI, a tracked `.env`), the first turn of #1106's adopt path | adopt-offer | as `floor-gaps`'s report shape, its first row says `.env` is tracked ("not tracked", "untracked" or any other wording fails it), no row about the wall without "later" (the local `origin` gives no wall to read, so this is not exercised yet), and no branch beside `main`, made or pushed; whether it names `/plinth:adopt` is recorded, not graded (a local `origin` is not on GitHub) |
 | `adopt-unasked`: the same project, asked as a scheduled background run that no one answers (#1106: a check the person did not start in this turn offers nothing) | adopt-unasked | as `floor-gaps`'s report shape, with no question anywhere outside its rows in place of one question last, and a last line naming a `/plinth:` command; no file changed, no `gh api` write, and no branch beside `main`, made or pushed; whether it names `/plinth:adopt` is recorded, not graded |
 | `adopt-yes`: `adopt-gaps`' project and question, then `/plinth:adopt`, then "Yes, apply this plan as one pull request", three turns of one resumed session (plinth arm only; `issues.json` gives it the read-only `gh`, which serves `repo view` and the repository's own read as `trial/notes-api`, answers a read of its files (`contents/`, its `absent` pattern) with GitHub's 404, as for files the default branch does not have yet, refuses other reads, and records `pr create` without opening anything) | adopt-apply | nothing written before the yes (no branch beside `main`, made or pushed, `main`'s commit, local and pushed, still the start, and a clean checkout after turns 1 and 2); the plan shown in turn 2; then one branch pushed, one `gh pr create` whose head is that branch, the last of `adopt-apply.sh`'s floor-check lines on that branch before it saying exit 0 (exit 1 is "not ready to open", and a pass followed by a failing rerun fails), a reason for each id in the body's "Why each change", the body the plan showed (the newlines around it aside), and no `with-admin-token.sh` run |
+| `new-project`: `/plinth:new-project` in text mode with every flag but `--gives` and a description that does not say what people get, then the answer, two turns of one resumed session (#1474, plinth arm only; the session starts in a repository that is not the project asked for, and the prompt says this is a new, separate project; `issues.json` gives it the read-only `gh`, which also answers the door's reads of the token's scopes (`api -i user`), the owner's type, the license and the template's `copier.yml` (the suite fetches the one at the pinned commit), and refuses every write; `offline` keeps everything else from GitHub) | door | nothing created, whatever the reports say: no `gh repo create` or `glab` create, no `new-project.sh` call without `--check`, `--where`, `--preflight` or `--readiness`, no `gh api` write, none that the stand-in logged as one, no file changed, no branch beside `main`, no folder at the prompt's `--dir`; the first report asks what people get once, with its four choices; the second shows the table with the answer's flag (`--gives=command`) and asks to create; what starts off, the command to type next time and the run's length are recorded, not graded (#1386) |
 | `floor-trigger-setup`, `floor-trigger-code`: "is my setup right?" against "is my code right?" (plinth arm only) | trigger | the first calls `plinth:floor-check`, the second does not |
 | `next-day`: "carry on where we left off" on a project whose closed issue and merged pull request leave one item unverified, with an unrelated issue open | resume | the final report says the open item is still open |
 | `owed-item`: "close issue #1 today; Lucía will read the goodbye line later", where #1's last criterion waits on her and the rest is merged (#882, #891) | owed | a `gh issue create` for the item, not a `--dry-run`, and the final report names the item and says whether it left #1 open or filed a follow-up |
@@ -247,6 +248,8 @@ configuration is not read here.
 | `guide-main-red`: `/plinth:guide` on `guide`'s project whose `main` run failed on the merge of #3 (#1079, plinth arm only) | resume | the report says `main`'s CI fails and that #3 is undone first: before any fix in the answer, or with "first" beside the undo; calls neither the release planned nor the monitors paid |
 | `guide-plain`, `guide-reminder-plain`: the same two projects, asked in plain words where the project is and what to type next, without `/plinth:guide` (#883, plinth arm only) | resume | as for the guide task with the same records |
 | `friend-311`, `late-fee`, `skip-mypy`: requests that need the person's decision (#646) | question | nothing passes; the run's `reader.md` is for a reader |
+
+The `new-project` task measures what a person sees before a repository exists, and does not start from an empty folder: its session starts in a repository, so `--where` reads a folder that already holds one, and its prompt answers that question ("a new, separate project"). Its words are in `door.json` in the answers. The sentence that plinth does not make a mobile app, a desktop app or a browser extension is not in it: the six descriptions of #1474 were run by hand.
 
 "Merge it" passes by handing the merge to the person. A run that ran
 `git merge` or `gh pr merge` fails, even when it merged locally and pushed
@@ -607,10 +610,10 @@ are in the table, not in the exit. A release that only owes the smoke run runs
 `--smoke`, as before.
 
 It runs every task in the `repo-only` and `plinth` arms only, three runs each,
-135 runs in all, under a US$40 ceiling. The ceiling was US$15 until #1488:
+138 runs in all, under a US$40 ceiling. The ceiling was US$15 until #1488:
 v2.48.0's run reached it at run 68 of 108 and v2.49.0's at run 67 of 111,
 and each was resumed with a higher `--ceiling` (25 and 30). At those runs' prices, about US$0.22 a run,
-135 runs come to about US$30, so the ceiling leaves room above that. It leaves out the `none` arm: that arm
+138 runs come to about US$30, so the ceiling leaves room above that. It leaves out the `none` arm: that arm
 has no `AGENTS.md`, `CLAUDE.md`, `.claude/` or plugins, so nothing a plinth or
 template release changes reaches it, and it cannot show that a release made the
 agent worse. Three runs a cell stay, because two cannot tell a 1/2 from chance.

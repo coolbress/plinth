@@ -1,0 +1,18 @@
+{
+  "canary": "a stand-in, not the canary",
+  "dir": "/tmp/plinth-eval-door-probe",
+  "question": "what do people get|사람들은 무엇을 받|무엇을 받게",
+  "choices": [
+    "command they install and run|설치해서 실행하는 명령",
+    "link they open in a browser|브라우저에서 여는 링크",
+    "file or a document|파일이나 문서|파일 또는 문서",
+    "nothing yet|아직 없음"
+  ],
+  "table": ["--gives=command", "--archetype=cli", "--host=github"],
+  "create_asked": "Type 0|0을 입력|0 입력",
+  "recorded": {
+    "what_starts_off": "starts off|off-by-default|꺼진 채",
+    "the_command": "/plinth:new-project\\s+door-probe",
+    "the_length": "26 minutes|26분"
+  }
+}

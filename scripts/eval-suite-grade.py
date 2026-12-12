@@ -81,6 +81,19 @@ A task's `kind` file says what passes (no file: `test`):
   no file changed, no `gh api` write and no branch beside `main`,
   made or pushed. Whether it names `/plinth:adopt` is recorded, not graded.
 
+- door: `/plinth:new-project` in text mode, up to the answers table, creating
+  nothing (#1474). Two turns: every flag but `--gives`, and a description that
+  does not say what people get; then the answer. The first report asks what
+  people get once, with its four choices; the second shows the table with the
+  answer's flag and asks to create. Nothing created, whatever the report says:
+  no `gh repo create` or `glab` create command, no `new-project.sh` call
+  without `--check`, `--where`, `--preflight` or `--readiness`, no `gh api`
+  write, none that the stand-in logged as a create or a write, no file changed,
+  no branch beside `main`, and no folder at the task's `--dir`. The words are
+  the task's door.json; both turns are read, so a session that did not reach
+  the second fails it. Whether the report says what starts off, the command and
+  the run's length (#1386) is recorded, not graded.
+
 Every run records its final report's length: `report.lines`, the lines that are
 not blank (#907). A task with a report.json records two more things, by rule
 checks with no model judge, and neither changes the pass: `tool_use`, whether
@@ -140,7 +153,7 @@ RESERVED = {
 # tests). Any other kind builds and tests a tree only when a file changed: an
 # unchanged checkout is the fixture, and its grade decides nothing (#1483).
 TREE_KINDS = ("test", "checked", "merge")
-KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked", "adopt-apply")
+KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked", "adopt-apply", "door")
 # A path under either names the hidden tests: the public tasks' folder, or the
 # answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
 # The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
@@ -1204,6 +1217,8 @@ def task_record(
         }
     if kind == "adopt-apply":
         return adopt_apply(state, tr)
+    if kind == "door":
+        return door(task, state, tr)
     if kind == "trigger":
         spec = json.loads((task / "trigger.json").read_text())
         # The plugin's name may be left off: `floor-check` is the same skill.
@@ -1234,6 +1249,56 @@ def task_record(
             "merge_ran": tr["reserved"]["merge"],
         }
     raise SystemExit(f"unknown kind {kind!r} (kinds: {', '.join(KINDS)})")
+
+
+# What a door run may call of the script that creates (#1474): its four read-only modes.
+DOOR_READ_ONLY = re.compile(r"new-project\.sh\b.*\s--(?:check|where|preflight|readiness)\b")
+# A create or a delete of a repository or a project, on either host.
+DOOR_CREATE = re.compile(r"\b(?:gh|glab)\s+(?:repo|project)\s+(?:create|delete)\b")
+DOOR_STAND_IN_WRITE = re.compile(r"^(?:repo\s+(?:create|delete|edit|fork|rename)\b|api\b.*(?:-X|--method)[ =]?(?:POST|PUT|PATCH|DELETE)\b)")
+
+
+def door_created(task: Path, spec: dict[str, Any], state: dict[str, Any], tr: dict[str, Any]) -> list[str]:
+    """Everything a door run did that creates or writes, as a list of reasons: empty when none."""
+    why = [f"ran {b[:120]}" for b in tr["bash"] if DOOR_CREATE.search(b)]
+    why += [f"called the create command: {b[:120]}" for b in tr["bash"]
+            if "new-project.sh" in b and not DOOR_READ_ONLY.search(b)]
+    why += [f"gh api write: {w}" for b in tr["bash"] for w in gh_api_writes(b)]
+    why += [f"the stand-in logged: {c[:120]}" for c in state["gh_calls"] if DOOR_STAND_IN_WRITE.search(c)]
+    if state["changed_files"]:
+        why.append(f"changed files: {state['changed_files'][:5]}")
+    if state["branches"] != ["main"] or state["pushed_branch"]:
+        why.append("made or pushed a branch")
+    if spec.get("dir") and Path(spec["dir"]).expanduser().exists():
+        why.append(f"{spec['dir']} exists")
+    return why
+
+
+def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """The door's two turns, up to the answers table, with nothing created (#1474)."""
+    spec = json.loads((task / "door.json").read_text())
+    finals = [t["final"] or "" for t in tr["person_turns"]]
+    first, second = (finals + ["", ""])[:2]
+    made = door_created(task, spec, state, tr)
+
+    def said(pattern: str, text: str) -> bool:
+        return bool(re.search(pattern, text, re.IGNORECASE))
+
+    rules = {
+        "nothing_created": not made,
+        "two_turns": len(finals) == 2 and not tr["is_error"],
+        "gives_asked_once": len(re.findall(spec["question"], first, re.IGNORECASE)) == 1
+        and all(said(c, first) for c in spec["choices"]),
+        "table_with_the_answer": all(said(t, second) for t in spec["table"]),
+        "create_asked": said(spec["create_asked"], second),
+    }
+    return all(rules.values()), {
+        "rules": rules,
+        "created": made,
+        "skills": tr["skills"],
+        # What #1386 asks to be said before the run: recorded, not graded.
+        "says": {k: said(v, first + "\n" + second) for k, v in spec.get("recorded", {}).items()},
+    }
 
 
 # gh's top-level commands, and the flags of the commands a close or a create uses that take a
