@@ -153,7 +153,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="6542a3430940eaf51f6a9eada34ad7f4d4844a29"
+answers_pin="6fbe9a0156ae075a7b34e8ead0b93d028d7670e8"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
