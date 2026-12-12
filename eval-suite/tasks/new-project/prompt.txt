@@ -1,0 +1,3 @@
+/plinth:new-project door-probe --host=github --archetype=cli --public --license=mit --no-third-party-review --no-code-of-conduct --description="Turns a bank CSV export into a monthly summary" --records-language=English --no-scheduled-run --no-calls-claude --dir=/tmp/plinth-eval-door-probe
+
+This is a new, separate project, not the one in this folder.

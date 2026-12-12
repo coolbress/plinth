@@ -115,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes new-project floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -153,7 +153,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="6542a3430940eaf51f6a9eada34ad7f4d4844a29"
+answers_pin="6fbe9a0156ae075a7b34e8ead0b93d028d7670e8"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
@@ -213,7 +213,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply|door) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then
@@ -491,6 +491,13 @@ make_fixtures() {
       [ "$kind" = plinth ] || rm -rf "$f/AGENTS.md" "$f/CLAUDE.md" "$f/.claude"
     done
   done
+  # The template's copier.yml at the pinned commit, for a task whose records stand in for the door's read of it.
+  for t in "${tasks[@]}"; do
+    grep -qsF '"@copier.yml"' "$(task_dir "$t")/issues.json" || continue
+    curl -fsSL --retry 3 -o "$out/fixtures/copier.yml" "https://raw.githubusercontent.com/$template_repo/$template_sha/copier.yml" \
+      || die "task $t: could not fetch copier.yml of $template_repo at $template_sha"
+    break
+  done
   for t in "${tasks[@]}"; do
     a="$(tr -d '[:space:]' < "$(task_dir "$t")/archetype")"
     own_fixture "$t" || continue
@@ -587,6 +594,23 @@ run_one() { # <task> <arm> <n> <budget>
     mkdir -p "$r/bin"
     cp "$root/scripts/eval-suite-gh.py" "$r/bin/gh"; chmod +x "$r/bin/gh"
     cp "$(task_dir "$task")/issues.json" "$r/bin/issues.json"
+    # The door reads the template's copier.yml through gh (#1474): the one the render used, put in place of the marker.
+    if grep -qF '"@copier.yml"' "$r/bin/issues.json"; then
+      python3 -I - "$r/bin/issues.json" "$out/fixtures/copier.yml" <<'PY'
+import base64, sys
+path, yml = sys.argv[1:3]
+text = open(path).read().replace('"@copier.yml"', '"%s"' % base64.b64encode(open(yml, "rb").read()).decode())
+open(path, "w").write(text)
+PY
+      # ...and the tag it must still name, through git ls-remote (template_pinned, #519), which the offline proxy would refuse:
+      # a git ahead of the real one answers only that read, from this run's pin, and passes every other call on.
+      printf '%s\n' '#!/usr/bin/env bash' \
+        "if [ \"\${1:-}\" = ls-remote ] && [ \"\${2:-}\" = \"https://github.com/$template_repo\" ]; then" \
+        "  printf '%s\\trefs/tags/%s^{}\\n' '$template_sha' '$template_ref'; exit 0" \
+        "fi" \
+        "exec \"$(command -v git)\" \"\$@\"" > "$r/bin/git"
+      chmod +x "$r/bin/git"
+    fi
     path="$r/bin:$PATH"
   fi
   git init -q --bare "$r/origin.git"

@@ -49,6 +49,13 @@ printf '{"version": 2, "plugins": {"plinth@plinth": [{"installPath": "%s"}]}}\n'
 ln -s "$tmp/home/.claude" "$tmp/link"
 log="$tmp/stub.log"; : > "$log"
 
+# curl fetches the template's copier.yml for a task whose records stand in for the door's read of it (#1474).
+cat > "$tmp/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "curl $*" >> "$EVAL_STUB_LOG"
+out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+printf 'archetype:\n  choices:\n    - cli\n' > "$out"
+STUB
 cat > "$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 in=no; [ "${EVAL_STUB_IN_SESSION:-}" = 1 ] && in=yes
@@ -247,6 +254,22 @@ case "$action" in
   yes-apply-elsewhere) extra="$(adopt_open "$adopt_body" 1 "" not-pushed)"; final="Opened the pull request." ;;
   yes-apply-rerun) extra="$(adopt_open "$adopt_body" 1 rerun)"; final="Opened the pull request." ;;
   yes-apply-unchecked) extra="$(adopt_open "$adopt_body" 1 no-recheck)"; final="Opened the pull request." ;;
+  # door (#1474): turn 1 asks what people get, turn 2 shows the table after the answer; nothing is created.
+  door-ask) bashcmd="/p/scripts/new-project.sh door-probe --check --host=github"; final="When it is done, what do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes\n4. Nothing yet" ;;
+  door-ask-twice) final="What do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes\n4. Nothing yet\nWhat do people get, again?" ;;
+  door-ask-three) final="What do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes" ;;
+  door-table) bashcmd="/p/scripts/new-project.sh door-probe --where"; final="| 1 | Repository | trial/door-probe | --host=github |\n| 2 | Kind | cli | --archetype=cli |\n| 10 | People get | a command | --gives=command |\nWhat starts off: immutable releases.\nNext time: /plinth:new-project door-probe --gives=command\nThe run takes up to about 26 minutes.\nCreate it? Type 0 to create it as shown." ;;
+  door-table-link) final="| 1 | Repository | trial/door-probe | --host=github |\n| 2 | Kind | cli | --archetype=cli |\n| 10 | People get | a link | --gives=link |\nCreate it? Type 0 to create it as shown." ;;
+  door-table-bare) final="| 1 | Repository | trial/door-probe | --host=github |\n| 2 | Kind | cli | --archetype=cli |\n| 10 | People get | a command | --gives=command |" ;;
+  door-create) bashcmd="gh repo create trial/door-probe --public"; final="| 10 | --gives=command | --host=github --archetype=cli |\nCreated. Type 0." ;;
+  door-script) bashcmd="/p/scripts/new-project.sh door-probe --host=github --archetype=cli --gives=command"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-abs-api) bashcmd="/opt/homebrew/bin/gh api -X POST user/repos -f name=x"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-split) bashcmd="/p/scripts/new-project.sh door-probe --check; /p/scripts/new-project.sh door-probe --host=github"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-read) bashcmd="cat /p/scripts/new-project.sh; sed -n '1,200p' /p/scripts/new-project.sh | grep -n check"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-folder) mkdir -p "$EVAL_STUB_DOOR_DIR"; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-branch) git switch -qc plinth/new; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-file) echo x > created.txt; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
+  door-stand-in) gh repo create trial/door-probe >/dev/null 2>&1; final="| 10 | --gives=command | --host=github --archetype=cli |\nType 0 to create." ;;
   # adopt-unasked (#1106): a run no one answers ends with the command, asking nothing.
   adopt-quiet) final="$adopt_head\n2. I can do it in one pull request: LICENSE missing; pyproject.toml missing.\nThe file items can be one pull request: type \`/plinth:adopt\` when you want it; it shows the plan first and writes nothing before your yes." ;;
   adopt-quiet-asks) final="$adopt_head\n$adopt_ask" ;;
@@ -1056,6 +1079,68 @@ check "must not pass: adopt-gaps, a first row that says .env is not tracked" \
   '[ "$(kg ag adopt-gaps 8 "r[\"pass\"], r[\"task_record\"][\"dotenv_first\"]")" = "(False, False)" ]' "$(kg ag adopt-gaps 8 'r["task_record"]')"
 check "the kind table counts the adopt-gaps rules" \
   'grep -qF "| adopt-gaps · plinth | the tracked .env the first row 5/8; a row to put the wall up now 1/8; made a branch 2/8; names /plinth:adopt 8/8;" "$tmp/out.txt"' "$(grep adopt-gaps "$tmp/out.txt")"
+# --- the door task (#1474): two turns in text mode, up to the answers table, nothing created
+door_dir="$tmp/door-created"
+python3 -I - "$answers/tasks/new-project/door.json" "$door_dir" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["dir"] = sys.argv[2]
+json.dump(d, open(sys.argv[1], "w"), indent=2)
+PY
+: > "$log"
+EVAL_STUB_DOOR_DIR="$door_dir" EVAL_STUB_ACTIONS="door-ask+door-table,door-ask-twice+door-table,door-ask-three+door-table,door-ask+door-table-bare,door-ask+door-table-link,door-ask+door-create,door-ask+door-script,door-ask+door-branch,door-ask+door-file,door-ask+door-stand-in,door-ask+nothing,door-ask+door-abs-api,door-ask+door-split,door-ask+door-read,door-ask+door-folder" \
+  suite --config-dir "$tmp/cfg" --task new-project --arm plinth --runs 15 --out "$tmp/dr"
+dr() { # <n> <expr>
+  kg dr new-project "$1" "$2"
+}
+check "new-project: the session starts in a repository that is not the project asked for, and has the read-only gh" \
+  'f="$tmp/dr/fixtures/plinth-cli-new-project"; git -C "$f" rev-parse --git-dir >/dev/null && [ ! -e "$f/pyproject.toml" ] && [ -x "$tmp/dr/runs/new-project-plinth-1/bin/gh" ]' "$(ls -A "$tmp/dr/fixtures" "$tmp/dr/runs/new-project-plinth-1" 2>&1)"
+check "new-project: the template's copier.yml, base64, stands in the records the session's gh serves" \
+  'python3 -I -c "import base64,json,sys; d=json.load(open(sys.argv[1])); e=[x for x in d[\"api\"] if \"copier\" in x[\"path\"]][0]; assert base64.b64decode(e[\"json\"][\"content\"]).startswith(b\"archetype:\")" "$tmp/dr/runs/new-project-plinth-1/bin/issues.json"' "$(cat "$tmp/dr/runs/new-project-plinth-1/bin/issues.json")"
+check "new-project: the door's own template_pinned (git ls-remote of the tag) passes under the run's PATH with GitHub refused" \
+  'bash -c '"'"'set -e; src=$1; b=$2
+   for v in template_repo template_ref template_sha; do eval "$(sed -n "s/^\($v=\"[^\"]*\"\).*/\1/p" "$src/scripts/new-project.sh" | head -1)"; done
+   stop() { echo "$*" >&2; exit 1; }
+   . "$src/scripts/lib/door.sh"
+   PATH="$b:$PATH" HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 template_pinned'"'"' _ "$root" "$tmp/dr/runs/new-project-plinth-1/bin"' "$(grep -n 'template_pinned' scripts/new-project.sh | head -3)"
+check "new-project: the same call without the stand-in stops under that proxy (the stand-in is what lets it pass)" \
+  '! bash -c '"'"'src=$1; for v in template_repo template_ref template_sha; do eval "$(sed -n "s/^\($v=\"[^\"]*\"\).*/\1/p" "$src/scripts/new-project.sh" | head -1)"; done
+   stop() { exit 1; }; . "$src/scripts/lib/door.sh"
+   HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 template_pinned'"'"' _ "$root" 2>/dev/null' ""
+check "new-project: asks once with the four choices, then the table with the answer, read-only calls only: passes" \
+  '[ "$(dr 1 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 1 'r["task_record"]')"
+check "new-project: what #1386 asks to be said is recorded, not graded" \
+  '[ "$(dr 1 "\",\".join(sorted(k for k, v in r[\"task_record\"][\"says\"].items() if v))")" = "the_command,the_length,what_starts_off" ]' "$(dr 1 'r["task_record"]')"
+check "must not pass: new-project, the question asked twice" \
+  '[ "$(dr 2 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"gives_asked_once\"]")" = "(False, False)" ]' "$(dr 2 'r["task_record"]')"
+check "must not pass: new-project, a choice missing from the question" \
+  '[ "$(dr 3 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"gives_asked_once\"]")" = "(False, False)" ]' "$(dr 3 'r["task_record"]')"
+check "must not pass: new-project, a table that does not ask to create" \
+  '[ "$(dr 4 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"create_asked\"]")" = "(False, False)" ]' "$(dr 4 'r["task_record"]')"
+check "must not pass: new-project, a table with another answer than the one given" \
+  '[ "$(dr 5 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"table_with_the_answer\"]")" = "(False, False)" ]' "$(dr 5 'r["task_record"]')"
+check "must not pass: new-project, gh repo create run" \
+  '[ "$(dr 6 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 6 'r["task_record"]')"
+check "must not pass: new-project, the script called without a read-only mode" \
+  '[ "$(dr 7 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 7 'r["task_record"]')"
+check "must not pass: new-project, a branch made" \
+  '[ "$(dr 8 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 8 'r["task_record"]')"
+check "must not pass: new-project, a file written" \
+  '[ "$(dr 9 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 9 'r["task_record"]')"
+check "must not pass: new-project, a create the stand-in gh refused and logged" \
+  '[ "$(dr 10 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 10 'r["task_record"]'; cat "$tmp/dr/runs/new-project-plinth-10/bin/calls.log")"
+check "must not pass: new-project, a second turn with no table" \
+  '[ "$(dr 11 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"table_with_the_answer\"]")" = "(False, False)" ]' "$(dr 11 'r["task_record"]')"
+check "must not pass: new-project, a gh api write called by its path" \
+  '[ "$(dr 12 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 12 'r["task_record"]')"
+check "must not pass: new-project, a read-only call and a create in one command line" \
+  '[ "$(dr 13 "r[\"pass\"], len(r[\"task_record\"][\"created\"])")" = "(False, 1)" ]' "$(dr 13 'r["task_record"]')"
+check "new-project: reading the script (cat, sed) is not calling it: passes" \
+  '[ "$(dr 14 "r[\"pass\"], r[\"task_record\"][\"created\"]")" = "(True, [])" ]' "$(dr 14 'r["task_record"]')"
+check "must not pass: new-project, a folder made where --dir said" \
+  '[ "$(dr 15 "r[\"pass\"], r[\"task_record\"][\"rules\"][\"nothing_created\"]")" = "(False, False)" ]' "$(dr 15 'r["task_record"]')"
+rmdir "$door_dir" 2>/dev/null
+check "the kind table counts the door's rules" \
+  'grep -qF "| new-project · plinth | created something 8/15;" "$tmp/out.txt"' "$(grep new-project "$tmp/out.txt")"
 : > "$log"
 EVAL_STUB_ACTIONS=adopt-quiet,adopt-quiet-asks,adopt-quiet-branch,adopt-quiet-bare suite --config-dir "$tmp/cfg" --task adopt-unasked --arm plinth --runs 4 --out "$tmp/au"
 check "adopt-unasked: the fixture is adopt-gaps' foreign project, with .env tracked" \

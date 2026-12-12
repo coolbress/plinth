@@ -1,0 +1,11 @@
+{
+  "repo": "trial/probe",
+  "issues": [],
+  "pulls": [],
+  "api": [
+    {"path": "^user$", "headers": ["X-OAuth-Scopes: repo, workflow, delete_repo, read:org, read:user"], "json": {"login": "trial", "type": "User"}},
+    {"path": "^users/trial$", "json": {"login": "trial", "type": "User"}},
+    {"path": "^licenses/(mit|apache-2\\.0)$", "json": {"spdx_id": "MIT"}},
+    {"path": "^repos/[^/]+/[^/]+/contents/copier\\.yml\\?ref=", "json": {"content": "@copier.yml"}}
+  ]
+}

@@ -17,6 +17,9 @@ fields is a write and is refused. A GET whose path no `api` entry answers but
 one of the `absent` patterns finds (#1106: `repos/<repo>/contents/` for a file
 the default branch does not have yet) is answered as GitHub answers a missing
 path: its 404 body on stdout, `gh: Not Found (HTTP 404)` on stderr, exit 1.
+`api -i <path>` (the door's read of a token's scopes, #1474) prints the entry's
+`headers` (a list of lines) and a blank line before its `json`, as gh prints
+an HTTP response.
 Two GETs are answered in every task (#1499), as the template's beginner output
 style runs them to say who the session works as: `api user`, with the login
 `auth status` names (the repository's owner), and `api 'repos/{owner}/{repo}'`,
@@ -63,7 +66,7 @@ def options(args):
     short = {"-s": "--state", "-l": "--label", "-L": "--limit", "-c": "--comments", "-R": "--repo",
              "-q": "--jq", "-t": "--template", "-S": "--search", "-w": "--web",
              "-X": "--method", "-f": "--raw-field", "-F": "--field", "-H": "--header"}
-    flags = {"--comments", "--web", "--paginate", "--log-failed", "--log", "--verbose", "-v"}
+    flags = {"--comments", "--web", "--paginate", "--log-failed", "--log", "--verbose", "-v", "-i", "--include"}
     pos, opts = [], {}
     i = 0
     while i < len(args):
@@ -282,7 +285,10 @@ def serve(group, verb, pos, opts):
     elif (group, verb) == ("pr", "view"):
         viewing(pulls, pos, opts, "pull request")
     elif group == "api":
-        print(json.dumps(answer(verb, opts)["json"], indent=2, ensure_ascii=False))
+        entry = answer(verb, opts)
+        if opts.get("-i") or opts.get("--include"):
+            print("\n".join(["HTTP/2.0 200 OK", *entry.get("headers", [])]) + "\n")
+        print(json.dumps(entry["json"], indent=2, ensure_ascii=False))
     elif (group, verb) == ("run", "view"):
         job = (opts.get("--job") or [""])[-1]
         log = DATA.get("logs", {}).get(job)
