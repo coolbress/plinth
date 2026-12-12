@@ -57,6 +57,7 @@ Standard library only. RECORDS_CHECK_API_DIR serves fixtures: a REST path
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -270,11 +271,12 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
     return None
 
 
-ISSUES_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
-issues(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title state stateReason createdAt updatedAt closedAt authorAssociation body labels(first:LABELS){totalCount nodes{name}}
-parent{number url state} subIssues(first:50){totalCount nodes{number url state}}}}}}"""
-ISSUES_Q = ISSUES_Q.replace("first:PAGE", f"first:{PAGE}").replace("first:LABELS", f"first:{LABELS_PAGE}")
+ISSUE_FIELDS = ("number url title state stateReason createdAt updatedAt closedAt authorAssociation body "
+                f"labels(first:{LABELS_PAGE}){{totalCount nodes{{name}}}} "
+                "parent{number url state} subIssues(first:50){totalCount nodes{number url state}}")
+ISSUES_Q = ("query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){\n"
+            f"issues(first:{PAGE},after:$cursor,orderBy:{{field:CREATED_AT,direction:ASC}}){{pageInfo{{hasNextPage endCursor}}\n"
+            f"nodes{{{ISSUE_FIELDS}}}}}}}}}")
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
 nodes{number url title state merged mergedAt updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
@@ -283,6 +285,47 @@ nodes{number url title state merged mergedAt updatedAt authorAssociation body me
 ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
                   .replace("after:$cursor,", "after:$cursor,filterBy:{since:$since},"))
 PULLS_UPDATED_Q = PULLS_Q.replace("orderBy:{field:CREATED_AT,direction:ASC}", "orderBy:{field:UPDATED_AT,direction:DESC}")
+
+
+def parents_by_number(owner: str, name: str, window: list[dict], known: set[int]) -> tuple[list[dict], int]:
+    """In a window (#1339): the parents its issues name, by `## Parent` or
+    GitHub's parent, that the window did not read, each read by number in
+    this repository (one query a page of them), and the count not read: no
+    answer, or an error for that number. A number GitHub says is no issue here
+    (NOT_FOUND: a pull request, or nothing) has no parent to judge, so it is
+    not counted. Another repository's parent is never read (#1119)."""
+    home = f"https://github.com/{owner}/{name}/issues/".lower()
+    nums: set[int] = set()
+    for i in window:
+        num = parent_number(section(i.get("body") or "", {"parent"}), audited)
+        if num is not None:
+            nums.add(num)
+        got = i.get("parent")
+        if isinstance(got, dict) and isinstance(got.get("number"), int) and str(got.get("url") or "").lower().startswith(home):
+            nums.add(got["number"])
+    nums -= known
+    found: list[dict] = []
+    missed = 0
+    ordered = sorted(nums)
+    for c in range(0, len(ordered), PAGE):
+        chunk = ordered[c:c + PAGE]
+        q = ("query($owner:String!,$name:String!){repository(owner:$owner,name:$name){"
+             + " ".join(f"p{x}:issue(number:{x}){{{ISSUE_FIELDS}}}" for x in chunk) + "}}")
+        ans = graphql(f"parents-{owner}-{name}-{c // PAGE + 1}", q, {"owner": owner, "name": name}) or {}
+        data = (ans.get("data") or {}).get("repository")
+        absent = {tuple(e.get("path") or []) for e in ans.get("errors") or []
+                  if isinstance(e, dict) and e.get("type") == "NOT_FOUND"}
+        # An error inside a parent leaves it read in part: not verified, as read_all has it.
+        broken = {(e.get("path") or [None, None])[1] for e in ans.get("errors") or []
+                  if isinstance(e, dict) and len(e.get("path") or []) > 1}
+        for x in chunk:
+            node = data.get(f"p{x}") if isinstance(data, dict) else None
+            if isinstance(node, dict) and node.get("number") == x and f"p{x}" not in broken \
+                    and isinstance(node.get("subIssues"), dict):
+                found.append(node)
+            elif not (isinstance(data, dict) and ("repository", f"p{x}") in absent):
+                missed += 1
+    return found, missed
 
 
 def read_all(kind: str, field: str, query: str, owner: str, name: str, since: str | None = None,
@@ -969,6 +1012,12 @@ def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
 ASKS: list[tuple[str, str]] = []
 
 
+# FC-R03 in a window (#1339): its not verified line, which floor-check records does not count
+# as a record unread (it holds in every window, so it never keeps one).
+WINDOW_CHILDREN = ("a closed issue outside the window that names its parent only in ## Parent is not read, "
+                   "so not verified (--all reads them)")
+
+
 def parent_number(sec: str, repo: str | None) -> int | None:
     """The issue number a child's `## Parent` section names in this
     repository: its first `#N`, or `owner/name#N` when owner/name is the
@@ -982,7 +1031,8 @@ def parent_number(sec: str, repo: str | None) -> int | None:
 
 
 def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None,
-               records_unread: int = 0) -> None:
+               records_unread: int = 0, parents_unread: int = 0,
+               opened: tuple[list[dict], list[str], str | None] | None = None) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
     questions for the person, never failures, at most MAX_QUESTIONS printed in
     a run and the rest counted in one line. FC-R03: an open issue whose every
@@ -994,7 +1044,13 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     with unticked criteria whose ending gives no reason for them. A pass only
     from a whole read (#1331 review, the #1316 rule): a record not read, a
     parent's sub-issues not all read, or an issue whose labels were cut before
-    its kind is known leaves its check not verified, never a pass."""
+    its kind is known leaves its check not verified, never a pass. In a window
+    (#1339), a parent outside it that a child inside names was read by number
+    (`parents_unread` were not), and an open child outside it is found among
+    the open issues (`opened`, read_open's answer): with that list not read
+    whole, no one is asked to close a parent. A closed child outside it that
+    names its parent only in its own `## Parent` is not read, so FC-R03 is
+    not verified there."""
     asks: list[tuple[str, str]] = []
     # Children by parent number: GitHub's sub-issues (only a list read whole), and a child's
     # own `## Parent` section naming `#N` here (plinth's task form writes its parent there).
@@ -1017,6 +1073,12 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         num = parent_number(section(i.get("body") or "", {"parent"}), audited)
         if num is not None and isinstance(i.get("number"), int):
             kids.setdefault(num, {})[str(i.get("url"))] = str(i.get("state"))
+    nodes_open, notes_open, why_open = opened or ([], [], None)
+    open_cut = bool(notes_open or why_open)   # the open issues not all read
+    for i in nodes_open:
+        num = parent_number(section(clean(i.get("body") or "")[0], {"parent"}), audited)
+        if num is not None and i.get("number") not in by_num:
+            kids.setdefault(num, {})[str(i.get("url"))] = "OPEN"
     unread = 0
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
@@ -1028,7 +1090,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
             unread += 1   # its sub-issues were not all read: not verified, never a pass
             continue
         states = list(children.values())
-        if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) \
+        if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) and not open_cut \
                 and not says_stays_open(parent.get("body") or ""):
             asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
                                     "children is closed: close it with its ending, or write why it stays open?")))
@@ -1066,9 +1128,17 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     old_debt("unticked", "completed issues with criteria unticked")
     if records_unread:
         line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
+    elif parents_unread:
+        line("SKIP", f"parent: {parents_unread} parents outside the window could not be read, so not verified")
     elif unread:
         line("SKIP", f"parent: {unread} parents whose sub-issues were not all read not verified")
-    elif not any(r == "parent" for r, _ in asks):
+    elif open_cut:
+        line("SKIP", "parent: the open issues were not all read, so not verified")
+    elif any(r == "parent" for r, _ in asks):
+        pass
+    elif judged is not None:
+        line("SKIP", f"parent: {WINDOW_CHILDREN}")
+    else:
         line("PASS", "parent: every parent's state agrees with its children")
     if not (ending and names):
         return
@@ -1879,15 +1949,33 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
              "dropped": dropped}
 
 
+ASKED: set[str] = set()      # --asked: the questions the runs before showed, by key
+ASKED_NOW: list[str] = []    # those still open, and this run's: the JSON `asked`, for the next run
+
+
+def ask_key(rule: str, msg: str) -> str:
+    """A question's key: a short hash of its rule and line, so the state file holds no text."""
+    return hashlib.sha256(f"{rule}\0{msg}".encode()).hexdigest()[:16]
+
+
 def ask() -> None:
     """The run's questions, taken in turn from each check, so every check with a
     question shows one (#1109 review); at most MAX_QUESTIONS, the rest one line."""
-    queues = {r: [m for q, m in ASKS if q == r] for r in dict.fromkeys(r for r, _ in ASKS)}
-    shown: list[tuple[str, str]] = []
-    while len(shown) < MAX_QUESTIONS and any(queues.values()):
-        for r, q in queues.items():
-            if q and len(shown) < MAX_QUESTIONS:
-                shown.append((r, q.pop(0)))
+    # A question already shown goes after every one that was not, whatever its check (#1339):
+    # left unanswered, three never keep a fourth from being asked.
+    queues: dict[tuple[bool, str], list[str]] = {}
+    for r, m in ASKS:
+        queues.setdefault((ask_key(r, m) in ASKED, r), []).append(m)
+    order: list[tuple[str, str]] = []
+    for before in (False, True):
+        turns = [(r, q) for (was, r), q in queues.items() if was == before]
+        while any(q for _, q in turns):
+            order += [(r, q.pop(0)) for r, q in turns if q]
+    shown = order[:MAX_QUESTIONS]
+    # The keys add up until every question was shown, then start again from this run's.
+    now = [ask_key(r, m) for r, m in shown]
+    told = [k for k in (ask_key(r, m) for r, m in ASKS) if k in ASKED or k in now]
+    ASKED_NOW[:] = now if len(told) == len(ASKS) else told
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(ASKS) > len(shown):
@@ -2186,17 +2274,21 @@ def check(root: Path, repo: str) -> None:
         if not miss:
             line("PASS", f"ending: every completed task or bug{since_cut('ending')} has an ending section ({shown}, from {', '.join(ending_from)})")
 
+    # A parent outside the window that a child inside names is read by number (#1339).
+    edge, edge_unread = parents_by_number(owner, name, issues, known) if since else ([], 0)
+    opened = read_open(owner, name)   # read once, for FC-R03 in a window and the checks after it
+    read_issues = read_issues + edge
     # Every issue continuity reads is cleaned, the ones outside the window too (#1331 review).
     for i in read_issues:
         if "raw" not in i:
             i["raw"] = i.get("body") or ""
             i["body"] = clean(i["raw"])[0]
     continuity(read_issues, ending, criteria_convention(conv)[0], {str(i.get("url")) for i in issues} if since else None,
-               len(issues_unread) + len(pulls_unread))
+               len(issues_unread) + len(pulls_unread), edge_unread, opened if since else None)
+    read_issues = read_issues[:len(read_issues) - len(edge)]   # the other checks read the window's issues, as before
     not_sure(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     reversals(read_issues, {str(i.get("url")) for i in issues} if since else None, len(issues_unread))
     decisions_page(root, read_issues, len(issues_unread), {str(i.get("url")) for i in issues} if since else None)
-    opened = read_open(owner, name)
     same_work(owner, name, opened)
     resolved(owner, name, opened, criteria_convention(conv)[0])
     story(owner, name, read_issues, pulls, opened, STORY_ANCHOR, STORY_WAS, STORY_SIZE)
@@ -2262,12 +2354,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--story-lines", type=int, default=STORY_LINES, metavar="N",
                     help=f"the story's lines: {STORY_LINES} (default) or {STORY_ALL}, the whole story")
     ap.add_argument("--anchor", metavar="SHA=TIME", help="recent changes since this commit and its UTC time")
+    ap.add_argument("--asked", default="", metavar="KEYS",
+                    help="the questions earlier runs showed, comma-separated keys (the JSON `asked`): asked after the others")
     ap.add_argument("--story-was", default="", metavar="IDS",
                     help="the decisions the last story showed, comma-separated (#N@YYYY-MM-DD), re-checked first")
     a = ap.parse_args(argv)
     global STORY_ANCHOR, STORY_WAS, STORY_SIZE, STORY
     STORY, STORY_SIZE = None, a.story_lines
     STORY_WAS = [x for x in a.story_was.split(",") if x]
+    ASKED.clear()
+    ASKED.update(x for x in a.asked.split(",") if re.fullmatch(r"[0-9a-f]{16}", x))
+    ASKED_NOW.clear()
     STORY_ANCHOR = None
     if a.anchor:
         sha, _, at = a.anchor.partition("=")
@@ -2299,7 +2396,8 @@ def main(argv: list[str] | None = None) -> int:
     collected = [] if a.format == "json" else None
     code = run(a)
     if collected is not None:
-        print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY}))
+        print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
+                          "asked": ASKED_NOW}))
     return code
 
 
