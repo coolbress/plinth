@@ -93,7 +93,7 @@ def _requirements_line(raw: str) -> tuple[str | None, str | None]:
     if re.search(r"\s--?hash\b", ln):
         return None, "a hash"
     if "@" in ln or "://" in ln or "/" in ln or "\\" in ln or ln.startswith((".", "~")) \
-            or re.search(r"\.(?:whl|zip|tar|tgz|tbz|txz|tlz|tar\.(?:gz|bz2|xz|lz|lzma))$", ln.split(";")[0].strip(), re.I):
+            or re.search(r"\.(?:whl|zip|tar|tgz|tbz|txz|tlz|tar\.(?:gz|bz2|xz|lz|lzma))$", ln.split(";")[0].strip(), re.IGNORECASE):
         # pip reads a name ending in an archive's extension as a file beside it (#1390 review)
         return None, "a URL or path"
     if "${" in ln or not _REQ_PLAIN.fullmatch(ln):   # pip expands ${VAR}: a value not read here
