@@ -984,9 +984,15 @@ do. Each line it prints comes out as one result:
   taken in turn from each check (FC-R13 asks whether a pull request with no
   trailer was made without AI); the rest are one "N more for a later run"
   line, and while any are left the window is kept, so their records are read
-  again. A parent's children are its GitHub sub-issues and the
+  again; the next run asks first the questions the last one did not show
+  (the state file keeps the shown ones as short hashes, no text, #1339).
+  A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
-  parent is asked about when it or a child is in the window. One with more
+  parent is asked about when it or a child is in the window. In a window, a
+  parent outside it that a child inside names is read by number (one that
+  cannot be read is not verified, and keeps the window); a child outside it
+  that names its parent only in its own `## Parent` cannot be found, so FC-R03
+  is not verified in a window, never a pass (`--all` reads them). One with more
   sub-issues than a page holds (`subIssues(first:50)`) is not verified.
   A `## Parent` section names its parent as `#N`, or as `owner/name#N`
   when that is the audited repository, in any case (#1337); one that names

@@ -1131,7 +1131,9 @@ w("graphql/refs-o-r-1.json", {"data": {"repository": {"i": {"nodes": [{"number":
 PY
 out="$(RECORDS_CHECK_API_DIR="$wcapi" python3 "$checker" --repo o/r --root "$plinthlike" --since 2026-11-10 2>&1)"
 hasnt "a child outside the window still counts: an open child means no question" "issues/20 is open and every"
-has "and the parent's check passes" "PASS  parent: every parent's state agrees with its children"
+# In a window the parent check is never a pass (#1339): a child outside it that names its parent
+# only in its own ## Parent may be one this read did not get.
+has "and the parent's check is not verified in a window, never a pass" "SKIP  parent: a child named only in the ## Parent of an issue outside the window is not read, so not verified (--all reads them)"
 # An issue outside the window is cleaned too: a reason to stay open hidden in a comment does not count.
 python3 - "$wcapi" <<'PY'
 import json, sys

@@ -6673,6 +6673,70 @@ grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run re
   && grep -q '1970-01-01T00:00:00Z' "$rstate" \
   && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
 cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
+# Across the window's edge (#1339): the fixture serves only the window's records, as GitHub's
+# `since` does. A closed child in the window names an open parent outside it in `## Parent`.
+eapi="$work/rec-edge-api"
+edge() { # <parent served by number: yes|no|none> -- writes the window's records; none: the child names no parent
+  rm -rf "$eapi"; mkdir -p "$eapi/graphql" "$eapi/repos/o"
+  python3 - "$eapi" "$1" <<'PY'
+import json, sys
+api, mode = sys.argv[1], sys.argv[2]
+U = "https://github.com/o/r"
+conn = lambda f, n: {"data": {"repository": {f: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": n}}}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+child = {"number": 10, "url": f"{U}/issues/10", "state": "CLOSED", "stateReason": "COMPLETED", "updatedAt": "2026-11-20T00:00:00Z",
+         "body": ("" if mode == "none" else "## Parent\n\n#20\n\n") + "## What to build\n\nx\n\n## Outcome\n\ndone\n",
+         "labels": {"totalCount": 1, "nodes": [{"name": "task"}]}, "subIssues": {"totalCount": 0, "nodes": []}}
+w("graphql/issues-1.json", conn("issues", [child]))
+w("graphql/pulls-1.json", conn("pullRequests", []))
+w("graphql/open-1.json", conn("issues", []))
+w("graphql/history-issues-1.json", conn("issues", []))
+w("graphql/history-pulls-1.json", conn("pullRequests", []))
+w("repos/o/r.json", {"private": False})
+if mode == "yes":
+    w("graphql/parents-o-r-1.json", {"data": {"repository": {"p20": {
+        "number": 20, "url": f"{U}/issues/20", "state": "OPEN", "stateReason": None, "updatedAt": "2026-10-01T00:00:00Z",
+        "body": "## What to build\n\nx\n", "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}}}})
+PY
+  printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z"}\n' > "$rstate"
+  out="$(RECORDS_CHECK_API_DIR="$eapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+}
+edge yes
+grep -q 'parent: https://github.com/o/r/issues/20 is open and every one of its 1 children is closed' <<<"$out" && is "$out" FC-R03 review \
+  && ok "--records in a window: a parent outside it, named by a child inside, is read by number and asked about" || bad "records edge parent read: $(grep 'parent' <<<"$out")"
+edge no
+! grep -q 'PASS  parent' <<<"$out" && grep -q 'parent: 1 parents outside the window could not be read, so not verified' <<<"$out" \
+  && grep -q '2026-11-15T00:00:00Z' "$rstate" \
+  && ok "--records in a window: a parent outside it that cannot be read is not verified, never a pass, and keeps the window" || bad "records edge parent unread: $(grep 'parent' <<<"$out")"
+edge none
+! grep -q 'PASS  parent' <<<"$out" && is "$out" FC-R03 unknown \
+  && grep -q "parent: a child named only in the ## Parent of an issue outside the window is not read, so not verified (--all reads them)" <<<"$out" \
+  && ! grep -q 'window kept' <<<"$out" && ! grep -q '2026-11-15T00:00:00Z' "$rstate" \
+  && ok "--records in a window: the parent check is not verified, never a pass, and the window still moves on" || bad "records edge window: $(grep -E 'parent|window' <<<"$out")"
+# Four questions, three a run (#1339): the next default run asks first what this one did not.
+rm -rf "$eapi"; mkdir -p "$eapi/graphql" "$eapi/repos/o"
+python3 - "$eapi" <<'PY'
+import json, sys
+api, U = sys.argv[1], "https://github.com/o/r"
+conn = lambda f, n: {"data": {"repository": {f: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": n}}}}
+w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
+kid = {"number": 30, "url": f"{U}/issues/30", "state": "CLOSED", "stateReason": "NOT_PLANNED", "updatedAt": "2026-11-20T00:00:00Z",
+       "body": "x\n", "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
+parents = [{"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "updatedAt": "2026-11-20T00:00:00Z",
+            "body": "x\n", "labels": {"totalCount": 0, "nodes": []},
+            "subIssues": {"totalCount": 1, "nodes": [{"number": 30, "url": f"{U}/issues/30", "state": "CLOSED"}]}} for n in (31, 32, 33, 34)]
+w("graphql/issues-1.json", conn("issues", [kid, *parents]))
+for f, k in (("pulls-1", "pullRequests"), ("open-1", "issues"), ("history-issues-1", "issues"), ("history-pulls-1", "pullRequests")):
+    w(f"graphql/{f}.json", conn(k, []))
+w("repos/o/r.json", {"private": False})
+PY
+rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$eapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+first="$(grep -oE 'parent: https://github.com/o/r/issues/3[1-4] ' <<<"$out" | sort | tr -d '\n')"
+out="$(RECORDS_CHECK_API_DIR="$eapi" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+second="$(grep -oE 'parent: https://github.com/o/r/issues/3[1-4] ' <<<"$out" | sort | tr -d '\n')"
+[ "$first" = "parent: https://github.com/o/r/issues/31 parent: https://github.com/o/r/issues/32 parent: https://github.com/o/r/issues/33 " ] \
+  && grep -q 'parent: https://github.com/o/r/issues/34 ' <<<"$second" && grep -q 'questions: 1 more for a later run' <<<"$out" \
+  && ok "--records: a run with four questions asks three, and the next default run asks the fourth first" || bad "records rotation: [$first] then [$second]"
 # FC-R02 (#1109): an issue saying it reverses an earlier one that does not say so is
 # a question (review), read by the person who knows whether it is a reversal.
 rm -rf "$work/rec-api3"; cp -R "$rapi" "$work/rec-api3"
@@ -6871,8 +6935,11 @@ grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earli
 import json, sys
 d = json.load(open(sys.argv[1]))
 # The story keeps the next run's anchor (main's head) and the decisions it showed, ids only (#1109).
-assert set(d) == {"schema", "repo", "when", "story"} and d["repo"] == "o/r", d
+assert set(d) - {"asked"} == {"schema", "repo", "when", "story"} and d["repo"] == "o/r", d
 assert d["story"] == {"anchor": sys.argv[2], "lines": []}, d["story"]
+# The questions this run showed, as keys only (#1339): a short hash each, no text.
+import re
+assert all(re.fullmatch(r"[0-9a-f]{16}", k) for k in d.get("asked", [])) and d.get("asked"), d
 PY2
 # The project story (#1109) comes first in the records lines, before the checks.
 awk '/story: the project from its records/ { s = NR } /o\/r: [0-9]+ issues and/ { r = NR } END { exit !(s && r && s < r) }' <<<"$out" \

@@ -296,18 +296,22 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             "--repo", repo, "--host", host]
     # The story (#1109): its anchor and the decisions the last run showed, from the state file.
     try:
-        prev = json.loads(records_state_path(repo).read_text())
-        prev = prev.get("story") if isinstance(prev, dict) and prev.get("repo") == repo else None
+        whole = json.loads(records_state_path(repo).read_text())
+        whole = whole if isinstance(whole, dict) and whole.get("repo") == repo else {}
     except (OSError, ValueError):
-        prev = None
-    prev = prev if isinstance(prev, dict) else {}
+        whole = {}
+    got = whole.get("story")
+    prev: dict = got if isinstance(got, dict) else {}
+    # The questions the last run showed, asked after the others this time (#1339).
+    asked_keys = [x for x in whole.get("asked") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)]
     was_anchor = prev.get("anchor") if isinstance(prev.get("anchor"), str) \
         and re.fullmatch(r"[0-9a-f]{40,64}", prev["anchor"]) else None
     was = [x for x in prev.get("lines") or [] if isinstance(x, str) and re.fullmatch(r"#\d+@\d{4}-\d\d-\d\d(?:\.\d+)?", x)]
     anchor_args, head = story_anchor(root, was_anchor)
     cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
         + (["--all"] if every else []) + (["--since", since] if since else []) + anchor_args \
-        + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else [])
+        + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else []) \
+        + (["--asked", ",".join(asked_keys)] if asked_keys else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
@@ -361,7 +365,11 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # a record not verified is read again next time (#1109). Ids and times only, no text.
     # Another repository's references are never read by design: they hold no window.
     unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
-                 and "which this run does not read" not in str(x.get("msg", "")) for x in doc.get("results") or [])
+                 and "which this run does not read" not in str(x.get("msg", ""))
+                 and "is not read, so not verified (--all reads them)" not in str(x.get("msg", ""))   # FC-R03 in any window
+                 for x in doc.get("results") or [])
+    shown = [x for x in doc.get("asked") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)]
+    asked_out = {"asked": shown} if shown else {}
     told = doc.get("story") if isinstance(doc.get("story"), dict) else None
     keep = {"anchor": head, "lines": [x for x in told.get("ids") or [] if isinstance(x, str)]} if told and head else None
     state = records_state_path(repo)
@@ -379,7 +387,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
                 state.parent.mkdir(parents=True, exist_ok=True)
                 state.write_text(json.dumps({"schema": "records-state/1", "repo": repo,
                                              **({"when": old["when"]} if isinstance(old.get("when"), str) else {}),
-                                             "story": keep}) + "\n")
+                                             "story": keep, **asked_out}) + "\n")
             except OSError as e:
                 registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next "
                                                        "run re-checks the story it last kept"})
@@ -397,7 +405,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     try:
         state.parent.mkdir(parents=True, exist_ok=True)
         state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when,
-                                     **({"story": keep} if keep else {})}) + "\n")
+                                     **({"story": keep} if keep else {}), **asked_out}) + "\n")
     except OSError as e:
         registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
                                                "the same default window"})
