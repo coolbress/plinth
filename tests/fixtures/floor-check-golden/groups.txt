@@ -7,5 +7,5 @@ group 6: 37 runs
 group 7: 15 runs
 group 8: 24 runs
 group 9: 55 runs
-group 10: 138 runs
+group 10: 155 runs
 group 11: 86 runs
