@@ -441,7 +441,7 @@ changed later. Put the explanation in the question, the options' effects
 in their descriptions, and the recommendation first, marked
 (Recommended). A choice given as a flag is not shown, and a screen left
 with one choice asks that one; arguments that give every choice are asked
-nothing, and only **What starts off** is told, since it asks nothing.
+nothing, and **What starts off** is told after the table, as step 9 says.
 There is no "take every recommendation" shortcut: each choice is explained
 and picked. In text, the same screens, their questions numbered and
 answered together, choices numbered under each. Never pick for the
@@ -669,7 +669,10 @@ never both (`--public` and `--private` together stop the script). The
 name is replaced the same way: one name, the new one.
 
 When the arguments give every row, show the table and ask nothing: the
-command said before an earlier run asks no question when typed again.
+command said before an earlier run asks no question when typed again. Still,
+before the run, say these four, in this order, with nothing asked: the table
+of every row; **What starts off** (step 8), told; in one line, the command to
+type next time; and in one line, how long the run can take. None is skipped.
 
 In text (a `claude -p` run, or a call with no answer), show the same
 numbered table, then: "Create `VISIBILITY` repository `owner/name`? Type 0
