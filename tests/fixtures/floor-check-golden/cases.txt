@@ -137962,6 +137962,20 @@ origin: none (no .copier-answers.yml)
 archetype: no guess (a place this guess does not read)
   evidence: pyproject.toml has a [project.scripts] entry; fits cli
   evidence: requirements.txt has a URL or path, which this guess does not read; fits no archetype
+=== --root $WORK/guess/reqwhl --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (a place this guess does not read)
+  evidence: pyproject.toml has a [project.scripts] entry; fits cli
+  evidence: requirements.txt has a URL or path, which this guess does not read; fits no archetype
+=== --root $WORK/guess/reqtgz --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: no guess (a place this guess does not read)
+  evidence: pyproject.toml has a [project.scripts] entry; fits cli
+  evidence: requirements.txt has a URL or path, which this guess does not read; fits no archetype
 === --root $WORK/guess/reqhash --guess-archetype
 --- exit 0
 --- stdout
@@ -137990,6 +138004,12 @@ origin: none (no .copier-answers.yml)
 archetype: no guess (a place this guess does not read)
   evidence: pyproject.toml has a [project.scripts] entry; fits cli
   evidence: requirements.txt has an option line (-e), which this guess does not follow; fits no archetype
+=== --root $WORK/guess/reqbom --guess-archetype
+--- exit 0
+--- stdout
+origin: none (no .copier-answers.yml)
+archetype: web (a guess for the person to confirm)
+  evidence: a Django dependency; fits web
 === --root $WORK/guess/reqplain --guess-archetype
 --- exit 0
 --- stdout
