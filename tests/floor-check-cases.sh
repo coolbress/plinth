@@ -6913,6 +6913,24 @@ git -C "$remph" add -A && GIT_COMMITTER_DATE=2026-08-01T00:00:00Z GIT_AUTHOR_DAT
 rec "$remph" --all
 grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md)' <<<"$out" && grep -qF '## Final Outcome' "$remph/AGENTS.md" \
   && ok "--records: emphasis removed from a two-word heading later keeps its first commit as the cut-off" || bad "records cutoff emphasis: $(grep 'cut-off' <<<"$out")"
+# The ending rule first written in a merge commit itself (January 1), and `## Outcome` added again
+# elsewhere on June 1: the cut-off is the merge's date, not June's (#1379: --diff-merges=first-parent).
+rmrg="$work/rec-merge"; rm -rf "$rmrg"; cp -R "$rroot" "$rmrg"; rm -rf "$rmrg/.git"
+printf '# Agents\n' > "$rmrg/AGENTS.md"
+git -C "$rmrg" init -q -b main && git -C "$rmrg" add -A && GIT_COMMITTER_DATE=2025-12-01T00:00:00Z GIT_AUTHOR_DATE=2025-12-01T00:00:00Z \
+  git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm base
+git -C "$rmrg" checkout -q -b side && printf 'side\n' > "$rmrg/side.txt" && git -C "$rmrg" add -A \
+  && GIT_COMMITTER_DATE=2025-12-15T00:00:00Z GIT_AUTHOR_DATE=2025-12-15T00:00:00Z git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm side
+git -C "$rmrg" checkout -q main && git -C "$rmrg" -c user.name=t -c user.email=t@t merge -q --no-ff --no-commit side
+printf '# Agents\n\n- Closing an issue writes its ending into the body:\n  `## Outcome`, saying what was verified.\n' > "$rmrg/AGENTS.md"
+git -C "$rmrg" add -A && GIT_COMMITTER_DATE=2026-01-01T00:00:00Z GIT_AUTHOR_DATE=2026-01-01T00:00:00Z \
+  git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm merge
+printf '\nSee `## Outcome` in AGENTS.md.\n' >> "$rmrg/README.md"
+git -C "$rmrg" add -A && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE=2026-06-01T00:00:00Z \
+  git -C "$rmrg" -c user.name=t -c user.email=t@t commit -qm again
+rec "$rmrg" --all
+[ "$(git -C "$rmrg" log -1 --format=%P HEAD~1 | wc -w)" -eq 2 ] && grep -qF 'cut-off: ending 2026-01-01 (AGENTS.md)' <<<"$out" \
+  && ok "--records: a rule first written in a merge commit takes the merge's date as its cut-off" || bad "records cutoff merge: $(grep 'cut-off' <<<"$out")"
 rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
 rec "$work/rec-shallow" --all
 grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \

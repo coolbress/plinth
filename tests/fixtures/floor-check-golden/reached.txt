@@ -1363,6 +1363,7 @@
 10 FC-F09 info
 11 FC-A01 fail
 11 FC-A02 fail
+11 FC-A02 pass
 11 FC-A03 fail
 11 FC-A03 pass
 11 FC-A04 fail

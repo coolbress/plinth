@@ -1172,8 +1172,10 @@ state "the unlabelled ticket offered with a question in Not sure yet: the note s
   "note: issue #5 has no ready-for-agent label; its body names no open blocker, and its GitHub dependency links were not read: look at them on the issue first; its Not sure yet holds 1 question(s) with no default: ask the person first"
 # A ready ticket whose Not sure yet holds a question (#1389): picked as
 # before, with one line to ask first. An empty section, the form's
-# _No response_, a None line and items that each state a default hold none.
+# _No response_, a None line, a line that says nothing is open (#1527) and
+# items that each state a default hold none.
 for body in '' $'## Not sure yet\n\n## Not building\n\n- y' $'### Not sure yet\n\n_No response_' $'## Not sure yet\n\nNone.' \
+    $'## Not sure yet\n\nNothing open.' $'## What to build\n\nDrop `<!--` here.\n\n### Not sure yet\n\nNothing open.\n\n## Not building\n\n- y' \
     $'## Not sure yet\n\n- Keep a draft? Default: no.\n- Show the count? Default: yes.'; do
   put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent "$body")"
   state "a Not sure yet with no open question ($(head -c 30 <<<"${body:-none}" | tr '\n' ' ')): no note" "$d" \
@@ -1184,6 +1186,10 @@ put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent $'## What to build
 state "a Not sure yet with two open questions: still picked, with one line to ask the person first" "$d" \
   "command: /implement #5" "ticket to take: #5, not blocked; the lowest number of the 2 left" \
   "note: issue #5's Not sure yet holds 2 question(s) with no default: ask the person first, and write the answer in the issue before any code"
+# A question under a line that says nothing is open still counts (#1527).
+put "$d/issues.json" "$(tkt 5 'Export to CSV' ready-for-agent $'## Not sure yet\n\nNothing open.\n\n- Quote every field?')"
+state "a question below \"Nothing open.\" still counts" "$d" \
+  "command: /implement #5" "note: issue #5's Not sure yet holds 1 question(s) with no default: ask the person first, and write the answer in the issue before any code"
 put "$d/issues.json" "$(tkt 2 'Other work' '')" "$(tkt 3 'Queue worker' ready-for-agent '## Blocked by
 
 None. Touches the same code as #2; land after it or rebase.')" \
