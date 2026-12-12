@@ -40,9 +40,9 @@ def repository_origin(root: Path) -> tuple[str, str]:
     template, `other-template:<_src_path>` (the adoption record's form) when it
     names another, `none` with no answers file or no `_src_path` in it, and
     `unknown` when the door's own template cannot be read here (#1106 review:
-    never `other-template` for what may be the door's). A source that is a local
-    path, or that holds a space or a character that does not print, is not
-    printed: it may name the owner's machine."""
+    never `other-template` for what may be the door's). Only a `gh:` or
+    `https://` repository address is printed (#1390); any other source is
+    `other-template:local`, not printed: it may name the owner's machine."""
     answers = leftovers.copier_answers(root)
     if answers is None:
         return "none", "no .copier-answers.yml"
@@ -92,7 +92,9 @@ def _requirements_line(raw: str) -> tuple[str | None, str | None]:
         return None, f"an option line ({ln.split()[0]})"
     if re.search(r"\s--?hash\b", ln):
         return None, "a hash"
-    if "@" in ln or "://" in ln or "/" in ln or "\\" in ln or ln.startswith((".", "~")):
+    if "@" in ln or "://" in ln or "/" in ln or "\\" in ln or ln.startswith((".", "~")) \
+            or re.search(r"\.(?:whl|zip|tar|tgz|tbz|txz|tlz|tar\.(?:gz|bz2|xz|lz|lzma))$", ln.split(";")[0].strip(), re.I):
+        # pip reads a name ending in an archive's extension as a file beside it (#1390 review)
         return None, "a URL or path"
     if "${" in ln or not _REQ_PLAIN.fullmatch(ln):   # pip expands ${VAR}: a value not read here
         return None, "a line this guess does not parse"
@@ -151,7 +153,7 @@ def guess_archetype(root: Path) -> tuple[str | None, list[tuple[str, tuple[str, 
         if rf.is_file():
             told: set[str] = set()
             joined = False   # this line ends one a backslash continued: told once, as that line
-            for raw in render.read(rf).splitlines():
+            for raw in render.read(rf).removeprefix("\ufeff").splitlines():   # pip drops a byte-order mark
                 n, what = _requirements_line(raw)
                 if joined:
                     joined = what == "a continued line"
