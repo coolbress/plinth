@@ -6710,7 +6710,7 @@ edge no
   && ok "--records in a window: a parent outside it that cannot be read is not verified, never a pass, and keeps the window" || bad "records edge parent unread: $(grep 'parent' <<<"$out")"
 edge none
 ! grep -q 'PASS  parent' <<<"$out" && is "$out" FC-R03 unknown \
-  && grep -q "parent: a child named only in the ## Parent of an issue outside the window is not read, so not verified (--all reads them)" <<<"$out" \
+  && grep -q "parent: a closed issue outside the window that names its parent only in ## Parent is not read, so not verified (--all reads them)" <<<"$out" \
   && ! grep -q 'window kept' <<<"$out" && ! grep -q '2026-11-15T00:00:00Z' "$rstate" \
   && ok "--records in a window: the parent check is not verified, never a pass, and the window still moves on" || bad "records edge window: $(grep -E 'parent|window' <<<"$out")"
 # Four questions, three a run (#1339): the next default run asks first what this one did not.

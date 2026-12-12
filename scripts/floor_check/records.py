@@ -302,7 +302,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         whole = {}
     got = whole.get("story")
     prev: dict = got if isinstance(got, dict) else {}
-    # The questions the last run showed, asked after the others this time (#1339).
+    # The questions earlier runs showed, asked after the others this time (#1339); --all asks in its own order.
     asked_keys = [x for x in whole.get("asked") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)]
     was_anchor = prev.get("anchor") if isinstance(prev.get("anchor"), str) \
         and re.fullmatch(r"[0-9a-f]{40,64}", prev["anchor"]) else None
@@ -311,7 +311,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
         + (["--all"] if every else []) + (["--since", since] if since else []) + anchor_args \
         + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else []) \
-        + (["--asked", ",".join(asked_keys)] if asked_keys else [])
+        + (["--asked", ",".join(asked_keys)] if asked_keys and not every else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
