@@ -88,7 +88,7 @@ after the number are fine. Reversing is fine; the record must say it. A
 decision made the same day or the day before, with nothing built on it, is
 rewritten as the current decision instead: the edit history keeps the earlier
 text. `/plinth:floor-check records` asks about a reversal the earlier record
-does not say.
+does not say, drafts the line, and adds it once the person approves it.
 
 Distinguish **completed** from **cancelled**, **superseded**, and **moved to a
 follow-up** — closing is not one state. Distinguish an automated check from an

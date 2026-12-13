@@ -1519,6 +1519,7 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
             asks.append(("reversal", (f"reversal: {i.get('url')} says it reverses {e.get('url')} "
                                       f"(\"{quote}\"), and {e.get('url')} does not say so: add a dated "
                                       f"\"reversed by #{i['number']}\" line to it, or is it not a reversal?{by(i)}")))
+            DRAFTABLE[asks[-1][1]] = {"kind": "reversal", "record": n, "by": i["number"]}
     ASKS.extend(asks)
     if records_unread:
         line("SKIP", f"reversal: {records_unread} records not read, so reversals not all verified", at=left(records_unread, unread))
@@ -2103,6 +2104,12 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
 
 # The records a question needs read again beside those its line links, by its line (#1109).
 ASK_AT: dict[str, set[int]] = {}
+# The questions a fixed line answers, by question, and those of them this run showed: the JSON `asks`,
+# which records-write.py --offer drafts from (#1109). Numbers alone. A parent is not here: closing it is
+# the person's, after they wrote its ending.
+DRAFTABLE: dict[str, dict] = {}
+SHOWN_ASKS: list[dict] = []
+ENDED_UNDER: set[str] = set()   # the headings this repository ends an issue under
 # The records earlier runs left, by number (--again): read and judged whatever the window.
 AGAIN: set[int] = set()
 
@@ -2144,6 +2151,7 @@ def ask() -> None:
     now = [ask_key(r, m) for r, m in shown]
     told = [k for k in (ask_key(r, m) for r, m in ASKS) if k in ASKED or k in now]
     ASKED_NOW[:] = now if len(told) == len(ASKS) else told
+    SHOWN_ASKS[:] = [DRAFTABLE[m] for _, m in shown if m in DRAFTABLE]
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(ASKS) > len(shown):
@@ -2432,6 +2440,7 @@ def check(root: Path, repo: str) -> None:
     completed = [i for i in issues if i.get("state") == "CLOSED" and i.get("stateReason") == "COMPLETED"]
 
     ending, ending_from = ending_convention(conv)
+    ENDED_UNDER.update(ending)
     # A convention read from the owner's .github repository has no history here: the rule
     # gets no cut-off, whatever this checkout's copy says (#1109 review).
     for rule, (_, where) in (("ending", (ending, ending_from)), ("criteria", criteria_convention(conv)),
@@ -2594,7 +2603,8 @@ def main(argv: list[str] | None = None) -> int:
     code = run(a)
     if collected is not None:
         print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
-                          "asked": ASKED_NOW, "waiting": waiting(), "read": sorted(content_read)}))
+                          "asked": ASKED_NOW, "waiting": waiting(), "read": sorted(content_read),
+                          "asks": SHOWN_ASKS, "ending": sorted(ENDED_UNDER)}))
     return code
 
 
@@ -2608,6 +2618,9 @@ def run(a: argparse.Namespace) -> int:
     hosts_in.clear()
     homes.clear()
     content_read.clear()
+    DRAFTABLE.clear()
+    SHOWN_ASKS.clear()
+    ENDED_UNDER.clear()
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")

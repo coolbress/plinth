@@ -68,6 +68,19 @@ if [ -n "$n" ] && [ "$n" -le 40 ] && grep -qF 'do not run anything that writes' 
 then ok "the read-only rule is at line $n of SKILL.md, within the first 40"
 else bad "no '**Read-only.**' paragraph within SKILL.md's first 40 lines that says not to write and never to run a printed command (found at line ${n:-none})"; fi
 
+# The one exception (#1109) is named in that paragraph, and is the only call in the skill to the script that
+# writes: one draft by its id, in a later turn, never from the turn that showed it or for several at once.
+# The exact wording is pinned: changing who may write, or when, changes this line too.
+body="$(tr '\n' ' ' < "$skill" | tr -s ' ')"
+if grep -qF 'One exception: in a later turn, a line `floor-check records` drafted, once the person approved that draft' <<<"$rule" \
+   && grep -qF 'When the person approves a draft it showed, in a later turn, run this and give its output whole:' <<<"$body" \
+   && grep -qF 'One yes writes one draft: to "all of them", ask about each in turn.' <<<"$body" \
+   && grep -qF 'Read no record between the yes and the command, and change none any other way.' <<<"$body" \
+   && [ "$(grep -c 'records-write' "$skill")" = 1 ] \
+   && grep -qxF '`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/records-write.py" --repo <owner/name> --draft <id>`.' "$skill"
+then ok "the one write is named: an approved draft of floor-check records, one at a time, in a later turn, through records-write.py"
+else bad "SKILL.md's one exception to read-only is not as pinned here: one approved draft, in a later turn, through records-write.py --draft"; fi
+
 # The description says what the skill reads and what it leaves (#1105): the
 # protection rules, the base files and the agent's safety, the offer of one
 # pull request the person approves, nothing changed in the repository and one
@@ -75,10 +88,11 @@ else bad "no '**Read-only.**' paragraph within SKILL.md's first 40 lines that sa
 desc="$(sed -n 's/^description: //p' "$skill" | head -1)"
 missing=""
 for w in "protection rules" "base files" "the agent's safety" "one pull request the person approves" \
-         "Changes nothing in the repository" "keeps one note on this machine" "issue and pull-request records"; do
+         "Changes nothing in the repository" "keeps one note on this machine" "issue and pull-request records" \
+         "a line on an issue is written only once the person approves its draft"; do
   grep -qF -- "$w" <<<"$desc" || missing="$missing; $w"
 done
-if [ -n "$desc" ] && [ -z "$missing" ]; then ok "the description names what it checks, the pull request it offers, and the one note it keeps"
+if [ -n "$desc" ] && [ -z "$missing" ]; then ok "the description names what it checks, the pull request it offers, the one note it keeps and the one line it may write"
 else bad "the description lacks: ${missing#; }"; fi
 
 echo "$pass passed, $fail failed"

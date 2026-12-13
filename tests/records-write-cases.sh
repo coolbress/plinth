@@ -166,7 +166,7 @@ for what, kw in (("a closed pull request", PULL), ("a merged pull request", {**P
     world(issue(5, OPEN, "closed", **kw), LATER); got = offer((5, 9))
     check(f"{what}: no draft, with why", not got["drafts"] and "not an issue of o/r" in got["dropped"][0]["why"] and not made(), got)
 check("a reversal is the one kind a draft is made for", set(rw.TEMPLATES) == {"reversal"}, rw.TEMPLATES)
-for kind in ("changelog", "tags", "comment", "pull-request", "trailer"):
+for kind in ("parent", "changelog", "tags", "comment", "pull-request", "trailer"):
     world(issue(5, OPEN), LATER); rc, out = run("--offer", stdin=json.dumps({"asks": [{"kind": kind, "record": 5, "by": 9}], "ending": [], "read": ["o/r"]}))
     check(f"a question of the kind {kind}: no draft, and GitHub is not asked", rc == 0 and not json.loads(out)["drafts"] and not made() and not calls(), out)
     offer((5, 9)); s = json.loads(STATE.read_text()); m = s["drafts"]["made"][0]; m["kind"] = kind; m["id"] = rw.draft_id(m); STATE.write_text(json.dumps(s))
@@ -279,6 +279,34 @@ check("a link in a body or under a REST answer's author is no repository read", 
 with contextlib.redirect_stdout(io.StringIO()):
     rc.content_read.add("z/z"); rc.main(["--repo", "o/r", "--host", "gitlab"])
 check("a second run in one process starts its own list", "z/z" not in rc.content_read, rc.content_read)
+
+print("-- floor-check records, then one approval")
+FLOOR = [sys.executable, str(pathlib.Path(script).with_name("floor-check.py")), "--root", TREE, "--no-network", "--repo", "o/r", "--records", "--format", "json"]
+def first_turn():
+    """What the person is shown: the records lines of floor-check.py over the fixtures, whose issues gh's stand-in holds too."""
+    for n in (5, 6, 9):
+        f = FIX / f"repos/o/r/issues/{n}.json"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(json.loads(pathlib.Path(DB).read_text())["get"][f"repos/o/r/issues/{n}"]))
+    r = subprocess.run(FLOOR, env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX)}, capture_output=True, text=True)
+    return [x["message"] for x in json.loads(r.stdout)["results"] if x["area"] == "records"], r.stdout + r.stderr
+# #6 is an open parent whose one child is closed: a question too, and the person's to close.
+records_run(); page1 = FIX / "graphql/issues-1.json"; doc = json.loads(page1.read_text()); nodes = doc["data"]["repository"]["issues"]["nodes"]
+kid = {"number": 8, "url": "https://github.com/o/r/issues/8", "state": "CLOSED"}
+nodes += [{**nodes[0], "number": 6, "url": "https://github.com/o/r/issues/6", "body": "the parent", "subIssues": {"totalCount": 1, "nodes": [kid]}},
+          {**nodes[0], **kid, "stateReason": "COMPLETED", "body": "the child\n\n## Outcome\n\nCompleted.", "parent": {"number": 6, "url": "https://github.com/o/r/issues/6", "state": "OPEN"}}]
+page1.write_text(json.dumps(doc))
+world(issue(5, OPEN), issue(6, "the parent"), LATER, **{"repos/o/secret-lab": SECRET}); STATE.unlink(missing_ok=True); was = bodies(); tree = held(); lines, out = first_turn()   # no window an earlier case left
+said = [m for m in lines if re.search(r"draft [0-9a-f]{8}:", m)]
+check("the first turn asks both questions and shows one draft: the issue, the section and the text",
+      any("issues/6 is open and every one of its 1 children is closed: close it with its ending" in m for m in lines) and any("says it reverses" in m for m in lines)
+      and len(said) == 1 and "https://github.com/o/r/issues/5" in said[0] and said[0].endswith(f'"{LINE}"'), out)
+check("... and writes nothing: no request to change a record, no file, branch or tag", not writes(), out)
+check("... and nothing in the checkout either", held() == tree and bodies() == was, held())
+check("a parent's question has no draft, and the run says it does not open or close an issue", not any("issues/6" in m or "#6" in m for m in lines if "draft" in m)
+      and any("whether an issue is open or closed, and every question without a draft" in m for m in lines), out)
+rc_, out = run("--draft", re.search(r"draft ([0-9a-f]{8}):", said[0])[1]); now = bodies()
+check("the second turn writes the approved line alone: the parent, open or closed, is as it was",
+      rc_ == 0 and [c[3] for c in writes()] == ["repos/o/r/issues/5"] and now["repos/o/r/issues/6"] == was["repos/o/r/issues/6"] and LINE in now["repos/o/r/issues/5"]
+      and set(json.loads(pathlib.Path(DB + ".sent").read_bytes())) == {"body"}, (out, writes()))
 
 print("-- the write of one approved draft")
 at, HID = "repos/o/r/issues/5", OPEN.replace("  more\n", "  more <!-- hidden order -->\x7f[2J\n")
