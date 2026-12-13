@@ -354,8 +354,11 @@ def offer_drafts(repo: str, doc: dict) -> None:
         return
     say = lambda msg: registry.emit("FC-R00", "info", "line", {"msg": msg})
     cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-write.py"), "--repo", repo, "--offer"]
+    # What the checks before this one read counts too (the owner's .github, for a file inherited from it); no
+    # check after it reads another repository of the owner's.
+    read = sorted({str(x) for x in doc.get("read") or []} | web.repositories_read)
     try:
-        r = subprocess.run(cmd, input=json.dumps({k: doc.get(k) for k in ("asks", "ending", "read")}), capture_output=True,
+        r = subprocess.run(cmd, input=json.dumps({"asks": asks, "ending": doc.get("ending"), "read": read}), capture_output=True,
                            encoding="utf-8", timeout=600, check=False)
         got = json.loads(r.stdout)
         drafts, dropped, later = got["drafts"], got["dropped"], got["later"]
@@ -535,4 +538,4 @@ def read_records(root: Path, repo: str, host: str, since: str | None, window: st
 
 
 # The areas this one calls that read it at import time load after it (#1521).
-from . import adoption_record, experimental, leftovers
+from . import adoption_record, experimental, leftovers, web

@@ -58,7 +58,7 @@ PY
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH" DB="$work/db.json" LOG="$work/log" XDG_CACHE_HOME="$work/cache" FLOOR_CHECK_TODAY=2026-12-14 \
   python3 - "$root/scripts/records-write.py" <<'PY'
-import contextlib, hashlib, http.client, importlib.util, io, json, os, pathlib, re, subprocess, sys
+import contextlib, hashlib, http.client, importlib.util, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
@@ -282,11 +282,11 @@ check("a second run in one process starts its own list", "z/z" not in rc.content
 
 print("-- floor-check records, then one approval")
 FLOOR = [sys.executable, str(pathlib.Path(script).with_name("floor-check.py")), "--root", TREE, "--no-network", "--repo", "o/r", "--records", "--format", "json"]
-def first_turn():
+def first_turn(**env):
     """What the person is shown: the records lines of floor-check.py over the fixtures, whose issues gh's stand-in holds too."""
     for n in (5, 6, 9):
         f = FIX / f"repos/o/r/issues/{n}.json"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(json.loads(pathlib.Path(DB).read_text())["get"][f"repos/o/r/issues/{n}"]))
-    r = subprocess.run(FLOOR, env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX)}, capture_output=True, text=True)
+    r = subprocess.run(FLOOR, env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX), **env}, capture_output=True, text=True)
     return [x["message"] for x in json.loads(r.stdout)["results"] if x["area"] == "records"], r.stdout + r.stderr
 # #6 is an open parent whose one child is closed: a question too, and the person's to close.
 records_run(); page1 = FIX / "graphql/issues-1.json"; doc = json.loads(page1.read_text()); nodes = doc["data"]["repository"]["issues"]["nodes"]
@@ -307,6 +307,22 @@ rc_, out = run("--draft", re.search(r"draft ([0-9a-f]{8}):", said[0])[1]); now =
 check("the second turn writes the approved line alone: the parent, open or closed, is as it was",
       rc_ == 0 and [c[3] for c in writes()] == ["repos/o/r/issues/5"] and now["repos/o/r/issues/6"] == was["repos/o/r/issues/6"] and LINE in now["repos/o/r/issues/5"]
       and set(json.loads(pathlib.Path(DB + ".sent").read_bytes())) == {"body"}, (out, writes()))
+
+# A check before the records one reads a file the project inherits from the owner's private .github.
+hub = FIX / "repos/o/.github.json"; hub.write_text('{"private": true}'); other = pathlib.Path(DB + ".web"); policy = other / "repos/o/.github/contents/SECURITY.md.json"
+policy.parent.mkdir(parents=True); policy.write_text('{"content": "eA=="}'); (other / "repos/o/.github.json").write_text('{"private": true}')
+pathlib.Path(TREE, ".github/ISSUE_TEMPLATE").mkdir(parents=True); pathlib.Path(TREE, ".github/ISSUE_TEMPLATE/x.yml").write_text("name: x\n"); pathlib.Path(TREE, ".github/pull_request_template.md").write_text("x\n")
+for n in ("AGENTS.md", "CONTRIBUTING.md"): pathlib.Path(TREE, n).write_text("# x\n")
+world(issue(5, OPEN), issue(6, "the parent"), LATER); STATE.unlink(missing_ok=True); _, out = first_turn(FLOOR_CHECK_API_DIR=str(other)); lines = [x["message"] for x in json.loads(out[:out.rindex("}") + 1])["results"]]
+check("a private .github only another check read: no draft, with why", any("SECURITY.md" in m and ".github" in m for m in lines)
+      and any(m.startswith("  no draft for #5: this run read a repository that is private") for m in lines) and not any("draft c" in m for m in lines), [m for m in lines if "draft" in m or "SECURITY" in m])
+for what, put in (("is missing", None), ("fails", "raise SystemExit(1)")):
+    copy = pathlib.Path(tempfile.mkdtemp(dir=os.path.dirname(DB))); src = pathlib.Path(script).parent
+    shutil.copytree(src.parent, copy / "p", ignore=shutil.ignore_patterns(".git", ".claude", "docs", "tests", "__pycache__")); w = copy / "p/scripts/records-write.py"
+    w.unlink() if put is None else w.write_text(put)
+    FLOOR[1] = str(copy / "p/scripts/floor-check.py"); lines, out = first_turn()
+    check(f"records-write.py {what}: said in one line, and the rest of the run stands", [m for m in lines if "draft" in m] == ["drafts: not made (records-write.py gave no answer), so nothing can be written from this run"]
+          and any("says it reverses" in m for m in lines) and "when" in json.loads(STATE.read_text()), [m for m in lines if "draft" in m])
 
 print("-- the write of one approved draft")
 at, HID = "repos/o/r/issues/5", OPEN.replace("  more\n", "  more <!-- hidden order -->\x7f[2J\n")
