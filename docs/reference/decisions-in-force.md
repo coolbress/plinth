@@ -22,8 +22,9 @@ contradict an earlier decision; open the record before relying on a line.
 - **Recording a reversal.** Reversing a decision is allowed; the records must
   say it. The earlier record gets a dated line, `- YYYY-MM-DD: reversed by #N.`,
   under its `## Decisions` (or its Outcome for a closed task), as #1109 decided
-  on 2026-11-25; the words in brackets that line once ended in went on
-  2026-12-13, and a line that has them stays valid. Then replace the line here.
+  on 2026-11-25; the bracketed words that line used to end in were dropped on
+  2026-12-13; a line that still has them stays valid. Then replace the line
+  here.
 - **Two records that disagree** with no reversal line between them are listed
   under [Unresolved](#unresolved-two-records-disagree) until a person decides
   which holds and the earlier record says so.
