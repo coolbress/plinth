@@ -16,7 +16,8 @@ path = args[-1]
 got = db["get"].get(path)
 status = 404 if got is None else got.get("__status", 200)
 if "-i" in args:
-    print(f"HTTP/2.0 {status} x\n\n" + (json.dumps(got) if status == 200 else "{}"))
+    if status:
+        print(f"HTTP/2.0 {status} x\n\n" + (json.dumps(got) if status == 200 else "{}"))
 elif status == 200:
     print(json.dumps(got))
 else:
@@ -26,46 +27,35 @@ PY
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH" DB="$work/db.json" LOG="$work/log" XDG_CACHE_HOME="$work/cache" FLOOR_CHECK_TODAY=2026-12-14 \
   python3 - "$root/scripts/records-write.py" <<'PY'
-import importlib.util, json, os, pathlib, subprocess, sys
+import hashlib, importlib.util, json, os, pathlib, subprocess, sys
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
 STATE = pathlib.Path(os.environ["XDG_CACHE_HOME"]) / "plinth/github-o-r/records.json"
 passed = failed = 0
-
-
 def check(what, good, got=""):
     global passed, failed
     passed, failed = passed + bool(good), failed + (not good)
     print(f"  PASS  {what}" if good else f"  FAIL  {what}: {str(got)[:600]}")
-
-
 def issue(n, body, state="open", **kw):
     return {"number": n, "html_url": f"https://github.com/o/r/issues/{n}", "state": state, "body": body,
             "updated_at": "2026-12-01T00:00:00Z", **kw}
-
-
 def world(*issues, private=False, **more):
     get = {f"repos/o/r/issues/{i['number']}": i for i in issues}
     get["repos/o/r"] = {"private": private}
     json.dump({"get": {**get, **more}}, open(DB, "w"))
     open(LOG, "w").close()
-
-
 def run(*args, stdin=""):
     r = subprocess.run([sys.executable, script, "--repo", "o/r", *args], input=stdin, capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
-
-
 def offer(*pairs, **kw):
     asks = [{"kind": "reversal", "record": a, "by": b} for a, b in pairs]
     rc, out = run("--offer", stdin=json.dumps({"asks": asks, "ending": ["outcome"], "read": ["o/r"], **kw}))
     return json.loads(out) if rc == 0 else {"rc": rc, "out": out}
-
-
 made = lambda: json.loads(STATE.read_text()).get("drafts", {}).get("made", [])
 calls = lambda: [json.loads(x) for x in open(LOG)]
-writes = lambda: [c for c in calls() if "-X" in c or "--method" in c or c[0] != "api"]
+# Anything but `gh api <path>` or `gh api -i <path>`: a flag more (`-f`, `-X`) can make it a write.
+writes = lambda: [c for c in calls() if not (c[:1] == ["api"] and len(c[1:]) - (c[1:2] == ["-i"]) == 1 and c[-1].startswith("repos/"))]
 LINE = "- 2026-12-14: reversed by #9."
 OPEN = "## What\n\nx\n\n## Decisions\n\n- Decided 2026-11-01: a.\n  more\n\n## Acceptance criteria\n\n- [ ] one\n- [x] two\n"
 LATER = issue(9, "this reverses #5")
@@ -82,7 +72,7 @@ check("the state file holds no text of the record", "Decided 2026-11-01" not in 
 
 m = made()[0]
 check("the draft fixes the text, the record's time and its body's hash, and its id names all of them",
-      [m["insert"], m["updated"], m["body"], m["id"]] == [LINE + "\n", "2026-12-01T00:00:00Z", rw.digest(OPEN), rw.draft_id(m)]
+      [m["insert"], m["updated"], m["body"], m["id"]] == [LINE + "\n", "2026-12-01T00:00:00Z", hashlib.sha256(OPEN.encode()).hexdigest(), rw.draft_id(m)]
       and all(rw.draft_id({**m, k: 1}) != m["id"] for k in m if k != "id"), m)
 world(issue(5, OPEN.replace("  more\n", "  more\n" + LINE + "\n")), LATER); got = offer((5, 9))
 check("a record that already says it: no draft, and the last run's drafts are gone",
@@ -108,9 +98,13 @@ placed("Windows line ends stay, and the line has one too", "## Decisions\r\n- a\
 placed("after HTML, a blank line first, or the line would be part of it", "## Decisions\n<b>\nx\n</b>\n", f"## Decisions\n<b>\nx\n</b>\n\n{LINE}\n")
 placed("a heading inside a code block is none", "```\n## Decisions\n```\n", f"```\n## Decisions\n```\n\n## Decisions\n\n{LINE}\n", under=None)
 placed("a subheading ends the list the line joins", "## Decisions\n- a\n### More\nb\n", f"## Decisions\n- a\n{LINE}\n### More\nb\n")
-for what, body in (("a code block", "## Decisions\n- a\n```\nx\n"), ("a comment", "## Decisions\n- a\n<!-- x\n")):
+placed("the heading itself before a longer one", "## Decisions needed\n- q\n\n## Decisions\n- a\n", f"## Decisions needed\n- q\n\n## Decisions\n- a\n{LINE}\n")
+placed("closed twice: under the last ending", "## Outcome\na\n\n## Outcome\nb\n", f"## Outcome\na\n\n## Outcome\nb\n{LINE}\n", "closed", "Outcome")
+for what, body in (("a code block left open", "## Decisions\n- a\n```\nx\n"), ("a comment left open", "## Decisions\n- a\n<!-- x\n"),
+                   ("a fence no line closes (`` ``` y``)", "## Decisions\n```\nx\n``` y\n- a\n"), ("an underlined heading", "## Decisions\n- a\n\nNext\n====\n\ny\n"),
+                   ("raw HTML past a blank line", "## Decisions\n<pre>\na\n\nb\n\n## Next\n</pre>\n")):
     world(issue(5, body), LATER); got = offer((5, 9))
-    check(f"{what} left open: no draft, with why", not got["drafts"] and "open code block or comment" in got["dropped"][0]["why"], got)
+    check(f"{what}: no draft, with why", not got["drafts"] and "no place in its body" in got["dropped"][0]["why"], got)
 
 print("-- what gets no draft")
 world(*(issue(n, OPEN) for n in (1, 2, 3, 4)), LATER); got = offer((1, 9), (2, 9), (3, 9), (4, 9))
@@ -119,8 +113,10 @@ for what, kw in (("an empty body", {"body": ""}), ("no body", {"body": None}), (
                  ("an issue moved to another repository", {"html_url": "https://github.com/o/z/issues/1"})):
     world({**issue(5, OPEN), **kw}, LATER); got = offer((5, 9))
     check(f"{what}: no draft, with why", not got["drafts"] and len(got["dropped"][0]["why"]) > 10, got)
-world(LATER); got = offer((5, 5), (404, 9))
-check("a question naming one record twice, a record not there: no draft, each with why", not got["drafts"] and len(got["dropped"]) == 2, got)
+world(issue(5, OPEN), LATER, issue(12, "x")); got = offer((5, 5), (404, 9), (5, 99999), (5, -1))
+check("one record twice, a record not there, a later one not there: no draft, each with why", not got["drafts"] and len(got["dropped"]) == 4, got)
+got = offer((5, 9), (5, 9), (5, 12))
+check("one draft for a record, its others left for later", len(got["drafts"]) == 1 and got["later"] == 2, got)
 world(issue(5, OPEN), LATER); got = offer(("5; x", 9), (5, "9 and more"))
 check("a slot that is not a number: no draft", not got["drafts"] and len(got["dropped"]) == 2, got)
 
@@ -135,7 +131,7 @@ for what, text in (("a home path", "/Users/" + "x/y"), ("a Linux home path", "/h
                    ("HTML", "<img src=x>"), ("a link outside the repository", "https://evil.example/x")):
     world(issue(5, OPEN), LATER)
     rw.rc.audited = rw.web.audited = "o/r"; rw.TEMPLATES["reversal"] = "- {date}: reversed by #{by}. " + text
-    got = rw.offer("o/r", {"asks": [{"kind": "reversal", "record": 5, "by": 9}]})
+    got = rw.offer("o/r", {"asks": [{"kind": "reversal", "record": 5, "by": 9}], "ending": [], "read": []})
     check(f"a template holding {what}: dropped with the reason", not got["drafts"] and got["dropped"][0]["why"].startswith("line 1: ")
           and text not in json.dumps(got), got)
 
@@ -150,6 +146,7 @@ def private(what, read, ok, public=True, **more):
 
 private("a private repository of the owner read: no draft, with why", ["o/r", "o/secret"], False, **{"repos/o/secret": {"private": True}})
 private("a read whose answer is not known: no draft", ["o/secret"], False, **{"repos/o/secret": {"__status": 502}})
+private("gh gives no answer, and a request without the login would say 404: no draft", ["o/secret"], False, **{"repos/o/secret": {"__status": 0}})
 private("another owner's repository, which this run may not ask about: no draft", ["z/z"], False)
 private("a public one read", ["o/pub", "coolbress/plinth"], True, **{"repos/o/pub": {"private": False}, "repos/coolbress/plinth": {"private": False}})
 private("one that is not there (the owner has no .github)", ["o/.github"], True)
@@ -161,7 +158,8 @@ check("... whose private read stays with the drafts, for the day it is public", 
 print("-- when it cannot go on")
 world(issue(5, OPEN), LATER); STATE.unlink(); STATE.mkdir(); got = offer((5, 9)); STATE.rmdir()
 check("the state file cannot be written: no draft is shown", not got["drafts"] and "state file was not written" in got["dropped"][0]["why"], got)
-rc, out = run("--offer", stdin="["); check("questions that are not JSON", rc == 2, out)
+for what, text in (("not JSON", "["), ("without the repositories read", '{"asks": [], "ending": []}')):
+    rc, out = run("--offer", stdin=text); check(f"questions {what}: refused", rc == 2, out)
 
 print(f"-- {passed} passed, {failed} failed")
 sys.exit(failed > 0)
