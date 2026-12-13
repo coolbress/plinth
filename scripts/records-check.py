@@ -163,6 +163,28 @@ def repo_of(path: str) -> str:
     return "/".join(parts[1:3]) if parts[0] == "repos" and len(parts) >= 3 else path
 
 
+# The repositories whose content this run asked for, whatever the answer was, and those an answer came
+# from: the JSON's `read`, which decides whether a public record may be written after it. rest() and
+# graphql() add to it; visibility() does not (Decided 2026-12-14, #1109): it asks whether a repository
+# is public, and keeps no more.
+content_read: set[str] = set()
+ANSWERED_FROM = re.compile(r"https://(?:github\.com|api\.github\.com/repos)/([\w.-]+/[\w.-]+)(?:[/?#]|$)", re.IGNORECASE)
+
+
+def came_from(answer: Any, deep: bool) -> None:
+    """Add the repositories an answer's own links name: GitHub answers for a transferred issue with the
+    new repository's, and a parent, a sub-issue or a linked pull request may be another's. A REST answer
+    is read at its top (`deep` false): the links below are its author's."""
+    for x in answer if isinstance(answer, list) else [answer]:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                m = ANSWERED_FROM.match(v) if k in ("url", "html_url") and isinstance(v, str) else None
+                if m:
+                    content_read.add(m.group(1).lower())
+                elif deep and isinstance(v, (dict, list)):
+                    came_from(v, True)
+
+
 # The audited repository as its records' URLs name it: GitHub follows a renamed one, so a
 # --repo with the old name reads records whose URLs carry the new.
 homes: set[str] = set()
@@ -224,8 +246,17 @@ def fixture_dir() -> Path | None:
     return Path(d) if d else None
 
 
-def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
-    """GET api.github.com/<path>: (status, JSON). Status 0 means no answer."""
+def rest(path: str) -> tuple[int, Any]:
+    """GET api.github.com/<path>, content of its repository: (status, JSON). Status 0 means no answer."""
+    guard(repo_of(path))
+    content_read.add(repo_of(path).lower())
+    status, data = rest_answer(path)
+    came_from(data, False)
+    return status, data
+
+
+def rest_answer(path: str, visibility: bool = False) -> tuple[int, Any]:
+    """rest()'s request, and visibility()'s: no one else calls it."""
     seen = path if visibility else None
     guard(repo_of(path), seen)
     d = fixture_dir()
@@ -256,11 +287,16 @@ def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
 
 
 def visibility(full: str) -> tuple[int, Any]:
-    """GET repos/<owner>/<name> for a repository under the audited owner,
-    the only read of another repository a run makes (#1231)."""
+    """Whether a repository under the audited owner is public: GET repos/<owner>/<name>, the only
+    request for another repository a run makes (#1231). Of the answer, only the status, the owner
+    it names now and `private` leave this function."""
     if not repo_name_ok(full):
         raise ForeignRepository(f"a request for {full}, which is not a repository name")
-    return rest(f"repos/{full}", visibility=True)
+    status, d = rest_answer(f"repos/{full}", visibility=True)
+    if not isinstance(d, dict):
+        return status, None
+    named = d.get("full_name")
+    return status, {"owner": named.split("/", 1)[0].lower() if isinstance(named, str) else None, "private": d.get("private")}
 
 
 def rest_plain(path: str) -> tuple[int, Any]:
@@ -281,6 +317,14 @@ def rest_plain(path: str) -> tuple[int, Any]:
 def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
     """The whole answer ({data, errors}), or None when there was none. An
     answer may carry both data and errors; the caller reads each part."""
+    content_read.add(f"{variables.get('owner')}/{variables.get('name')}".lower())
+    answer = graphql_answer(name, query, variables)
+    came_from(answer, True)
+    return answer
+
+
+def graphql_answer(name: str, query: str, variables: dict[str, Any]) -> dict | None:
+    """graphql()'s request: no one else calls it."""
     repo = f"{variables.get('owner')}/{variables.get('name')}"
     guard(repo)
     d = fixture_dir()
@@ -705,13 +749,12 @@ def judge_repo_names(repo: str) -> None:
             line("WARN", f"repo-name: a repository of this owner that does not exist or is not visible to this login "
                          f"is named in {where} (its name is in those records)", "repo-name", at=repo_refs[r])
             found += 1
-        elif st == 200 and isinstance(d, dict) and isinstance(d.get("full_name"), str) \
-                and d["full_name"].split("/", 1)[0].lower() != owner:
+        elif st == 200 and isinstance(d, dict) and d["owner"] not in (None, owner):
             # Renamed or moved to another owner: GitHub answered through a redirect. Not judged.
             line("SKIP", f"repo-name: a repository named in {where} not verified (it moved to another owner)",
                  at=repo_refs[r])
             unread += 1
-        elif st == 200 and isinstance(d, dict) and isinstance(d.get("private"), bool):
+        elif st == 200 and isinstance(d, dict) and isinstance(d["private"], bool):
             if d["private"] and public:
                 line("WARN", f"repo-name: a private repository of this owner is named in {where}, which anyone can "
                              "read; its name is not printed here: open those records to see it", "repo-name", at=repo_refs[r])
@@ -1635,7 +1678,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
 CLOSERS = 5
 OPEN_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title updatedAt body parent{number} labels(first:LABELS){nodes{name}} subIssuesSummary{total completed}
+nodes{number url title updatedAt body parent{number url} labels(first:LABELS){nodes{name}} subIssuesSummary{total completed}
 closedByPullRequestsReferences(first:CLOSERS){totalCount nodes{url merged}}}}}}""".replace(
     "first:PAGE", f"first:{PAGE}").replace("first:CLOSERS", f"first:{CLOSERS}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 # A conventional prefix ("feat(x): ", "Record: ") says what kind of ticket, not what work.
@@ -2551,7 +2594,7 @@ def main(argv: list[str] | None = None) -> int:
     code = run(a)
     if collected is not None:
         print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
-                          "asked": ASKED_NOW, "waiting": waiting()}))
+                          "asked": ASKED_NOW, "waiting": waiting(), "read": sorted(content_read)}))
     return code
 
 
@@ -2564,6 +2607,7 @@ def run(a: argparse.Namespace) -> int:
     since, summary, error, hosts_unparsed = None, None, None, 0
     hosts_in.clear()
     homes.clear()
+    content_read.clear()
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")

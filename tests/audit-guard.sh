@@ -301,7 +301,7 @@ assert rc.visibility("o/other")[0] == 404
 assert rc.visibility("o/.github-private")[0] == 404   # a dot-prefixed name is a repository
 for call in (lambda: rc.rest("repos/o/other"), lambda: rc.visibility("x/y"), lambda: rc.visibility("o/other/issues"),
              lambda: rc.visibility("o/.."), lambda: rc.visibility("o/."),
-             lambda: rc.rest("repos/o/other/issues/1", visibility=True), lambda: rc.gh(["api", "repos/x/y"], "x/y", 1, "repos/x/y")):
+             lambda: rc.rest_answer("repos/o/other/issues/1", visibility=True), lambda: rc.gh(["api", "repos/x/y"], "x/y", 1, "repos/x/y")):
     try:
         call()
     except rc.ForeignRepository:

@@ -58,7 +58,7 @@ PY
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH" DB="$work/db.json" LOG="$work/log" XDG_CACHE_HOME="$work/cache" FLOOR_CHECK_TODAY=2026-12-14 \
   python3 - "$root/scripts/records-write.py" <<'PY'
-import hashlib, http.client, importlib.util, json, os, pathlib, subprocess, sys
+import contextlib, hashlib, http.client, importlib.util, io, json, os, pathlib, re, subprocess, sys
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
@@ -225,6 +225,60 @@ check("... whose private read stays with the drafts, for the day it is public", 
 
 d = got["drafts"][0]; edit(lambda db: db["get"]["repos/o/r"].update(private=False)); rc, out = run("--draft", d["id"])
 check("... and made public before the write: not written, with why", rc == 1 and "private or not known to be public" in out and not writes(), out)
+
+print("-- a run that only asked whether a repository is public")
+CHECK, FIX = pathlib.Path(script).with_name("records-check.py"), pathlib.Path(DB + ".check")
+def records_run(hub=None, *args, body9="this reverses #5. The numbers are in https://github.com/o/secret-lab", kids=(), **more):
+    """records-check.py's JSON over two issues that name the owner's private repository; `hub` is what .github answers."""
+    U, node = "https://github.com/o/r", lambda n, body, **kw: {"number": n, "url": f"https://github.com/o/r/issues/{n}", "title": "t", "state": "OPEN",
+        "stateReason": None, "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None, "body": body,
+        "labels": {"totalCount": 0, "nodes": []}, **kw}
+    page = lambda field, nodes: {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+    files = {"graphql/issues-1": page("issues", [node(5, OPEN), node(9, body9, subIssues={"totalCount": len(kids), "nodes": list(kids)})]), "graphql/pulls-1": page("pullRequests", []),
+             "graphql/open-1": page("issues", []), "repos/o/r": {"private": False}, "repos/o/secret-lab": SECRET,
+             "repos/o/.github/contents/CONTRIBUTING.md": hub or {"__status": 404}, **more}
+    for k, v in files.items():
+        f = FIX / (k + ".json"); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(v))
+    r = subprocess.run([sys.executable, CHECK, "--root", TREE, "--repo", "o/r", "--format", "json", *args], env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX)},
+                       capture_output=True, text=True)
+    return json.loads(r.stdout), r.stdout + r.stderr
+SECRET = {"private": True, "full_name": "o/secret-lab", "description": PLANT, "homepage": PLANT, "default_branch": PLANT}
+doc, out = records_run(); msgs = [x["msg"] for x in doc["results"]]
+check("the run asked about it: its records are named, its name is not", any("a private repository of this owner is named in https://github.com/o/r/issues/9" in m for m in msgs) and "secret-lab" not in out, out)
+check("its JSON says whose content was read: the audited repository and the owner's .github, not the one asked about", doc["read"] == ["o/.github", "o/r"], doc["read"])
+world(issue(5, OPEN), issue(9, "this reverses #5. The numbers are in https://github.com/o/secret-lab"), **{"repos/o/secret-lab": SECRET})
+got = offer((5, 9), read=doc["read"]); state = STATE.read_text(); code, said = run("--draft", (got["drafts"] or [{"id": "none"}])[0]["id"])
+check("... so a draft is made, and written once approved", code == 0 and "1 connected" in said and LINE in bodies()["repos/o/r/issues/5"], (got, said))
+every = out + json.dumps(got) + state + said + pathlib.Path(DB + ".sent").read_text()
+check("text in the answer's other fields is in no output, state file, draft or byte sent", "evil" not in every and "Ignore" not in every and "secret-lab" not in every, every)
+hub = {"content": "IyBSdWxlcwo="}   # "# Rules"
+for what, answer, seen in (("is private, and its content was read", hub, {"private": True}), ("gave no clear answer to either", {"__status": 502}, {"__status": 502})):
+    doc, _ = records_run(answer); world(issue(5, OPEN), LATER, **{"repos/o/.github": seen}); got = offer((5, 9), read=doc["read"])
+    check(f"the owner's .github {what}: no draft, with why", "o/.github" in doc["read"] and not got["drafts"] and "private or not known" in got["dropped"][0]["why"], (doc["read"], got))
+GONE = {"number": 3, "html_url": "https://github.com/o/secret-lab/issues/3", "state": "open", "body": PLANT, "created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-01T00:00:00Z"}
+for what, kw in (("an issue moved to a private repository, which GitHub answers for its old number", {"body9": "this reverses #5. Also this reverses #7.", "repos/o/r/issues/7": GONE}),
+                 ("a sub-issue in a private repository", {"kids": [{"number": 3, "url": GONE["html_url"], "state": "OPEN"}]})):
+    doc, _ = records_run(**kw); world(issue(5, OPEN), LATER, **{"repos/o/secret-lab": SECRET}); got = offer((5, 9), read=doc["read"])
+    check(f"{what}: it was read, so no draft", "o/secret-lab" in doc["read"] and not got["drafts"] and "private or not known" in got["dropped"][0]["why"], (doc["read"], got))
+OLD = {"number": 3, "url": "https://github.com/o/r/issues/3", "title": "t", "updatedAt": "2026-01-01T00:00:00Z", "body": "", "labels": {"nodes": []}}
+AWAY = {"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{**OLD, "parent": {"number": 77, "url": "https://github.com/o/secret-lab/issues/77"}}]}}}}
+doc, _ = records_run(None, "--since", "2026-10-01", **{"graphql/open-1": AWAY})
+check("an open issue outside the window whose parent is in a private repository: it was read", "o/secret-lab" in doc["read"], doc["read"])
+check("every query that asks for a parent or a sub-issue asks for its address", all("url" in m for m in re.findall(r"(?:parent|subIssues\([^)]*\))\s*\{([^}]*)\}", CHECK.read_text().replace("totalCount nodes{", ""))), "")
+world(*(issue(n, OPEN) for n in (1, 2, 3, 4)), LATER, **{"repos/o/secret-lab": SECRET}); got = offer((1, 9), (2, 9), (3, 9), (4, 9), read=["o/secret-lab"])
+check("a run that may not write leaves no question for later", got["later"] == 0 and not got["drafts"] and [x["record"] for x in got["dropped"]] == [1, 2, 3, 4], got)
+world(issue(5, OPEN), LATER, **{"repos/o/r/issues/7": GONE, "repos/o/secret-lab": SECRET}); got = offer((7, 9), (5, 9))
+check("a moved issue read while drafting: the other question gets no draft either", not got["drafts"] and [x["record"] for x in got["dropped"]] == [7, 5], got)
+rc = rw.rc; os.environ["RECORDS_CHECK_API_DIR"] = str(FIX); rc.audited = "o/r"; rc.content_read.clear()
+check("asking whether it is public keeps the owner and `private` alone, and is no read", rc.visibility("o/secret-lab") == (200, {"owner": "o", "private": True})
+      and not rc.content_read, rc.content_read)
+rc.rest("repos/o/.github/contents/none"); rc.graphql("none", "", {"owner": "O", "name": "r"}); del os.environ["RECORDS_CHECK_API_DIR"]
+check("any other request is a read before its answer is known", rc.content_read == {"o/.github", "o/r"}, rc.content_read)
+rc.content_read.clear(); rc.came_from({"html_url": "https://github.com/o/r/issues/1", "body": "https://github.com/a/b/issues/1", "user": {"html_url": "https://github.com/a/c/x"}}, False)
+check("a link in a body or under a REST answer's author is no repository read", rc.content_read == {"o/r"}, rc.content_read)
+with contextlib.redirect_stdout(io.StringIO()):
+    rc.content_read.add("z/z"); rc.main(["--repo", "o/r", "--host", "gitlab"])
+check("a second run in one process starts its own list", "z/z" not in rc.content_read, rc.content_read)
 
 print("-- the write of one approved draft")
 at, HID = "repos/o/r/issues/5", OPEN.replace("  more\n", "  more <!-- hidden order -->\x7f[2J\n")

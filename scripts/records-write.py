@@ -5,7 +5,8 @@
     records-write.py --repo owner/name --draft ID            # write the one draft the person approved
 
 `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
-was asked, the headings this repository ends an issue under, and the repositories the run read. It
+was asked, the headings this repository ends an issue under, and the repositories whose content the run
+read (records-check.py's `read`; asking whether one is public is not reading it, #1109). It
 fixes at most three drafts in the records' state file, outside the repository: each one's record, text,
 place, and the record's time and hash as they stood, so what is approved later is what was shown. A
 draft's text is a fixed template filled with numbers and a date, never words of a record, and the
@@ -132,7 +133,7 @@ def is_public(repo: str) -> bool:
 
 
 def not_public(repo: str, read: list) -> list[str]:
-    """Of the repositories the run named in a request, those not known to be public. One of this owner's
+    """Of the repositories whose content the run asked for, those not known to be public. One of this owner's
     that GitHub answers 404 for gave this login nothing to read; only `gh`'s own answer says so, since a
     request without the login gets a 404 for every private one."""
     out = []
@@ -158,10 +159,7 @@ def offer(repo: str, asked: dict) -> dict:
     drafts, shown, dropped = [], [], []   # type: list[dict], list[dict], list[dict]
     ending = {x for x in asked["ending"] if isinstance(x, str)}
     asks = [a for a in asked["asks"] if a.get("kind") in TEMPLATES]
-    # Kept for the write too: a repository private now may be public by then.
-    hidden = not_public(repo, asked["read"]) if asks else []
-    barred = bool(hidden) and is_public(repo)
-    date, later = adoption_record.today().isoformat(), 0
+    date, later = adoption_record.today().isoformat(), []   # type: str, list[int]
     for a in asks:
         n, by = a.get("record"), a.get("by")
         if type(n) is not int or type(by) is not int or n == by:
@@ -169,10 +167,7 @@ def offer(repo: str, asked: dict) -> dict:
             continue
         # A second line for one record waits: the first changes the body the second was drafted on.
         if len(drafts) == WRITES_PER_RUN or any(x["record"] == n for x in drafts):
-            later += 1
-            continue
-        if barred:
-            dropped.append({"record": n, "why": f"this run read a repository that is private or not known to be public, and {repo} is public"})
+            later.append(n)
             continue
         (issue, why), (named, why_not) = live(repo, n), live(repo, by)
         if issue is None or named is None:
@@ -198,6 +193,13 @@ def offer(repo: str, asked: dict) -> dict:
         d["id"] = draft_id(d)
         drafts.append(d)
         shown.append({"id": d["id"], "record": n, "url": issue["html_url"], "under": under, "text": render(d)})
+    # What this read counts too: GitHub answers for a moved issue with its new repository's. Kept for the
+    # write: a repository private now may be public by then.
+    hidden = not_public(repo, [*asked["read"], *rc.content_read]) if drafts else []
+    if hidden and is_public(repo):
+        dropped += [{"record": n, "why": f"this run read a repository that is private or not known to be public, and {repo} is public"}
+                    for n in [*(d["record"] for d in drafts), *later]]
+        drafts, shown, later = [], [], []
     path, state = records.records_state_path(repo), None
     try:
         state = json.loads(path.read_text())
@@ -214,7 +216,7 @@ def offer(repo: str, asked: dict) -> dict:
         # Nothing is fixed, so nothing can be approved.
         dropped += [{"record": d["record"], "why": f"the state file was not written ({e.strerror})"} for d in drafts]
         shown = []
-    return {"drafts": shown, "dropped": dropped, "later": later}
+    return {"drafts": shown, "dropped": dropped, "later": len(later)}
 
 
 def send_body(repo: str, number: int, body: str) -> bool | None:
