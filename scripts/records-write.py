@@ -22,6 +22,7 @@ import argparse
 import difflib
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import subprocess
@@ -105,7 +106,11 @@ def place(body: str, closed: bool, ending: set[str], text: str) -> tuple[int, st
 
 def live(repo: str, number: int) -> tuple[dict | None, str]:
     """The issue as GitHub has it now, or why it may not be written."""
-    status, d = rc.rest(f"repos/{repo}/issues/{number}")
+    try:
+        status, d = rc.rest(f"repos/{repo}/issues/{number}")
+        json.dumps(d, ensure_ascii=False).encode()
+    except ValueError:   # not UTF-8, or half a character: it could not be sent back as it is
+        status, d = 0, None
     if status != 200 or not isinstance(d, dict) or not isinstance(d.get("updated_at"), str):
         return None, "it could not be read"
     if not isinstance(d.get("body"), str) or not d["body"].strip():
@@ -213,7 +218,7 @@ def send_body(repo: str, number: int, body: str) -> bool:
         return False   # the records read were a test's files, not GitHub's
     try:
         r = subprocess.run(["gh", "api", "-X", "PATCH", f"repos/{repo}/issues/{number}", "--input", "-"],
-                           input=json.dumps({"body": body}), capture_output=True, text=True, timeout=60, check=False)
+                           input=json.dumps({"body": body}).encode(), capture_output=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return False
     return r.returncode == 0
@@ -249,7 +254,7 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
     # Shown as records-check.py reads a body: hidden text and control characters stay out of the chat.
     was, now = (rc.clean(x)[0].splitlines() for x in (old, new))
     for ln in list(difflib.unified_diff(was, now, lineterm="", n=1))[2:]:
-        print("  " + "".join(c for c in ln if c.isprintable() or c == "\t"), flush=True)
+        print("  " + "".join(c for c in ln if c.isprintable() or c == "\t")[:200], flush=True)
     web.repositories_read.update(state["drafts"].get("not_public") or [])
     try:
         sent = web.public_write(f"#{n}'s line", d["insert"].replace("\r\n", "\n").strip("\n"), plan=render(d).encode(), repo=repo,
@@ -257,7 +262,8 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
     except (web.WriteRefused, KeyError, ValueError) as e:
         return 1, f"skipped: {e}"
     after, why = live(repo, n)
-    if sent or after is None or after["body"] != old:
+    there = after is not None and render(d).splitlines()[-1] in after["body"].splitlines()
+    if sent or there:
         # Read again first: another run may have moved the window since.
         state, made = kept(repo)
         for x in made:
@@ -268,9 +274,11 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
         except OSError:
             pass   # the record's new time stops a second write of this draft
     if after is None or (sent and after["body"] == old):
-        return 1, f"not verified: the line was sent to #{n}, and then {why or 'it read back as it was'}: open it and look"
-    if not rc.says_reversed(rc.clean(after["body"])[0], by):
-        return 1, f"still open: #{n} does not say #{by}: GitHub did not take the write, or the record changed again"
+        return 1, (f"not verified: GitHub {'took' if sent else 'did not say it took'} the line for #{n}, and then "
+                   f"{why or 'it read back as it was'}: open it and look")
+    if not there:
+        return 1, (f"still open: GitHub took the line for #{n}, and it was changed again since: open it and look" if sent else
+                   f"still open: GitHub did not take the line for #{n}, so it was not written")
     if live(repo, by)[0] is None:
         return 1, f"still open: #{n} says #{by}, which could not be read"
     left = sum(not x.get("written") for x in made)
@@ -284,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--offer", action="store_true", help="fix the drafts for the questions on standard input; writes nothing public")
     what.add_argument("--draft", metavar="ID", action="append", help="write this one draft, which the person approved")
     a = ap.parse_args(argv)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")   # a record's character the terminal cannot show stops nothing
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
         ap.error("--repo is not owner/name")
     if len(a.draft or []) > 1:

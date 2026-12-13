@@ -152,7 +152,8 @@ def guard(repo: str, visibility: str | None = None) -> None:
 def gh(args: list[str], repo: str, timeout: int, visibility: str | None = None) -> subprocess.CompletedProcess[str]:
     """Every `gh` call this checker makes, for `repo` (#1119): guarded first."""
     guard(repo, visibility)
-    return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout, check=False)
+    # gh prints UTF-8 whatever the locale: read by another encoding, a body would be written back broken (#1109).
+    return subprocess.run(["gh", *args], capture_output=True, encoding="utf-8", timeout=timeout, check=False)
 
 
 def repo_of(path: str) -> str:

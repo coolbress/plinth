@@ -10,26 +10,35 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'PY'
 #!/usr/bin/env python3
 import json, os, sys
+sys.stdout.reconfigure(encoding="utf-8")   # as gh prints: UTF-8 in any locale, not escaped
 db = json.load(open(os.environ["DB"]))
 args = sys.argv[1:]
 open(os.environ["LOG"], "a").write(json.dumps(args) + "\n")
 if args[:3] == ["api", "-X", "PATCH"]:
     how, d = db.get("patch"), db["get"][args[3]]
-    if how != "refused":
+    if how == "changed":   # taken, then replaced by another person
+        db["after"] = "theirs"
+    if how in ("refused, unread", "refused, theirs"):
+        d.update({"__status": 502} if how.endswith("unread") else {"body": d["body"] + "\n- reversed by #9, says another"})
+        json.dump(db, open(os.environ["DB"], "w"))
+    if how == "new window":   # another run writes the state file meanwhile
+        f = os.environ["XDG_CACHE_HOME"] + "/plinth/github-o-r/records.json"
+        s = json.load(open(f)); s["when"] = "2026-12-14T08:00:00Z"; json.dump(s, open(f, "w"))
+    if not (how or "").startswith("refused"):
         body = json.load(sys.stdin)["body"]
         if how == "stale":   # taken, and the next read is an old copy
             sys.exit(0)
-        d.update(body=body, updated_at="2026-12-14T09:00:00Z", **({"__status": 502} if how == "unread" else {}))
+        d.update(body=db.get("after", body), updated_at="2026-12-14T09:00:00Z", **({"__status": 502} if how == "unread" else {}))
         json.dump(db, open(os.environ["DB"], "w"))
-    sys.exit(how in ("refused", "no answer"))
+    sys.exit((how or "").startswith("refused") or how == "no answer")
 path = args[-1]
 got = db["get"].get(path)
 status = 404 if got is None else got.get("__status", 200)
 if "-i" in args:
     if status:
-        print(f"HTTP/2.0 {status} x\n\n" + (json.dumps(got) if status == 200 else "{}"))
+        print(f"HTTP/2.0 {status} x\n\n" + (json.dumps(got, ensure_ascii=False) if status == 200 else "{}"))
 elif status == 200:
-    print(json.dumps(got))
+    print(json.dumps(got, ensure_ascii=False))
 else:
     print(f"gh: no (HTTP {status})", file=sys.stderr)
 sys.exit(status != 200)
@@ -41,6 +50,7 @@ import hashlib, importlib.util, json, os, pathlib, subprocess, sys
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
+os.environ["FILES"] = DB + ".files"
 STATE = pathlib.Path(os.environ["XDG_CACHE_HOME"]) / "plinth/github-o-r/records.json"
 passed = failed = 0
 def check(what, good, got=""):
@@ -189,6 +199,15 @@ check("it reads the record and the one it names again, and counts", "1 connected
       and [c[-1] for c in calls()[-2:]] == [at, "repos/o/r/issues/9"], out)
 rc, out = run("--draft", ids[0]); check("the same draft is not written twice", rc == 1 and "already written" in out and len(writes()) == 1, out)
 got = offer((5, 9)); check("the next run drafts nothing for the connected record", not got["drafts"] and "already says #9" in got["dropped"][0]["why"], got)
+world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; s = json.loads(STATE.read_text())
+STATE.write_text(json.dumps({**s, "when": "2026-12-10T00:00:00Z", "again": [3]})); edit(lambda db: db.update(patch="new window")); run("--draft", d["id"])
+s = json.loads(STATE.read_text())
+check("the state file keeps its other keys, and a window another run wrote meanwhile", [s["when"], s["again"], s["drafts"]["made"][0]["written"]] == ["2026-12-14T08:00:00Z", [3], True], s)
+NAME = OPEN.replace("a.", "caf\u00e9 \ud55c\uae00 \U0001f600.")
+os.environ.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+world(issue(5, NAME), LATER); d = (offer((5, 9)).get("drafts") or [{}])[0]; rc, out = run("--draft", d.get("id", "x"))
+[os.environ.pop(k) for k in ("LC_ALL", "PYTHONUTF8", "PYTHONCOERCECLOCALE")]
+check("in a locale that is not UTF-8, every other character is sent as it was", rc == 0 and bodies()[at] == NAME.replace("  more\n", f"  more\n{LINE}\n"), (rc, out))
 BODY = "a\r\n\r\n## Decisions\r\n- [ ] b\r\n"
 world(issue(5, BODY), LATER); d = offer((5, 9))["drafts"][0]; rc, out = run("--draft", d["id"])
 check("Windows line ends and checkboxes are sent as they were", rc == 0 and bodies()[at] == BODY + LINE + "\r\n", (out, bodies()))
@@ -196,6 +215,8 @@ check("Windows line ends and checkboxes are sent as they were", rc == 0 and bodi
 print("-- the gate between the draft and its write")
 def gate(what, change, says, tries=0, code=1, env=None):
     world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; edit(change)
+    for k, v in json.load(open(DB))["get"].items():
+        f = pathlib.Path(os.environ["FILES"], k + ".json"); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(v))
     os.environ.update(env or {}); rc, out = run("--draft", d["id"]); [os.environ.pop(k) for k in env or {}]
     check(what, rc == code and says in out and len(writes()) == tries and "connected" not in out, (rc, out, writes()))
 gate("an empty body", lambda db: db["get"][at].update(body=""), "came back empty")
@@ -203,7 +224,14 @@ gate("a failed read", lambda db: db["get"][at].update(__status=502), "could not 
 gate("a later updated_at", lambda db: db["get"][at].update(updated_at="2026-12-13T00:00:00Z"), "changed since")
 gate("another body under the same time", lambda db: db["get"][at].update(body=OPEN + "x"), "changed since")
 gate("an issue moved to another repository", lambda db: db["get"][at].update(html_url="https://github.com/o/z/issues/1"), "not an issue of o/r")
-gate("GitHub refuses the write", lambda db: db.update(patch="refused"), "still open: #5 does not say #9", 1)
+gate("GitHub refuses the write", lambda db: db.update(patch="refused"), "still open: GitHub did not take the line", 1)
+check("... and the draft can be tried again", not made()[0].get("written"), made())
+gate("refused, and not readable afterwards", lambda db: db.update(patch="refused, unread"), "not verified: GitHub did not say it took", 1)
+check("... and it is not called written", not made()[0].get("written"), made())
+gate("refused, and another person says it meanwhile: not counted as this write", lambda db: db.update(patch="refused, theirs"), "still open: GitHub did not take", 1)
+gate("taken, and replaced by another person at once", lambda db: db.update(patch="changed"), "changed again since", 1)
+gate("the later issue cannot be read afterwards", lambda db: db["get"]["repos/o/r/issues/9"].update(__status=502), "still open: #5 says #9, which could not be read", 1)
+gate("records read from a test's files: nothing is sent", lambda db: None, "did not take the line", 0, env={"RECORDS_CHECK_API_DIR": os.environ["FILES"]})
 gate("taken, and read back as it was", lambda db: db.update(patch="stale"), "not verified", 1)
 gate("taken, and not readable afterwards", lambda db: db.update(patch="unread"), "not verified", 1)
 world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="no answer")); rc, out = run("--draft", d["id"])

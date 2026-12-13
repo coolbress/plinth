@@ -272,7 +272,8 @@ rw_py="$root/scripts/records-write.py"
 if [ "$(grep -cF 'rc.gh(["api", "-i", path], slug, 60, path)' "$rw_py")" = 1 ] && [ "$(grep -c 'gh(' "$rw_py")" = 1 ] \
    && [ "$(grep -cE "subprocess\.(run|Popen|check|call)|['\"](gh|git)['\"]|PATCH|POST|urlopen" "$rw_py")" = 1 ] \
    && [ "$(grep -c 'send_body(' "$rw_py")" = 2 ] && grep -qF 'send=lambda _: send_body(repo, n, new))' "$rw_py" \
-   && [ "$(sed -n '/^def send_body(/,/^def /p' "$rw_py" | grep -cE '^    rc\.guard\(repo\)$|\["gh", "api", "-X", "PATCH", f"repos/\{repo\}/issues/\{number\}"')" = 2 ]
+   && ! grep -qE 'rc\.graphql|rest_plain' "$rw_py" \
+   && [ "$(sed -n '/^def send_body(/,/^def /p' "$rw_py" | grep -oE '^    rc\.guard\(repo\)$|\["gh", "api", "-X", "PATCH", f"repos/\{repo\}/issues/\{number\}"' | cut -c1-6 | tr '\n' '|')" = '    rc|["gh",|' ]
 then ok "records-write.py: reads through the guarded functions, and its one write goes through public_write(), guarded first"
 else bad "records-write.py: a gh, git or network call of its own, or a write outside public_write()"; fi
 mkdir -p "$work/rc-api/repos/o/r/issues" "$work/rc-root"
