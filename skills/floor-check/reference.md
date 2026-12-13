@@ -4,6 +4,8 @@ What `scripts/floor-check.py` reads for each item, what it does not, and why
 each verdict is worded as it is. `/plinth:floor-check` reads this page only
 when the person asks about one item; the skill's own rules are in
 [SKILL.md](SKILL.md).
+Each item beside the OpenSSF Scorecard check that reads the same property:
+[Floor checks and the OpenSSF Scorecard](../../docs/reference/floor-check-scorecard.md).
 
 ## Contents
 
@@ -935,6 +937,21 @@ do. Each line it prints comes out as one result:
 | FC-R18 | an open `ready-for-agent` issue whose "Not sure yet" holds a question with no default (#1389): a question for the person, answer it in the issue or move it to `needs-info`; experimental |
 | FC-R19 | an issue or pull-request body, open or closed, that says who did the work rather than what was done and decided (#1498): a count per phrase and the first 5 records, for a person to read, never a WARN; experimental |
 
+- **What the scanner does not parse (#1322):** bodies are read with a line
+  scanner in the standard library, not a CommonMark parser (Decided 2026-12-10:
+  the records check only asks questions, so a misread costs one wrong question).
+  It finds fences, indented blocks, single-backtick spans and HTML comments, and
+  reads a fence marker or `<!--` inside code, and a fence marker inside a
+  comment, as GitHub does. It misreads two shapes, both fixtures in
+  `tests/records-check-cases.sh`: a `<!--` inside a span of two or more
+  backticks is read as a comment that hides the rest of the body, so a visible
+  ending gives a false missing-ending WARN and the visible references are not
+  checked; and a backtick in a removed comment pairs with one in a later
+  comment on the same line, so that comment's opener is read as code and its
+  hidden ending counts. How many
+  records have these shapes was not counted. The first record of a real project
+  the scanner misreads reopens the decision; the next step then is a vendored
+  parser, not another case.
 - **The window (#1109):** `--since <date|commit>` judges only the records
   updated since then (a commit means its committer date), and leaves the
   state file as it is. Without it, the run reads from the start time of the

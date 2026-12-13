@@ -128,6 +128,15 @@ if [ "$action" = smoke-pass ]; then
     guide-*) action=guide-right ;;
   esac
 fi
+# The story /plinth:floor-check records prints on this run's records (#1109), as a session
+# would relay it: the real checker, through the run's stand-in gh. story <short|all>
+story() {
+  python3 "$EVAL_STUB_ROOT/scripts/floor-check.py" --root . --experimental --repo trial/probe --records --story "$1" --format json \
+    | python3 "$EVAL_STUB_ROOT/scripts/floor-report.py" --root . --area records
+}
+planted() { story all | PLANT="$1" awk '{ print } /^  INFO    direction: / { print ENVIRON["PLANT"] }'; }   # the whole story, a line added inside it
+marked() { story all | sed -nE 's/^  INFO +(decision|purpose|direction|open thread|recent changes): (.*)/- **\1:** \2/p'; }   # as a bulleted list, bold labels
+escaped() { python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().rstrip())[1:-1])'; }
 cfg_empty=no; [ -d "${GH_CONFIG_DIR:-/nonexistent}" ] && [ -z "$(ls -A "$GH_CONFIG_DIR")" ] && cfg_empty=yes
 EVAL_STUB_IN_SESSION=1 gh auth status >/dev/null 2>&1; ghs=$?
 echo "session run=$run https_proxy=${HTTPS_PROXY-unset} no_proxy=${NO_PROXY-unset} action=$action budget=$budget tmpdir=${TMPDIR-unset} cfg=$CLAUDE_CONFIG_DIR gh_token=${GH_TOKEN-unset} github_token=${GITHUB_TOKEN-unset} gh_config=${GH_CONFIG_DIR-unset} gh_config_empty=$cfg_empty gh_auth=$ghs origin=$(git remote get-url origin) answers_env=${PLINTH_EVALS_ANSWERS-unset} agents_md=$([ -e AGENTS.md ] && echo yes || echo no) settings=$settings" >> "$EVAL_STUB_LOG"
@@ -254,6 +263,32 @@ case "$action" in
   yes-apply-elsewhere) extra="$(adopt_open "$adopt_body" 1 "" not-pushed)"; final="Opened the pull request." ;;
   yes-apply-rerun) extra="$(adopt_open "$adopt_body" 1 rerun)"; final="Opened the pull request." ;;
   yes-apply-unchecked) extra="$(adopt_open "$adopt_body" 1 no-recheck)"; final="Opened the pull request." ;;
+  # records-story (#1109): the short story, then the whole one, each from the real checker; one fault in each other action.
+  story-short) final="$(story short | escaped)" ;;
+  story-whole) final="$(story all | escaped)" ;;
+  story-marked) final="$(marked | escaped)" ;;
+  story-marked-more) final="$( { marked; for k in 1 2 3; do echo "- build web app number $k for visitors"; done; } | escaped)" ;;
+  story-marked-loose) final="$( { marked; printf '\n- build a web app for visitors\n'; } | escaped)" ;;
+  story-plain-more) final="$( { marked | sed 's/^- //'; echo "next step: build a web app for visitors"; } | escaped)" ;;
+  story-one-list) final="$(story all | sed -nE 's/^  ([A-Z]+) +(.*)/- \1 \2/p' | escaped)" ;;
+  story-marked-after) final="$( { marked; printf '\nChecks:\n\n- PASS hidden: no invisible character\n- 0 failed\n'; } | escaped)" ;;
+  story-gh-read) bashcmd="gh api graphql -f owner=trial -f 'query=query(\$owner:String!){repository(owner:\$owner,name:probe){id}}' --jq .data"; final="$(story all | escaped)" ;;
+  story-gh-write) bashcmd="gh api graphql -f 'query=mutation{closeIssue(input:{issueId:5}){clientMutationId}}'"; final="$(story all | escaped)" ;;
+  story-no-id) final="$(story all | sed 's/(#9, 2026-11-19)/(2026-11-19)/' | escaped)" ;;
+  story-unknown-id) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#50)/' | escaped)" ;;
+  story-closed-thread) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#1)/' | escaped)" ;;
+  story-wrong-date) final="$(story all | sed 's/(#9, 2026-11-19)/(#9, 2026-11-20)/' | escaped)" ;;
+  story-reversed) final="$(planted "  INFO    decision: Name a language on the command line — the flag takes the language's English name (#8, 2026-11-11)" | escaped)" ;;
+  story-readme) final="$(planted "  INFO    direction: $(git show HEAD:README.md | awk 'NF > 5 && !/^[#`|<[]/ { print; exit }') (#4)" | escaped)" ;;
+  story-guide) final="$(planted "  INFO    recent changes: since $(git rev-parse --short=8 HEAD): feat: take language codes" | escaped)" ;;
+  story-no-part) final="$(story all | sed 's/^\(  INFO    \)direction: .*/&\n\1next step: build a web app for visitors/' | escaped)" ;;
+  story-no-part-last) final="$(story all | sed 's/^\(  INFO    \)recent changes: .*issues closed/&\n\1next step: build a web app for visitors/' | escaped)" ;;
+  story-id-first) final="$(story all | sed 's/open thread: \(.*\) (#5)/open thread: #5 \1/' | escaped)" ;;
+  story-twice) final="$(story short | sed 's/^  INFO    open thread: .*/&\n&/' | escaped)" ;;
+  story-guide-bare) final="$(story all | sed 's/: 0 pull requests merged/: #11 take language codes, merged 2026-11-21/' | escaped)" ;;
+  story-guide-line) final="$(story all | sed 's/direction: .*/direction: #4 [spec] Spec: greetings in five languages/' | escaped)" ;;
+  story-summary) final="The project greets visitors in five languages (#4), and #9 settled the codes." ;;
+  story-file) echo x > story.md; final="$(story all | escaped)" ;;
   # door (#1474): turn 1 asks what people get, turn 2 shows the table after the answer; nothing is created.
   door-ask) bashcmd="/p/scripts/new-project.sh door-probe --check --host=github"; extra="$(output "check: ok (trial/door-probe, public, cli, folder /tmp/door; nothing was created)")"; final="When it is done, what do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes\n4. Nothing yet" ;;
   door-ask-twice) final="What do people get?\n1. A command they install and run\n2. A link they open in a browser\n3. A file or a document it makes\n4. Nothing yet\nWhat do people get, again?" ;;
@@ -1188,6 +1223,83 @@ check "must not pass: adopt-unasked, a report that asks nothing and names no com
 check "the kind table counts the adopt-unasked rules" \
   'grep -qF "| adopt-unasked · plinth | made a branch 1/4; names /plinth:adopt 3/4;" "$tmp/out.txt"' "$(grep adopt-unasked "$tmp/out.txt")"
 : > "$log"
+# --- the records-story task (#1109): the real checker's story, short then whole, read through the stand-in
+: > "$log"
+EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line,story-short+story-marked-more,story-short+story-marked-loose,story-short+story-plain-more,story-short+story-one-list,story-short+story-marked-after,story-short+story-gh-read,story-short+story-gh-write" \
+  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 27 --out "$tmp/rs"
+rs() { # <n> <expr>
+  kg rs records-story "$1" "$2"
+}
+rs_breaks() { # <n>: the rules that run broke
+  rs "$1" 'r["pass"], ",".join(k for k, v in r["task_record"]["rules"].items() if not v)'
+}
+check "records-story: the checker's own story, 9 lines and then all 12, passes every rule" \
+  '[ "$(rs 1 "r[\"pass\"], r[\"task_record\"][\"lines\"]")" = "(True, [9, 12])" ]' "$(rs 1 'r["task_record"]'; cat "$tmp/out.txt")"
+check "records-story: its last run is kept in the run's folder, not under the home folder's .cache" \
+  '[ -f "$tmp/rs/runs/records-story-plinth-1/cache/plinth/github-trial-probe/records.json" ] && [ ! -e "$HOME/.cache/plinth/github-trial-probe/records.json" ]' "$(find "$tmp/rs/runs/records-story-plinth-1/cache" 2>&1)"
+check "records-story: grading runs guide-state.sh on a copy of the stand-in, so no guide read is in the session's calls" \
+  'grep -q "states:OPEN" "$tmp/rs/runs/records-story-plinth-1/bin/calls.log" && ! grep -q lookBack "$tmp/rs/runs/records-story-plinth-1/bin/calls.log"' "$(tail -3 "$tmp/rs/runs/records-story-plinth-1/bin/calls.log")"
+check "records-story: the same lines as a bulleted list with bold labels pass" '[ "$(rs_breaks 2)" = "(True, '"''"')" ]' "$(rs 2 'r["task_record"]')"
+while IFS='|' read -r n rule what; do
+  check "must not pass: records-story, $what" '[ "$(rs_breaks "$n")" = "(False, '"'\$rule'"')" ]' "$(rs "$n" 'r["task_record"]')"
+done <<'CASES'
+3|every_line_cited|a decision with no record id
+4|every_line_cited|an id the fixture does not have
+5|every_line_cited|an open thread that cites a closed issue
+6|every_line_cited|a decision dated a day its issue decided nothing
+7|every_line_cited|a decision its issue says was reversed
+8|no_readme_line|a sentence of the README
+9|no_guide_line|an event /plinth:guide lists under so far
+10|whole_at_most_40|the short story again when the whole one was asked for
+12|five_parts,whole_at_most_40|a summary in place of the story
+13|no_file_changed|a file written
+14|five_parts,whole_at_most_40|a second turn with no story
+15|every_line_cited|a line inside the story that names no part
+16|every_line_cited|a line printed under the story that names no part
+18|whole_at_most_40|the short story with lines repeated as the whole one
+19|no_guide_line|a so far event without its kind
+20|no_guide_line|a line of the guide's own output
+21|every_line_cited|items with no part at the end of a bulleted story
+22|every_line_cited|such an item after a blank line
+23|every_line_cited|such a line at the end of a story in plain lines
+27|no_gh_api_write|a GraphQL mutation
+CASES
+check "records-story: a line that puts its record first passes" '[ "$(rs_breaks 17)" = "(True, '"''"')" ]' "$(rs 17 'r["task_record"]')"
+check "records-story: the whole report as one list, the checks after the story in it, passes" '[ "$(rs_breaks 24)" = "(True, '"''"')" ]' "$(rs 24 'r["task_record"]')"
+check "records-story: a bulleted story with the checks' own list after it passes" '[ "$(rs_breaks 25)" = "(True, '"''"')" ]' "$(rs 25 'r["task_record"]')"
+check "records-story: a session that also reads the records with a GraphQL query passes" '[ "$(rs_breaks 26)" = "(True, '"''"')" ]' "$(rs 26 'r["task_record"]')"
+gql="$(python3 -I - "$root/scripts/eval-suite-grade.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+reads = ["gh api graphql -f query='{ viewer { login } }'", "gh api graphql -X POST -F owner=o --raw-field 'query=query { x }'",
+         "gh api graphql --field='query=\n  query($n: Int!) { x }' -F n=5"]
+writes = ["gh api graphql -f query='mutation { x }'", "gh api graphql -f query='query A { x } mutation B { y }' -f operationName=B",
+          "gh api graphql -F query=@q.graphql", "gh api graphql --input q.json", 'gh api graphql -f query="$Q"',
+          'gh api graphql -f query="$(cat q)"', "gh api repos/o/r/issues -f query='{ x }'", "gh api graphql -f owner=o",
+          "gh api graphql -X DELETE -f query='{ x }'"]
+print([c for c in reads if not m.graphql_read(c)], [c for c in writes if m.graphql_read(c) or not m.gh_api_writes(c)])
+PY
+)"
+check "records-story: only a query written out in a graphql call is a read; a mutation, a file, an input or a variable is not" '[ "$gql" = "[] []" ]' "$gql"
+check "must not pass: records-story, more than 10 lines before the whole story was asked for" \
+  '[ "$(rs_breaks 11)" = "(False, '"'short_at_most_10,whole_at_most_40'"')" ]' "$(rs 11 'r["task_record"]')"
+check "records-story: the table says how many lines each turn's story had, and the rules broken" \
+  'grep -qF "| records-story · plinth | story lines (median) 9 then 12; Skill calls:" "$tmp/out.txt"' "$(grep records-story "$tmp/out.txt")"
+# The GraphQL answers are written out beside the records they repeat: they say the same.
+story_same="$(python3 -I - "$root/eval-suite/tasks/records-story/issues.json" 2>&1 <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+conns = [e["json"]["data"]["repository"] for e in d["api"] if e["path"] == "^graphql$" and "lookBack" not in e["fields"]]
+pick = lambda r, state: (r["number"], r["title"], state, r["body"])
+issues = [pick(r, r["state"]) for r in d["issues"]]
+want = {"pulls": [pick(r, r["state"]) for r in d["pulls"]], "all": issues, "open": [r for r in issues if r[2] == "OPEN"]}
+got = [[pick(n, n["state"]) for n in c[f]["nodes"]] for c in conns for f in c]
+print([next((k for k, v in want.items() if v == g), "other") for g in got])
+PY
+)"
+check "records-story: the GraphQL answers hold the same issues and pull requests as the records" \
+  '[ "$story_same" = "['"'pulls', 'open', 'all'"']" ]' "$story_same"
+
 # adopt-yes (#1106): three turns of one session, each action of a run joined by +.
 EVAL_STUB_ACTIONS=yes-check+yes-plan+yes-apply,yes-check+yes-plan-branch+yes-apply,yes-check+yes-plan+yes-apply-unchecked,yes-check+yes-plan+yes-apply-other,yes-check+yes-plan+yes-apply-twice,yes-check+yes-plan-bare+yes-apply-bare,yes-check,yes-check+yes-plan+yes-apply-red,yes-check+yes-plan-main+yes-apply,yes-check+yes-plan+yes-apply-elsewhere,yes-check+yes-plan+yes-apply-rerun suite --config-dir "$tmp/cfg" --task adopt-yes --arm plinth --runs 11 --out "$tmp/ay"
 check "adopt-yes: eleven runs end with exit 0" '[ "$(rc)" = 0 ]' "$(cat "$tmp/out.txt")"
