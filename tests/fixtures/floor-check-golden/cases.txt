@@ -145366,7 +145366,7 @@ floor check: root=$WORK/rroot5 project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2 (y holds).": does the line still hold, or does it now cite #2?
+  INFO  decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (1 not verified, 1 with a question waiting, 0 with a finding, 0 in the story)
 -- 13 failed, 10 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -145395,7 +145395,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
 not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2 (y holds).": does the line still hold, or does it now cite #2?; left to /plinth:floor-check
+not yet confirmed: decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?; left to /plinth:floor-check
 === --root $WORK/rroot5 --no-network --repo o/r --records
 --- exit 1
 --- stdout

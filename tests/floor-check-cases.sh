@@ -6855,7 +6855,7 @@ rm -rf "$work/rroot5"; cp -R "$rroot" "$work/rroot5"; mkdir -p "$work/rroot5/doc
 python3 - "$work/rec-api3/graphql/issues-1.json" <<'PY2'
 import json, sys
 d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
-n[0]["body"] += "\n## Decisions\n\n- 2026-11-01: reversed by #2 (y holds).\n"
+n[0]["body"] += "\n## Decisions\n\n- 2026-11-01: reversed by #2.\n"
 json.dump(d, open(sys.argv[1], "w"))
 PY2
 # A cited issue past the records read is read by number only with --all: in a window, one

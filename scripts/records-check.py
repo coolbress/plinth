@@ -1491,7 +1491,7 @@ SAYS_REPLACED = re.compile(r"\b(?:reversed|superseded|replaced|overturned|overri
 NOT_BUILT = re.compile(r"\(decided; not built yet:[^)]*\)")
 # A citation's own date on the decisions page: "YYYY-MM-DD, #N" or "YYYY-MM-DD, owner/name#N".
 CITED_ON = re.compile(r"\b(\d{4}-\d\d-\d\d),\s*(?:([A-Za-z0-9][A-Za-z0-9\-]*/[\w.\-]+))?#(\d+)\b")
-# The dated line docs/agents/issue-tracker.md gives: `- YYYY-MM-DD: reversed by #N (...)`, or "Decided YYYY-MM-DD: ...".
+# The dated line docs/agents/issue-tracker.md gives: `- YYYY-MM-DD: reversed by #N.`, or "Decided YYYY-MM-DD: ...".
 DATED = re.compile(r"\s*(?:[-*+]\s+)?(?:Decided\s+)?(\d{4}-\d\d-\d\d)\b", re.IGNORECASE)
 
 
