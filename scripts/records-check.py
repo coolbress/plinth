@@ -163,6 +163,10 @@ def repo_of(path: str) -> str:
     return "/".join(parts[1:3]) if parts[0] == "repos" and len(parts) >= 3 else path
 
 
+# The repositories whose content this run asked for, whatever the answer was: the JSON's `read`, which
+# decides whether a public record may be written after it. rest() and graphql() add to it; visibility()
+# does not (Decided 2026-12-14, #1109): it asks whether a repository is public, and keeps no more.
+content_read: set[str] = set()
 # The audited repository as its records' URLs name it: GitHub follows a renamed one, so a
 # --repo with the old name reads records whose URLs carry the new.
 homes: set[str] = set()
@@ -228,6 +232,8 @@ def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
     """GET api.github.com/<path>: (status, JSON). Status 0 means no answer."""
     seen = path if visibility else None
     guard(repo_of(path), seen)
+    if not visibility:
+        content_read.add(repo_of(path).lower())
     d = fixture_dir()
     if d:
         f = d / (path + ".json")
@@ -256,11 +262,16 @@ def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
 
 
 def visibility(full: str) -> tuple[int, Any]:
-    """GET repos/<owner>/<name> for a repository under the audited owner,
-    the only read of another repository a run makes (#1231)."""
+    """Whether a repository under the audited owner is public: GET repos/<owner>/<name>, the only
+    request for another repository a run makes (#1231). Of the answer, only the status, the owner
+    it names now and `private` leave this function."""
     if not repo_name_ok(full):
         raise ForeignRepository(f"a request for {full}, which is not a repository name")
-    return rest(f"repos/{full}", visibility=True)
+    status, d = rest(f"repos/{full}", visibility=True)
+    if not isinstance(d, dict):
+        return status, None
+    named = d.get("full_name")
+    return status, {"owner": named.split("/", 1)[0].lower() if isinstance(named, str) else None, "private": d.get("private")}
 
 
 def rest_plain(path: str) -> tuple[int, Any]:
@@ -283,6 +294,7 @@ def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
     answer may carry both data and errors; the caller reads each part."""
     repo = f"{variables.get('owner')}/{variables.get('name')}"
     guard(repo)
+    content_read.add(repo.lower())
     d = fixture_dir()
     if d:
         f = d / "graphql" / (name + ".json")
@@ -705,13 +717,12 @@ def judge_repo_names(repo: str) -> None:
             line("WARN", f"repo-name: a repository of this owner that does not exist or is not visible to this login "
                          f"is named in {where} (its name is in those records)", "repo-name", at=repo_refs[r])
             found += 1
-        elif st == 200 and isinstance(d, dict) and isinstance(d.get("full_name"), str) \
-                and d["full_name"].split("/", 1)[0].lower() != owner:
+        elif st == 200 and isinstance(d, dict) and d["owner"] not in (None, owner):
             # Renamed or moved to another owner: GitHub answered through a redirect. Not judged.
             line("SKIP", f"repo-name: a repository named in {where} not verified (it moved to another owner)",
                  at=repo_refs[r])
             unread += 1
-        elif st == 200 and isinstance(d, dict) and isinstance(d.get("private"), bool):
+        elif st == 200 and isinstance(d, dict) and isinstance(d["private"], bool):
             if d["private"] and public:
                 line("WARN", f"repo-name: a private repository of this owner is named in {where}, which anyone can "
                              "read; its name is not printed here: open those records to see it", "repo-name", at=repo_refs[r])
@@ -2551,7 +2562,7 @@ def main(argv: list[str] | None = None) -> int:
     code = run(a)
     if collected is not None:
         print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
-                          "asked": ASKED_NOW, "waiting": waiting()}))
+                          "asked": ASKED_NOW, "waiting": waiting(), "read": sorted(content_read)}))
     return code
 
 
@@ -2564,6 +2575,7 @@ def run(a: argparse.Namespace) -> int:
     since, summary, error, hosts_unparsed = None, None, None, 0
     hosts_in.clear()
     homes.clear()
+    content_read.clear()
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")

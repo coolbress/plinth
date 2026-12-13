@@ -5,7 +5,8 @@
     records-write.py --repo owner/name --draft ID            # write the one draft the person approved
 
 `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
-was asked, the headings this repository ends an issue under, and the repositories the run read. It
+was asked, the headings this repository ends an issue under, and the repositories whose content the run
+read (records-check.py's `read`; asking whether one is public is not reading it, #1109). It
 fixes at most three drafts in the records' state file, outside the repository: each one's record, text,
 place, and the record's time and hash as they stood, so what is approved later is what was shown. A
 draft's text is a fixed template filled with numbers and a date, never words of a record, and the
@@ -132,7 +133,7 @@ def is_public(repo: str) -> bool:
 
 
 def not_public(repo: str, read: list) -> list[str]:
-    """Of the repositories the run named in a request, those not known to be public. One of this owner's
+    """Of the repositories whose content the run asked for, those not known to be public. One of this owner's
     that GitHub answers 404 for gave this login nothing to read; only `gh`'s own answer says so, since a
     request without the login gets a 404 for every private one."""
     out = []
