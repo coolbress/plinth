@@ -340,7 +340,7 @@ case("must fail: a class outside the four",
      problems(arsenal.replace("| `/grilling`: an interview before any code | installed |", "| `/grilling`: an interview before any code | bundled |"), howto, guide),
      "the class 'bundled'")
 case("must fail: a second tool after a job's colon",
-     problems(arsenal.replace("what is out of place in it, read-only", "what is out of place in it, read-only, or `/ponytail-audit` (listed) instead"), howto, guide),
+     problems(arsenal.replace("what is out of place in it", "what is out of place in it, or `/ponytail-audit` (listed) instead"), howto, guide),
      "two tools for one job")
 case("must fail: a second tool in an Also cell's condition",
      problems(arsenal.replace("(installed): when the code has grown hard to change", "(installed): when unsure use `/ask-matt` (listed), or when the code has grown hard to change"), howto, guide),

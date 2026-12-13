@@ -367,8 +367,8 @@ def offer_drafts(repo: str, doc: dict) -> None:
         return
     # A heading of the record is shown, never written: its control characters stay out of the report.
     plain = lambda s: "".join(c for c in s if c.isprintable())[:80]
-    say(f"drafts: {len(drafts) or 'no'} line{'s' * (len(drafts) != 1)} ready to add, each to one issue and written only "
-        "after you approve that one")
+    say(f"drafts: {len(drafts)} line{'s' * (len(drafts) != 1)} ready to add, each to one issue and written only after you "
+        "approve that one" if drafts else "drafts: no lines ready to add")
     for d in drafts:
         where = f'under "{plain(d["under"])}"' if d["under"] else 'under a new "Decisions" section at its end'
         say(f"  draft {d['id']}: {d['url']}, {where}: \"{d['text'].splitlines()[-1]}\"")
