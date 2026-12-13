@@ -170,7 +170,7 @@ jobs:
       - name: Records checker verdicts on fixtures, offline
         run: ./tests/records-check-cases.sh
 
-      - name: The line drafted for a record is fixed before the person is asked
+      - name: The line drafted for a record is fixed before the person is asked, and written alone once approved
         run: ./tests/records-write-cases.sh
 
       - name: The off-by-default list has one source, read by the door and the guide

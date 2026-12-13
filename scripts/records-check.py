@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -152,7 +153,8 @@ def guard(repo: str, visibility: str | None = None) -> None:
 def gh(args: list[str], repo: str, timeout: int, visibility: str | None = None) -> subprocess.CompletedProcess[str]:
     """Every `gh` call this checker makes, for `repo` (#1119): guarded first."""
     guard(repo, visibility)
-    return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=timeout, check=False)
+    # gh prints UTF-8 whatever the locale: read by another encoding, a body would be written back broken (#1109).
+    return subprocess.run(["gh", *args], capture_output=True, encoding="utf-8", timeout=timeout, check=False)
 
 
 def repo_of(path: str) -> str:
@@ -272,7 +274,7 @@ def rest_plain(path: str) -> tuple[int, Any]:
             return resp.status, json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
         return e.code, None
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):   # a dropped connection, as web.api reads it (#1263)
         return 0, None
 
 

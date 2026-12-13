@@ -1,25 +1,52 @@
 #!/usr/bin/env bash
 # scripts/records-write.py (#1109): the drafts a records run fixes before the
-# person is asked. Offline: `gh` on PATH is a stand-in that answers from a file
-# and logs every call, so "nothing was written" is read from the log.
+# person is asked, and the one approved draft it writes. Offline: `gh` on PATH is
+# a stand-in that answers from a file, applies a PATCH to it and logs every call,
+# so "nothing was written" is read from the log and from the file.
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)" || { echo "records-write-cases: could not make a temp folder" >&2; exit 1; }; trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'PY'
 #!/usr/bin/env python3
-import json, os, sys
+import json, os, re, sys
+sys.stdout.reconfigure(encoding="utf-8")   # as gh prints: UTF-8 in any locale, not escaped
 db = json.load(open(os.environ["DB"]))
 args = sys.argv[1:]
 open(os.environ["LOG"], "a").write(json.dumps(args) + "\n")
+if args[:3] == ["api", "-X", "PATCH"]:
+    how, d = db.get("patch"), db["get"][args[3]]
+    if how == "changed":   # taken, then replaced by another person
+        db["after"] = "theirs"
+    if how in ("no answer, edited", "taken, hidden"):   # another person's edit alone, or one that hides the line
+        d.update(body=d["body"] + "\nmore" if how == "no answer, edited" else "<!--\n" + json.load(sys.stdin)["body"] + "\n-->")
+        json.dump(db, open(os.environ["DB"], "w"))
+        sys.exit(how == "no answer, edited")
+    if how in ("refused, unread", "refused, theirs"):
+        d.update({"__status": 502} if how.endswith("unread") else {"body": d["body"] + "\n- reversed by #9, says another"})
+        json.dump(db, open(os.environ["DB"], "w"))
+    if how == "new window":   # another run writes the state file meanwhile
+        f = os.environ["XDG_CACHE_HOME"] + "/plinth/github-o-r/records.json"
+        s = json.load(open(f)); s["when"] = "2026-12-14T08:00:00Z"; json.dump(s, open(f, "w"))
+    if not (how or "").startswith("refused"):
+        body = json.load(sys.stdin)["body"]
+        if how in ("stale", "no answer, stale"):   # taken, and the next read is an old copy
+            sys.exit(how != "stale")
+        d.update(body=db.get("after", body), updated_at="2026-12-14T09:00:00Z", **({"__status": 502} if how == "unread" else {}))
+        json.dump(db, open(os.environ["DB"], "w"))
+    if (how or "").startswith("refused"):
+        sys.exit("gh: Validation Failed (HTTP 422)")
+    sys.exit(how == "no answer")
 path = args[-1]
 got = db["get"].get(path)
+def say(x):   # as the real gh prints JSON: a control character, or its written form, becomes ^ and a character
+    return re.sub(r"(\\)?\\u00([01][0-9a-f])", lambda m: ("\\\\" if m[1] else "") + "^" + chr(64 + int(m[2], 16)), json.dumps(x, ensure_ascii=False))
 status = 404 if got is None else got.get("__status", 200)
 if "-i" in args:
     if status:
-        print(f"HTTP/2.0 {status} x\n\n" + (json.dumps(got) if status == 200 else "{}"))
+        print(f"HTTP/2.0 {status} x\n\n" + (say(got) if status == 200 else "{}"))
 elif status == 200:
-    print(json.dumps(got))
+    print(say(got))
 else:
     print(f"gh: no (HTTP {status})", file=sys.stderr)
 sys.exit(status != 200)
@@ -27,10 +54,11 @@ PY
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH" DB="$work/db.json" LOG="$work/log" XDG_CACHE_HOME="$work/cache" FLOOR_CHECK_TODAY=2026-12-14 \
   python3 - "$root/scripts/records-write.py" <<'PY'
-import hashlib, importlib.util, json, os, pathlib, subprocess, sys
+import hashlib, http.client, importlib.util, json, os, pathlib, subprocess, sys
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
+os.environ["FILES"] = DB + ".files"
 STATE = pathlib.Path(os.environ["XDG_CACHE_HOME"]) / "plinth/github-o-r/records.json"
 passed = failed = 0
 def check(what, good, got=""):
@@ -56,6 +84,9 @@ made = lambda: json.loads(STATE.read_text()).get("drafts", {}).get("made", [])
 calls = lambda: [json.loads(x) for x in open(LOG)]
 # Anything but `gh api <path>` or `gh api -i <path>`: a flag more (`-f`, `-X`) can make it a write.
 writes = lambda: [c for c in calls() if not (c[:1] == ["api"] and len(c[1:]) - (c[1:2] == ["-i"]) == 1 and c[-1].startswith("repos/"))]
+bodies = lambda: {k: v.get("body") for k, v in json.load(open(DB))["get"].items()}
+def edit(f):
+    db = json.load(open(DB)); f(db); json.dump(db, open(DB, "w"))
 LINE = "- 2026-12-14: reversed by #9."
 OPEN = "## What\n\nx\n\n## Decisions\n\n- Decided 2026-11-01: a.\n  more\n\n## Acceptance criteria\n\n- [ ] one\n- [x] two\n"
 LATER = issue(9, "this reverses #5")
@@ -105,6 +136,10 @@ for what, body in (("a code block left open", "## Decisions\n- a\n```\nx\n"), ("
                    ("raw HTML past a blank line", "## Decisions\n<pre>\na\n\nb\n\n## Next\n</pre>\n")):
     world(issue(5, body), LATER); got = offer((5, 9))
     check(f"{what}: no draft, with why", not got["drafts"] and "no place in its body" in got["dropped"][0]["why"], got)
+for what, text in (("a control character", "\x1b[31m"), ("a control character's written form", "'\\u001b[31m'")):
+    world(issue(5, OPEN + text), LATER); got = offer((5, 9))
+    check(f"{what}, which gh answers rewritten: no draft, with why", not got["drafts"] and "may have rewritten" in got["dropped"][0]["why"], got)
+placed("a heading after a byte-order mark", "\n\ufeff## Decisions\n- a\n", f"\n\ufeff## Decisions\n- a\n{LINE}\n")
 
 print("-- what gets no draft")
 world(*(issue(n, OPEN) for n in (1, 2, 3, 4)), LATER); got = offer((1, 9), (2, 9), (3, 9), (4, 9))
@@ -154,6 +189,87 @@ private("a private repository's own records", ["o/secret"], True, public=False, 
 world(issue(5, OPEN), LATER, private=True, **{"repos/o/secret": {"private": True}})
 got = offer((5, 9), read=["o/secret"])
 check("... whose private read stays with the drafts, for the day it is public", json.loads(STATE.read_text())["drafts"]["not_public"] == ["o/secret"], got)
+
+d = got["drafts"][0]; edit(lambda db: db["get"]["repos/o/r"].update(private=False)); rc, out = run("--draft", d["id"])
+check("... and made public before the write: not written, with why", rc == 1 and "private or not known to be public" in out and not writes(), out)
+
+print("-- the write of one approved draft")
+at, HID = "repos/o/r/issues/5", OPEN.replace("  more\n", "  more <!-- hidden order -->\x7f[2J\n")
+world(issue(5, HID), issue(6, OPEN), LATER); got = offer((5, 9), (6, 9)); ids = [x["id"] for x in got["drafts"]]
+for what, args in (("two ids in one", ["--draft", ",".join(ids)]), ("two --draft", ["--draft", ids[0], "--draft", ids[1]]), ("all", ["--draft", "all"]),
+                   ("--all", ["--all"]), ("no id", ["--draft"]), ("a draft nobody made", ["--draft", "deadbeef"])):
+    rc, out = run(*args); check(f"{what}: nothing is written", rc == 2 and not writes(), (rc, out))
+rc, out = run("--draft", ids[0])
+check("the approved line is added after the section's last line, and no other byte changes", rc == 0 and bodies()[at] == HID.replace("[2J\n", f"[2J\n{LINE}\n"), (rc, out))
+check("the change is shown before the result, one line added and none removed",
+      [x for x in out.splitlines() if x[:3] in ("  +", "  -")] == [f"  +{LINE}"] and out.index("+" + LINE) < out.index("written:"), out)
+check("hidden text and control characters of the record are not shown", "hidden order" not in out and "\x7f" not in out, out)
+check("one request wrote, to that record alone", [c[3] for c in writes()] == [at] and bodies()["repos/o/r/issues/6"] == OPEN, writes())
+before = calls()[:calls().index(writes()[0])]   # the first four are --offer's
+check("between the approval and the write no other record is read", [c[-1] for c in before[4:]] == [at, "repos/o/r"], before)
+check("it reads the record and the one it names again, and counts", "1 connected (#5 says #9), 0 still open, 0 skipped; 1 more drafts" in out
+      and [c[-1] for c in calls()[-2:]] == [at, "repos/o/r/issues/9"], out)
+rc, out = run("--draft", ids[0]); check("the same draft is not written twice", rc == 1 and "already written" in out and len(writes()) == 1, out)
+got = offer((5, 9)); check("the next run drafts nothing for the connected record", not got["drafts"] and "already says #9" in got["dropped"][0]["why"], got)
+world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; s = json.loads(STATE.read_text())
+STATE.write_text(json.dumps({**s, "when": "2026-12-10T00:00:00Z", "again": [3]})); edit(lambda db: db.update(patch="new window")); run("--draft", d["id"])
+s = json.loads(STATE.read_text())
+check("the state file keeps its other keys, and a window another run wrote meanwhile", [s["when"], s["again"], s["drafts"]["made"][0]["written"]] == ["2026-12-14T08:00:00Z", [3], True], s)
+NAME = OPEN.replace("a.", "caf\u00e9 \ud55c\uae00 \U0001f600.")
+os.environ.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+world(issue(5, NAME), LATER); d = (offer((5, 9)).get("drafts") or [{}])[0]; rc, out = run("--draft", d.get("id", "x"))
+[os.environ.pop(k) for k in ("LC_ALL", "PYTHONUTF8", "PYTHONCOERCECLOCALE")]
+check("in a locale that is not UTF-8, every other character is sent as it was", rc == 0 and bodies()[at] == NAME.replace("  more\n", f"  more\n{LINE}\n"), (rc, out))
+BODY = "a\r\n\r\n## Decisions\r\n- [ ] b\r\n"
+world(issue(5, BODY), LATER); d = offer((5, 9))["drafts"][0]; rc, out = run("--draft", d["id"])
+check("Windows line ends and checkboxes are sent as they were", rc == 0 and bodies()[at] == BODY + LINE + "\r\n", (out, bodies()))
+
+print("-- the gate between the draft and its write")
+def gate(what, change, says, tries=0, code=1, env=None):
+    world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; edit(change)
+    for k, v in json.load(open(DB))["get"].items():
+        f = pathlib.Path(os.environ["FILES"], k + ".json"); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(v))
+    os.environ.update(env or {}); rc, out = run("--draft", d["id"]); [os.environ.pop(k) for k in env or {}]
+    check(what, rc == code and says in out and len(writes()) == tries and "connected" not in out, (rc, out, writes()))
+gate("an empty body", lambda db: db["get"][at].update(body=""), "came back empty")
+gate("a failed read", lambda db: db["get"][at].update(__status=502), "could not be read")
+gate("a later updated_at", lambda db: db["get"][at].update(updated_at="2026-12-13T00:00:00Z"), "changed since")
+gate("another body under the same time", lambda db: db["get"][at].update(body=OPEN + "x"), "changed since")
+gate("an issue moved to another repository", lambda db: db["get"][at].update(html_url="https://github.com/o/z/issues/1"), "not an issue of o/r")
+gate("GitHub refuses the write", lambda db: db.update(patch="refused"), "still open: GitHub refused the line", 1)
+check("... and the draft can be tried again", not made()[0].get("written"), made())
+gate("refused, and not readable afterwards", lambda db: db.update(patch="refused, unread"), "still open: GitHub refused the line", 1)
+check("... and it is not called written", not made()[0].get("written"), made())
+gate("refused, and another person says it meanwhile: not counted as this write", lambda db: db.update(patch="refused, theirs"), "still open: GitHub refused", 1)
+gate("no answer, and an old copy read back: not said to be unwritten", lambda db: db.update(patch="no answer, stale"), "not verified: GitHub gave no clear answer", 1)
+HAD = f"<!--\n{LINE}\n-->\n## Decisions\n\n- a\n"
+world(issue(5, HAD), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="refused")); rc, out = run("--draft", d["id"])
+check("refused, with the same line hidden in the body before: not counted as written", rc == 1 and "refused" in out and not made()[0].get("written"), out)
+for what, body in (("a comment", HAD), ("a code block", HAD.replace("<!--", "```").replace("-->", "```"))):
+    world(issue(5, body), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="no answer, edited")); rc, out = run("--draft", d["id"])
+    check(f"no answer, another edit, and the line only in {what}: not counted as written", rc == 1 and "not verified" in out and not made()[0].get("written"), out)
+gate("taken, then put in a comment by another person", lambda db: db.update(patch="taken, hidden"), "changed again since", 1)
+gate("taken, and replaced by another person at once", lambda db: db.update(patch="changed"), "changed again since", 1)
+gate("the later issue cannot be read afterwards", lambda db: db["get"]["repos/o/r/issues/9"].update(__status=502), "still open: #5 says #9, which could not be read", 1)
+gate("records read from a test's files: nothing is sent", lambda db: None, "it was not written", 0, env={"RECORDS_CHECK_API_DIR": os.environ["FILES"]})
+gate("taken, and read back as it was", lambda db: db.update(patch="stale"), "not verified", 1)
+gate("taken, and not readable afterwards", lambda db: db.update(patch="unread"), "not verified", 1)
+world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="no answer")); rc, out = run("--draft", d["id"])
+check("written though no answer came back: what GitHub holds decides", rc == 0 and "1 connected" in out and made()[0]["written"], out)
+def tampered(what, change, says, rehash=True):
+    world(issue(5, OPEN), LATER); offer((5, 9)); s = json.loads(STATE.read_text()); m = s["drafts"]["made"][0]; change(m)
+    if rehash:
+        m["id"] = rw.draft_id(m)
+    STATE.write_text(json.dumps(s)); rc, out = run("--draft", m["id"])
+    check(what, rc != 0 and says in out and not writes(), (rc, out))
+spec.loader.exec_module(rw)   # the template as it ships
+def drop(*_, **__):
+    raise http.client.RemoteDisconnected("dropped")
+keep, rw.rc.audited, rw.rc.gh, rw.rc.urllib.request.urlopen = rw.rc.gh, "o/r", lambda *a, **k: subprocess.CompletedProcess(a, 1, "", ""), drop
+check("a connection dropped while reading: not read, not a crash", rw.live("o/r", 5) == (None, "it could not be read")); rw.rc.gh = keep
+tampered("a draft changed after it was shown: its id no longer names it", lambda m: m.update(insert="- other\n"), "no draft", False)
+tampered("other text under a matching id", lambda m: m.update(insert="- other\n"), "bytes differ from the approved plan")
+tampered("a slot that holds words", lambda m: m.update(by="9 x", insert="- 2026-12-14: reversed by #9 x.\n"), "other than a number")
 
 print("-- when it cannot go on")
 world(issue(5, OPEN), LATER); STATE.unlink(); STATE.mkdir(); got = offer((5, 9)); STATE.rmdir()
