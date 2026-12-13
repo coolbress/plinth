@@ -270,7 +270,9 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
         return 1, f"skipped: {e}"
     after, why = live(repo, n)
     moved = after is not None and after["body"] != old
-    there = after is not None and moved and sent is not False and render(d).splitlines()[-1] in after["body"].splitlines()
+    # The line counts where the checker reads a reversal: not in a comment or a code block (#1565 review).
+    seen = [ln for _, ln in rc.outside_fences(rc.clean(after["body"])[0])] if after is not None else []
+    there = moved and sent is not False and render(d).splitlines()[-1] in seen
     if sent or there:
         # Read again first: another run may have moved the window since.
         state, made = kept(repo)

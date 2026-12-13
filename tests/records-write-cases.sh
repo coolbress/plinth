@@ -18,6 +18,10 @@ if args[:3] == ["api", "-X", "PATCH"]:
     how, d = db.get("patch"), db["get"][args[3]]
     if how == "changed":   # taken, then replaced by another person
         db["after"] = "theirs"
+    if how in ("no answer, edited", "taken, hidden"):   # another person's edit alone, or one that hides the line
+        d.update(body=d["body"] + "\nmore" if how == "no answer, edited" else "<!--\n" + json.load(sys.stdin)["body"] + "\n-->")
+        json.dump(db, open(os.environ["DB"], "w"))
+        sys.exit(how == "no answer, edited")
     if how in ("refused, unread", "refused, theirs"):
         d.update({"__status": 502} if how.endswith("unread") else {"body": d["body"] + "\n- reversed by #9, says another"})
         json.dump(db, open(os.environ["DB"], "w"))
@@ -241,6 +245,10 @@ gate("no answer, and an old copy read back: not said to be unwritten", lambda db
 HAD = f"<!--\n{LINE}\n-->\n## Decisions\n\n- a\n"
 world(issue(5, HAD), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="refused")); rc, out = run("--draft", d["id"])
 check("refused, with the same line hidden in the body before: not counted as written", rc == 1 and "refused" in out and not made()[0].get("written"), out)
+for what, body in (("a comment", HAD), ("a code block", HAD.replace("<!--", "```").replace("-->", "```"))):
+    world(issue(5, body), LATER); d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(patch="no answer, edited")); rc, out = run("--draft", d["id"])
+    check(f"no answer, another edit, and the line only in {what}: not counted as written", rc == 1 and "not verified" in out and not made()[0].get("written"), out)
+gate("taken, then put in a comment by another person", lambda db: db.update(patch="taken, hidden"), "changed again since", 1)
 gate("taken, and replaced by another person at once", lambda db: db.update(patch="changed"), "changed again since", 1)
 gate("the later issue cannot be read afterwards", lambda db: db["get"]["repos/o/r/issues/9"].update(__status=502), "still open: #5 says #9, which could not be read", 1)
 gate("records read from a test's files: nothing is sent", lambda db: None, "it was not written", 0, env={"RECORDS_CHECK_API_DIR": os.environ["FILES"]})
