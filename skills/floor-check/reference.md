@@ -963,11 +963,24 @@ do. Each line it prints comes out as one result:
   record, and adds FC-R13 and FC-R14. Issues are read with GraphQL's
   `filterBy.since`, and pull requests newest first until a page reaches
   past the window; the search API is never used (it stops at 1,000
-  results). The state file holds the repository, a time, the story's ids and
-  the shown questions' hashes, no record text,
-  and moves forward only when no record in the window went unread and no
-  question was left for a later run; after `--all` that left either, the
-  next run reads every record again.
+  results). The state file holds the repository, a time, the numbers below,
+  the story's ids and the shown questions' hashes, no record text.
+- **What a run leaves (#1109):** the window moves to this run's start, and
+  the next run reads again, by number, the records left: one not verified,
+  one with a WARN nobody fixed (so the next run does not pass its rule),
+  the ones a question still open links, and the ones the whole story's
+  decisions come from; a `window moved` line counts them. The time and the
+  numbers go into the state file in one write. The window is kept instead,
+  and a `window kept` line says why, when more than 200 records are not
+  verified or have a question open, or when what went unread has no number (a
+  list GitHub did not answer whole); when findings and the story's records
+  are what pass 200, those are left out and the line says so. After `--all`,
+  a kept window means the next run reads every record again. A record that is
+  gone from the repository is said once and leaves the list. Not in it:
+  FC-R19's phrases, an INFO; FC-R09's WARN, said once; and what only `--all`
+  judges (the edit history, FC-R13, FC-R14). The list is this run's: one from
+  a checkout that lacks a convention (an older branch, say) judges no record
+  by it and leaves those out, until `--all`.
 - **Old debt (#1109):** a convention rule (FC-R11's ending, FC-R04's
   criteria and ending, FC-R13's trailer) applies from the first commit
   that added any spelling of its text the checker reads as the same (case,
@@ -1002,15 +1015,15 @@ do. Each line it prints comes out as one result:
   (FC-R06, FC-R07) has one slot and records-check.py the rest (`--questions`),
   taken in turn from each check (FC-R13 asks whether a pull request with no
   trailer was made without AI); the rest are one "N more for a later run"
-  line, and while any are left the window is kept, so their records are read
-  again; the next run asks first the records-check.py questions not shown yet,
-  whatever their check, until each was shown (the state file keeps the shown
+  line, and while one is open its records are read
+  again by number; the next run asks first the records-check.py questions
+  not shown yet, whatever their check, until each was shown (the state file keeps the shown
   ones as short hashes, no text, #1339). CHANGELOG.md's slot does not rotate.
   A parent's children are its GitHub sub-issues and the
   issues whose `## Parent` section names it, from every issue read, and a
   parent is asked about when it or a child is in the window. In a window, a
   parent outside it that a child inside names is read by number (one that
-  cannot be read is not verified, and keeps the window), and an open child
+  cannot be read is not verified), and an open child
   outside it is found among the open issues. A closed one that names its
   parent only in its own `## Parent` is not read, so FC-R03 is not verified in
   a window, never a pass (`--all` reads them). One with more

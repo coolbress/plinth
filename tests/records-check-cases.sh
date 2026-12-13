@@ -1185,6 +1185,14 @@ PY
 inside='window = [issue(10, "CLOSED", "## Parent\n\n#20\n")]; parents = {"p20": issue(20, "OPEN")}'
 edge_run "$inside"
 has "a parent outside the window, its one child closed inside: read by number and asked" "issues/20 is open and every one of its 1 children is closed"
+edge_run "$inside" --format json
+[ "$(jq -c .waiting <<<"$out")" = "[10,20]" ] \
+  && ok "its records to read again are the parent and the closed child GitHub does not list under it" || bad "waiting: $(jq -c .waiting <<<"$out")"
+edge_run 'window = [issue(10, "CLOSED", "## Parent\n\n#20\n"), issue(40, "OPEN", subIssues={**kid(41), "totalCount": 60})]; parents = {"p20": None}' --format json
+[ "$(jq -c '[.results[] | select(.kind == "SKIP" and .rule == "parent") | .at] | add | unique' <<<"$out")" = "[10,40]" ] \
+  && ok "a parent not read and one whose sub-issues were not all read: both numbers are kept, though one line says one reason" || bad "parent numbers: $(jq -c '[.results[] | select(.rule == "parent")]' <<<"$out")"
+edge_run 'window = [issue(30, "CLOSED"), issue(31, "OPEN", subIssues=kid(30))]; opened = window[1:]' --format json
+[ "$(jq -c .waiting <<<"$out")" = "[31]" ] && ok "a child GitHub lists under its parent is read with it, not by number" || bad "waiting, listed child: $(jq -c .waiting <<<"$out")"
 edge_run "$inside; opened = [issue(20, 'OPEN'), issue(11, 'OPEN', '## Parent\n\n#20\n')]"
 hasnt "an open child outside the window, from the open issues read: no question to close its parent" "issues/20 is open and every"
 has "and the parent check is not verified in a window" "SKIP  parent: a closed issue outside the window that names its parent only in ## Parent is not read"

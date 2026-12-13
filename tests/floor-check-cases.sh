@@ -6726,7 +6726,14 @@ out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq
 [ "$(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out")" = 3 ] && [ "$(grep -c '^  INFO  changelog: ' <<<"$out")" = 1 ] \
   && is "$out" FC-R03 review && is "$out" FC-R04 review && [ "$(grep -c 'more for a later run' <<<"$out")" = 1 ] && grep -q 'questions: 2 more for a later run (at most 3 a run)' <<<"$out" \
   && ok "--records: three questions in the whole run, one slot for CHANGELOG.md and the rest for records-check, the rest in one line" || bad "records one cap: $(grep -cE '^  INFO  ((changelog|parent|unticked|trailer): |tags: CHANGELOG.md has)' <<<"$out"); $(grep 'more for a later' <<<"$out")"
-# A question left for a later run keeps the window, so its record is read again (#1109 review).
+# A question waiting for an answer: its records are read again by number, and the window moves on
+# (Decided 2026-12-13, #1109). state_is checks the file: <when, or "moved"> <its numbers to read again>.
+state_is() { python3 - "$rstate" "$1" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); when, want = sys.argv[2], [int(x) for x in sys.argv[3].split()]
+sys.exit(not (d["when"] == ("2026-12-01T00:00:00Z" if when == "moved" else when) and d.get("again", []) == want))
+PY
+}
 python3 - "$rapi/graphql/issues-1.json" "$work/rec-cap-issues.json" <<'PY'
 import json, shutil, sys
 shutil.copy(sys.argv[1], sys.argv[2]); d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
@@ -6735,17 +6742,14 @@ for k in range(3, 6):   # three more open parents whose one child, #1, is closed
 json.dump(d, open(sys.argv[1], "w"))
 PY
 rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"
-grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads from 2026-09-02T00:00:00Z again' <<<"$out" \
-  && grep -q '2026-09-02T00:00:00Z' "$rstate" && ok "--records: questions left for a later run keep the window" || bad "records pending keeps window"
-# --all left them too: the next run reads every record again, whatever the state file held (#1350 review).
+grep -qE 'window moved: the next run reads the records updated since this one, and 5 again by number \(0 not verified, 5 with a question waiting, 0 with a finding, 0 in the story\)' <<<"$out" \
+  && ! grep -q 'window kept' <<<"$out" && state_is moved "1 2 103 104 105" \
+  && ok "--records: questions left for a later run are read again by number, and the window moves on" || bad "records pending by number: $(grep window <<<"$out"; cat "$rstate")"
+# --all left them too: the next run reads them by number, not every record again.
 printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-30T00:00:00Z"}\n' > "$rstate"
 out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records --all 2>&1)"
-grep -qE 'window kept: [0-9]+ questions left for a later run, so the next run reads every record again' <<<"$out" \
-  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
-  && { out="$(RECORDS_CHECK_API_DIR="$rapi" "${renv[@]}" python3 "$checker" --root "$cq" --no-network --repo o/r --records 2>&1)"; true; } \
-  && grep -q 'window: every record again: the last run left questions or records for this one' <<<"$out" \
-  && grep -q '1970-01-01T00:00:00Z' "$rstate" \
-  && ok "--records --all: questions left for a later run keep every record for the next run" || bad "records all pending keeps every record"
+grep -q 'window moved: ' <<<"$out" && state_is moved "1 2 103 104 105" \
+  && ok "--records --all: what it left is read again by number in the next run" || bad "records all pending by number: $(grep window <<<"$out"; cat "$rstate")"
 cp "$work/rec-cap-issues.json" "$rapi/graphql/issues-1.json"
 # Across the window's edge (#1339): the fixture serves only the window's records, as GitHub's
 # `since` does. A closed child in the window names an open parent outside it in `## Parent`.
@@ -6780,8 +6784,8 @@ grep -q 'parent: https://github.com/o/r/issues/20 is open and every one of its 1
   && ok "--records in a window: a parent outside it, named by a child inside, is read by number and asked about" || bad "records edge parent read: $(grep 'parent' <<<"$out")"
 edge no
 ! grep -q 'PASS  parent' <<<"$out" && grep -q 'parent: 1 parents outside the window could not be read, so not verified' <<<"$out" \
-  && grep -q '2026-11-15T00:00:00Z' "$rstate" \
-  && ok "--records in a window: a parent outside it that cannot be read is not verified, never a pass, and keeps the window" || bad "records edge parent unread: $(grep 'parent' <<<"$out")"
+  && state_is moved "10" \
+  && ok "--records in a window: a parent outside it that cannot be read is not verified, never a pass, and the child that names it is read again by number" || bad "records edge parent unread: $(grep 'parent' <<<"$out")"
 edge none
 ! grep -q 'PASS  parent' <<<"$out" && is "$out" FC-R03 unknown \
   && grep -q "parent: a closed issue outside the window that names its parent only in ## Parent is not read, so not verified (--all reads them)" <<<"$out" \
@@ -7021,7 +7025,7 @@ grep -q 'window: records updated in the last 90 days, since 2026-09-02 (no earli
 import json, sys
 d = json.load(open(sys.argv[1]))
 # The story keeps the next run's anchor (main's head) and the decisions it showed, ids only (#1109).
-assert set(d) - {"asked"} == {"schema", "repo", "when", "story"} and d["repo"] == "o/r", d
+assert set(d) - {"asked"} == {"schema", "repo", "when", "again", "story"} and d["again"] == [1, 2] and d["repo"] == "o/r", d
 assert d["story"] == {"anchor": sys.argv[2], "lines": []}, d["story"]
 # The questions this run showed, as keys only (#1339): a short hash each, no text.
 import re
@@ -7167,7 +7171,121 @@ grep -qE 'window kept: [0-9]+ not verified, so the next run reads from 2026-09-0
   && grep -q '"when": "2026-09-02T00:00:00Z"' "$rstate" && ok "--records: an incomplete first read keeps its 90-day start" || bad "records first read kept"
 out="$(RECORDS_CHECK_API_DIR="$rapi" env XDG_CACHE_HOME="$rcache" FLOOR_CHECK_TODAY=2026-12-02 python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
 grep -q 'records updated since the last run, 2026-09-02T00:00:00Z' <<<"$out" && ok "--records: the next day's run starts at that kept start" || bad "records kept start rolled"
+# A window that is kept keeps the numbers it was read with.
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z","again":[7]}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q '1 records an earlier run left, not read by number, so not verified' <<<"$out" && state_is 2026-09-10T00:00:00Z 7 \
+  && ok "--records: a kept window keeps the numbers beside it" || bad "records kept numbers: $(grep -E 'window|left' <<<"$out"; cat "$rstate")"
+# After --all, the same record not verified keeps every record for the next run (#1350 review).
+keep=1 rec "$rroot" --all
+grep -qE 'window kept: [0-9]+ not verified, so the next run reads every record again' <<<"$out" && state_is 1970-01-01T00:00:00Z "" \
+  && { keep=1 rec "$rroot"; grep -q 'window: every record again: the last run left questions or records for this one' <<<"$out"; } \
+  && ok "--records --all: a record not verified and not named keeps every record for the next run" || bad "records all kept: $(grep window <<<"$out")"
 cp "$work/rec-pulls-1.json" "$rapi/graphql/pulls-1.json"
+# Read again by number (Decided 2026-12-13, #1109): #1 and #2 are older than the window, whose lists
+# no longer hold them, and their findings and questions are this run's too.
+cp "$rapi/graphql/issues-1.json" "$work/rec-issues-1.json"; again_is() { # <python that edits a, the answer's records by number, and errs> [args...]
+  python3 - "$rapi/graphql" "$work/rec-issues-1.json" "$1" <<'PY'
+import json, sys
+api, full, edit = sys.argv[1:]
+d = json.load(open(full)); conn = d["data"]["repository"]["issues"]
+a = {f"a{n['number']}": {"__typename": "Issue", **n} for n in conn["nodes"]}; errs = []
+conn["nodes"] = []; json.dump(d, open(f"{api}/issues-1.json", "w"))
+exec(edit)
+json.dump({"data": {"repository": a}, "errors": errs}, open(f"{api}/again-o-r-1.json", "w"))
+PY
+  printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","again":[1,2]}\n' > "$rstate"; keep=1 rec "$rroot" "${@:2}"; }
+again_is ''
+is "$out" FC-R01 warn && is "$out" FC-R03 review && is "$out" FC-R11 warn && state_is moved "1 2" \
+  && grep -q 'judged: 0 issues and 0 pull requests updated since 2026-11-15, and 2 an earlier run left' <<<"$out" \
+  && ok "--records: the records an earlier run left are read by number and judged, so a finding not fixed is never a pass" || bad "records again: $(grep -E 'judged|window' <<<"$out"; cat "$rstate")"
+again_is 'a["a2"].update(body="See #1.\n", subIssues={"totalCount": 0, "nodes": []}); a["a1"]["body"] += "\n## Outcome\n\nleft out\n"; a["a1"]["body"] = a["a1"]["body"].replace("[ ]", "[x]")'
+is "$out" FC-R01 pass && ! is "$out" FC-R03 review && state_is moved "" && ! grep -q 'window moved\|window kept' <<<"$out" \
+  && ok "--records: once fixed, they are read again no more" || bad "records again fixed: $(grep -E 'window' <<<"$out"; cat "$rstate")"
+again_is 'a["a1"] = None; errs = [{"type": "NOT_FOUND", "path": ["repository", "a1"], "message": "x"}]; a["a2"] = None; errs += [{"type": "INTERNAL", "path": ["repository", "a2"], "message": "x"}]'
+grep -q '1 records an earlier run left, not read by number, so not verified' <<<"$out" && grep -q '1 records an earlier run left are no longer in o/r' <<<"$out" && state_is moved 2 \
+  && ! is "$out" FC-R17 pass && ! is "$out" FC-R18 pass && ! is "$out" FC-R04 pass && ! is "$out" FC-R03 pass \
+  && ok "--records: a number that cannot be read is not verified and stays; one gone from the repository is said and leaves" || bad "records again unread: $(grep -E 'left|window' <<<"$out"; cat "$rstate")"
+again_is '' --since 2026-11-29
+! grep -q 'an earlier run left' <<<"$out" && state_is 2026-11-15T00:00:00Z "1 2" \
+  && ok "--records --since: the numbers an earlier run left stay for the next default run" || bad "records since keeps numbers: $(cat "$rstate")"
+# GitHub follows a renamed repository: its records' URLs carry the new name, and are still its own.
+python3 - "$work/rec-issues-1.json" "$rapi/graphql/issues-1.json" <<'PY'
+import sys
+open(sys.argv[2], "w").write(open(sys.argv[1]).read().replace("github.com/o/r/", "github.com/o/newname/"))
+PY
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+is "$out" FC-R01 warn && state_is moved "1 2" && ok "--records in a renamed repository: what is left is still read again" || bad "records renamed: $(grep window <<<"$out"; cat "$rstate")"
+# A record GitHub answered with an error, its number known, does not hold the window either.
+python3 - "$work/rec-issues-1.json" "$rapi/graphql/issues-1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["errors"] = [{"message": "x", "path": ["repository", "issues", "nodes", 0, "labels"]}]
+json.dump(d, open(sys.argv[2], "w"))
+PY
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'issue #1 on page 1 not verified' <<<"$out" && ! is "$out" FC-R04 pass && state_is moved "1 2" \
+  && ok "--records: a record answered with an error is read again by its number" || bad "records errored by number: $(grep -E 'window|page 1' <<<"$out"; cat "$rstate")"
+# An open issue with more linked pull requests than were read, none merged: its number is read again.
+cp "$rapi/graphql/open-1.json" "$work/rec-open-1.json"; cp "$work/rec-issues-1.json" "$rapi/graphql/issues-1.json"
+open_is() { # <python that makes n, the open issues>
+  python3 - "$rapi/graphql/open-1.json" "$1" <<'PY'
+import json, sys
+def o(k, title, merged=None, total=0, when="2026-11-01T00:00:00Z"):
+    prs = [{"url": "https://github.com/o/r/pull/3", "merged": merged}] if merged is not None else []
+    return {"number": k, "url": f"https://github.com/o/r/issues/{k}", "title": title, "body": "x", "updatedAt": when, "parent": None,
+            "closedByPullRequestsReferences": {"totalCount": total or len(prs), "nodes": prs}}
+exec(sys.argv[2])
+json.dump({"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": n}}}}, open(sys.argv[1], "w"))
+PY
+}
+open_is 'n = [o(50, "one", False, 9)]'
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'resolved: 1 open issues not read, so not verified' <<<"$out" && state_is moved "1 2 50" \
+  && ok "--records: an open issue whose linked pull requests were not all read does not hold the window" || bad "records resolved by number: $(grep -E 'window|resolved' <<<"$out"; cat "$rstate")"
+# The questions on open issues (FC-R08, FC-R10) wait by number too: older than the window, they are still asked.
+open_is 'n = [o(50, "cache reader drops pages", True), o(51, "cache reader drops pages"), o(52, "another thing", True)]'
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","again":[50,51]}\n' > "$rstate"
+python3 - "$rapi/graphql" <<'PY'
+import json, sys
+a = {f"a{n}": {"__typename": "Issue", "number": n, "url": f"https://github.com/o/r/issues/{n}", "state": "OPEN", "stateReason": None, "body": "x",
+               "updatedAt": "2026-11-01T00:00:00Z", "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}} for n in (50, 51)}
+json.dump({"data": {"repository": a}}, open(f"{sys.argv[1]}/again-o-r-1.json", "w"))
+d = json.load(open(f"{sys.argv[1]}/issues-1.json")); d["data"]["repository"]["issues"]["nodes"] = []
+json.dump(d, open(f"{sys.argv[1]}/issues-1.json", "w"))
+PY
+keep=1 rec "$rroot"
+grep -q 'same-work: https://github.com/o/r/issues/50 .*issues/51 ' <<<"$out" && grep -q 'resolved: https://github.com/o/r/issues/50 ' <<<"$out" \
+  && ! grep -q 'resolved: https://github.com/o/r/issues/52 ' <<<"$out" && grep -q '1 open issues with .* not updated since the window began' <<<"$out" \
+  && state_is moved "3 50 51" && ok "--records: a same-work or resolved question left waiting is asked again after the window moves" || bad "records open questions: $(grep -E 'window|resolved|same-work' <<<"$out"; cat "$rstate")"
+cp "$work/rec-open-1.json" "$rapi/graphql/open-1.json"
+# Over the limit, only what is not verified or asked holds the window: 201 issues, each with a home path.
+many() { # <body> <more keys, JSON>
+python3 - "$rapi/graphql/issues-1.json" "$work/rec-issues-1.json" "$1" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[2])); n = d["data"]["repository"]["issues"]["nodes"]
+d["data"]["repository"]["issues"]["nodes"] = [{**n[0], "number": 1000 + k, "url": f"https://github.com/o/r/issues/{1000 + k}", "state": "OPEN",
+    "stateReason": None, "body": sys.argv[3], **json.loads(sys.argv[4])} for k in range(201)]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+}
+many 'Ran in /Users/alice/x.' '{"subIssues":{"totalCount":0,"nodes":[]}}'
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'window moved: .*; 201 more with a finding or in the story are over the 200 a run reads by number: --all reads them' <<<"$out" && state_is moved "" \
+  && ok "--records: findings alone never hold the window; past the limit the run says they are left out" || bad "records findings over the limit: $(grep window <<<"$out"; cut -c1-200 "$rstate")"
+many 'x' '{"subIssues":{"totalCount":1,"nodes":[{"number":1,"url":"https://github.com/o/r/issues/1","state":"CLOSED"}]}}'
+printf '{"schema":"records-state/1","repo":"o/r","when":"2026-09-10T00:00:00Z"}\n' > "$rstate"; keep=1 rec "$rroot"
+grep -q 'window kept: 201 records not verified or with a question waiting, over the 200 a run reads by number, so the next run reads from 2026-09-10T00:00:00Z again' <<<"$out" \
+  && state_is 2026-09-10T00:00:00Z "" && ok "--records: more records left than a run reads by number keep the window" || bad "records over the limit: $(grep window <<<"$out"; cut -c1-200 "$rstate")"
+# The window and the numbers go in one write: a folder that takes no new file leaves the last run's file whole.
+again_is ''; printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","again":[1,2]}\n' > "$rstate"
+chmod a-w "$(dirname "$rstate")"; keep=1 rec "$rroot"; chmod u+w "$(dirname "$rstate")"
+if [ "$(id -u)" = 0 ]; then ok "--records: a state file not written: not tried as root"
+else grep -q 'the state file was not written .*what this one left is not verified' <<<"$out" && ! grep -q 'window moved' <<<"$out" && state_is 2026-11-15T00:00:00Z "1 2" && [ "$(find "$(dirname "$rstate")" -type f | wc -l)" -eq 1 ] \
+  && ok "--records: a state file that cannot be written keeps the last run's window and numbers" || bad "records state not written: $(cat "$rstate")"; fi
+for bad_again in '["x"]' '5' '[0]' '[true]' "[$(seq -s, 1 201 | sed 's/,$//')]"; do
+  printf '{"schema":"records-state/1","repo":"o/r","when":"2026-11-15T00:00:00Z","again":%s}\n' "$bad_again" > "$rstate"; keep=1 rec "$rroot"
+  grep -q 'the last 90 days' <<<"$out" && ok "--records: numbers in another form (${bad_again:0:6}) count as no state file" || bad "records bad numbers $bad_again: $(grep window <<<"$out")"
+done
+rm -f "$rapi/graphql/again-o-r-1.json"
 rm -rf "$rcache"; recs no
 # --no-network holds: records-check.py, which reads GitHub, is never started (#1317 review).
 mkdir -p "$work/rec-gh"; printf '#!/bin/sh\necho "$@" >> "%s/rec-gh/called"\nexit 1\n' "$work" > "$work/rec-gh/gh"; chmod +x "$work/rec-gh/gh"

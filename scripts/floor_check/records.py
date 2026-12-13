@@ -33,6 +33,32 @@ def records_state_path(repo: str) -> Path:
 # and left questions or records unread keeps them for the next run (#1350 review).
 EVERY_AGAIN = "1970-01-01T00:00:00Z"
 
+# Decided 2026-12-13 (#1109): the window moves forward, and the records a run leaves (not
+# verified, or with a question waiting) are read again by number, at most this many. Over it
+# the window is kept, so nothing is dropped. A page of 20 is one query.
+AGAIN_MAX = 200
+
+
+def records_again(d: dict) -> list[int] | None:
+    """The numbers the state file says to read again: [] when it names none, None when its list
+    is not one this version writes (its window is then not trusted either)."""
+    got = d.get("again", [])
+    ok = isinstance(got, list) and len(got) <= AGAIN_MAX and all(type(x) is int and x > 0 for x in got)
+    return got if ok else None
+
+
+def write_state(path: Path, state: dict) -> None:
+    """The window and the numbers to read again go in one write: a new file takes the old one's
+    place whole, so a write cut short leaves the last run's."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(f"{path.name}.{os.getpid()}.new")
+    try:
+        new.write_text(json.dumps(state) + "\n")
+        os.replace(new, path)
+    except OSError:
+        new.unlink(missing_ok=True)
+        raise
+
 
 def records_cutoffs(root: Path, base: list[str]) -> list[str]:
     """Each convention rule's cut-off (#1109): when any of its texts, as records-check.py reads
@@ -123,7 +149,7 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
         return since, f"records updated since {since} (--since; the state file's window is left as it is)", False
     try:
         d = json.loads(records_state_path(repo).read_text())
-        when = d.get("when") if d.get("repo") == repo else None
+        when = d.get("when") if d.get("repo") == repo and records_again(d) is not None else None
     except (OSError, ValueError, AttributeError):
         when = None
     if when == EVERY_AGAIN:
@@ -313,7 +339,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         registry.emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     since, window, advance = records_window(repo, since, every)
-    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started = f"{adoption_record.today()}T00:00:00Z" if os.environ.get("FLOOR_CHECK_TODAY") else \
+        datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # the tests fix the date
     registry.emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
     base = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-check.py"), "--root", str(root),
             "--repo", repo, "--host", host]
@@ -330,11 +357,15 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     was_anchor = prev.get("anchor") if isinstance(prev.get("anchor"), str) \
         and re.fullmatch(r"[0-9a-f]{40,64}", prev["anchor"]) else None
     was = [x for x in prev.get("lines") or [] if isinstance(x, str) and re.fullmatch(r"#\d+@\d{4}-\d\d-\d\d(?:\.\d+)?", x)]
+    # The records the last run left, read by number beside the window it moved to. --all reads every
+    # record, and --since only the window it names: the list stays for the next default run.
+    again = (records_again(whole) or []) if advance and not every and whole.get("when") == since else []
     anchor_args, head = story_anchor(root, was_anchor)
     cmd = base + ["--format", "json", "--questions", str(QUESTIONS_PER_RUN - asked)] + records_cutoffs(root, base) \
         + (["--all"] if every else []) + (["--since", since] if since else []) + anchor_args \
         + ["--story-lines", "40" if story == "all" else "10"] + (["--story-was", ",".join(was)] if was else []) \
-        + (["--asked", ",".join(asked_keys)] if asked_keys and not every else [])
+        + (["--asked", ",".join(asked_keys)] if asked_keys and not every else []) \
+        + (["--again", ",".join(map(str, again))] if again else [])
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=False)
         doc = json.loads(r.stdout)
@@ -387,10 +418,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # The next run starts where this one did, only when nothing in the window went unread:
     # a record not verified is read again next time (#1109). Ids and times only, no text.
     # Another repository's references are never read by design: they hold no window.
-    unread = sum(x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
-                 and "which this run does not read" not in str(x.get("msg", ""))
-                 and "is not read, so not verified (--all reads them)" not in str(x.get("msg", ""))   # FC-R03 in any window
-                 for x in doc.get("results") or [])
+    unread = [x for x in doc.get("results") or [] if x.get("kind") == "SKIP" and "convention not read" not in str(x.get("msg", ""))
+              and "which this run does not read" not in str(x.get("msg", ""))
+              and "is not read, so not verified (--all reads them)" not in str(x.get("msg", ""))   # FC-R03 in any window
+              ]
     shown = [x for x in doc.get("asked") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)]
     if every or not advance:
         # --all and --since do not go through the window's questions in turn: what the default
@@ -411,31 +442,53 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             except (OSError, ValueError):
                 old = {}
             try:
-                state.parent.mkdir(parents=True, exist_ok=True)
-                state.write_text(json.dumps({"schema": "records-state/1", "repo": repo,
-                                             **({"when": old["when"]} if isinstance(old.get("when"), str) else {}),
-                                             "story": keep, **asked_out}) + "\n")
+                write_state(state, {"schema": "records-state/1", "repo": repo,
+                                    **{k: old[k] for k in ("when", "again") if k in old}, "story": keep, **asked_out})
             except OSError as e:
                 registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next "
                                                        "run re-checks the story it last kept"})
         return
-    # A record not verified keeps the window: its own start is written, so a default
-    # window (the last 90 days) does not roll forward past it (#1326 review).
-    # So does a question records-check left for a later run: its record stays in the window.
-    when = started
-    if unread or pending:
+    # What was left is read again by number, beside a window that starts where this run did. A line
+    # that names no record (a list not read whole) keeps the window, as does a list over AGAIN_MAX:
+    # the window's own start is written, so a default window (the last 90 days) does not roll
+    # forward past it (#1326 review), and the numbers it was read with stay beside it.
+    ints = lambda x: {n for n in x if type(n) is int} if isinstance(x, list) else set()
+    unsure = set().union(*(ints(x.get("at")) for x in unread))
+    # A finding nobody fixed yet is read again too, or the next run would pass its rule.
+    # history's is --all's alone, and story's is said once: the decision left the story.
+    found = set().union(*(ints(x.get("at")) for x in doc.get("results") or []
+                          if x.get("kind") == "WARN" and x.get("rule") not in ("history", "story")))
+    asks, tells = ints(doc.get("waiting")), ints(told.get("records")) if told else set()
+    waits, rest = unsure | asks, (found | tells) - unsure - asks
+    unnamed = sum(not isinstance(x.get("at"), list) for x in unread)
+    left, when, kept = sorted(waits | rest), started, None
+    if unnamed or len(waits) > AGAIN_MAX:
         # A run that read every record keeps every record: its start is none (#1350 review).
         when = EVERY_AGAIN if since is None else since if "T" in since else f"{since}T00:00:00Z"
-        why = f"{unread} not verified" if unread else f"{pending} questions left for a later run"
-        where = "every record" if since is None else f"from {when}"
-        registry.emit("FC-R00", "info", "line", {"msg": f"window kept: {why}, so the next run reads {where} again"})
+        kept = f"{unnamed} not verified" if unnamed else \
+            f"{len(waits)} records not verified or with a question waiting, over the {AGAIN_MAX} a run reads by number"
+        left = again
+    elif len(left) > AGAIN_MAX:
+        # Findings alone never hold the window, or a repository with many would be read whole every run.
+        left = sorted(waits)
     try:
-        state.parent.mkdir(parents=True, exist_ok=True)
-        state.write_text(json.dumps({"schema": "records-state/1", "repo": repo, "when": when,
-                                     **({"story": keep} if keep else {}), **asked_out}) + "\n")
+        write_state(state, {"schema": "records-state/1", "repo": repo, "when": when, **({"again": left} if left else {}),
+                            **({"story": keep} if keep else {}), **asked_out})
     except OSError as e:
         registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
-                                               "the same default window"})
+                                               "the same window again, and what this one left is not verified until then"})
+        return
+    if kept:
+        where = "every record" if since is None else f"from {when}"
+        registry.emit("FC-R00", "info", "line", {"msg": f"window kept: {kept}, so the next run reads {where} again"})
+    elif waits or rest:
+        dropped = len(rest) if len(waits | rest) > AGAIN_MAX else 0
+        registry.emit("FC-R00", "info", "line", {"msg": "window moved: the next run reads the records updated since this one, and "
+                                               f"{len(left)} again by number ({len(unsure)} not verified, {len(asks - unsure)} with "
+                                               f"a question waiting" + ("" if dropped else f", {len(found - waits)} with a finding, "
+                                               f"{len(tells - waits - found)} in the story") + ")"
+                                               + (f"; {dropped} more with a finding or in the story are over the {AGAIN_MAX} a run "
+                                                  "reads by number: --all reads them" if dropped else "")})
 
 
 # The areas this one calls that read it at import time load after it (#1521).
