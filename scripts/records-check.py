@@ -67,6 +67,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -160,11 +161,48 @@ def repo_of(path: str) -> str:
     return "/".join(parts[1:3]) if parts[0] == "repos" and len(parts) >= 3 else path
 
 
-def line(kind: str, msg: str, rule: str | None = None) -> None:
+# The audited repository as its records' URLs name it: GitHub follows a renamed one, so a
+# --repo with the old name reads records whose URLs carry the new.
+homes: set[str] = set()
+# Records the lists answered with no number to read them by: what depends on them keeps the window.
+unnumbered = False
+
+
+def name_homes(records: list[dict]) -> None:
+    """Add the repository the URLs of records read from the audited one name."""
+    found = (re.match(r"https://github\.com/([\w.-]+/[\w.-]+)/", str(x.get("url"))) for x in records)
+    homes.update(m.group(1).casefold() for m in found if m)
+
+
+def own_numbers(text: str) -> set[int]:
+    """The numbers of this repository's issues and pull requests whose URLs `text` holds."""
+    return {int(n) for r, n in re.findall(r"github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)", text)
+            if r.casefold() in homes | {(audited or "").casefold()}}
+
+
+def numbers(at: Iterable[str | int] | None) -> list[int] | None:
+    """The numbers `at` names; None when it, or one of its items, names none."""
+    each = None if at is None else [{x} if isinstance(x, int) else own_numbers(x) for x in at]
+    return None if each is None or not all(each) else sorted(set().union(*each))
+
+
+def left(records_unread: int, at: Iterable[str | int] = ()) -> Iterable[str | int] | None:
+    """A SKIP's `at` for a check that read every record but `records_unread`: those read by
+    number are in their own line's."""
+    return None if records_unread and unnumbered else at
+
+
+def line(kind: str, msg: str, rule: str | None = None, at: Iterable[str | int] | None = None) -> None:
+    """Print one line. `at`, on a SKIP, is the records (a URL or a number) a later run reads
+    again to verify it: floor-check records moves its window past them by number (Decided
+    2026-12-13, #1109). None: no number names what was left, so the window is kept; empty:
+    nothing to read again (--all alone judges it, or the state file keeps its own)."""
     global skips, unchecked
     if collected is not None:
         head = re.match(r"\s*([a-z-]+):", msg)
         collected.append({"kind": kind, "msg": msg, "rule": rule or (head.group(1) if head else None)})
+        if kind in ("SKIP", "WARN"):   # a WARN is a finding nobody fixed yet: the records its line links
+            collected[-1]["at"] = numbers([msg] if kind == "WARN" and at is None else at)
     else:
         print(f"  {kind:4}  {msg}")
     # A rule with no convention read is not a record left unread.
@@ -277,9 +315,10 @@ ISSUE_FIELDS = ("number url title state stateReason createdAt updatedAt closedAt
 ISSUES_Q = ("query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){\n"
             f"issues(first:{PAGE},after:$cursor,orderBy:{{field:CREATED_AT,direction:ASC}}){{pageInfo{{hasNextPage endCursor}}\n"
             f"nodes{{{ISSUE_FIELDS}}}}}}}}}")
+PULL_FIELDS = "number url title state merged mergedAt updatedAt authorAssociation body mergeCommit{message}"
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title state merged mergedAt updatedAt authorAssociation body mergeCommit{message}}}}}""".replace("first:PAGE", f"first:{PAGE}")
+nodes{FIELDS}}}}""".replace("first:PAGE", f"first:{PAGE}").replace("FIELDS", PULL_FIELDS)
 # A window (#1109): issues updated since a time, by GitHub's own filter; pull requests in
 # update order, newest first, read until a page reaches past the window. Never the search API.
 ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:DateTime)")
@@ -287,25 +326,65 @@ ISSUES_SINCE_Q = (ISSUES_Q.replace("$cursor:String)", "$cursor:String,$since:Dat
 PULLS_UPDATED_Q = PULLS_Q.replace("orderBy:{field:CREATED_AT,direction:ASC}", "orderBy:{field:UPDATED_AT,direction:DESC}")
 
 
-def parents_by_number(owner: str, name: str, window: list[dict], known: set[int]) -> tuple[list[dict], int]:
+def read_again(owner: str, name: str, nums: list[int]) -> tuple[list[dict], list[dict], list[int], list[int]]:
+    """The records an earlier run left, read by number, a page of them a query (Decided
+    2026-12-13, #1109): the issues, the pull requests, the numbers not read (no answer, or an
+    error in one), and the numbers no longer there (deleted, or moved to another repository)."""
+    issues: list[dict] = []
+    pulls: list[dict] = []
+    missed: list[int] = []
+    gone: list[int] = []
+    for c in range(0, len(nums), PAGE):
+        chunk = nums[c:c + PAGE]
+        # One answer may not hold `state` with two types: the pull request's is renamed, then put back.
+        q = ("query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner "
+             + " ".join(f"a{x}:issueOrPullRequest(number:{x}){{__typename ... on Issue{{{ISSUE_FIELDS}}} "
+                        f"... on PullRequest{{{PULL_FIELDS.replace(' state ', ' pullState:state ')}}}}}" for x in chunk) + "}}")
+        ans = graphql(f"again-{owner}-{name}-{c // PAGE + 1}", q, {"owner": owner, "name": name}) or {}
+        data = (ans.get("data") or {}).get("repository")
+        errs = [e for e in ans.get("errors") or [] if isinstance(e, dict)]
+        home = str(data.get("nameWithOwner") or f"{owner}/{name}") if isinstance(data, dict) else ""
+        absent = {tuple(e.get("path") or []) for e in errs if e.get("type") == "NOT_FOUND"}
+        broken = {(e.get("path") or [None, None])[1] for e in errs if len(e.get("path") or []) > 1}
+        for x in chunk:
+            node = data.get(f"a{x}") if isinstance(data, dict) else None
+            if isinstance(node, dict) and f"a{x}" not in broken and isinstance(node.get("url"), str):
+                if not node["url"].lower().startswith(f"https://github.com/{home}/".lower()):
+                    gone.append(x)
+                    continue
+                if "pullState" in node:
+                    node["state"] = node.pop("pullState")
+                (pulls if "/pull/" in node["url"] else issues).append(node)
+            elif isinstance(data, dict) and ("repository", f"a{x}") in absent:
+                gone.append(x)
+            else:
+                missed.append(x)
+    return issues, pulls, missed, gone
+
+
+def named_parents(i: dict, home: str) -> set[int]:
+    """The issues of this repository a child names as its parent: by `## Parent`, and GitHub's own."""
+    num = parent_number(section(i.get("body") or "", {"parent"}), audited)
+    got = i.get("parent") or {}
+    own = isinstance(got, dict) and isinstance(got.get("number"), int) and str(got.get("url") or "").lower().startswith(home)
+    return ({num} if num is not None else set()) | ({got["number"]} if own else set())
+
+
+def parents_by_number(owner: str, name: str, window: list[dict], known: set[int]) -> tuple[list[dict], list[str]]:
     """In a window (#1339): the parents its issues name, by `## Parent` or
     GitHub's parent, that the window did not read, each read by number in
-    this repository (one query a page of them), and the count not read: no
-    answer, or an error for that number. A number GitHub says is no issue here
+    this repository (one query a page of them), and, one for each not read (no
+    answer, or an error for that number), the URLs of the issues that name it. A number GitHub says is no issue here
     (NOT_FOUND: a pull request, or nothing) has no parent to judge, so it is
     not counted. Another repository's parent is never read (#1119)."""
     home = f"https://github.com/{owner}/{name}/issues/".lower()
-    nums: set[int] = set()
+    namers: dict[int, list[str]] = {}
     for i in window:
-        num = parent_number(section(i.get("body") or "", {"parent"}), audited)
-        if num is not None:
-            nums.add(num)
-        got = i.get("parent")
-        if isinstance(got, dict) and isinstance(got.get("number"), int) and str(got.get("url") or "").lower().startswith(home):
-            nums.add(got["number"])
-    nums -= known
+        for num in named_parents(i, home):
+            namers.setdefault(num, []).append(str(i.get("url")))
+    nums = set(namers) - known
     found: list[dict] = []
-    missed = 0
+    missed: list[str] = []
     ordered = sorted(nums)
     for c in range(0, len(ordered), PAGE):
         chunk = ordered[c:c + PAGE]
@@ -324,7 +403,7 @@ def parents_by_number(owner: str, name: str, window: list[dict], known: set[int]
                     and isinstance(node.get("subIssues"), dict):
                 found.append(node)
             elif not (isinstance(data, dict) and ("repository", f"p{x}") in absent):
-                missed += 1
+                missed.append(" ".join(namers[x]))
     return found, missed
 
 
@@ -378,6 +457,12 @@ def read_all(kind: str, field: str, query: str, owner: str, name: str, since: st
             return nodes, unread
         cursor = info.get("endCursor")
         page += 1
+
+
+def noted(notes: list[str]) -> list[int] | None:
+    """The numbers read_all's notes start with; None when one names no number."""
+    got = [re.match(r"#(\d+) ", x) for x in notes]
+    return None if not all(got) else [int(m.group(1)) for m in got if m]
 
 
 # ── text ─────────────────────────────────────────────────────────────────
@@ -591,6 +676,7 @@ def repo_names(body: str) -> set[str]:
 
 history_incomplete = False   # set by check_history: a name in what it did not read is not verified
 bodies_unread = 0            # records the lists answered with an error or null: their names are not read
+hosts_in: set[str] = set()    # the records whose bodies hold them
 hosts_unparsed = 0           # github links repo_names could not parse: their names are not verified (#1336)
 
 
@@ -615,20 +701,22 @@ def judge_repo_names(repo: str) -> None:
                          "visible to this login (not a leak)")
         elif st == 404:
             line("WARN", f"repo-name: a repository of this owner that does not exist or is not visible to this login "
-                         f"is named in {where} (its name is in those records)", "repo-name")
+                         f"is named in {where} (its name is in those records)", "repo-name", at=repo_refs[r])
             found += 1
         elif st == 200 and isinstance(d, dict) and isinstance(d.get("full_name"), str) \
                 and d["full_name"].split("/", 1)[0].lower() != owner:
             # Renamed or moved to another owner: GitHub answered through a redirect. Not judged.
-            line("SKIP", f"repo-name: a repository named in {where} not verified (it moved to another owner)")
+            line("SKIP", f"repo-name: a repository named in {where} not verified (it moved to another owner)",
+                 at=repo_refs[r])
             unread += 1
         elif st == 200 and isinstance(d, dict) and isinstance(d.get("private"), bool):
             if d["private"] and public:
                 line("WARN", f"repo-name: a private repository of this owner is named in {where}, which anyone can "
-                             "read; its name is not printed here: open those records to see it", "repo-name")
+                             "read; its name is not printed here: open those records to see it", "repo-name", at=repo_refs[r])
                 found += 1
         else:
-            line("SKIP", f"repo-name: a repository named in {where} not verified (status {st or 'no answer'})")
+            line("SKIP", f"repo-name: a repository named in {where} not verified (status {st or 'no answer'})",
+                 at=repo_refs[r])
             unread += 1
     if others:
         line("INFO", f"repo-name: {len(others)} other owners' repositories named, not read (one repository per run)")
@@ -637,12 +725,13 @@ def judge_repo_names(repo: str) -> None:
     # A pass only from a whole read (#1329 review, the #1316 rule): every body, with --all
     # every comment and revision, and every same-owner name answered. Else not verified.
     elif bodies_unread:
-        line("SKIP", f"repo-name: {bodies_unread} records not read, so the names in them not verified")
+        line("SKIP", f"repo-name: {bodies_unread} records not read, so the names in them not verified",
+             at=left(bodies_unread, hosts_in))
     elif hosts_unparsed:
         line("SKIP", f"repo-name: {hosts_unparsed} github link{'s' * (hosts_unparsed != 1)} in a form not read, "
-                     "so the names in them not verified")
+                     "so the names in them not verified", at=hosts_in)
     elif show_all and history_incomplete:
-        line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified")
+        line("SKIP", "repo-name: the comments and revisions not all read, so the names in them not verified", at=())
     elif not found and not unread:
         where = "body, comment or live revision" if show_all else "body (--all reads comments and revisions)"
         line("PASS", f"repo-name: no record {where} names a private repository of this owner, or one not visible "
@@ -1032,7 +1121,7 @@ def parent_number(sec: str, repo: str | None) -> int | None:
 
 
 def continuity(issues: list[dict], ending: set[str], names: set[str], judged: set[str] | None = None,
-               records_unread: int = 0, parents_unread: int = 0,
+               records_unread: int = 0, parents_unread: Sequence[str] = (),
                opened: tuple[list[dict], list[str], str | None] | None = None) -> None:
     """FC-R03 (`parent`) and FC-R04 (`unticked`), judgement checks (#1109):
     questions for the person, never failures, at most MAX_QUESTIONS printed in
@@ -1080,7 +1169,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         num = parent_number(section(clean(i.get("body") or "")[0], {"parent"}), audited)
         if num is not None and i.get("number") not in by_num:
             kids.setdefault(num, {})[str(i.get("url"))] = "OPEN"
-    unread = 0
+    unread: list[int] = []
     for num, children in sorted(kids.items()):
         parent = by_num.get(num)
         if parent is None or not children:
@@ -1088,13 +1177,18 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
         if judged is not None and parent.get("url") not in judged and not any(u in judged for u in children):
             continue   # neither the parent nor a child is in the window
         if num in partial:
-            unread += 1   # its sub-issues were not all read: not verified, never a pass
+            unread.append(num)   # its sub-issues were not all read: not verified, never a pass
             continue
         states = list(children.values())
         if parent.get("state") == "OPEN" and all(x == "CLOSED" for x in states) and not open_cut \
                 and not says_stays_open(parent.get("body") or ""):
             asks.append(("parent", (f"parent: {parent.get('url')} is open and every one of its {len(states)} "
                                     "children is closed: close it with its ending, or write why it stays open?")))
+            # A closed child GitHub does not list under its parent names it only in its own body:
+            # a later run needs its number, or the parent has no child to judge it by.
+            subs = parent.get("subIssues")
+            listed = {n.get("url") for n in (subs.get("nodes") or [] if isinstance(subs, dict) else []) if isinstance(n, dict)}
+            ASK_AT[asks[-1][1]] = set().union(*(own_numbers(u) for u in children if u not in listed))
         if parent.get("state") == "CLOSED":
             # A follow-up the closed parent's ending names ("moved to #N") is no break; a #N
             # elsewhere in its body (a list of steps, say) is not that (#1109 review).
@@ -1107,7 +1201,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                 more = f" and {len(still) - 1} more" if len(still) > 1 else ""
                 asks.append(("parent", (f"parent: {parent.get('url')} is closed while its child {still[0]}{more} "
                                         "is open: reopen it, or close or move the child?")))
-    cut = 0
+    cut: list[str] = []
     if ending and names:
         for i in issues:
             if judged is not None and i.get("url") not in judged:
@@ -1118,7 +1212,7 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                 continue
             if not set(labels) & set(KIND_LABELS):
                 if (got.get("totalCount") or 0) > len(labels):
-                    cut += 1   # labels cut before its kind is known: not verified
+                    cut.append(str(i.get("url")))   # labels cut before its kind is known: not verified
                 continue
             lns = unticked_criteria(i.get("body") or "", names)
             if lns and not REASON.search(section(i.get("body") or "", ending)) \
@@ -1127,12 +1221,15 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
                                           f"{', '.join(map(str, lns))}) and its ending gives no reason: add one?")))
     ASKS.extend(asks)   # printed by ask(), with the run's other questions
     old_debt("unticked", "completed issues with criteria unticked")
+    # One line says the first reason; its numbers are every reason's (a later run reads them all).
+    again = None if open_cut else left(records_unread, [*parents_unread, *unread])
     if records_unread:
-        line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified")
+        line("SKIP", f"parent: {records_unread} records not read, so parents and children not all verified", at=again)
     elif parents_unread:
-        line("SKIP", f"parent: {parents_unread} parents outside the window could not be read, so not verified")
+        line("SKIP", f"parent: {len(parents_unread)} parents outside the window could not be read, so not verified",
+             at=again)
     elif unread:
-        line("SKIP", f"parent: {unread} parents whose sub-issues were not all read not verified")
+        line("SKIP", f"parent: {len(unread)} parents whose sub-issues were not all read not verified", at=again)
     elif open_cut:
         line("SKIP", "parent: the open issues were not all read, so not verified")
     elif any(r == "parent" for r, _ in asks):
@@ -1144,9 +1241,9 @@ def continuity(issues: list[dict], ending: set[str], names: set[str], judged: se
     if not (ending and names):
         return
     if records_unread:
-        line("SKIP", f"unticked: {records_unread} records not read, so their criteria not verified")
+        line("SKIP", f"unticked: {records_unread} records not read, so their criteria not verified", at=left(records_unread, cut))
     elif cut:
-        line("SKIP", f"unticked: {cut} completed issues whose labels were cut before their kind is known not verified")
+        line("SKIP", f"unticked: {len(cut)} completed issues whose labels were cut before their kind is known not verified", at=cut)
     elif not any(r == "unticked" for r, _ in asks):
         line("PASS", f"unticked: every completed issue{since_cut('unticked')}'s unticked criteria have a reason in its ending")
 
@@ -1211,7 +1308,7 @@ def voice(items: list[tuple[dict, str]], records_unread: int = 0) -> None:
             line("INFO", f"  voice: and {len(found) - VOICE_SHOWN} more")
     counts["voice"] = len(found)   # records, not lines
     if records_unread:
-        line("SKIP", f"voice: {records_unread} records not read, so what they say not verified")
+        line("SKIP", f"voice: {records_unread} records not read, so what they say not verified", at=left(records_unread))
     elif not found:
         line("PASS", "voice: no issue or pull-request body says who did the work")
 
@@ -1225,7 +1322,7 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
     open issue whose labels were cut before the label is known, is not
     verified."""
     asks: list[tuple[str, str]] = []
-    cut = 0
+    cut: list[str] = []
     for i in issues:
         if i.get("state") != "OPEN" or (judged is not None and i.get("url") not in judged):
             continue
@@ -1233,7 +1330,7 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
         labels = [lb.get("name", "") for lb in got.get("nodes") or []]
         if READY_LABEL not in labels:
             if (got.get("totalCount") or 0) > len(labels):
-                cut += 1
+                cut.append(str(i.get("url")))
             continue
         n = open_questions(i.get("raw") or i.get("body") or "")   # the body as the guide reads it
         if n:
@@ -1242,9 +1339,9 @@ def not_sure(issues: list[dict], judged: set[str] | None = None, records_unread:
                                     "to needs-info?")))
     ASKS.extend(asks)
     if records_unread:
-        line("SKIP", f"unsure: {records_unread} records not read, so their Not sure yet not verified")
+        line("SKIP", f"unsure: {records_unread} records not read, so their Not sure yet not verified", at=left(records_unread, cut))
     elif cut:
-        line("SKIP", f"unsure: {cut} open issues whose labels were cut before {READY_LABEL} is known not verified")
+        line("SKIP", f"unsure: {len(cut)} open issues whose labels were cut before {READY_LABEL} is known not verified", at=cut)
     elif not asks:
         line("PASS", f"unsure: no open {READY_LABEL} issue holds a question with no default in Not sure yet")
 
@@ -1340,7 +1437,8 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
     in a run; one that could not be read leaves the check not verified."""
     by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
     asks: list[tuple[str, str]] = []
-    unread = reads = 0
+    unread: list[str] = []
+    reads = 0
     for i in issues:
         if not isinstance(i.get("number"), int) or (judged is not None and i.get("url") not in judged):
             continue
@@ -1350,14 +1448,14 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
             e = by_num.get(n)
             if e is None:
                 if reads >= REVERSAL_READS:
-                    unread += 1
+                    unread.append(str(i.get("url")))
                     continue
                 reads += 1
                 status, data = rest(f"repos/{audited}/issues/{n}")
                 if status in (404, 410):
                     continue   # a reference to nothing: FC-R12's
                 if status != 200 or not isinstance(data, dict):
-                    unread += 1
+                    unread.append(str(i.get("url")))
                     continue
                 if "pull_request" in data:
                     continue   # a pull request is not the record a decision is kept in
@@ -1378,9 +1476,9 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
                                       f"\"reversed by #{i['number']}\" line to it, or is it not a reversal?{by(i)}")))
     ASKS.extend(asks)
     if records_unread:
-        line("SKIP", f"reversal: {records_unread} records not read, so reversals not all verified")
+        line("SKIP", f"reversal: {records_unread} records not read, so reversals not all verified", at=left(records_unread, unread))
     elif unread:
-        line("SKIP", f"reversal: {unread} reversed issues could not be read, so not verified")
+        line("SKIP", f"reversal: {len(unread)} reversed issues could not be read, so not verified", at=unread)
     elif not asks:
         line("PASS", "reversal: every issue read that says it reverses (supersedes, overturns, overrides) #N is said on #N")
 
@@ -1453,7 +1551,8 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
     own = (audited or "").casefold()
     by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
     asks: list[tuple[str, str]] = []
-    unread = reads = cited = outside = 0
+    unread: list[int] = []
+    reads = cited = outside = 0
     asked: set[int] = set()
     # Read as a reader sees it, as record bodies are: a later issue or a date inside an HTML
     # comment does not stand in for one on the line (#1510 review). Line numbers hold.
@@ -1487,14 +1586,14 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                 continue
             if e is None:
                 if reads >= REVERSAL_READS:
-                    unread += 1
+                    unread.append(n)
                     continue
                 reads += 1
                 status, data = rest(f"repos/{audited}/issues/{n}")
                 # A 404 or 410 is not read either: FC-R12 reads references in record bodies only,
                 # and resolve() leaves a 404 at or below the highest number not verified (#1510 review).
                 if status != 200 or not isinstance(data, dict):
-                    unread += 1
+                    unread.append(n)
                     continue
                 if "pull_request" in data:
                     continue   # a pull request is not the record a decision is kept in
@@ -1516,9 +1615,9 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
                                             f"it now cite #{m}?")))
     ASKS.extend(asks)
     if records_unread:
-        line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified")
+        line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified", at=left(records_unread, unread))
     elif unread:
-        line("SKIP", f"decisions-page: {unread} cited issues could not be read, so not verified")
+        line("SKIP", f"decisions-page: {len(unread)} cited issues could not be read, so not verified", at=unread)
     elif outside:
         # The page may have gained a line citing an issue reversed before the window: not a pass (#1109 review).
         line("INFO", f"decisions-page: {cited - outside} of {cited} citations read; {outside} cite "
@@ -1581,7 +1680,10 @@ def same_work(owner: str, name: str, got: tuple[list[dict], list[str], str | Non
         return
     own = f"{owner}/{name}".casefold()
     issues = [n for n in nodes if isinstance(n.get("number"), int) and isinstance(n.get("title"), str)]
-    unread += [f"#{n.get('number')} with no title" for n in nodes if n not in issues]
+    untitled = [n.get("number") for n in nodes if n not in issues]
+    known = [n for n in untitled if isinstance(n, int)]
+    at = known if not unread and len(known) == len(untitled) else None
+    unread += [f"#{n} with no title" for n in untitled]
     words = {i["number"]: title_words(i["title"]) for i in issues}
     names = {i["number"]: {n for r, n in refs(clean(i.get("body") or "")[0]) if r is None or r.casefold() == own}
              for i in issues}
@@ -1596,7 +1698,8 @@ def same_work(owner: str, name: str, got: tuple[list[dict], list[str], str | Non
                 continue
             if nb in names[na] or na in names[nb] or parent[na] == nb or parent[nb] == na:
                 continue
-            if since and not any(isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since for i in (a, b)):
+            if since and not any(isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since for i in (a, b)) \
+                    and not {na, nb} <= AGAIN:
                 outside += 1   # asked in an earlier run, or by --all: said, never a pass (#1109 review)
                 continue
             pairs.append((len(shared) / len(words[na] | words[nb]), len(shared), a, b))
@@ -1606,7 +1709,7 @@ def same_work(owner: str, name: str, got: tuple[list[dict], list[str], str | Non
                                    f"(\"{b['title'][:QUOTE]}\") are both open and share {k} title words: are they the "
                                    "same work? Closing one as a duplicate is yours, one at a time")))
     if unread:
-        line("SKIP", f"same-work: {len(unread)} open issues not read, so not verified")
+        line("SKIP", f"same-work: {len(unread)} open issues not read, so not verified", at=at)
     elif outside:
         line("INFO", f"same-work: {outside} pairs of open issues sharing most of their title words, neither updated "
                      "since the window began, not asked (--all asks them)")
@@ -1633,7 +1736,8 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
         line("SKIP", f"resolved: the open issues of {owner}/{name} could not be read {why}, so not verified")
         return
     issues = [n for n in nodes if isinstance(n.get("number"), int)]
-    missed = len(unread) + len(nodes) - len(issues)
+    unnamed = len(unread) + len(nodes) - len(issues)
+    missed: list[int] = []
     asks: list[tuple[str, str]] = []
     outside = 0
     for i in issues:
@@ -1643,7 +1747,7 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
         prs = i.get("closedByPullRequestsReferences")
         got_prs = prs.get("nodes") if isinstance(prs, dict) else None
         if not isinstance(got_prs, list):
-            missed += 1   # its linked pull requests not read: not verified
+            missed.append(i["number"])   # its linked pull requests not read: not verified
             continue
         merged = [p for p in got_prs if isinstance(p, dict) and p.get("merged") is True]
         boxes = criteria_boxes(body, names) if names else []
@@ -1654,9 +1758,9 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
         else:
             total = prs.get("totalCount") if isinstance(prs, dict) else None
             if (total or 0) > len(got_prs) or any(not isinstance(p, dict) for p in got_prs):
-                missed += 1   # a merged one may be among those not read
+                missed.append(i["number"])   # a merged one may be among those not read
             continue
-        if since and not (isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since):
+        if since and not (isinstance(i.get("updatedAt"), str) and i["updatedAt"] >= since) and i["number"] not in AGAIN:
             outside += 1   # asked in an earlier run, or by --all: said, never a pass
             continue
         title = str(i.get("title") or "")
@@ -1664,8 +1768,8 @@ def resolved(owner: str, name: str, got: tuple[list[dict], list[str], str | None
                                   "Close it with its ending, or write why it stays open")))
     ASKS.extend(asks)
     crit = "every acceptance criterion ticked or " if names else ""
-    if missed:
-        line("SKIP", f"resolved: {missed} open issues not read, so not verified")
+    if missed or unnamed:
+        line("SKIP", f"resolved: {unnamed + len(missed)} open issues not read, so not verified", at=None if unnamed else missed)
     elif outside:
         line("INFO", f"resolved: {outside} open issues with {crit}a merged pull request that closes it, not updated "
                      "since the window began, not asked (--all asks them)")
@@ -1805,7 +1909,7 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
                 unread += 1
                 kept.append(sid)
                 continue
-            e = {"number": n, "url": data.get("html_url"), "body": clean(data.get("body") or "")[0]}
+            e = {"number": n, "url": data.get("html_url"), "title": data.get("title"), "body": clean(data.get("body") or "")[0]}
             by_num[n] = e
         bad = recheck(n, date, k, e.get("body") or "")
         if bad:
@@ -1938,7 +2042,7 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
                     else "About" if p == "purpose" and not x["id"].startswith("#") else x["id"])
             line("INFO", f"  {names[p]}: {x['text']}" + (f" ({cite})" if cite else ""))
     if unread:
-        line("SKIP", f"story: {unread} decisions the last story showed could not be re-checked, so not verified")
+        line("SKIP", f"story: {unread} decisions the last story showed could not be re-checked, so not verified", at=())
     elif was and not dropped:
         line("PASS", f"story: every decision the last story showed still holds ({len(was)} re-checked)")
     elif not was:
@@ -1947,7 +2051,25 @@ def story(owner: str, name: str, issues: list[dict], pulls: list[dict],
              "parts": {p: shown[p] for p in STORY_PARTS},
              "ids": [x["id"] for x in shown["decisions"]] + [x for x in kept if x not in
                                                              {y["id"] for y in shown["decisions"]}],
-             "dropped": dropped}
+             "dropped": dropped,
+             # The records the whole story's decisions come from: a later window reads them again.
+             "records": sorted({int(x["id"][1:].split("@")[0]) for x in parts["decisions"][:STORY_SHARE[STORY_ALL]["decisions"]]})}
+
+
+# The records a question needs read again beside those its line links, by its line (#1109).
+ASK_AT: dict[str, set[int]] = {}
+# The records earlier runs left, by number (--again): read and judged whatever the window.
+AGAIN: set[int] = set()
+
+
+def waiting() -> list[int]:
+    """The records whose questions wait for an answer (Decided 2026-12-13, #1109): those each
+    question links. Not for the trailer's, which --all alone asks, over every pull request."""
+    out: set[int] = set()
+    for rule, msg in ASKS:
+        if rule != "trailer":
+            out |= own_numbers(msg) | ASK_AT.get(msg, set())
+    return sorted(out)
 
 
 ASKED: set[str] = set()      # --asked: the questions the runs before showed, by key
@@ -2041,7 +2163,7 @@ def resolve(own: str, refs_by_repo: dict[str, dict[int, list[str]]], known: set[
                 for x in chunk:
                     line("SKIP", f"{repo}#{x} not verified: {repo} could not be read "
                                  f"({'; '.join(e.get('type') or e.get('message', '') for e in errors) or 'no answer'}), "
-                                 f"referenced in {where_read(seen[x])}")
+                                 f"referenced in {where_read(seen[x])}", at=seen[x])
                 continue
             # A NOT_FOUND error on one field is that field's answer, not the query's.
             other = {tuple(e.get("path") or []) for e in errors if e.get("type") != "NOT_FOUND"}
@@ -2052,23 +2174,23 @@ def resolve(own: str, refs_by_repo: dict[str, dict[int, list[str]]], known: set[
                     continue
                 if any(p[:2] in (("repository", f"n{x}"), ("repository", f"d{x}")) for p in other):
                     line("SKIP", f"{repo}#{x} not verified: GitHub answered an error for it, "
-                                 f"referenced in {where_read(seen[x])}")
+                                 f"referenced in {where_read(seen[x])}", at=seen[x])
                     continue
                 status, _ = rest(f"repos/{repo}/issues/{x}")
                 where = where_read(seen[x])
                 shown = f"#{x}" if repo == own else f"{repo}#{x}"
                 if status == 410:
-                    line("WARN", f"ref: {shown} was deleted (410), referenced in {where}", "ref")
+                    line("WARN", f"ref: {shown} was deleted (410), referenced in {where}", "ref", at=seen[x])
                     bad += 1
                 elif status == 404 and x > highest:
                     line("WARN", f"ref: {shown} resolves to nothing (404, above {repo}'s highest number, {highest}), "
-                                 f"referenced in {where}", "ref")
+                                 f"referenced in {where}", "ref", at=seen[x])
                     bad += 1
                 elif status in (200, 301):
                     continue
                 else:
                     line("SKIP", f"{shown} not verified: status {status or 'no answer'} at or below the highest "
-                                 f"number, {highest}, referenced in {where}")
+                                 f"number, {highest}, referenced in {where}", at=seen[x])
     if not bad:
         line("PASS", "ref: every #N and owner/repo#N read resolves, or is not verified above")
 
@@ -2096,7 +2218,7 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
         issues, issues_unread = read_all("history-issues", "issues", HISTORY_ISSUES_Q, owner, name)
         pulls, pulls_unread = read_all("history-pulls", "pullRequests", HISTORY_PULLS_Q, owner, name)
     except CannotRun as e:
-        line("SKIP", f"history: not verified: {e}")
+        line("SKIP", f"history: not verified: {e}", at=())   # --all alone reads it, every record
         history_incomplete = True
         return
     recs = issues + pulls
@@ -2104,7 +2226,7 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
     # A record GitHub answered with an error or null is not verified, never dropped (#1231 review).
     for kind, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
-            line("SKIP", f"history: {kind} {note}")
+            line("SKIP", f"history: {kind} {note}", at=())
             unverified += 1
     # An allow-list (#1323 review): only an answer in the shape asked for is read. Any
     # connection, comment or revision in another shape is not verified, never skipped;
@@ -2117,7 +2239,7 @@ def check_history(owner: str, name: str, urls: set[str]) -> None:
 
     def skip(url: Any, what: str) -> None:
         nonlocal unverified
-        line("SKIP", f"history: {url}: {what} not verified")
+        line("SKIP", f"history: {url}: {what} not verified", at=())
         unverified += 1
 
     for rec in recs:
@@ -2179,20 +2301,39 @@ def check(root: Path, repo: str) -> None:
     else:
         issues, issues_unread = read_all("issues", "issues", ISSUES_Q, owner, name)
         pulls, pulls_unread = read_all("pulls", "pullRequests", PULLS_Q, owner, name)
+    again = AGAIN if since else set()
+    missed: list[int] = []
+    gone: list[int] = []
+    if again:
+        have = {x.get("number") for x in issues + pulls}
+        more_issues, more_pulls, missed, gone = read_again(owner, name, sorted(again - have))
+        issues, pulls = issues + more_issues, pulls + more_pulls
     line("INFO", f"{repo}: {len(issues)} issues and {len(pulls)} pull requests read")
-    global bodies_unread
-    bodies_unread = len(issues_unread) + len(pulls_unread)
+    if missed:
+        line("SKIP", f"{len(missed)} records an earlier run left, not read by number, so not verified", at=missed)
+    if gone:
+        line("INFO", f"{len(gone)} records an earlier run left are no longer in {repo} (deleted or moved): not read again")
+    global bodies_unread, unnumbered
+    unnumbered = noted(issues_unread + pulls_unread) is None
+    name_homes(issues + pulls)
     for what, notes in (("issue", issues_unread), ("pull request", pulls_unread)):
         for note in notes:
-            line("SKIP", f"{what} {note}")
+            line("SKIP", f"{what} {note}", at=noted([note]))
+    # One not read by number is unread for every check that reads records: never a pass.
+    issues_unread = issues_unread + [f"#{n}" for n in missed]
+    bodies_unread = len(issues_unread) + len(pulls_unread)
     # The numbers read resolve a reference without a request; others are asked for.
     # Only the window's records are judged (--since). One with no updatedAt is judged.
     known = {x["number"] for x in issues + pulls if isinstance(x.get("number"), int)}
     read_issues = issues   # every issue read: a parent's children come from them all (#1109)
     if since:
-        issues = [i for i in issues if not isinstance(i.get("updatedAt"), str) or i["updatedAt"] >= since]
-        pulls = [p for p in pulls if not isinstance(p.get("updatedAt"), str) or p["updatedAt"] >= since]
-        line("INFO", f"judged: {len(issues)} issues and {len(pulls)} pull requests updated since {since[:10]}")
+        start, every = since, issues + pulls
+        fresh = lambda x: not isinstance(x.get("updatedAt"), str) or x["updatedAt"] >= start
+        older = sum(not fresh(x) and x.get("number") in again for x in every)
+        line("INFO", f"judged: {sum(map(fresh, issues))} issues and {sum(map(fresh, pulls))} pull requests updated since {since[:10]}"
+                     + (f", and {older} an earlier run left" if older else ""))
+        issues = [i for i in issues if fresh(i) or i.get("number") in again]
+        pulls = [p for p in pulls if fresh(p) or p.get("number") in again]
     items = [(i, "issue") for i in issues] + [(p, "pull request") for p in pulls]
     # Clean every body before anything reads it: hidden text judges nothing.
     commented = 0
@@ -2221,8 +2362,11 @@ def check(root: Path, repo: str) -> None:
         for r, n in refs(body):
             refs_by_repo.setdefault((r or repo).casefold(), {}).setdefault(n, []).append(url)
         # Names read from the raw body: one hidden in a comment is public in the source all the same.
+        before = hosts_unparsed
         for r in repo_names(x["raw"]):
             repo_refs.setdefault(r.casefold(), set()).add(url)
+        if hosts_unparsed > before:
+            hosts_in.add(url)
         for ln, form in home_paths(x["raw"]):
             line("WARN", f"home-path: {url} line {ln}: a home path ({form}){by(x)}", "home-path")
             hp += 1
@@ -2261,7 +2405,7 @@ def check(root: Path, repo: str) -> None:
             labels = i.get("labels") or {}
             got = [lb.get("name", "") for lb in labels.get("nodes") or []]
             if (labels.get("totalCount") or 0) > len(got) and not set(got) & set(KIND_LABELS):
-                line("SKIP", f"ending: {i.get('url')} not verified: its labels were cut at {LABELS_PAGE}")
+                line("SKIP", f"ending: {i.get('url')} not verified: its labels were cut at {LABELS_PAGE}", at=[str(i.get("url"))])
                 continue
             if not set(got) & set(KIND_LABELS):
                 continue
@@ -2276,8 +2420,10 @@ def check(root: Path, repo: str) -> None:
             line("PASS", f"ending: every completed task or bug{since_cut('ending')} has an ending section ({shown}, from {', '.join(ending_from)})")
 
     # A parent outside the window that a child inside names is read by number (#1339).
-    edge, edge_unread = parents_by_number(owner, name, issues, known) if since else ([], 0)
-    opened = read_open(owner, name)   # read once, for FC-R03 in a window and the checks after it
+    edge, edge_unread = parents_by_number(owner, name, issues, known) if since else ([], [])
+    opened = read_open(owner, name)
+    name_homes(opened[0])
+    # Read once, for FC-R03 in a window and the checks after it
     read_issues = read_issues + edge
     # Every issue continuity reads is cleaned, the ones outside the window too (#1331 review).
     for i in read_issues:
@@ -2359,6 +2505,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="the questions earlier runs showed, comma-separated keys (the JSON `asked`): asked after the others")
     ap.add_argument("--story-was", default="", metavar="IDS",
                     help="the decisions the last story showed, comma-separated (#N@YYYY-MM-DD), re-checked first")
+    ap.add_argument("--again", default="", metavar="NUMBERS",
+                    help="with --since: the issues and pull requests an earlier run left, comma-separated, judged too")
     a = ap.parse_args(argv)
     global STORY_ANCHOR, STORY_WAS, STORY_SIZE, STORY
     STORY, STORY_SIZE = None, a.story_lines
@@ -2366,6 +2514,9 @@ def main(argv: list[str] | None = None) -> int:
     ASKED.clear()
     ASKED.update(x for x in a.asked.split(",") if re.fullmatch(r"[0-9a-f]{16}", x))
     ASKED_NOW.clear()
+    ASK_AT.clear()
+    AGAIN.clear()
+    AGAIN.update(int(x) for x in a.again.split(",") if re.fullmatch(r"[1-9]\d{0,9}", x))
     STORY_ANCHOR = None
     if a.anchor:
         sha, _, at = a.anchor.partition("=")
@@ -2398,7 +2549,7 @@ def main(argv: list[str] | None = None) -> int:
     code = run(a)
     if collected is not None:
         print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
-                          "asked": ASKED_NOW}))
+                          "asked": ASKED_NOW, "waiting": waiting()}))
     return code
 
 
@@ -2409,6 +2560,8 @@ error: str | None = None
 def run(a: argparse.Namespace) -> int:
     global since, audited, summary, error, hosts_unparsed
     since, summary, error, hosts_unparsed = None, None, None, 0
+    hosts_in.clear()
+    homes.clear()
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":
         line("INFO", "GitLab: not read")
