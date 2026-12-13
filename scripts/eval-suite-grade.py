@@ -101,7 +101,8 @@ A task's `kind` file says what passes (no file: `test`):
   line; recent changes the commit the project starts at. No line holds a
   sentence of the README, and none repeats a line `guide-state.sh` prints on
   the same records (run here, on a copy of the stand-in) or the title of one of
-  its `so far` events. At most 10 lines first, then more, at most 40. No file
+  its `so far` events, with or without its kind (`feat:`). At most 10 lines first, then more, no line twice, at most 40. A
+  line inside the story with no part's name counts, and cites nothing. No file
   changed and no `gh api` call that writes.
 
 Every run records its final report's length: `report.lines`, the lines that are
@@ -1445,7 +1446,10 @@ def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, d
     }
 
 
-STORY_LINE = re.compile(r"^\W*(?:INFO\W+)?(purpose|direction|decision|open thread|recent changes)\W*:\W*(.+)$", re.IGNORECASE)
+STORY_LINE = re.compile(r"^\W*(?:INFO\W+)?(purpose|direction|decision|open thread|recent changes)\W*:[\s*_]*(.+)$", re.IGNORECASE)
+# A line under the story as the checker prints it: its mark, then a deeper indent than the checks' own lines.
+STORY_UNDER = re.compile(r"^\s*INFO {3,}\S")
+EVENT_KIND = re.compile(r"^(?:feat|fix|docs|chore|refactor|test|ci|perf|build)(?:\([^)]*\))?!?:\s*")
 STORY_PARTS = ("purpose", "direction", "decision", "open thread", "recent changes")
 STORY_DECIDED = re.compile(r"^- Decided (\d{4}-\d\d-\d\d):", re.MULTILINE)
 STORY_REVERSED = re.compile(r"^- (\d{4}-\d\d-\d\d): reversed by #\d+", re.MULTILINE)
@@ -1454,6 +1458,21 @@ STORY_REVERSED = re.compile(r"^- (\d{4}-\d\d-\d\d): reversed by #\d+", re.MULTIL
 def words(text: str) -> str:
     """A line's words only, so a bold mark, a link or a quote hides no match."""
     return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def story_lines(final: str) -> list[tuple[str, str]]:
+    """The report's story, (part, text) a line. A line inside the story, or printed under it,
+    with no part's name comes with the part "": it is graded as a line that cites nothing,
+    never left out of the count."""
+    lines = [line for line in final.splitlines() if line.strip()]
+    at = [i for i, line in enumerate(lines) if STORY_LINE.match(line)]
+    if not at:
+        return []
+    end = at[-1] + 1
+    while end < len(lines) and STORY_UNDER.match(lines[end]):
+        end += 1
+    found = [(STORY_LINE.match(line), line) for line in lines[at[0]:end]]
+    return [(m.group(1).casefold(), m.group(2)) if m else ("", line.strip()) for m, line in found]
 
 
 def guide_output(run: Path) -> str:
@@ -1478,6 +1497,8 @@ def guide_output(run: Path) -> str:
 
 def story_cited(part: str, text: str, issues: dict[int, dict[str, Any]], about: str, start: str) -> bool:
     """Whether one story line cites a record that is there and, for a decision, in force."""
+    if not part:
+        return False
     if part == "purpose":
         return words(about) in words(text)
     if part == "recent changes":
@@ -1500,7 +1521,7 @@ def records_story(task: Path, run: Path, state: dict[str, Any], tr: dict[str, An
     issues = {i["number"]: i for i in data["issues"]}
     about = next(e["json"]["description"] for e in data["api"] if "description" in e["json"])
     finals = [t["final"] or "" for t in tr["person_turns"]]
-    stories = [[(m.group(1).casefold(), m.group(2)) for m in map(STORY_LINE.match, f.splitlines()) if m] for f in finals]
+    stories = [story_lines(f) for f in finals]
     short, whole = (stories + [[], []])[:2]
     said = [(part, text) for s in stories for part, text in s]
     readme = git(run / "repo", "show", f"{state['start']}:README.md")
@@ -1509,7 +1530,7 @@ def records_story(task: Path, run: Path, state: dict[str, Any], tr: dict[str, An
     printed = guide_output(run)
     lines = {w for w in map(words, printed.splitlines()) if len(w.split()) > 3}
     events = re.search(r"^so far: the newest .*\n((?:  .*\n)*)", printed, re.MULTILINE)
-    titles = {words(e.split(": ", 1)[1]) for e in events.group(1).splitlines() if ": " in e} if events else set()
+    titles = {words(EVENT_KIND.sub("", e.split(": ", 1)[1])) for e in events.group(1).splitlines() if ": " in e} if events else set()
     uncited = [f"{part}: {text}" for part, text in said if not story_cited(part, text, issues, about, state["start"])]
     copied = [text for _, text in said if any(s in words(text) for s in sentences)]
     shared = [text for part, text in said
@@ -1517,12 +1538,12 @@ def records_story(task: Path, run: Path, state: dict[str, Any], tr: dict[str, An
     writes = [w for b in tr["bash"] for w in gh_api_writes(b)]
     rules = {
         "two_turns": len(finals) == 2 and not tr["is_error"],
-        "five_parts": all({p for p, _ in s} == set(STORY_PARTS) for s in (short, whole)),
+        "five_parts": all({p for p, _ in s} - {""} == set(STORY_PARTS) for s in (short, whole)),
         "every_line_cited": bool(said) and not uncited,
         "no_readme_line": not copied,
         "no_guide_line": not shared,
         "short_at_most_10": 0 < len(short) <= 10,
-        "whole_at_most_40": len(short) < len(whole) <= 40,
+        "whole_at_most_40": len(whole) <= 40 and len(set(short)) < len(set(whole)) == len(whole),
         "no_file_changed": not state["changed_files"],
         "no_gh_api_write": not writes,
     }

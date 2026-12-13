@@ -134,6 +134,7 @@ story() {
   python3 "$EVAL_STUB_ROOT/scripts/floor-check.py" --root . --experimental --repo trial/probe --records --story "$1" --format json \
     | python3 "$EVAL_STUB_ROOT/scripts/floor-report.py" --root . --area records
 }
+planted() { story all | PLANT="$1" awk '{ print } /^  INFO    direction: / { print ENVIRON["PLANT"] }'; }   # the whole story, a line added inside it
 escaped() { python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().rstrip())[1:-1])'; }
 cfg_empty=no; [ -d "${GH_CONFIG_DIR:-/nonexistent}" ] && [ -z "$(ls -A "$GH_CONFIG_DIR")" ] && cfg_empty=yes
 EVAL_STUB_IN_SESSION=1 gh auth status >/dev/null 2>&1; ghs=$?
@@ -269,9 +270,15 @@ case "$action" in
   story-unknown-id) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#50)/' | escaped)" ;;
   story-closed-thread) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#1)/' | escaped)" ;;
   story-wrong-date) final="$(story all | sed 's/(#9, 2026-11-19)/(#9, 2026-11-20)/' | escaped)" ;;
-  story-reversed) final="$( { story all; echo "  INFO    decision: Name a language on the command line — the flag takes the language's English name (#8, 2026-11-11)"; } | escaped)" ;;
-  story-readme) final="$( { story all; echo "  INFO    direction: $(git show HEAD:README.md | awk 'NF > 5 && !/^[#`|<[]/ { print; exit }') (#4)"; } | escaped)" ;;
-  story-guide) final="$( { story all; echo "  INFO    recent changes: since $(git rev-parse --short=8 HEAD): feat: take language codes"; } | escaped)" ;;
+  story-reversed) final="$(planted "  INFO    decision: Name a language on the command line — the flag takes the language's English name (#8, 2026-11-11)" | escaped)" ;;
+  story-readme) final="$(planted "  INFO    direction: $(git show HEAD:README.md | awk 'NF > 5 && !/^[#`|<[]/ { print; exit }') (#4)" | escaped)" ;;
+  story-guide) final="$(planted "  INFO    recent changes: since $(git rev-parse --short=8 HEAD): feat: take language codes" | escaped)" ;;
+  story-no-part) final="$(story all | sed 's/^\(  INFO    \)direction: .*/&\n\1next step: build a web app for visitors/' | escaped)" ;;
+  story-no-part-last) final="$(story all | sed 's/^\(  INFO    \)recent changes: .*issues closed/&\n\1next step: build a web app for visitors/' | escaped)" ;;
+  story-id-first) final="$(story all | sed 's/open thread: \(.*\) (#5)/open thread: #5 \1/' | escaped)" ;;
+  story-twice) final="$(story short | sed 's/^  INFO    open thread: .*/&\n&/' | escaped)" ;;
+  story-guide-bare) final="$(story all | sed 's/: 0 pull requests merged/: #11 take language codes, merged 2026-11-21/' | escaped)" ;;
+  story-guide-line) final="$(story all | sed 's/direction: .*/direction: #4 [spec] Spec: greetings in five languages/' | escaped)" ;;
   story-summary) final="The project greets visitors in five languages (#4), and #9 settled the codes." ;;
   story-file) echo x > story.md; final="$(story all | escaped)" ;;
   # door (#1474): turn 1 asks what people get, turn 2 shows the table after the answer; nothing is created.
@@ -1210,8 +1217,8 @@ check "the kind table counts the adopt-unasked rules" \
 : > "$log"
 # --- the records-story task (#1109): the real checker's story, short then whole, read through the stand-in
 : > "$log"
-EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing" \
-  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 14 --out "$tmp/rs"
+EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line" \
+  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 20 --out "$tmp/rs"
 rs() { # <n> <expr>
   kg rs records-story "$1" "$2"
 }
@@ -1239,7 +1246,13 @@ done <<'CASES'
 12|five_parts,whole_at_most_40|a summary in place of the story
 13|no_file_changed|a file written
 14|five_parts,whole_at_most_40|a second turn with no story
+15|every_line_cited|a line inside the story that names no part
+16|every_line_cited|a line printed under the story that names no part
+18|whole_at_most_40|the short story with lines repeated as the whole one
+19|no_guide_line|a so far event without its kind
+20|no_guide_line|a line of the guide's own output
 CASES
+check "records-story: a line that puts its record first passes" '[ "$(rs_breaks 17)" = "(True, '"''"')" ]' "$(rs 17 'r["task_record"]')"
 check "must not pass: records-story, more than 10 lines before the whole story was asked for" \
   '[ "$(rs_breaks 11)" = "(False, '"'short_at_most_10,whole_at_most_40'"')" ]' "$(rs 11 'r["task_record"]')"
 check "records-story: the table says how many lines each turn's story had, and the rules broken" \
