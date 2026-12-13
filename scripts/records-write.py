@@ -159,9 +159,6 @@ def offer(repo: str, asked: dict) -> dict:
     drafts, shown, dropped = [], [], []   # type: list[dict], list[dict], list[dict]
     ending = {x for x in asked["ending"] if isinstance(x, str)}
     asks = [a for a in asked["asks"] if a.get("kind") in TEMPLATES]
-    # Kept for the write too: a repository private now may be public by then.
-    hidden = not_public(repo, asked["read"]) if asks else []
-    barred = bool(hidden) and is_public(repo)
     date, later = adoption_record.today().isoformat(), 0
     for a in asks:
         n, by = a.get("record"), a.get("by")
@@ -171,9 +168,6 @@ def offer(repo: str, asked: dict) -> dict:
         # A second line for one record waits: the first changes the body the second was drafted on.
         if len(drafts) == WRITES_PER_RUN or any(x["record"] == n for x in drafts):
             later += 1
-            continue
-        if barred:
-            dropped.append({"record": n, "why": f"this run read a repository that is private or not known to be public, and {repo} is public"})
             continue
         (issue, why), (named, why_not) = live(repo, n), live(repo, by)
         if issue is None or named is None:
@@ -199,6 +193,12 @@ def offer(repo: str, asked: dict) -> dict:
         d["id"] = draft_id(d)
         drafts.append(d)
         shown.append({"id": d["id"], "record": n, "url": issue["html_url"], "under": under, "text": render(d)})
+    # What this read counts too: GitHub answers for a moved issue with its new repository's. Kept for the
+    # write: a repository private now may be public by then.
+    hidden = not_public(repo, [*asked["read"], *rc.content_read]) if drafts else []
+    if hidden and is_public(repo):
+        dropped += [{"record": d["record"], "why": f"this run read a repository that is private or not known to be public, and {repo} is public"} for d in drafts]
+        drafts, shown = [], []
     path, state = records.records_state_path(repo), None
     try:
         state = json.loads(path.read_text())

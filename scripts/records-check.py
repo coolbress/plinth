@@ -163,10 +163,28 @@ def repo_of(path: str) -> str:
     return "/".join(parts[1:3]) if parts[0] == "repos" and len(parts) >= 3 else path
 
 
-# The repositories whose content this run asked for, whatever the answer was: the JSON's `read`, which
-# decides whether a public record may be written after it. rest() and graphql() add to it; visibility()
-# does not (Decided 2026-12-14, #1109): it asks whether a repository is public, and keeps no more.
+# The repositories whose content this run asked for, whatever the answer was, and those an answer came
+# from: the JSON's `read`, which decides whether a public record may be written after it. rest() and
+# graphql() add to it; visibility() does not (Decided 2026-12-14, #1109): it asks whether a repository
+# is public, and keeps no more.
 content_read: set[str] = set()
+ANSWERED_FROM = re.compile(r"https://(?:github\.com|api\.github\.com/repos)/([\w.-]+/[\w.-]+)(?:[/?#]|$)", re.IGNORECASE)
+
+
+def came_from(answer: Any, deep: bool) -> None:
+    """Add the repositories an answer's own links name: GitHub answers for a transferred issue with the
+    new repository's, and a parent, a sub-issue or a linked pull request may be another's. A REST answer
+    is read at its top (`deep` false): the links below are its author's."""
+    for x in answer if isinstance(answer, list) else [answer]:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                m = ANSWERED_FROM.match(v) if k in ("url", "html_url") and isinstance(v, str) else None
+                if m:
+                    content_read.add(m.group(1).lower())
+                elif deep and isinstance(v, (dict, list)):
+                    came_from(v, True)
+
+
 # The audited repository as its records' URLs name it: GitHub follows a renamed one, so a
 # --repo with the old name reads records whose URLs carry the new.
 homes: set[str] = set()
@@ -228,12 +246,19 @@ def fixture_dir() -> Path | None:
     return Path(d) if d else None
 
 
-def rest(path: str, visibility: bool = False) -> tuple[int, Any]:
-    """GET api.github.com/<path>: (status, JSON). Status 0 means no answer."""
+def rest(path: str) -> tuple[int, Any]:
+    """GET api.github.com/<path>, content of its repository: (status, JSON). Status 0 means no answer."""
+    guard(repo_of(path))
+    content_read.add(repo_of(path).lower())
+    status, data = rest_answer(path)
+    came_from(data, False)
+    return status, data
+
+
+def rest_answer(path: str, visibility: bool = False) -> tuple[int, Any]:
+    """rest()'s request, and visibility()'s: no one else calls it."""
     seen = path if visibility else None
     guard(repo_of(path), seen)
-    if not visibility:
-        content_read.add(repo_of(path).lower())
     d = fixture_dir()
     if d:
         f = d / (path + ".json")
@@ -267,7 +292,7 @@ def visibility(full: str) -> tuple[int, Any]:
     it names now and `private` leave this function."""
     if not repo_name_ok(full):
         raise ForeignRepository(f"a request for {full}, which is not a repository name")
-    status, d = rest(f"repos/{full}", visibility=True)
+    status, d = rest_answer(f"repos/{full}", visibility=True)
     if not isinstance(d, dict):
         return status, None
     named = d.get("full_name")
@@ -292,9 +317,16 @@ def rest_plain(path: str) -> tuple[int, Any]:
 def graphql(name: str, query: str, variables: dict[str, Any]) -> dict | None:
     """The whole answer ({data, errors}), or None when there was none. An
     answer may carry both data and errors; the caller reads each part."""
+    content_read.add(f"{variables.get('owner')}/{variables.get('name')}".lower())
+    answer = graphql_answer(name, query, variables)
+    came_from(answer, True)
+    return answer
+
+
+def graphql_answer(name: str, query: str, variables: dict[str, Any]) -> dict | None:
+    """graphql()'s request: no one else calls it."""
     repo = f"{variables.get('owner')}/{variables.get('name')}"
     guard(repo)
-    content_read.add(repo.lower())
     d = fixture_dir()
     if d:
         f = d / "graphql" / (name + ".json")
