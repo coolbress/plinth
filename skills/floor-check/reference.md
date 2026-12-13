@@ -4,6 +4,8 @@ What `scripts/floor-check.py` reads for each item, what it does not, and why
 each verdict is worded as it is. `/plinth:floor-check` reads this page only
 when the person asks about one item; the skill's own rules are in
 [SKILL.md](SKILL.md).
+Each item beside the OpenSSF Scorecard check that reads the same property:
+[Floor checks and the OpenSSF Scorecard](../../docs/reference/floor-check-scorecard.md).
 
 ## Contents
 

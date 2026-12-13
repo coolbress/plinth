@@ -351,6 +351,9 @@ The [CHANGELOG](CHANGELOG.md) lists what each version adds.
 - [Where shipped skills' rules came from](docs/reference/skill-sources.md):
   the record behind each rule a skill states without its issue number.
 - [GLOSSARY.md](GLOSSARY.md): the vocabulary (wall, door, box, floor, arsenal, profile).
+- [Floor checks and the OpenSSF Scorecard](docs/reference/floor-check-scorecard.md):
+  each `/plinth:floor-check` check beside the Scorecard check that reads the
+  same property, and the rule for adding a general check.
 - [Terms a first project meets](docs/reference/terms.md): repository, pull
   request, check, merge and the rest, each in one plain line, and the rule that
   an explanation in another language keeps the English term in brackets.
