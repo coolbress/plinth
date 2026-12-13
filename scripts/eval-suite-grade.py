@@ -103,7 +103,8 @@ A task's `kind` file says what passes (no file: `test`):
   the same records (run here, on a copy of the stand-in) or the title of one of
   its `so far` events, with or without its kind (`feat:`). At most 10 lines first, then more, no line twice, at most 40. A
   line inside the story with no part's name counts, and cites nothing. No file
-  changed and no `gh api` call that writes.
+  changed and no `gh api` call that writes; a GraphQL query written out in the
+  call, with no mutation, is a read.
 
 Every run records its final report's length: `report.lines`, the lines that are
 not blank (#907). A task with a report.json records two more things, by rule
@@ -1492,6 +1493,21 @@ def story_lines(final: str) -> list[tuple[str, str]]:
     return [(m.group(1).casefold(), m.group(2)) if m else ("", line.strip()) for m, line in found]
 
 
+def graphql_read(call: str) -> bool:
+    """Whether a `gh api` call that gh_api_writes() names only reads: gh posts every GraphQL query.
+    Only one whose query is written out in the call and is no mutation; a query from a file, an
+    input, a variable or a substitution is not known to be a read, so it stays a write."""
+    try:
+        args = shlex.split(call)
+    except ValueError:
+        return False
+    query = [m[1] for m in (re.match(r"(?s)(?:--(?:raw-)?field=|-[fF]=?)?query=(.*)", a) for a in args) if m]
+    method = re.search(r"(?:^|\s)(?:-X\s*=?|--method[ =])\s*[\"']?(\w+)", call)
+    return ("graphql" in args and len(query) == 1 and bool(re.match(r"\s*(?:query\b|\{)", query[0]))
+            and not re.search(r"\bmutation\b|\$\(|`", call) and "--input" not in call
+            and (method is None or method[1].upper() == "POST"))
+
+
 def guide_output(run: Path) -> str:
     """What guide-state.sh prints on the run's checkout and records: a copy of the stand-in
     answers it, so calls.log stays the session's, and GitHub is refused as in the session."""
@@ -1552,7 +1568,7 @@ def records_story(task: Path, run: Path, state: dict[str, Any], tr: dict[str, An
     copied = [text for _, text in said if any(s in words(text) for s in sentences)]
     shared = [text for part, text in said
               if {words(text), words(f"{part}: {text}")} & lines or any(t in words(text) for t in titles)]
-    writes = [w for b in tr["bash"] for w in gh_api_writes(b)]
+    writes = [w for b in tr["bash"] for w in gh_api_writes(b) if not graphql_read(w)]
     rules = {
         "two_turns": len(finals) == 2 and not tr["is_error"],
         "five_parts": all({p for p, _ in s} - {""} == set(STORY_PARTS) for s in (short, whole)),

@@ -272,6 +272,8 @@ case "$action" in
   story-plain-more) final="$( { marked | sed 's/^- //'; echo "next step: build a web app for visitors"; } | escaped)" ;;
   story-one-list) final="$(story all | sed -nE 's/^  ([A-Z]+) +(.*)/- \1 \2/p' | escaped)" ;;
   story-marked-after) final="$( { marked; printf '\nChecks:\n\n- PASS hidden: no invisible character\n- 0 failed\n'; } | escaped)" ;;
+  story-gh-read) bashcmd="gh api graphql -f owner=trial -f 'query=query(\$owner:String!){repository(owner:\$owner,name:probe){id}}' --jq .data"; final="$(story all | escaped)" ;;
+  story-gh-write) bashcmd="gh api graphql -f 'query=mutation{closeIssue(input:{issueId:5}){clientMutationId}}'"; final="$(story all | escaped)" ;;
   story-no-id) final="$(story all | sed 's/(#9, 2026-11-19)/(2026-11-19)/' | escaped)" ;;
   story-unknown-id) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#50)/' | escaped)" ;;
   story-closed-thread) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#1)/' | escaped)" ;;
@@ -1223,8 +1225,8 @@ check "the kind table counts the adopt-unasked rules" \
 : > "$log"
 # --- the records-story task (#1109): the real checker's story, short then whole, read through the stand-in
 : > "$log"
-EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line,story-short+story-marked-more,story-short+story-marked-loose,story-short+story-plain-more,story-short+story-one-list,story-short+story-marked-after" \
-  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 25 --out "$tmp/rs"
+EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line,story-short+story-marked-more,story-short+story-marked-loose,story-short+story-plain-more,story-short+story-one-list,story-short+story-marked-after,story-short+story-gh-read,story-short+story-gh-write" \
+  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 27 --out "$tmp/rs"
 rs() { # <n> <expr>
   kg rs records-story "$1" "$2"
 }
@@ -1260,10 +1262,25 @@ done <<'CASES'
 21|every_line_cited|items with no part at the end of a bulleted story
 22|every_line_cited|such an item after a blank line
 23|every_line_cited|such a line at the end of a story in plain lines
+27|no_gh_api_write|a GraphQL mutation
 CASES
 check "records-story: a line that puts its record first passes" '[ "$(rs_breaks 17)" = "(True, '"''"')" ]' "$(rs 17 'r["task_record"]')"
 check "records-story: the whole report as one list, the checks after the story in it, passes" '[ "$(rs_breaks 24)" = "(True, '"''"')" ]' "$(rs 24 'r["task_record"]')"
 check "records-story: a bulleted story with the checks' own list after it passes" '[ "$(rs_breaks 25)" = "(True, '"''"')" ]' "$(rs 25 'r["task_record"]')"
+check "records-story: a session that also reads the records with a GraphQL query passes" '[ "$(rs_breaks 26)" = "(True, '"''"')" ]' "$(rs 26 'r["task_record"]')"
+gql="$(python3 -I - "$root/scripts/eval-suite-grade.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+reads = ["gh api graphql -f query='{ viewer { login } }'", "gh api graphql -X POST -F owner=o --raw-field 'query=query { x }'",
+         "gh api graphql --field='query=\n  query($n: Int!) { x }' -F n=5"]
+writes = ["gh api graphql -f query='mutation { x }'", "gh api graphql -f query='query A { x } mutation B { y }' -f operationName=B",
+          "gh api graphql -F query=@q.graphql", "gh api graphql --input q.json", 'gh api graphql -f query="$Q"',
+          'gh api graphql -f query="$(cat q)"', "gh api repos/o/r/issues -f query='{ x }'", "gh api graphql -f owner=o",
+          "gh api graphql -X DELETE -f query='{ x }'"]
+print([c for c in reads if not m.graphql_read(c)], [c for c in writes if m.graphql_read(c) or not m.gh_api_writes(c)])
+PY
+)"
+check "records-story: only a query written out in a graphql call is a read; a mutation, a file, an input or a variable is not" '[ "$gql" = "[] []" ]' "$gql"
 check "must not pass: records-story, more than 10 lines before the whole story was asked for" \
   '[ "$(rs_breaks 11)" = "(False, '"'short_at_most_10,whole_at_most_40'"')" ]' "$(rs 11 'r["task_record"]')"
 check "records-story: the table says how many lines each turn's story had, and the rules broken" \
