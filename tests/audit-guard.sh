@@ -266,6 +266,12 @@ rc_py="$root/scripts/records-check.py"
 if [ "$(grep -c 'subprocess\.run(' "$rc_py")" = 1 ] && [ "$(grep -cE "[[(][[:space:]]*['\"]gh['\"]" "$rc_py")" = 1 ] \
    && grep -A2 '^def gh(' "$rc_py" | grep -qE 'guard\(repo(, visibility)?\)'; then ok "records-check.py: every gh call is made by gh(), which guards the repository first"
 else bad "records-check.py: a gh or subprocess call outside gh(), or gh() does not guard"; grep -nE "subprocess\.run\(|[[(][[:space:]]*['\"]gh['\"]" "$rc_py" | sed 's/^/        /'; fi
+# records-write.py (#1109): it asks GitHub through records-check.py's and the checker's guarded functions alone.
+rw_py="$root/scripts/records-write.py"
+if [ "$(grep -cF 'rc.gh(["api", "-i", path], slug, 60, path)' "$rw_py")" = 1 ] && [ "$(grep -c 'gh(' "$rw_py")" = 1 ] \
+   && ! grep -qE "subprocess\.(run|Popen|check|call)|['\"](gh|git)['\"]|PATCH|POST|urlopen" "$rw_py"
+then ok "records-write.py: asks GitHub only through the guarded functions, and only to read"
+else bad "records-write.py: a gh, git or network call of its own"; fi
 mkdir -p "$work/rc-api/repos/o/r/issues" "$work/rc-root"
 printf '{}' > "$work/rc-api/repos/o/r/issues/1.json"
 if RECORDS_CHECK_API_DIR="$work/rc-api" python3 - "$rc_py" "$work/rc-root" <<'PY'
