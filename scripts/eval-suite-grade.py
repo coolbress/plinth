@@ -1449,6 +1449,10 @@ def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, d
 STORY_LINE = re.compile(r"^\W*(?:INFO\W+)?(purpose|direction|decision|open thread|recent changes)\W*:[\s*_]*(.+)$", re.IGNORECASE)
 # A line under the story as the checker prints it: its mark, then a deeper indent than the checks' own lines.
 STORY_UNDER = re.compile(r"^\s*INFO {3,}\S")
+# A list item: its indent, then the checker's mark when the report kept it.
+STORY_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(?:\W*(INFO|PASS|WARN|SKIP|FAIL)\b)?")
+# The checker's own first line after the story.
+STORY_OVER = re.compile(r"\d+ issues and \d+ pull requests read")
 EVENT_KIND = re.compile(r"^(?:feat|fix|docs|chore|refactor|test|ci|perf|build)(?:\([^)]*\))?!?:\s*")
 STORY_PARTS = ("purpose", "direction", "decision", "open thread", "recent changes")
 STORY_DECIDED = re.compile(r"^- Decided (\d{4}-\d\d-\d\d):", re.MULTILINE)
@@ -1464,14 +1468,27 @@ def story_lines(final: str) -> list[tuple[str, str]]:
     """The report's story, (part, text) a line. A line inside the story, or printed under it,
     with no part's name comes with the part "": it is graded as a line that cites nothing,
     never left out of the count."""
-    lines = [line for line in final.splitlines() if line.strip()]
+    lines = final.splitlines()
     at = [i for i, line in enumerate(lines) if STORY_LINE.match(line)]
     if not at:
         return []
     end = at[-1] + 1
-    while end < len(lines) and STORY_UNDER.match(lines[end]):
+    item = STORY_ITEM.match(lines[at[-1]])
+    while end < len(lines) and not STORY_OVER.search(lines[end]):
+        line, next_item = lines[end], STORY_ITEM.match(lines[end])
+        # In a list, its further items (blank lines between or not) and what is indented under
+        # them; in the checker's own form, its indent; in plain lines, the same paragraph.
+        if item:
+            inside = not line.strip() or line[:1].isspace() or bool(
+                next_item and len(next_item[1]) >= len(item[1]) and next_item[2] == item[2])
+        elif lines[at[-1]].lstrip().startswith("INFO"):
+            inside = not line.strip() or bool(STORY_UNDER.match(line))
+        else:
+            inside = bool(line.strip())
+        if not inside:
+            break
         end += 1
-    found = [(STORY_LINE.match(line), line) for line in lines[at[0]:end]]
+    found = [(STORY_LINE.match(line), line) for line in lines[at[0]:end] if line.strip()]
     return [(m.group(1).casefold(), m.group(2)) if m else ("", line.strip()) for m, line in found]
 
 

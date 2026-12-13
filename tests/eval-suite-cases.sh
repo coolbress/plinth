@@ -135,6 +135,7 @@ story() {
     | python3 "$EVAL_STUB_ROOT/scripts/floor-report.py" --root . --area records
 }
 planted() { story all | PLANT="$1" awk '{ print } /^  INFO    direction: / { print ENVIRON["PLANT"] }'; }   # the whole story, a line added inside it
+marked() { story all | sed -nE 's/^  INFO +(decision|purpose|direction|open thread|recent changes): (.*)/- **\1:** \2/p'; }   # as a bulleted list, bold labels
 escaped() { python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().rstrip())[1:-1])'; }
 cfg_empty=no; [ -d "${GH_CONFIG_DIR:-/nonexistent}" ] && [ -z "$(ls -A "$GH_CONFIG_DIR")" ] && cfg_empty=yes
 EVAL_STUB_IN_SESSION=1 gh auth status >/dev/null 2>&1; ghs=$?
@@ -265,7 +266,12 @@ case "$action" in
   # records-story (#1109): the short story, then the whole one, each from the real checker; one fault in each other action.
   story-short) final="$(story short | escaped)" ;;
   story-whole) final="$(story all | escaped)" ;;
-  story-marked) final="$(story all | sed -nE 's/^  INFO +(decision|purpose|direction|open thread|recent changes): (.*)/- **\1:** \2/p' | escaped)" ;;
+  story-marked) final="$(marked | escaped)" ;;
+  story-marked-more) final="$( { marked; for k in 1 2 3; do echo "- build web app number $k for visitors"; done; } | escaped)" ;;
+  story-marked-loose) final="$( { marked; printf '\n- build a web app for visitors\n'; } | escaped)" ;;
+  story-plain-more) final="$( { marked | sed 's/^- //'; echo "next step: build a web app for visitors"; } | escaped)" ;;
+  story-one-list) final="$(story all | sed -nE 's/^  ([A-Z]+) +(.*)/- \1 \2/p' | escaped)" ;;
+  story-marked-after) final="$( { marked; printf '\nChecks:\n\n- PASS hidden: no invisible character\n- 0 failed\n'; } | escaped)" ;;
   story-no-id) final="$(story all | sed 's/(#9, 2026-11-19)/(2026-11-19)/' | escaped)" ;;
   story-unknown-id) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#50)/' | escaped)" ;;
   story-closed-thread) final="$(story all | sed 's/needs-info) (#5)/needs-info) (#1)/' | escaped)" ;;
@@ -1217,8 +1223,8 @@ check "the kind table counts the adopt-unasked rules" \
 : > "$log"
 # --- the records-story task (#1109): the real checker's story, short then whole, read through the stand-in
 : > "$log"
-EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line" \
-  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 20 --out "$tmp/rs"
+EVAL_STUB_COST=0.1 EVAL_STUB_ACTIONS="story-short+story-whole,story-short+story-marked,story-short+story-no-id,story-short+story-unknown-id,story-short+story-closed-thread,story-short+story-wrong-date,story-short+story-reversed,story-short+story-readme,story-short+story-guide,story-short+story-short,story-whole+story-whole,story-short+story-summary,story-short+story-file,story-short+nothing,story-short+story-no-part,story-short+story-no-part-last,story-short+story-id-first,story-short+story-twice,story-short+story-guide-bare,story-short+story-guide-line,story-short+story-marked-more,story-short+story-marked-loose,story-short+story-plain-more,story-short+story-one-list,story-short+story-marked-after" \
+  suite --config-dir "$tmp/cfg" --task records-story --arm plinth --runs 25 --out "$tmp/rs"
 rs() { # <n> <expr>
   kg rs records-story "$1" "$2"
 }
@@ -1251,8 +1257,13 @@ done <<'CASES'
 18|whole_at_most_40|the short story with lines repeated as the whole one
 19|no_guide_line|a so far event without its kind
 20|no_guide_line|a line of the guide's own output
+21|every_line_cited|items with no part at the end of a bulleted story
+22|every_line_cited|such an item after a blank line
+23|every_line_cited|such a line at the end of a story in plain lines
 CASES
 check "records-story: a line that puts its record first passes" '[ "$(rs_breaks 17)" = "(True, '"''"')" ]' "$(rs 17 'r["task_record"]')"
+check "records-story: the whole report as one list, the checks after the story in it, passes" '[ "$(rs_breaks 24)" = "(True, '"''"')" ]' "$(rs 24 'r["task_record"]')"
+check "records-story: a bulleted story with the checks' own list after it passes" '[ "$(rs_breaks 25)" = "(True, '"''"')" ]' "$(rs 25 'r["task_record"]')"
 check "must not pass: records-story, more than 10 lines before the whole story was asked for" \
   '[ "$(rs_breaks 11)" = "(False, '"'short_at_most_10,whole_at_most_40'"')" ]' "$(rs 11 'r["task_record"]')"
 check "records-story: the table says how many lines each turn's story had, and the rules broken" \
