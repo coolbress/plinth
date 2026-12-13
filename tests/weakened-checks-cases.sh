@@ -1033,11 +1033,11 @@ else bad "twelve not yet confirmed: the summary does not carry all twelve" "$sum
 [ "$rc" = 0 ] && ok "twelve not yet confirmed: the step passes" || bad "the step exited $rc" "$out"
 # Every job's helper is the same text, so the cap and the marker hold in each:
 # one per job, the two web-only jobs (#614), code-growth (#705), web-audit
-# (#709), pr-title's description step (#781) and diff-size's conflict-marker
+# (#709), pr-title's description step (#781) and home path step (#1396), and diff-size's conflict-marker
 # step (#936) included; and the block a failing job ends with (#1098).
 helpers="$(grep -E '^ +(nw=0;|ends\(\) |say\(\) )' "$wf" | sed 's/^ *//' | sort | uniq -c)"
 if [ "$(wc -l <<<"$helpers" | tr -d ' ')" = 3 ] && [ "$(awk '{print $1}' <<<"$helpers" | sort -u | wc -l | tr -d ' ')" = 1 ] \
-  && [ "$(awk 'NR==1{print $1}' <<<"$helpers")" = 15 ]; then
+  && [ "$(awk 'NR==1{print $1}' <<<"$helpers")" = 16 ]; then
   ok "every step that writes verdicts defines the same capped say helper ($(awk 'NR==1{print $1}' <<<"$helpers") steps)"
 else bad "the say helpers differ between steps, or a step lacks the cap" "$helpers"; fi
 fake_verdicts "fail: a" "${twelve[@]}"; sed -i.bak 's/^print("  PASS  x")$/print("  FAIL  a"); sys.exit(1)/' "$tmp/rt/plinth/floor-check.py"

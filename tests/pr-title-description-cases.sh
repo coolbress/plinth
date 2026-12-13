@@ -48,6 +48,8 @@ step "Fetch the description check from the same plinth commit as this workflow" 
   || { echo "  FAIL  the fetch step is not in python-ci.yml's pr-title job"; exit 1; }
 step "The description closes no issue outside its closing line" "$work/check.sh" \
   || { echo "  FAIL  the description step is not in python-ci.yml's pr-title job"; exit 1; }
+step "No home path in the title, the description or a commit message" "$work/home.sh" \
+  || { echo "  FAIL  the home path step is not in python-ci.yml's pr-title job"; exit 1; }
 
 SHA=0123456789abcdef0123456789abcdef01234567
 cat >"$work/bin/curl" <<'EOF'
@@ -73,6 +75,10 @@ case "$1 $2" in
       cat "$FX/highest.json"; exit 0
     fi
     cat "$FX/response.json"; exit "$(cat "$FX/gh_rc" 2>/dev/null || echo 0)" ;;
+  # The home path step (#1396): the pull request, and its commits by page.
+  "api repos/coolbress/plinth/pulls/7") cat "$FX/pull.json"; exit "$(cat "$FX/pull_rc" 2>/dev/null || echo 0)" ;;
+  "api --paginate") [ "$3" = "repos/coolbress/plinth/pulls/7/commits?per_page=100" ] || { echo "fake gh: unexpected $*" >&2; exit 1; }
+    cat "$FX/commits.json"; exit "$(cat "$FX/commits_rc" 2>/dev/null || echo 0)" ;;
   *) echo "fake gh: unexpected $*" >&2; exit 1 ;;
 esac
 EOF
@@ -391,6 +397,87 @@ voice "<!-- the implementing session -->Nothing else." "inside an HTML comment"
 novoice "a phrase in an HTML comment"
 setup "$dependabot Ran by the implementing session." ""
 AUTHOR_TYPE=Bot run "a bot's description is read for it too, and passes" 0 'not yet confirmed: PR description says who did the work ("implementing session")'
+
+echo "-- a home path in the title, the description or a commit message (#1396)"
+# home <label> <want exit> <title> <description> [commit message]...: the step
+# on a public repository's pull request; PRIVATE, FETCH and TOTAL override.
+home_fx() { # <title> <description> [commit message]...
+  setup "x" ""
+  local t="$1" b="$2" c='[]' m k=0; shift 2
+  for m in "$@"; do k=$((k + 1)); c="$(jq -c --arg m "$m" --arg sha "$(printf '%040d' "$k")" '. + [{sha: $sha, commit: {message: $m}}]' <<<"$c")"; done
+  printf '%s' "$c" >"$FX/commits.json"
+  jq -n --arg t "$t" --arg b "$b" --argjson n "${TOTAL:-$k}" '{title: $t, body: $b, commits: $n}' >"$FX/pull.json"
+}
+home_run() { # <label> <want exit> [the output has this]
+  local rc
+  PATH="$work/bin:$PATH" RUNNER_TEMP="$FX/temp" REPO=coolbress/plinth GH_TOKEN=x PLINTH_SHA="$SHA" PRIVATE="${PRIVATE-false}" \
+    GITHUB_STEP_SUMMARY="$FX/summary" bash "$work/home.sh" >"$FX/out" 2>&1; rc=$?
+  if [ "$rc" != "$2" ]; then no "$1: exit $rc, want $2" "$FX/out"
+  elif [ -n "${3:-}" ] && ! grep -qF -- "$3" "$FX/out"; then no "$1: no \"$3\" in the output" "$FX/out"
+  elif grep -qiE 'jane|Users|/home/' "$FX/out" "$FX/summary"; then no "$1: the path was printed" "$FX/out" "$FX/summary"
+  else ok "$1"; fi
+}
+home() { local l="$1" r="$2"; shift 2; home_fx "$@"; home_run "$l" "$r"; }
+# The paths are put together here, so no account's path stands in this file.
+mac='/Users'/jane/app; lin='/home'/jane/app; win='C:\Users'\\jane\\app
+for p in "$mac" "$lin" "$win" "C:/Users/jane/app" 'C:\\Users\\jane\\app' 'C:\Users\Jane Doe\app' "file://$mac" "(\`$lin\`)" "$mac and \`~/app\`"; do
+  l="$(sed 's/[Jj]ane/<name>/g' <<<"$p")"
+  home_fx "fix: read $p" "Fine." "fix: x"; home_run "$l in the title fails" 1 "a home path with an account name is in the PR title"
+  home_fx "fix: x" "One."$'\n\n'"Ran in $p." "fix: x"; home_run "$l in the description fails, its line named" 1 "a home path with an account name is in the description, line 3"
+  home_fx "fix: x" "Fine." "fix: x" "fix: y"$'\n\n'"Ran in $p."; home_run "$l in the second commit's message fails, commit and line named" 1 \
+    "a home path with an account name is in the message of commit 000000000000, line 3"
+done
+home_fx "fix: x" "Ran in $mac." "fix: x"; home_run "the description alone: the next step edits it" 1 "next: edit the description: write ~/... in place of the home folder"
+home_fx "fix: $lin" "Ran in $mac." "fix: x"; home_run "the title and the description: the next step names both" 1 "next: edit the PR title and the description: write ~/..."
+grep -qF 'is in the PR title, and 1 more' "$FX/out" && [ "$(grep -c '^a home path is in ' "$FX/out")" = 2 ] && [ "$(grep -c '^::error' "$FX/out")" = 1 ] \
+  && ok "... two places listed, one annotation" || no "the two places or the one annotation" "$FX/out"
+home_fx "fix: x" "Ran in $mac." "fix: $lin"; home_run "a commit message too: the next step is a new branch and pull request" 1 \
+  "next: a new commit does not remove it: put the change on a new branch with a reworded message, open a new pull request and close this one"
+home_fx "fix: x" $'```\n'"$mac"$'\n```' "fix: x"; home_run "a real name in a fenced block still fails" 1 "the description, line 2"
+home_fx "fix: x" $'One.\r\n\r\n'"$mac" "fix: x"; home_run "GitHub's CRLF line ends: the same line number" 1 "the description, line 3"
+examples=$'/Users/<you>/app\n/home/user/app\n/home/runner/work\n/home/ubuntu/x\n/home/you/my-app\n/Users/$USER/x\n/Users/Shared/x\n/Users/.../x\nC:\\Users\\<name>\\x\nC:\\Users\\Public\\x\nC:\\Users\\%USERNAME%\\x\nC:\\Users\\Public, see docs/a.md\nC:\\Users\\you and src/app'
+for at in title description commit fence; do
+  case "$at" in
+    title) home_fx "fix: ${examples//$'\n'/ }" "x" "x" ;;
+    description) home_fx "fix: x" "$examples" "x" ;;
+    commit) home_fx "fix: x" "x" "$examples" ;;
+    fence) home_fx "fix: x" $'```\n'"$examples"$'\n```' "x" ;;
+  esac
+  home_run2() { PATH="$work/bin:$PATH" RUNNER_TEMP="$FX/temp" REPO=coolbress/plinth GH_TOKEN=x PRIVATE=false GITHUB_STEP_SUMMARY="$FX/summary" bash "$work/home.sh" >"$FX/out" 2>&1; }
+  if home_run2 && grep -q '^pass: PR home paths, none' "$FX/out"; then ok "documented examples pass in: $at"; else no "documented examples in: $at" "$FX/out"; fi
+done
+home "a path after ~/, which names no account, passes" 0 "fix: ~/app" $'In `~/projects/app` and ~/.claude/settings.json.' "fix: ~/app"
+home "a URL's /home/ and a path with no name below it pass" 0 "fix: x" "See https://example.com/home/jan/x, /home/ and GET /home/stats." "x"
+home "an empty description (null) and no commit pass" 0 "fix: x" ""
+jq '.body = null' "$FX/pull.json" >"$FX/p" && mv "$FX/p" "$FX/pull.json"; home_run "a null description passes" 0 "pass: PR home paths, none"
+PRIVATE=true; home_fx "fix: $mac" "$mac" "$mac"; home_run "a private repository passes, saying it did not look" 0 "pass: PR home paths, not read (a private repository"
+[ -s "$FX/calls" ] && no "a private repository was read" "$FX/calls" || ok "... and GitHub is asked nothing"
+PRIVATE=""; home_fx "fix: x" "$mac" "x"; home_run "a visibility the event does not give is read as public" 1
+unset PRIVATE
+home_fx "fix: x" "$mac" "x"; export PR=""; home_run "a push passes" 0
+[ -s "$FX/out" ] || [ -s "$FX/calls" ] && no "a push: the step printed or asked something" "$FX/out" "$FX/calls" || ok "... printing nothing, asking nothing"
+home_fx "fix: x" "x" "x"; export FETCH=failure; home_run "a failed fetch: not yet confirmed, the step above is the red one" 0 "not yet confirmed: no home path in the PR"
+grep -q '^::\|^pass:' "$FX/out" && no "a failed fetch: an annotation or a pass" "$FX/out" || ok "... with no annotation and no pass"
+for f in pull commits; do
+  home_fx "fix: x" "x" "x"; echo 1 >"$FX/${f}_rc"; home_run "GitHub's $f call fails: the step fails" 1 "fail: PR home paths, the title, the description and the commit messages could not be read"
+  home_fx "fix: x" "x" "x"; echo '{"message": "x"' >"$FX/$f.json"; home_run "GitHub's $f answer is not JSON: the step fails" 1 "next: re-run this job"
+done
+home_fx "fix: x" "x" "x"; echo 'raise SystemExit("boom")' >"$FX/temp/plinth-closing/home-paths.py"; home_run "a crashed script: the step fails" 1 "could not be read"
+home_fx "fix: x" "x" "fix: x" "fix: $mac"; jq -c '.[0:1], .[1:2]' "$FX/commits.json" >"$FX/c" && mv "$FX/c" "$FX/commits.json"
+home_run "commits in two pages: the second is read" 1 "the message of commit 000000000000"
+TOTAL=251; home_fx "fix: x" "x" "x"; home_run "commits GitHub did not list are said, not passed" 0 "not yet confirmed: no home path in every commit message. Why: GitHub listed 1 of 251 commits."
+grep -q '^pass:' "$FX/out" && no "... with a pass line" "$FX/out" || ok "... with no pass line"; unset TOTAL
+grep -qF 'PRIVATE: ${{ github.event.repository.private }}' "$work/home.sh.step" && grep -qF 'if: ${{ !cancelled() }}' "$work/home.sh.step" && grep -qF 'FETCH: ${{ steps.fetch-closing.outcome }}' "$work/home.sh.step" \
+  && ok "the step runs after a red one, and reads the visibility and the fetch's outcome" || no "the home path step's if: or env" "$work/home.sh.step"
+grep -qF "/coolbress/plinth/$SHA/scripts/home-paths.py" "$FX/curl" && ok "home-paths.py is fetched at the workflow's own commit" || no "home-paths.py is not fetched at $SHA" "$FX/curl"
+if python3 - "$root" <<'PY'
+import re, sys
+def names(path):
+    text = open(f"{sys.argv[1]}/{path}", encoding="utf-8").read()
+    return eval(re.search(r"^NOT_A_PERSON = (\{.*?\"<name>\"\})", text, re.M | re.S).group(1))
+sys.exit(names("scripts/home-paths.py") != names("scripts/records-check.py"))
+PY
+then ok "the example names are FC-R01's"; else no "home-paths.py's example names differ from records-check.py's"; fi
 
 echo "-- $pass passed, $fail failed"
 [ "$fail" = 0 ]

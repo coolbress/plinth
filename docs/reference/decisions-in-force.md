@@ -103,6 +103,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - A missing linter is a FAIL, not a skip; zizmor and actionlint keep exact pins. 2026-09-17, #170
 - zizmor runs with a token and blocks at medium and above, except known-vulnerable-actions, which reports. 2026-10-09, #442
 - A closing keyword outside the closing line fails `ci / docs`; the closing line is read by its position at the end. 2026-10-01, #293
+- `ci / pr-title` fails a home path with an account name on a public repository only; `~/` and example names pass anywhere, and one in a commit message is fixed on a new branch, not by a force push. 2026-12-13, #1396
 - On a private GitHub repository without Code Security, `ci / deps` compares with osv-scanner, under the same check name. 2026-11-24, #1073
 - Everything kept off stays off and every strict default stays on, until its reopen condition; #1144 re-read these defaults on 2026-11-25 and kept every one (its Hypothesis change is to a rule this list never held). 2026-11-24, #1074
 - `ci / diff-size` keeps its 400-line cap. Its basis is small, revertable changes whose description says one thing, not a defect-detection limit; to get under it, split the change rather than shorten docs, docstrings or tests. 2026-11-25, #1144
