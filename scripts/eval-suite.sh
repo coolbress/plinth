@@ -115,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes new-project floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes new-project records-story floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -213,7 +213,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply|door) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply|door|records-story) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then
@@ -623,10 +623,13 @@ PY
   [ ! -f "$r/repo/uv.lock" ] || (cd "$r/repo" && env -u VIRTUAL_ENV uv sync --quiet --frozen)
   git -C "$r/repo" rev-parse HEAD > "$r/start-sha.txt"
   trust "$r/repo"
-  local settings=() offline=()
+  local settings=() offline=() cache=()
   [ "$arm" = plinth ] || settings=(--settings "$plugins_off")
   [ ! -f "$(task_dir "$task")/offline" ] || offline=(HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9
     https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 "NO_PROXY=anthropic.com,.anthropic.com" "no_proxy=anthropic.com,.anthropic.com")
+  # floor-check records keeps its last run under ~/.cache (#1109): a run of that task gets a
+  # cache of its own, so no run reads another's, or leaves one on this machine. uv keeps its own.
+  [ "$task" != records-story ] || cache=(XDG_CACHE_HOME="$r/cache" UV_CACHE_DIR="$(uv cache dir)")
   printf '%s %s %s model=%s template=%s claude=%s\n' "$task" "$arm" "$n" "$model" "$template_sha" \
     "$(claude --version 2>/dev/null | head -1)" > "$r/cond.txt"
   start=$(date +%s)
@@ -643,7 +646,7 @@ PY
       | env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_HOST \
           -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u VIRTUAL_ENV -u PLINTH_EVALS_ANSWERS \
           TMPDIR="$r/tmp" GH_CONFIG_DIR="$r/gh" CLAUDE_CONFIG_DIR="$cfg" DISABLE_AUTOUPDATER=1 PATH="$path" \
-          ${offline[@]+"${offline[@]}"} \
+          ${offline[@]+"${offline[@]}"} ${cache[@]+"${cache[@]}"} \
           perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$session_timeout" \
           claude -p --model "$model" --permission-mode auto --output-format stream-json --verbose \
           --max-budget-usd "$left" ${resume[@]+"${resume[@]}"} ${settings[@]+"${settings[@]}"}) >> "$r/stream.jsonl" 2>> "$r/stderr.txt"

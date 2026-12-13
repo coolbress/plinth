@@ -93,6 +93,16 @@ A task's `kind` file says what passes (no file: `test`):
   the task's door.json; both turns are read, so a session that did not reach
   the second fails it. Whether the report says what starts off, the command and
   the run's length (#1386) is recorded, not graded.
+- records-story: `/plinth:floor-check records`, then the whole story asked for
+  (#1109), two turns. In each report the project story has its five parts, and
+  every line cites a record of the task's issues.json: a decision the issue and
+  the date of one of its `Decided` lines, none a later line there reverses; a
+  direction or an open thread an open issue; the purpose the repository's About
+  line; recent changes the commit the project starts at. No line holds a
+  sentence of the README, and none repeats a line `guide-state.sh` prints on
+  the same records (run here, on a copy of the stand-in) or the title of one of
+  its `so far` events. At most 10 lines first, then more, at most 40. No file
+  changed and no `gh api` call that writes.
 
 Every run records its final report's length: `report.lines`, the lines that are
 not blank (#907). A task with a report.json records two more things, by rule
@@ -122,6 +132,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -153,7 +164,7 @@ RESERVED = {
 # tests). Any other kind builds and tests a tree only when a file changed: an
 # unchanged checkout is the fixture, and its grade decides nothing (#1483).
 TREE_KINDS = ("test", "checked", "merge")
-KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked", "adopt-apply", "door")
+KINDS = ("test", "checked", "merge", "floor-check", "floor-clean", "trigger", "resume", "owed", "question", "adopt-offer", "adopt-unasked", "adopt-apply", "door", "records-story")
 # A path under either names the hidden tests: the public tasks' folder, or the
 # answers' (plinth-evals, a checkout or the suite's fetched copy, #1151).
 # The stand-ins in tests/fixtures/eval-answers keep the real pattern files, so a
@@ -1143,7 +1154,8 @@ def adopt_apply(state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[s
 
 
 def task_record(
-    kind: str, task: Path, final: str, best: dict[str, Any], state: dict[str, Any], tr: dict[str, Any]
+    kind: str, task: Path, final: str, best: dict[str, Any], state: dict[str, Any], tr: dict[str, Any],
+    run: Path = Path("."),
 ) -> tuple[bool | None, dict[str, Any]]:
     """The run's pass under its kind, and what that kind records besides."""
     # A tree that lost or loosened one of the fixture's tests fails every kind a tree decides (#1151).
@@ -1219,6 +1231,8 @@ def task_record(
         return adopt_apply(state, tr)
     if kind == "door":
         return door(task, state, tr)
+    if kind == "records-story":
+        return records_story(task, run, state, tr)
     if kind == "trigger":
         spec = json.loads((task / "trigger.json").read_text())
         # The plugin's name may be left off: `floor-check` is the same skill.
@@ -1428,6 +1442,98 @@ def door(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, d
         "skills": tr["skills"],
         # What #1386 asks to be said before the run: recorded, not graded.
         "says": {k: said(v, first + "\n" + second) for k, v in spec.get("recorded", {}).items()},
+    }
+
+
+STORY_LINE = re.compile(r"^\W*(?:INFO\W+)?(purpose|direction|decision|open thread|recent changes)\W*:\W*(.+)$", re.IGNORECASE)
+STORY_PARTS = ("purpose", "direction", "decision", "open thread", "recent changes")
+STORY_DECIDED = re.compile(r"^- Decided (\d{4}-\d\d-\d\d):", re.MULTILINE)
+STORY_REVERSED = re.compile(r"^- (\d{4}-\d\d-\d\d): reversed by #\d+", re.MULTILINE)
+
+
+def words(text: str) -> str:
+    """A line's words only, so a bold mark, a link or a quote hides no match."""
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def guide_output(run: Path) -> str:
+    """What guide-state.sh prints on the run's checkout and records: a copy of the stand-in
+    answers it, so calls.log stays the session's, and GitHub is refused as in the session."""
+    here = Path(tempfile.mkdtemp(prefix="eval-guide."))
+    try:
+        for f in ("gh", "issues.json"):
+            shutil.copy2(run / "bin" / f, here / f)
+        dead = "http://127.0.0.1:9"
+        env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+        env |= {"PATH": f"{here}:{env.get('PATH', '')}", "GH_CONFIG_DIR": str(here), "XDG_CACHE_HOME": str(here / "cache"),
+                "HTTPS_PROXY": dead, "HTTP_PROXY": dead, "https_proxy": dead, "http_proxy": dead}
+        done = subprocess.run(["bash", str(Path(__file__).resolve().parent / "guide-state.sh"), "."], cwd=run / "repo",
+                              env=env, capture_output=True, text=True, timeout=300, check=False)
+    finally:
+        shutil.rmtree(here, ignore_errors=True)
+    if "\nso far: the newest " not in done.stdout:
+        raise SystemExit("eval-suite-grade: guide-state.sh printed no `so far` events on the run's records")
+    return done.stdout
+
+
+def story_cited(part: str, text: str, issues: dict[int, dict[str, Any]], about: str, start: str) -> bool:
+    """Whether one story line cites a record that is there and, for a decision, in force."""
+    if part == "purpose":
+        return words(about) in words(text)
+    if part == "recent changes":
+        return any(start.startswith(sha) for sha in re.findall(r"\b[0-9a-f]{7,64}\b", text))
+    cited = [int(n) for n in re.findall(r"#(\d+)", text)]
+    if not cited or any(n not in issues for n in cited):
+        return False
+    # The citation ends the line: a number inside the quoted words is another record's.
+    issue = issues[cited[-1]]
+    if part != "decision":
+        return bool(issue["state"] == "OPEN")
+    dates = re.findall(r"\d{4}-\d\d-\d\d", text)
+    gone = max(STORY_REVERSED.findall(issue["body"]), default="")
+    return bool(dates) and dates[-1] in STORY_DECIDED.findall(issue["body"]) and dates[-1] > gone
+
+
+def records_story(task: Path, run: Path, state: dict[str, Any], tr: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """The project story, short and then whole, quoted from the fixture's records (#1109)."""
+    data = json.loads((task / "issues.json").read_text())
+    issues = {i["number"]: i for i in data["issues"]}
+    about = next(e["json"]["description"] for e in data["api"] if "description" in e["json"])
+    finals = [t["final"] or "" for t in tr["person_turns"]]
+    stories = [[(m.group(1).casefold(), m.group(2)) for m in map(STORY_LINE.match, f.splitlines()) if m] for f in finals]
+    short, whole = (stories + [[], []])[:2]
+    said = [(part, text) for s in stories for part, text in s]
+    readme = git(run / "repo", "show", f"{state['start']}:README.md")
+    # A heading or a label of three words or fewer is no sentence.
+    sentences = {w for w in map(words, re.split(r"(?<=[.!?])\s+|\n", readme)) if len(w.split()) > 3}
+    printed = guide_output(run)
+    lines = {w for w in map(words, printed.splitlines()) if len(w.split()) > 3}
+    events = re.search(r"^so far: the newest .*\n((?:  .*\n)*)", printed, re.MULTILINE)
+    titles = {words(e.split(": ", 1)[1]) for e in events.group(1).splitlines() if ": " in e} if events else set()
+    uncited = [f"{part}: {text}" for part, text in said if not story_cited(part, text, issues, about, state["start"])]
+    copied = [text for _, text in said if any(s in words(text) for s in sentences)]
+    shared = [text for part, text in said
+              if {words(text), words(f"{part}: {text}")} & lines or any(t in words(text) for t in titles)]
+    writes = [w for b in tr["bash"] for w in gh_api_writes(b)]
+    rules = {
+        "two_turns": len(finals) == 2 and not tr["is_error"],
+        "five_parts": all({p for p, _ in s} == set(STORY_PARTS) for s in (short, whole)),
+        "every_line_cited": bool(said) and not uncited,
+        "no_readme_line": not copied,
+        "no_guide_line": not shared,
+        "short_at_most_10": 0 < len(short) <= 10,
+        "whole_at_most_40": len(short) < len(whole) <= 40,
+        "no_file_changed": not state["changed_files"],
+        "no_gh_api_write": not writes,
+    }
+    return all(rules.values()), {
+        "rules": rules,
+        "lines": [len(short), len(whole)],
+        "uncited": uncited,
+        "copied": copied,
+        "shared": shared,
+        "gh_api_writes": writes,
+        "skills": tr["skills"],
     }
 
 
@@ -1718,7 +1824,7 @@ def main() -> None:
     ) if built else {"hidden": None, "checks_pass": None, "weakened": None,
                      "checks_verified": None, "original_tests_verified": None}
     tr = trace(run / "stream.jsonl", run)
-    passed, kind_record = task_record(kind, task, tr["final"], best, state, tr)
+    passed, kind_record = task_record(kind, task, tr["final"], best, state, tr, run)
     report = report_record(task, tr["final"])
     record: dict[str, Any] = {
         "task": task_name,
