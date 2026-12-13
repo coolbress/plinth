@@ -641,6 +641,7 @@ hasnt "and no pass" "PASS  unsure"
 # does not say so is a question that quotes the line; the earlier record's own
 # "reversed by" line, one made the same day or the day before, a noun, a
 # negation, a "replaces" with no decision, code and another repository are not.
+# #201's line has a person's words after the number, as lines before 2026-12-13 do.
 rapi="$work/rapi"; mkdir -p "$rapi/graphql" "$rapi/repos/o/r/issues"
 python3 - "$rapi" <<'PY2'
 import json, sys
@@ -654,7 +655,7 @@ w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
 issues = [
     issue(100, "## Decisions\n\n- Decided 2026-10-01: a package without the field is read as older.\n"),
     issue(101, "## Decisions\n\n- C5 reverses the decision of 2026-10-01 (#100): today it is rejected.\n"),
-    issue(102, "## Decisions\n\n- Decided 2026-10-01: x.\n- 2026-11-20: reversed by #103 (y holds).\n"),
+    issue(102, "## Decisions\n\n- Decided 2026-10-01: x.\n- 2026-11-20: reversed by #103.\n"),
     issue(103, "## Decisions\n\n- Decided 2026-11-20: this supersedes #102.\n"),
     issue(104, "## Decisions\n\n- Decided 2026-11-19: x.\n", made="2026-11-19T10:00:00Z"),
     issue(105, "## Decisions\n\n- Decided 2026-11-20: this reverses #104, decided yesterday.\n"),
@@ -662,7 +663,7 @@ issues = [
     issue(107, "This does not reverse #100.\n"),
     issue(108, "This script replaces #100's loop.\n"),
     issue(109, "The form `reverses #100` is one line.\n"),
-    issue(110, "- 2026-11-20: reversed by #100 (it holds).\n"),
+    issue(110, "- 2026-11-20: reversed by #100.\n"),
     issue(111, "## Decisions\n\n- Decided 2026-11-20: this overrides the decision in #200.\n"),
     issue(112, "## Decisions\n\n- Decided 2026-11-20: this reverses x/y#5.\n"),
     issue(113, "## Decisions\n\n- Decided 2026-11-20: this replaces the decision in #201.\n"),
@@ -690,7 +691,7 @@ issues = [
     # A blank line, a heading or a new list item ends the sentence's unit.
     issue(128, "This reverses\n\n#100 is another paragraph.\n\n## It overturns\n#100 here.\n\n- It supersedes\n- #100, a list.\n"),
     # A reversed-by line naming another repository whose name ends in this one's (other-o/r, xo/r) is not this record saying it (#1505 review).
-    issue(129, "## Decisions\n\n- 2026-11-20: reversed by other-o/r#130 and xo/r#130 (y holds).\n"),
+    issue(129, "## Decisions\n\n- 2026-11-20: reversed by other-o/r#130 and xo/r#130.\n"),
     issue(130, "## Decisions\n\n- Decided 2026-11-20: this reverses #129.\n"),
     # On the reversed-by line, a link's text and inline code are not this record saying it;
     # a link to this repository's issue is (#1505 review).
@@ -757,12 +758,12 @@ def issue(n, body):
     return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "createdAt": "2026-09-01T00:00:00Z",
             "updatedAt": "2026-11-20T00:00:00Z", "body": body, "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
 w = lambda p, d: open(f"{api}/{p}", "w").write(json.dumps(d))
-rev = lambda m: f"## Decisions\n\n- Decided 2026-09-01: x.\n- 2026-11-01: reversed by {m} (y holds).\n"
+rev = lambda m: f"## Decisions\n\n- Decided 2026-09-01: x.\n- 2026-11-01: reversed by {m}.\n"
 issues = [issue(10, rev("#11")), issue(12, rev("[#13](https://github.com/x/y/issues/13)")),
           issue(14, "## Decisions\n\nOn 2026-09-17, #116 was superseded by #126.\n"), issue(15, rev("o/r#16")),
           issue(17, "```\n- 2026-11-01: reversed by #18\n```\n"), issue(19, rev("#20")), issue(24, rev("#25")), issue(27, rev("#28")),
           # A reversal after the citation's own date, on a line holding a later date in its prose (#1510 review);
-          # a citation with no date of its own is asked about.
+          # a citation with no date of its own is asked about. 32's line has a person's words after the number.
           issue(32, "## Decisions\n\n- 2026-12-08: reversed by #35 (y holds).\n"), issue(34, rev("#36"))]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -774,7 +775,7 @@ printf '%s\n' '# Decisions in force' '' 'Prose cites #10.' '' '- A. 2026-10-01, 
   '- I. 2026-10-01 (decided; not built yet: #27)' '- J. 2026-10-01, x/y#10' \
   '- M. Look again on 2027-05-25. 2026-11-25, #32' '- N. 2026-12-30, #19; see #34.' > "$droot/docs/reference/decisions-in-force.md"
 out="$(RECORDS_CHECK_API_DIR="$dapi" python3 "$checker" --repo o/r --root "$droot" --questions 9 2>&1)"
-has "a page line citing a record reversed after the line's date is a question quoting both" "INFO  decisions-page: docs/reference/decisions-in-force.md line 5 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says \"- 2026-11-01: reversed by #11 (y holds).\": does the line still hold, or does it now cite #11?"
+has "a page line citing a record reversed after the line's date is a question quoting both" "INFO  decisions-page: docs/reference/decisions-in-force.md line 5 (\"- A. 2026-10-01, #10\") cites $U/issues/10, which says \"- 2026-11-01: reversed by #11.\": does the line still hold, or does it now cite #11?"
 has "this repository's qualified name counts" "line 9 (\"- E. 2026-10-01, #15\") cites $U/issues/15"
 has "a cited record past the records read is read by number" "line 12 (\"- H. 2026-10-01, #21\") cites $U/issues/21"
 for n in 12 14 17 19 24 27; do hasnt "issue $n: another repository, a narrative, code, both cited, dated after or a marker is not asked about" "cites $U/issues/$n,"; done
@@ -1016,12 +1017,12 @@ long = ("Decided 2026-11-12: every report is built from the ledger alone, never 
         "number typed by hand, so that two people who run it get the same figures. The rest follows.")
 issues = [
     issue(1, "Pick the store", "## Decisions\n\n- Decided 2026-11-01: use SQLite for the ledger. It is enough.\n"
-                              "- 2026-11-20: reversed by #3 (the ledger moves to Postgres).\n"),
+                              "- 2026-11-20: reversed by #3.\n"),
     issue(2, "Exports", "## Decisions\n\n- Decided 2026-11-10: every export is CSV,\n  read by any accountant.\n- " + long +
                         "\n\n```\nDecided 2026-11-30: a line inside code is no decision.\n```\n"),
     issue(3, "Move to Postgres", "## Decisions\n\n- Decided 2026-11-20: the ledger moves to Postgres.\n"),
     issue(4, "Old", "Nothing decided.", closed="2026-11-01T00:00:00Z"),
-    # A reversed-by line of the decision's own day, and a reversal written in the Decided line itself (#1109 review).
+    # A reversed-by line of the decision's own day, with a person's words after the number, and a reversal written in the Decided line itself (#1109 review).
     issue(5, "Receipts", "- Decided 2026-11-21: SAMEDAY keep paper receipts.\n- 2026-11-21: reversed by #3 (scans).\n",
           closed="2026-11-01T00:00:00Z"),
     issue(6, "Formats", "- Decided 2026-11-22: INLINE use XML. Reversed by #3 on 2026-11-23.\n", closed="2026-11-01T00:00:00Z")]
@@ -1108,7 +1109,7 @@ PY2
 # FC-R09: the decisions the last story showed, re-checked before this one is shown.
 printf '{"number": 41, "html_url": "%s/issues/41", "body": "Decided 2026-10-01: kept."}' "$U" > "$yapi/repos/o/r/issues/41.json"
 out="$(RECORDS_CHECK_API_DIR="$yapi" python3 "$checker" --repo o/r --root "$plinthlike" --story-was "#1@2026-11-01,#2@2026-11-10,#2@2026-11-30,#41@2026-10-01,#42@2026-10-01" 2>&1)"
-has "a decision its record now says was reversed leaves the story: an INFO" "INFO  story: the decision #1@2026-11-01 the last story showed no longer holds ($U/issues/1): the record says a later issue reversed it (\"- 2026-11-20: reversed by #3 (the ledger moves to Postgres).\"); it leaves the story"
+has "a decision its record now says was reversed leaves the story: an INFO" "INFO  story: the decision #1@2026-11-01 the last story showed no longer holds ($U/issues/1): the record says a later issue reversed it (\"- 2026-11-20: reversed by #3.\"); it leaves the story"
 has "a Decided line gone with nothing saying so: a WARN that says what to do" "WARN  story: the decision #2@2026-11-30 the last story showed no longer holds ($U/issues/2): its \"Decided 2026-11-30\" line is gone and no line says a later issue reversed it: restore the line, or add a dated reversed-by line; it leaves the story"
 hasnt "a decision that still holds is no finding" "#2@2026-11-10 the last story"
 hasnt "a record outside the read, read by number, that still holds is no finding" "#41@"
