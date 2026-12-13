@@ -340,6 +340,16 @@ issues = [
     issue(41, "## What to build\n\n<!--\nhelp\ntext\nhere\n-->\nx\n\n## Acceptance criteria\n\n- [ ] one\n\n## Outcome\n\ndone\n", "OWNER"),
     # A fence marker inside one comment opens no code block: the next comment still hides its ending.
     issue(43, "## What to build\n\nx\n\n<!--\n```\n-->\n\n<!--\n## Outcome\n\ndone\n-->\n", "OWNER"),
+    # #1322's cases 3 and 4, which the line scanner misreads (the limits named in the floor-check
+    # reference, "The records"). 44: a backtick in a removed comment pairs with one in a later
+    # comment on the same line, so the later `<!--` is read as code and its hidden ending is seen.
+    issue(44, "## What to build\n\nx <!-- a ` b --> y <!-- c ` d\n## Outcome\n\ndone\n-->\n", "OWNER"),
+    # 45: the same backtick in a comment, with a visible ending: read right.
+    issue(45, "## What to build\n\nx <!-- a ` b --> y\n\n## Outcome\n\ndone\n", "OWNER"),
+    # 46: a `<!--` in a double-backtick span is read as a comment that hides the visible ending.
+    issue(46, "## What to build\n\nA ``<!--`` in a span.\n\n## Outcome\n\ndone\n", "OWNER"),
+    # 47: a hidden ending after a double-backtick span: no ending, as GitHub shows it.
+    issue(47, "## What to build\n\nA ``<!--`` in a span.\n\n<!--\n## Outcome\n\ndone\n-->\n", "OWNER"),
     # A byte-order mark at the start is not hidden text.
     issue(32, "\ufeffplain\n", "OWNER", state="OPEN", reason=None, labels=()),
 ]
@@ -358,11 +368,18 @@ has "an outside author's record is marked as data, not instructions" "; author N
 has "a home path inside an HTML comment is still found" "home-path: $U/issues/30 line 8: a home path"
 has "invisible characters are a WARN, by count, with the author" "WARN  hidden: $U/issues/31: 3 invisible characters removed before judging; author MEMBER"
 has "a reference a zero-width space split is judged once cleaned" "ref: #900 resolves to nothing"
-has "the records with HTML comments are one INFO count" "INFO  hidden: 3 records carried HTML comments, removed before judging"
+has "the records with HTML comments are one INFO count" "INFO  hidden: 7 records carried HTML comments, removed before judging"
 hasnt "a literal <!-- in inline code hides nothing" "issues/40 closed completed"
 hasnt "a literal <!-- in a fence hides nothing" "issues/42 closed completed"
 has "a removed multi-line comment keeps the criteria's line numbers" "$U/issues/41 line 12; author OWNER"
 has "a fence marker inside a comment opens no code block, so the next comment's ending does not count" "ending: $U/issues/43 closed completed with no ending section"
+# #1322's four cases: 1 and 2 above are read as GitHub shows them. 3 and 4 are limits of the line
+# scanner (Decided 2026-12-10: the scanner stays); the lines below pin what it prints today, so a
+# change to the scanner shows here and the reference's limit is changed with it.
+hasnt "case 3 (limit): a backtick in a comment, then a visible ending, gives no missing-ending WARN" "issues/45 closed completed"
+hasnt "case 3 (limit): a hidden ending after two comments with a backtick each is counted as an ending" "issues/44 closed completed"
+has "case 4 (limit): a <!-- in a double-backtick span hides the visible ending, so the WARN is false" "ending: $U/issues/46 closed completed with no ending section"
+has "case 4: a hidden ending after such a span is still no ending" "ending: $U/issues/47 closed completed with no ending section"
 hasnt "a byte-order mark at the start is not hidden text" "issues/32: 1 invisible"
 hasnt "no hidden character reaches a line" "$(printf '\342\200\213')"
 # A record with no association read says so.
