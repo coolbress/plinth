@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""records-write: the line a records run drafts for one issue, fixed before the person is asked (#1109).
+"""records-write: one line on one issue, drafted before the person is asked and written once approved (#1109).
 
     records-write.py --repo owner/name --offer < asks.json   # make the drafts, write nothing public
+    records-write.py --repo owner/name --draft ID            # write the one draft the person approved
 
 `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
 was asked, the headings this repository ends an issue under, and the repositories the run read. It
@@ -9,10 +10,16 @@ fixes at most three drafts in the records' state file, outside the repository: e
 place, and the record's time and hash as they stood, so what is approved later is what was shown. A
 draft's text is a fixed template filled with numbers and a date, never words of a record, and the
 public write gate's rules (#1119) read it first. A body is only added to: every byte that was there stays.
+
+`--draft` takes one of those drafts, and only one. It reads that record alone, and when it is as it was
+when the draft was made, shows the difference and sends those bytes through public_write(); then it reads
+the record again and says what GitHub holds. GitHub has no conditional write for an issue, so an edit made
+in the moment between that read and the write would be replaced; the issue's edit history keeps it.
 """
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import importlib.util
 import json
@@ -44,12 +51,14 @@ UNDERLINE = re.compile(r"\s{0,3}(?:=+|-+)\s*$")
 
 def render(d: dict) -> str:
     """The draft's text from its slots alone."""
+    if type(d["by"]) is not int or type(d["new"]) is not bool or not adoption_record.DATE.fullmatch(d["date"]):
+        raise ValueError("a slot holds something other than a number or a date")
     return (NEW_SECTION if d["new"] else "") + TEMPLATES[d["kind"]].format(date=d["date"], by=d["by"])
 
 
 def draft_id(d: dict) -> str:
     """A hash of all the draft fixes, so an approval names these bytes in this place and no others."""
-    return hashlib.sha256(json.dumps({k: v for k, v in d.items() if k != "id"}, sort_keys=True).encode()).hexdigest()[:8]
+    return hashlib.sha256(json.dumps({k: v for k, v in d.items() if k not in ("id", "written")}, sort_keys=True).encode()).hexdigest()[:8]
 
 
 def place(body: str, closed: bool, ending: set[str], text: str) -> tuple[int, str, str | None] | None:
@@ -196,14 +205,94 @@ def offer(repo: str, asked: dict) -> dict:
     return {"drafts": shown, "dropped": dropped, "later": later}
 
 
+def send_body(repo: str, number: int, body: str) -> bool:
+    """The one request that writes: the issue's whole body. public_write() alone calls it. Whether GitHub
+    said it took it; after no answer it may have, so what is read afterwards decides."""
+    rc.guard(repo)
+    if rc.fixture_dir():
+        return False   # the records read were a test's files, not GitHub's
+    try:
+        r = subprocess.run(["gh", "api", "-X", "PATCH", f"repos/{repo}/issues/{number}", "--input", "-"],
+                           input=json.dumps({"body": body}), capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
+def kept(repo: str) -> tuple[dict, list[dict]]:
+    """The records' state file, and the drafts in it whose id still names all they hold."""
+    try:
+        state = json.loads(records.records_state_path(repo).read_text())
+        made = state["drafts"]["made"] if state["repo"] == repo else []
+        return state, [d for d in made if d["id"] == draft_id(d)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, []
+
+
+def write(repo: str, wanted: str) -> tuple[int, str]:
+    """Write the one approved draft: the exit code and the line that says what happened."""
+    state, made = kept(repo)
+    d = next((x for x in made if x["id"] == wanted), None)
+    if d is None:
+        return 2, f"no draft {wanted} for {repo} from the last run on this machine: nothing written"
+    n, by = d["record"], d["by"]
+    if d.get("written"):
+        return 1, f"skipped: #{n}'s draft was already written"
+    issue, why = live(repo, n)
+    if issue is None:
+        return 1, f"skipped: #{n} was not written: {why}"
+    old = issue["body"]
+    if issue["updated_at"] != d["updated"] or hashlib.sha256(old.encode()).hexdigest() != d["body"]:
+        return 1, f"skipped: #{n} changed since its draft was shown, so it was not written: run floor-check records again"
+    new = old[:d["at"]] + d["insert"] + old[d["at"]:]
+    print(f"{repo}#{n}, the change:")
+    # Shown as records-check.py reads a body: hidden text and control characters stay out of the chat.
+    was, now = (rc.clean(x)[0].splitlines() for x in (old, new))
+    for ln in list(difflib.unified_diff(was, now, lineterm="", n=1))[2:]:
+        print("  " + "".join(c for c in ln if c.isprintable() or c == "\t"), flush=True)
+    web.repositories_read.update(state["drafts"].get("not_public") or [])
+    try:
+        sent = web.public_write(f"#{n}'s line", d["insert"].replace("\r\n", "\n").strip("\n"), plan=render(d).encode(), repo=repo,
+                                public=is_public(repo), visibility=lambda _: True, send=lambda _: send_body(repo, n, new))
+    except (web.WriteRefused, KeyError, ValueError) as e:
+        return 1, f"skipped: {e}"
+    after, why = live(repo, n)
+    if sent or after is None or after["body"] != old:
+        # Read again first: another run may have moved the window since.
+        state, made = kept(repo)
+        for x in made:
+            x.update({"written": True} if x["id"] == wanted else {})
+        try:
+            if made:
+                records.write_state(records.records_state_path(repo), state)
+        except OSError:
+            pass   # the record's new time stops a second write of this draft
+    if after is None or (sent and after["body"] == old):
+        return 1, f"not verified: the line was sent to #{n}, and then {why or 'it read back as it was'}: open it and look"
+    if not rc.says_reversed(rc.clean(after["body"])[0], by):
+        return 1, f"still open: #{n} does not say #{by}: GitHub did not take the write, or the record changed again"
+    if live(repo, by)[0] is None:
+        return 1, f"still open: #{n} says #{by}, which could not be read"
+    left = sum(not x.get("written") for x in made)
+    return 0, f"written: 1 connected (#{n} says #{by}), 0 still open, 0 skipped; {left} more drafts not written"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--repo", required=True, metavar="OWNER/NAME")
-    ap.add_argument("--offer", action="store_true", required=True, help="fix the drafts for the questions on standard input; writes nothing public")
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--offer", action="store_true", help="fix the drafts for the questions on standard input; writes nothing public")
+    what.add_argument("--draft", metavar="ID", action="append", help="write this one draft, which the person approved")
     a = ap.parse_args(argv)
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
         ap.error("--repo is not owner/name")
+    if len(a.draft or []) > 1:
+        ap.error("one --draft at a time: each record is approved and written on its own")
     rc.audited = web.audited = a.repo
+    if a.draft:
+        code, said = write(a.repo, a.draft[0])
+        print(said)
+        return code
     try:
         asked = json.load(sys.stdin)
     except ValueError:
