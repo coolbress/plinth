@@ -7122,6 +7122,16 @@ git -C "$rmrg" add -A && GIT_COMMITTER_DATE=2026-06-01T00:00:00Z GIT_AUTHOR_DATE
 rec "$rmrg" --all
 [ "$(git -C "$rmrg" log -1 --format=%P HEAD~1 | wc -w)" -eq 2 ] && grep -qF 'cut-off: ending 2026-01-01 (AGENTS.md)' <<<"$out" \
   && ok "--records: a rule first written in a merge commit takes the merge's date as its cut-off" || bad "records cutoff merge: $(grep 'cut-off' <<<"$out")"
+# A pattern search over a whole history takes minutes, past its own limit (#1109): it reads only the
+# commits no later than the first one a plain text search found: here never the last, September one.
+mkdir -p "$work/rec-git"; real_git="$(command -v git)"
+printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --pickaxe-regex) p=1 ;; --stdin) n=1 ;; -S*) s="$a" ;; esac; done\nif [ -n "${p:-}" ]; then printf "%%s %%s\\n" "${n:-whole}" "$s" >> "%s"; [ -z "${n:-}" ] || { tee -a "%s" | "%s" "$@"; exit; }; fi\nexec "%s" "$@"\n' \
+  "$work/rec-git/calls" "$work/rec-git/sent" "$real_git" "$real_git" > "$work/rec-git/git"; chmod +x "$work/rec-git/git"
+PATH="$work/rec-git:$PATH" rec "$rmv" --all
+[ -s "$work/rec-git/calls" ] && ! grep -q '^whole ' "$work/rec-git/calls" \
+  && [ "$(sort -u "$work/rec-git/sent")" = "$(git -C "$rmv" log --format=%H HEAD~1 | sort)" ] \
+  && grep -qF 'cut-off: ending 2026-06-01 (AGENTS.md); criteria 2026-06-01' <<<"$out" \
+  && ok "--records: a cut-off's pattern search reads only the commits up to the first text found" || bad "records cutoff search: $(cat "$work/rec-git/calls" 2>/dev/null)"
 rm -rf "$work/rec-shallow"; git clone -q --depth 1 "file://$rroot" "$work/rec-shallow" 2>/dev/null
 rec "$work/rec-shallow" --all
 grep -q "old debt: this checkout's history is shallow or not read, so every record is judged" <<<"$out" && is "$out" FC-R11 warn \

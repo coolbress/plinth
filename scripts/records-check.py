@@ -1003,8 +1003,9 @@ def convention_texts(conv: dict[str, str]) -> dict[str, list[dict[str, str]]]:
                     out.setdefault(rule, []).append({"path": path, "unsure": "a name outside ASCII"})
                     continue
                 mark = "[*_]*"
-                posix = mark + "".join("[*_[:space:]]+" if ch == " " else re.sub(r"([.\[\]()*+?{}|^$\\])", r"\\\1", ch) + mark
-                                       for ch in n)
+                # No mark in front: it changes no count, and it doubled the search's time (#1109).
+                posix = "".join("[*_[:space:]]+" if ch == " " else re.sub(r"([.\[\]()*+?{}|^$\\])", r"\\\1", ch) + mark
+                                for ch in n)
                 out.setdefault(rule, []).append({"path": path, "regex": posix + (":" if rule == "trailer" else "")})
     return out
 # The run's questions, (rule, line): every judgement check adds to it, and ask() prints them
