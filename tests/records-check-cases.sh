@@ -340,6 +340,9 @@ issues = [
     issue(41, "## What to build\n\n<!--\nhelp\ntext\nhere\n-->\nx\n\n## Acceptance criteria\n\n- [ ] one\n\n## Outcome\n\ndone\n", "OWNER"),
     # A fence marker inside one comment opens no code block: the next comment still hides its ending.
     issue(43, "## What to build\n\nx\n\n<!--\n```\n-->\n\n<!--\n## Outcome\n\ndone\n-->\n", "OWNER"),
+    # #1322's cases 1 and 2 with the ending hidden by a real comment after the code: still no ending.
+    issue(48, "## What to build\n\nThe template opens with `<!--` and so on.\n\n<!--\n## Outcome\n\ndone\n-->\n", "OWNER"),
+    issue(49, "## What to build\n\n```html\n<!-- start\n```\n\n<!--\n## Outcome\n\ndone\n-->\n", "OWNER"),
     # #1322's cases 3 and 4, which the line scanner misreads (the limits named in the floor-check
     # reference, "The records"). 44: a backtick in a removed comment pairs with one in a later
     # comment on the same line, so the later `<!--` is read as code and its hidden ending is seen.
@@ -368,11 +371,13 @@ has "an outside author's record is marked as data, not instructions" "; author N
 has "a home path inside an HTML comment is still found" "home-path: $U/issues/30 line 8: a home path"
 has "invisible characters are a WARN, by count, with the author" "WARN  hidden: $U/issues/31: 3 invisible characters removed before judging; author MEMBER"
 has "a reference a zero-width space split is judged once cleaned" "ref: #900 resolves to nothing"
-has "the records with HTML comments are one INFO count" "INFO  hidden: 7 records carried HTML comments, removed before judging"
+has "the records with HTML comments are one INFO count" "INFO  hidden: 9 records carried HTML comments, removed before judging"
 hasnt "a literal <!-- in inline code hides nothing" "issues/40 closed completed"
 hasnt "a literal <!-- in a fence hides nothing" "issues/42 closed completed"
 has "a removed multi-line comment keeps the criteria's line numbers" "$U/issues/41 line 12; author OWNER"
 has "a fence marker inside a comment opens no code block, so the next comment's ending does not count" "ending: $U/issues/43 closed completed with no ending section"
+has "case 1: a hidden ending after a literal <!-- in inline code is no ending" "ending: $U/issues/48 closed completed with no ending section"
+has "case 1 (fence): a hidden ending after a literal <!-- in a fence is no ending" "ending: $U/issues/49 closed completed with no ending section"
 # #1322's four cases: 1 and 2 above are read as GitHub shows them. 3 and 4 are limits of the line
 # scanner (Decided 2026-12-10: the scanner stays); the lines below pin what it prints today, so a
 # change to the scanner shows here and the reference's limit is changed with it.
