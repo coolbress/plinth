@@ -47,6 +47,9 @@ NEW_SECTION = "## Decisions\n\n"   # for a record with neither of the sections a
 # HTML a blank line does not end, and the line under a heading written without `#`: what follows either is
 # not where the headings say it is, so such a body gets no draft.
 RAW_HTML = re.compile(r"\s{0,3}<(?:pre|script|style|textarea|\?|![A-Z\[])", re.IGNORECASE)
+# gh rewrites control characters in an answer, and their written form (`\\u001b`), as a caret and a
+# character (measured, gh 2.103.3). A body with such a pair may not be the body GitHub holds.
+REWRITTEN = re.compile(r"\^[@-_]")
 UNDERLINE = re.compile(r"\s{0,3}(?:=+|-+)\s*$")
 
 
@@ -68,10 +71,11 @@ def place(body: str, closed: bool, ending: set[str], text: str) -> tuple[int, st
     is there, and the text then goes at the end under a new one. None when the line might not show as a
     list item of that section."""
     lines = body.splitlines(keepends=True)
-    heads = rc.headings(rc.clean(body)[0])
+    shown = rc.clean(body)[0]
+    heads = rc.headings(shown)
     eol = "\r\n" if "\r\n" in body else "\n"
     filled_at = lambda i: bool(lines[i].strip(" \t\r\n"))   # blank as Markdown reads it
-    before = dict(rc.outside_fences(rc.clean(body)[0]))
+    before = dict(rc.outside_fences(shown))
     if any(RAW_HTML.match(ln) or (UNDERLINE.match(ln) and before.get(i - 1, "").strip()) for i, ln in before.items()):
         return None
     for names in ([ending] if closed and ending else []) + [{"decisions"}]:
@@ -89,7 +93,7 @@ def place(body: str, closed: bool, ending: set[str], text: str) -> tuple[int, st
         at = sum(map(len, lines[:last + 1]))
         ended = lines[last].endswith(("\n", "\r"))
         insert, row = ("" if ended else eol) + (eol if gap else "") + text + (eol if ended else ""), last + 2 + gap
-        under: str | None = rc.HEADING.match(rc.clean(lines[start - 1])[0].rstrip("\r\n")).group(1)
+        under: str | None = rc.HEADING.match(shown.splitlines()[start - 1]).group(1)
         break
     else:
         at, under = len(body), None
@@ -175,6 +179,9 @@ def offer(repo: str, asked: dict) -> dict:
             dropped.append({"record": n, "why": why or f"#{by}: {why_not}"})
             continue
         body = issue["body"]
+        if REWRITTEN.search(body):
+            dropped.append({"record": n, "why": "its body has a ^ and a character where gh may have rewritten one, so it could not be sent back as it is"})
+            continue
         if rc.says_reversed(rc.clean(body)[0], by):
             dropped.append({"record": n, "why": f"it already says #{by}"})
             continue
@@ -210,9 +217,9 @@ def offer(repo: str, asked: dict) -> dict:
     return {"drafts": shown, "dropped": dropped, "later": later}
 
 
-def send_body(repo: str, number: int, body: str) -> bool:
-    """The one request that writes: the issue's whole body. public_write() alone calls it. Whether GitHub
-    said it took it; after no answer it may have, so what is read afterwards decides."""
+def send_body(repo: str, number: int, body: str) -> bool | None:
+    """The one request that writes: the issue's whole body. public_write() alone calls it. True when GitHub
+    took it, False when GitHub refused it, None with no clear answer: it may have been written."""
     rc.guard(repo)
     if rc.fixture_dir():
         return False   # the records read were a test's files, not GitHub's
@@ -220,8 +227,8 @@ def send_body(repo: str, number: int, body: str) -> bool:
         r = subprocess.run(["gh", "api", "-X", "PATCH", f"repos/{repo}/issues/{number}", "--input", "-"],
                            input=json.dumps({"body": body}).encode(), capture_output=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0
+        return None
+    return True if r.returncode == 0 else False if re.search(rb"HTTP 4\d\d", r.stderr) else None
 
 
 def kept(repo: str) -> tuple[dict, list[dict]]:
@@ -262,7 +269,8 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
     except (web.WriteRefused, KeyError, ValueError) as e:
         return 1, f"skipped: {e}"
     after, why = live(repo, n)
-    there = after is not None and render(d).splitlines()[-1] in after["body"].splitlines()
+    moved = after is not None and after["body"] != old
+    there = after is not None and moved and sent is not False and render(d).splitlines()[-1] in after["body"].splitlines()
     if sent or there:
         # Read again first: another run may have moved the window since.
         state, made = kept(repo)
@@ -273,12 +281,13 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
                 records.write_state(records.records_state_path(repo), state)
         except OSError:
             pass   # the record's new time stops a second write of this draft
-    if after is None or (sent and after["body"] == old):
-        return 1, (f"not verified: GitHub {'took' if sent else 'did not say it took'} the line for #{n}, and then "
-                   f"{why or 'it read back as it was'}: open it and look")
+    if sent is False:
+        return 1, f"still open: GitHub refused the line for #{n}, so it was not written"
+    if after is None or not moved or (sent is None and not there):
+        why = why or ("it has changed, without that line" if moved else "it read back as it was")
+        return 1, f"not verified: GitHub {'took' if sent else 'gave no clear answer on'} the line for #{n}, and then {why}: open it and look"
     if not there:
-        return 1, (f"still open: GitHub took the line for #{n}, and it was changed again since: open it and look" if sent else
-                   f"still open: GitHub did not take the line for #{n}, so it was not written")
+        return 1, f"still open: GitHub took the line for #{n}, and it was changed again since: open it and look"
     if live(repo, by)[0] is None:
         return 1, f"still open: #{n} says #{by}, which could not be read"
     left = sum(not x.get("written") for x in made)

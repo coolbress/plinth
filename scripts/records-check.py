@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -273,7 +274,7 @@ def rest_plain(path: str) -> tuple[int, Any]:
             return resp.status, json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
         return e.code, None
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):   # a dropped connection, as web.api reads it (#1263)
         return 0, None
 
 
