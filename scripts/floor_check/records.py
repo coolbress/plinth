@@ -55,27 +55,50 @@ def records_cutoffs(root: Path, base: list[str]) -> list[str]:
                                                "record is judged"})
         return []
     args, shown = [], []
+    # Every commit with its earlier time, read once: what a slow search is narrowed to.
+    commits: list[tuple[int, str]] = []
+
+    def earliest(pick: list[str], until: int | None) -> int | None:
+        """The earliest time a commit the search finds has, among those up to `until`; raises when not read."""
+        walk = [] if until is None else ["--no-walk", "--stdin"]
+        g = experimental.git(root, "log", "--no-textconv", "--diff-merges=first-parent", "--no-patch",
+                "--format=%at %ct", *pick, *walk, capture_output=True, text=True, timeout=120,
+                input="".join(f"{c}\n" for t, c in commits if t <= until) if until is not None else None)
+        if g.returncode != 0:
+            raise ValueError("git log failed")
+        return min((min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())), default=None)
+
     for rule in ("ending", "criteria", "trailer"):
         times: list[tuple[int, str]] = []
         failed = False
-        for item in rules.get(rule) or []:
+        found: dict[str, int | None] = {}   # this rule's searches made, by pattern: files share a name
+        # The texts first (a second or two each). A pattern takes minutes over a whole history, and
+        # only a commit no later than the earliest found can change the answer, so it reads those alone.
+        for item in sorted(rules.get(rule) or [], key=lambda x: "regex" in x):
             if "unsure" in item:   # a name the history search cannot hold for certain: no cut-off
                 failed = True
                 break
             try:
-                pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"] if "regex" in item else [f"-S{item['text']}"]
-                g = experimental.git(root, "log", "--no-textconv", "--diff-merges=first-parent", "--no-patch",
-                        "--format=%at %ct", *pick,
-                        capture_output=True, text=True, timeout=120)
-                ts = [min(int(a), int(c)) for a, c in (ln.split() for ln in g.stdout.splitlines())]
+                if "regex" in item:
+                    if not commits:
+                        g = experimental.git(root, "log", "--format=%H %at %ct", capture_output=True, text=True, timeout=120)
+                        if g.returncode != 0:
+                            raise ValueError("git log failed")
+                        # A commit with a time git cannot read is always searched: 0 is no later than any.
+                        commits = [(min(map(int, at)) if len(at) == 2 else 0, h)
+                                   for h, *at in (ln.split() for ln in g.stdout.splitlines())]
+                    pick = ["--pickaxe-regex", "-i", f"-S{item['regex']}"]
+                    until = min(times)[0] if times else None
+                else:
+                    pick, until = [f"-S{item['text']}"], None
+                if pick[-1] not in found:
+                    found[pick[-1]] = earliest(pick, until)
+                t = found[pick[-1]]
             except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError):
                 failed = True
                 break
-            if g.returncode != 0:
-                failed = True
-                break
-            if ts:
-                times.append((min(ts), item["path"]))
+            if t is not None:
+                times.append((t, item["path"]))
         if failed:
             shown.append(f"{rule} not read")
         elif times:

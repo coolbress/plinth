@@ -1404,7 +1404,7 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1])["rules"]; sys.exit(not (a
 python3 "$checker" --repo o/r --root "$none" --conventions | grep -qx '{"rules": {}}' && ok "--conventions with no convention file: no rule" || bad "conventions none"
 spell="$work/spell"; mkdir -p "$spell"
 printf '# Agents\n\nThe outcome of a run matters.\n\nClosing an issue writes its ending into the body: `## Outcome`.\n' >"$spell/AGENTS.md"
-python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; t={x.get("text") for x in r}; g={x.get("regex") for x in r}; sys.exit(not ({"outcome", "Outcome"} <= t and "[*_]*o[*_]*u[*_]*t[*_]*c[*_]*o[*_]*m[*_]*e[*_]*" in g))' \
+python3 "$checker" --repo o/r --root "$spell" --conventions | python3 -c 'import json,sys; r=json.load(sys.stdin)["rules"]["ending"]; t={x.get("text") for x in r}; g={x.get("regex") for x in r}; sys.exit(not ({"outcome", "Outcome"} <= t and "o[*_]*u[*_]*t[*_]*c[*_]*o[*_]*m[*_]*e[*_]*" in g))' \
   && ok "--conventions gives every spelling of a rule's name, and a case-insensitive pattern, for the earliest cut-off" || bad "conventions spellings"
 # A name the pattern cannot hold for certain (outside ASCII) is marked unsure: floor-check sets no cut-off (#1366 review).
 printf '# Agents\n\nClosing an issue writes its ending into the body: `## R\xc3\xa9sultat`.\n' >"$spell/AGENTS.md"
