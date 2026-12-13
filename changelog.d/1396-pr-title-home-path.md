@@ -1,0 +1,3 @@
+### Added
+
+- `ci / pr-title` fails a public repository's pull request whose title, description or a commit message carries a home path with an account name (`/Users/<name>/`, `/home/<name>/`, `C:\Users\<name>\`). The message names the place and the next step, never the path (the job's log still shows a title as it was written): edit the title or the description; for a commit message, a new branch and a new pull request, since a new commit does not remove it. `~/` and example names (`/Users/<you>/`, `/home/user/`) pass. On a private repository the check passes and says it did not look. A web route such as `/home/dashboard/stats` has the same shape and fails. GitLab's `pr-title` does not read for it: a new check reaches GitLab when a GitLab user is recorded (#1396).

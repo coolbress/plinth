@@ -193,6 +193,11 @@ and when it does not, the log says which could not be read and why, and
 nothing is named for that kind. A confidential issue the token cannot see
 lowers the highest issue number it reads.
 
+A home path in the title, the description or a commit message is not read
+here: [`ci / pr-title` fails one on GitHub](required-checks.md#a-home-path-in-a-pull-request)
+(#1396), and a new check reaches GitLab when a GitLab user is recorded
+([Scope](#scope)).
+
 ## Inputs
 
 `working-directory`, `max-diff-lines`, `deps-fail-on-severity`,

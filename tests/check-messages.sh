@@ -48,6 +48,7 @@ PY
 }
 step pr-title "Check the title" "$work/title.sh"
 step pr-title "The description closes no issue outside its closing line" "$work/description.sh"
+step pr-title "No home path in the title, the description or a commit message" "$work/home.sh"
 step diff-size "Measure the reviewable diff" "$work/measure.sh"
 step diff-size "Name changes to the checks the description does not" "$work/names.py"
 step diff-size "Ask an admin to approve a change to the checks" "$work/ask.py"
@@ -141,6 +142,22 @@ import json, sys
 json.dump({"data": {"repository": {"pullRequest": {"body": "x", "closingIssuesReferences": {"nodes": [], "pageInfo": {"hasNextPage": True}}}}}}, open(sys.argv[1], "w"))
 PY
 fx "x"; cp "$work/many.json" "$FX/response.json"; run_closing "closing-references.sh alone: more than 100 issues" 7
+
+echo "-- ci / pr-title: a home path (#1396)"
+run_home() { # <label> <want exit> <description> <commit message> <commits GitHub counts>
+  fx "x"; cp "$root/scripts/home-paths.py" "$FX/temp/plinth-closing/"; mkdir -p "$FX/bin"
+  jq -n --arg b "$3" --argjson n "$5" '{title: "fix: x", body: $b, commits: $n}' > "$FX/pull.json"
+  jq -n --arg m "$4" '[{sha: "0123456789abcdef0123456789abcdef01234567", commit: {message: $m}}]' > "$FX/commits.json"
+  printf '#!/usr/bin/env bash\ncase "$2" in --paginate) cat "$FX/commits.json" ;; *) cat "$FX/pull.json" ;; esac\n' > "$FX/bin/gh"; chmod +x "$FX/bin/gh"
+  PATH="$FX/bin:$PATH" RUNNER_TEMP="$FX/temp" GITHUB_STEP_SUMMARY="$FX/summary" REPO=o/r GH_TOKEN=x PRIVATE=false \
+    PR=7 FETCH=success bash "$work/home.sh" > "$FX/out" 2>&1
+  seen "$1" "$2" "$?" "$FX/out"
+}
+hp='/home'/jane/x
+run_home "a home path in the description" 1 "$hp" "fix: x" 1
+run_home "a home path in a commit message and twenty lines" 1 "$(for _ in $(seq 20); do echo "$hp"; done)" "$hp" 1
+run_home "more commits than GitHub lists" 0 "x" "fix: x" 300
+run_home "GitHub's answer has no title" 1 "x" "fix: x" '"many"'
 
 echo "-- ci / diff-size"
 r="$work/repo"; mkdir -p "$r/tests" "$r/src"
@@ -296,7 +313,7 @@ python3 - "$root" "$annotations" <<'PY'
 import os, re, sys
 root, path = sys.argv[1:3]
 sys.path.insert(0, root)
-ACTION = re.compile(r"[.;:,—]\s+(?:remove|rewrite|reword|split|re-run|run|name|edit|write|ask|update|read|resolve|revoke|what confirms it)\b", re.IGNORECASE)
+ACTION = re.compile(r"[.;:,—]\s+(?:put the change on a new branch|remove|rewrite|reword|split|re-run|run|name|edit|write|ask|update|read|resolve|revoke|what confirms it)\b", re.IGNORECASE)
 LINK = re.compile(r"https://github\.com/coolbress/plinth/blob/" + re.escape(os.environ["PLINTH_SHA"][:12]) + r"/([^\s#]+)#([\w-]+)")
 def anchors(file):
     out = set()

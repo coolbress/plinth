@@ -1449,11 +1449,12 @@ jobs:
   # The title, and then the description: merging must not close an issue the
   # description's closing line does not name (#781). A closing keyword before
   # `#N` closes that issue in a sentence as much as on a line of its own.
+  # And, on a public repository, no home path in either or in a commit message (#1396).
   pr-title:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
-      pull-requests: read   # the description, the issues its merge will close (#781), the newest pull request (#826)
+      pull-requests: read   # the description, the issues its merge will close (#781), the newest pull request (#826), the commit messages (#1396)
       issues: read          # those issues' numbers, the newest issue's
     steps:
       - name: Check the title
@@ -1563,7 +1564,7 @@ jobs:
           # turned this job red with no pull request to check.
           [ -n "${PR:-}" ] || exit 0
           d="$RUNNER_TEMP/plinth-closing"; mkdir -p "$d"
-          for f in scripts/closing-references.sh scripts/closing-references.py scripts/description-fields.py; do
+          for f in scripts/closing-references.sh scripts/closing-references.py scripts/description-fields.py scripts/home-paths.py; do
             curl -fsSL --retry 3 -o "$d/$(basename "$f")" \
               "https://raw.githubusercontent.com/coolbress/plinth/${PLINTH_SHA}/$f"
           done
@@ -1643,6 +1644,52 @@ jobs:
           fi
           { echo; cat "$report"; } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
+
+      # A home path names the person's account (#1396). The description is
+      # public already when this runs; the squash commit is not yet. This
+      # step names the place, never the path: the log is public too. A private
+      # repository is not read, and the line says so. Anything unread fails.
+      - name: No home path in the title, the description or a commit message
+        if: ${{ !cancelled() }}
+        env:
+          PLINTH_SHA: ${{ job.workflow_sha }}   # links name the plinth commit this workflow runs
+          FETCH: ${{ steps.fetch-closing.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PRIVATE: ${{ github.event.repository.private }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          at="${PLINTH_SHA:-main}"; at="${at:0:12}"   # the plinth commit the links name (job.workflow_sha), short enough for a 300-character annotation
+          set -uo pipefail
+          nw=0; fail_what=""; fail_next=""; fail_more=""; fail_check=""; trap ends EXIT
+          # shellcheck disable=SC2329 # ends runs from the EXIT trap
+          ends() { [ "$nw" -le 9 ] || echo "::warning::$((nw - 9)) more not yet confirmed lines are in the job summary"; [ -n "$fail_what" ] && [ -n "$fail_next" ] || return 0; local w="${fail_what//[$'\r\n']/ }" x="${fail_next//[$'\r\n']/ }" e y; y="$x"; [ "${#y}" -le 240 ] || y="${y:0:237}..."; e="$w"; [ "${#e}" -le $((297 - ${#y})) ] || e="${e:0:$((294 - ${#y}))}..."; e="$e — $y"; echo "::error title=$fail_check::${e//'%'/%25}"; printf 'failed: %s\nnext: %s\nmore: %s\n' "$w" "$x" "$fail_more"; }
+          say() { printf '%s\n' "${1//[$'\r\n']/ }"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; case "$1" in "fail: "*) [ -n "$fail_what" ] || fail_what="${1#fail: }" ;; *"; left to /plinth:floor-check") ;; "not yet confirmed: "*) if [ -n "$fail_what" ] && [[ "$1" == *"did not run because an earlier step failed"* ]]; then return 0; fi; nw=$((nw + 1)); if [ "$nw" -le 9 ]; then w="${1//'%'/%25}"; w="${w//$'\r'/%0D}"; echo "::warning::${w//$'\n'/%0A}"; fi ;; esac; }
+          # Not a pull request: the title step said so (#1141).
+          [ -n "${PR:-}" ] || exit 0
+          if [ "${PRIVATE:-}" = true ]; then
+            say "pass: PR home paths, not read (a private repository: only a public one's pull requests are read for a home path)"
+            exit 0
+          fi
+          # The step above failed for the same reason and has the annotation.
+          if [ "${FETCH:-}" != success ]; then
+            line="not yet confirmed: no home path in the PR. Why: plinth's check could not be fetched, as the step above says. What confirms it: a re-run of this job."
+            echo "$line"; echo "- $line" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          fail_check="ci / pr-title"; fail_more="https://github.com/coolbress/plinth/blob/$at/docs/reference/required-checks.md#ci--pr-title"
+          pull="$RUNNER_TEMP/pull.json"; commits="$RUNNER_TEMP/pull-commits.json"; lines="$RUNNER_TEMP/home-paths.txt"
+          message="$RUNNER_TEMP/home-paths.message"; rm -f "$message"; rc=2
+          if gh api "repos/$REPO/pulls/$PR" > "$pull" && gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" > "$commits"; then
+            rc=0; MESSAGE_FILE="$message" python3 "$RUNNER_TEMP/plinth-closing/home-paths.py" "$pull" "$commits" > "$lines" || rc=$?
+          fi
+          if [ "$rc" = 0 ] || { [ "$rc" = 1 ] && [ -s "$message" ]; }; then
+            while IFS= read -r line; do say "$line"; done < "$lines"
+            [ "$rc" = 0 ] || IFS=$'\t' read -r fail_what fail_next < "$message"
+            exit "$rc"
+          fi
+          say "fail: PR home paths, the title, the description and the commit messages could not be read, so they were not checked"
+          fail_next="re-run this job, and if it fails again read the error in this step's log"
+          exit 1
 
   # A wall, not a net. Dependabot reports what already got in; this job
   # blocks what a PR is bringing in. The dependency graph must be enabled
