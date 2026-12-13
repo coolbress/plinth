@@ -58,7 +58,7 @@ PY
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH" DB="$work/db.json" LOG="$work/log" XDG_CACHE_HOME="$work/cache" FLOOR_CHECK_TODAY=2026-12-14 \
   python3 - "$root/scripts/records-write.py" <<'PY'
-import contextlib, hashlib, http.client, importlib.util, io, json, os, pathlib, subprocess, sys
+import contextlib, hashlib, http.client, importlib.util, io, json, os, pathlib, re, subprocess, sys
 script = sys.argv[1]
 spec = importlib.util.spec_from_file_location("rw", script); rw = importlib.util.module_from_spec(spec); spec.loader.exec_module(rw)
 DB, LOG = os.environ["DB"], os.environ["LOG"]
@@ -228,7 +228,7 @@ check("... and made public before the write: not written, with why", rc == 1 and
 
 print("-- a run that only asked whether a repository is public")
 CHECK, FIX = pathlib.Path(script).with_name("records-check.py"), pathlib.Path(DB + ".check")
-def records_run(hub=None, body9="this reverses #5. The numbers are in https://github.com/o/secret-lab", kids=(), **more):
+def records_run(hub=None, *args, body9="this reverses #5. The numbers are in https://github.com/o/secret-lab", kids=(), **more):
     """records-check.py's JSON over two issues that name the owner's private repository; `hub` is what .github answers."""
     U, node = "https://github.com/o/r", lambda n, body, **kw: {"number": n, "url": f"https://github.com/o/r/issues/{n}", "title": "t", "state": "OPEN",
         "stateReason": None, "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None, "body": body,
@@ -239,7 +239,7 @@ def records_run(hub=None, body9="this reverses #5. The numbers are in https://gi
              "repos/o/.github/contents/CONTRIBUTING.md": hub or {"__status": 404}, **more}
     for k, v in files.items():
         f = FIX / (k + ".json"); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(v))
-    r = subprocess.run([sys.executable, CHECK, "--root", TREE, "--repo", "o/r", "--format", "json"], env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX)},
+    r = subprocess.run([sys.executable, CHECK, "--root", TREE, "--repo", "o/r", "--format", "json", *args], env={**os.environ, "RECORDS_CHECK_API_DIR": str(FIX)},
                        capture_output=True, text=True)
     return json.loads(r.stdout), r.stdout + r.stderr
 SECRET = {"private": True, "full_name": "o/secret-lab", "description": PLANT, "homepage": PLANT, "default_branch": PLANT}
@@ -260,6 +260,13 @@ for what, kw in (("an issue moved to a private repository, which GitHub answers 
                  ("a sub-issue in a private repository", {"kids": [{"number": 3, "url": GONE["html_url"], "state": "OPEN"}]})):
     doc, _ = records_run(**kw); world(issue(5, OPEN), LATER, **{"repos/o/secret-lab": SECRET}); got = offer((5, 9), read=doc["read"])
     check(f"{what}: it was read, so no draft", "o/secret-lab" in doc["read"] and not got["drafts"] and "private or not known" in got["dropped"][0]["why"], (doc["read"], got))
+OLD = {"number": 3, "url": "https://github.com/o/r/issues/3", "title": "t", "updatedAt": "2026-01-01T00:00:00Z", "body": "", "labels": {"nodes": []}}
+AWAY = {"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{**OLD, "parent": {"number": 77, "url": "https://github.com/o/secret-lab/issues/77"}}]}}}}
+doc, _ = records_run(None, "--since", "2026-10-01", **{"graphql/open-1": AWAY})
+check("an open issue outside the window whose parent is in a private repository: it was read", "o/secret-lab" in doc["read"], doc["read"])
+check("every query that asks for a parent or a sub-issue asks for its address", all("url" in m for m in re.findall(r"(?:parent|subIssues\([^)]*\))\s*\{([^}]*)\}", CHECK.read_text().replace("totalCount nodes{", ""))), "")
+world(*(issue(n, OPEN) for n in (1, 2, 3, 4)), LATER, **{"repos/o/secret-lab": SECRET}); got = offer((1, 9), (2, 9), (3, 9), (4, 9), read=["o/secret-lab"])
+check("a run that may not write leaves no question for later", got["later"] == 0 and not got["drafts"] and [x["record"] for x in got["dropped"]] == [1, 2, 3, 4], got)
 world(issue(5, OPEN), LATER, **{"repos/o/r/issues/7": GONE, "repos/o/secret-lab": SECRET}); got = offer((7, 9), (5, 9))
 check("a moved issue read while drafting: the other question gets no draft either", not got["drafts"] and [x["record"] for x in got["dropped"]] == [7, 5], got)
 rc = rw.rc; os.environ["RECORDS_CHECK_API_DIR"] = str(FIX); rc.audited = "o/r"; rc.content_read.clear()

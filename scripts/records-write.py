@@ -159,7 +159,7 @@ def offer(repo: str, asked: dict) -> dict:
     drafts, shown, dropped = [], [], []   # type: list[dict], list[dict], list[dict]
     ending = {x for x in asked["ending"] if isinstance(x, str)}
     asks = [a for a in asked["asks"] if a.get("kind") in TEMPLATES]
-    date, later = adoption_record.today().isoformat(), 0
+    date, later = adoption_record.today().isoformat(), []   # type: str, list[int]
     for a in asks:
         n, by = a.get("record"), a.get("by")
         if type(n) is not int or type(by) is not int or n == by:
@@ -167,7 +167,7 @@ def offer(repo: str, asked: dict) -> dict:
             continue
         # A second line for one record waits: the first changes the body the second was drafted on.
         if len(drafts) == WRITES_PER_RUN or any(x["record"] == n for x in drafts):
-            later += 1
+            later.append(n)
             continue
         (issue, why), (named, why_not) = live(repo, n), live(repo, by)
         if issue is None or named is None:
@@ -197,8 +197,9 @@ def offer(repo: str, asked: dict) -> dict:
     # write: a repository private now may be public by then.
     hidden = not_public(repo, [*asked["read"], *rc.content_read]) if drafts else []
     if hidden and is_public(repo):
-        dropped += [{"record": d["record"], "why": f"this run read a repository that is private or not known to be public, and {repo} is public"} for d in drafts]
-        drafts, shown = [], []
+        dropped += [{"record": n, "why": f"this run read a repository that is private or not known to be public, and {repo} is public"}
+                    for n in [*(d["record"] for d in drafts), *later]]
+        drafts, shown, later = [], [], []
     path, state = records.records_state_path(repo), None
     try:
         state = json.loads(path.read_text())
@@ -215,7 +216,7 @@ def offer(repo: str, asked: dict) -> dict:
         # Nothing is fixed, so nothing can be approved.
         dropped += [{"record": d["record"], "why": f"the state file was not written ({e.strerror})"} for d in drafts]
         shown = []
-    return {"drafts": shown, "dropped": dropped, "later": later}
+    return {"drafts": shown, "dropped": dropped, "later": len(later)}
 
 
 def send_body(repo: str, number: int, body: str) -> bool | None:

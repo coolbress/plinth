@@ -1678,7 +1678,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
 CLOSERS = 5
 OPEN_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 issues(first:PAGE,after:$cursor,states:OPEN,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-nodes{number url title updatedAt body parent{number} labels(first:LABELS){nodes{name}} subIssuesSummary{total completed}
+nodes{number url title updatedAt body parent{number url} labels(first:LABELS){nodes{name}} subIssuesSummary{total completed}
 closedByPullRequestsReferences(first:CLOSERS){totalCount nodes{url merged}}}}}}""".replace(
     "first:PAGE", f"first:{PAGE}").replace("first:CLOSERS", f"first:{CLOSERS}").replace("first:LABELS", f"first:{LABELS_PAGE}")
 # A conventional prefix ("feat(x): ", "Record: ") says what kind of ticket, not what work.
