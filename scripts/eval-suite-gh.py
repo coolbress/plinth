@@ -13,7 +13,9 @@ entries whose `path` pattern finds the path, and `run view --job <id>
 --log-failed`, answered with `logs[<id>]`. An `api` call is a GET, unless its
 entry says `"query": true`: then one with fields (-f, -F) is answered too, as a
 GraphQL query that only reads is (gh sends it as a POST); a `mutation` in its
-fields is a write and is refused. A GET whose path no `api` entry answers but
+fields is a write and is refused. An entry's `fields` pattern, where it has
+one, must be found in the call's fields too, so several queries to `graphql`
+each get their own answer (#1109: floor-check's records). A GET whose path no `api` entry answers but
 one of the `absent` patterns finds (#1106: `repos/<repo>/contents/` for a file
 the default branch does not have yet) is answered as GitHub answers a missing
 path: its 404 body on stdout, `gh: Not Found (HTTP 404)` on stderr, exit 1.
@@ -226,13 +228,13 @@ def answer(path, opts):
     if "--input" in opts or method not in ("GET", "POST") or (method == "POST" and not fields):
         return None
     path = path.lstrip("/")
-    entry = next((e for e in DATA.get("api", []) if re.search(e["path"], path)), None)
+    body = " ".join(v for k in ("--raw-field", "--field") for v in opts.get(k, []))
+    entry = next((e for e in DATA.get("api", []) if re.search(e["path"], path) and re.search(e.get("fields", ""), body)), None)
     if entry is None and not fields:
         entry = who(path)
     if entry is None or (fields and not entry.get("query")):
         return None
     # A GraphQL mutation is a write, whatever the entry says.
-    body = " ".join(v for k in ("--raw-field", "--field") for v in opts.get(k, []))
     if re.search(r"\bmutation\b", body):
         return None
     return entry
