@@ -34,7 +34,7 @@ property needs no such reason: its row says `plinth-specific`.
 ## The table
 
 | Check | What it reads | Scorecard check |
-|---|---|---|
+| --- | --- | --- |
 | FC-A01 | LICENSE present | License |
 | FC-A02 | README.md present | plinth-specific |
 | FC-A03 | CHANGELOG.md present | plinth-specific |
