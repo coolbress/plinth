@@ -163,6 +163,18 @@ def records_window(repo: str, since: str | None, every: bool) -> tuple[str | Non
 
 # A bare #N right after owner/name#M in one list: likely that repository's N (#1109, FC-R06).
 QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+((?:\s*(?:,|;|\band\b|&)\s*#\d+)+)")
+QUALIFIED = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/([\w.-]+))#\d")
+
+
+def bare_names(text: str, own: str | None) -> re.Pattern | None:
+    """`name #N` with the owner left out (`plinth-template #16`), for a name CHANGELOG.md itself writes as
+    `owner/name#N` elsewhere, with one owner: any other word before a number is only a word (#1109)."""
+    slugs = {name: slug for slug, name in QUALIFIED.findall(text) if slug.lower() != (own or "").lower()}
+    one = [n for n in slugs if len({s for s, name in QUALIFIED.findall(text) if name == n}) == 1]
+    return re.compile(rf"(?<![\w/.-])({'|'.join(map(re.escape, sorted(one, key=len, reverse=True)))})\s*"
+                      r"(#\d+(?:\s*(?:,|;|\band\b|&)\s*#\d+)*)") if one else None
+
+
 # A release heading in the forms changelogs use: `## [1.2.0]`, `## [v1.2.0]`, `## v1.2.0 (date)`,
 # `# [1.2.0](link)` (semantic-release). Any other `#`/`##` heading but the title and Unreleased is
 # a section not recognised, which leaves FC-R07 unread, never a pass (#1109 review).
@@ -200,13 +212,13 @@ def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
 QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
 
 
-def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int, list[dict]]:
+def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN, own: str | None = None) -> tuple[int, int, list[dict]]:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
     sections and no tag; sections none of which is a recognisable release
     are not verified, never a pass. FC-R06: a bare `#N` right after
-    `owner/name#M` in one list, read per section with its lines joined (a list
-    may wrap), outside code. No CHANGELOG.md: both an INFO. Returns the questions asked, those left
+    `owner/name#M` in one list, or after such a repository's name alone (bare_names; not `own`,
+    the audited one), read per section with its lines joined (a list may wrap), outside code. No CHANGELOG.md: both an INFO. Returns the questions asked, those left
     over, and the corrected line of each asked about under Unreleased, for offer_drafts: a released
     section is never drafted."""
     path = root / "CHANGELOG.md"
@@ -254,24 +266,31 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
     else:
         registry.emit("FC-R07", "pass", "line", {"msg": f"tags: {len(tags)} tag{'s' if len(tags) != 1 else ''} beside "
                                                f"{releases} release section{'s' if releases != 1 else ''}"})
-    refs: list[tuple[str, tuple[int, int, str] | None]] = []   # the question; line, column and slug of a fix
+    refs: list[tuple[str, tuple[int, int, str, int] | None]] = []   # the question; line, column, slug and cut of a fix
+    prose = "\n".join(x for _, lines in sections for _, x in lines)
+    slug_of, alone = {name: slug for slug, name in QUALIFIED.findall(prose)}, bare_names(prose, own)
     for name, lines in sections:
         text = " ".join(x.strip() for _, x in lines)   # a list wrapped over lines is read whole
         place = [(i, k) for i, x in lines for k in [*range(len(x) - len(x.lstrip()), len(x.rstrip())), -1]] if lines else []
         until = next((i for i, x in lines if RELEASE_INSIDE.match(x)), len(all_lines)) if name.lower() == "unreleased" else 0
-        for q in QUALIFIED_THEN_BARE.finditer(text):
+        found = [*QUALIFIED_THEN_BARE.finditer(text), *(alone.finditer(text) if alone else ())]
+        for q in sorted(found, key=lambda q: q.start()):
+            slug = slug_of.get(q.group(1), q.group(1))
+            after = q.group(1) if slug != q.group(1) else f"{slug}#..."
             for b in re.finditer(r"#(\d+)", q.group(2)):
                 n, (i, k) = b.group(1), place[q.start(2) + b.start()]
-                fix = (i, k, q.group(1)) if i < until else None
-                refs.append((f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?", fix))
+                # The corrected line writes the whole reference in place of the name alone, when they are on one line.
+                at, col = place[q.start()]
+                cut = k - col if slug != q.group(1) and not b.start() and at == i else 0
+                refs.append((f"changelog: [{name}] names #{n} right after {after}: is it {slug}#{n}?", (i, k, slug, cut) if i < until else None))
     left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
     fixes: dict[int, dict] = {}   # two numbers asked about on one line are one corrected line
     for msg, fix in reversed(refs[:left]):   # from the right, so a column read before still holds
         if fix:
-            i, k, slug = fix
+            i, k, slug, cut = fix
             d = fixes.setdefault(i, {"file": "CHANGELOG.md", "line": i + 1, "text": all_lines[i], "why": "", "when": ""})
             n = re.match(r"#\d+", d["text"][k:]).group(0)   # type: ignore[union-attr]
-            d.update(text=d["text"][:k] + slug + d["text"][k:], when=f"if {n} is {slug}'s" + (", and " + d["when"][3:] if d["when"] else ""))
+            d.update(text=d["text"][:k - cut] + slug + d["text"][k:], when=f"if {n} is {slug}'s" + (", and " + d["when"][3:] if d["when"] else ""))
     for msg, _ in refs[:left]:
         registry.emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
     if not refs:
@@ -336,7 +355,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
     # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
     reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
-    asked, deferred, fixes = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
+    asked, deferred, fixes = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN, repo)
 
     def rest_line(extra: int = 0) -> None:
         if deferred + extra:

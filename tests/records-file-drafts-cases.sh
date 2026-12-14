@@ -88,6 +88,18 @@ for what, head in (("a third-level heading", "### [1.0.1](https://x.example) (20
                    ("an underlined heading", "1.0.1\n-----"), ("a heading with words before the version", "### Release v1.0.1")):
     out, left, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x\n\n{head}\n\n- forms land (o/forms#106, #108)\n")
     check(f"a release under {what}: asked about, never drafted", "names #108" in out and "file drafts" not in out and left == (0, 0, True), out)
+# A repository's name with no owner before a number (plinth's own 0.5.13, counted by hand 2026-11-25).
+KNOWN = "\n## [1.0.0] - 2026-01-01\n\n- x (o/forms#1)\n"
+out, left, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- accepts it (forms #16 and #17, merged)\n{KNOWN}", "", "--all")
+check("a name written with its owner elsewhere: its bare number is asked about", "changelog: [Unreleased] names #16 right after forms: is it o/forms#16?" in out, out)
+check("... and the corrected line writes the whole reference once", 'if #16 is o/forms\'s' in out and '"- accepts it (o/forms#16 and' in out and "forms o/forms" not in out and left == (0, 0, True), out)
+out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x (forms\n  #16)\n{KNOWN}"); check("... wrapped over two lines: only the number's line is corrected", '"  o/forms#16)"' in out, out)
+for what, text in (("a name the file never writes with its owner", "- x (other #16), see issue #17\n"), ("a longer name that ends in it", "- x (my-forms #16, x/forms.py #17)\n"),
+                   ("the name with words before the number", "- x (forms, then #16)\n"), ("inside a code fence", "```\nforms #16\n```\n")):
+    out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n{text}{KNOWN}"); check(f"{what}: not asked about", "right after" not in out and "no bare #N" in out, out)
+for what, known in (("the audited repository's own name", "- x (o/r#1)\n"), ("a name two owners have", "- x (o/r#1, o/forms#1; x/forms#2)\n")):
+    out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x (r #16, then) and (forms #17)\n\n## [1.0.0] - 2026-01-01\n\n{known}")
+    check(f"{what}: not asked about", "right after" not in out, out)
 HIDDEN = "it holds a comment or a character the screen does not show"
 out, _, _ = run("# Changelog\n\n## [Unreleased]\n\n<!--\n- forms land (o/forms#106, #108)\n-->\n")
 check("a line inside a comment that starts above it: no draft, with why", f"no draft for CHANGELOG.md line 6: {HIDDEN}" in out, out)
