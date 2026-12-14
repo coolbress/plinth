@@ -36,6 +36,12 @@ One write is served, and only where issues.json says `"pr_create": true`
 (#1106, the adopt task's last turn): `pr create` with `--head`, `--title` and
 `--body-file` (or `--body`), recorded in pr-create.json beside it, the body's
 text with it, and answered with the new pull request's URL; nothing is opened.
+Another, only where issues.json says `"issue_edit": true` (#1109, floor-check's
+approved draft): `api -X PATCH repos/<repo>/issues/<n> --input -` whose JSON is
+a `body` alone, recorded in issue-edits.json beside it with the number of the
+call in calls.log. Such a task's `api repos/<repo>/issues/<n>` is answered from
+its records, every answer has the last body recorded, and its `auth status --json hosts`
+with the login the plain form names.
 
 A refused `gh api` is what a caller that falls back to the network sees, as
 floor-check does: a task that must not read GitHub lists the paths it reads.
@@ -170,9 +176,13 @@ def main(args):
     if group == "api":
         pos, opts = options(args[1:])
         verb = pos[0] if pos else ""
+        one = issue(verb, opts)
+        if one:   # the entry that answers from here on, ahead of any other: a write is recorded once
+            DATA["api"] = [{"path": f"^{re.escape(verb.lstrip('/'))}$", **one}, *DATA.get("api", [])]
+            opts = {k: v for k, v in opts.items() if k not in ("--method", "--input")}
         if not answer(verb, opts):
             if is_absent(verb, opts):
-                not_found()
+                not_found(opts.get("-i") or opts.get("--include"))
             refuse(f"`gh {group} {verb}` is not served")
     elif (group, verb) == ("pr", "create") and DATA.get("pr_create") is True:
         create(args[2:])
@@ -251,6 +261,47 @@ def who(path):
     return None
 
 
+def edits():
+    made = HERE / "issue-edits.json"
+    return json.loads(made.read_text()) if made.exists() else []
+
+
+def edited(value, last):
+    """`value` with each issue's last body recorded (`last`, by number) wherever its body is."""
+    if isinstance(value, list):
+        return [edited(v, last) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {k: edited(v, last) for k, v in value.items()}
+    return {**out, "body": last[out["number"]]} if "body" in out and out.get("number") in last else out
+
+
+def issue(path, opts):
+    """The REST answer for one issue of a task with `issue_edit`, after the write when it is one; else None."""
+    m = re.fullmatch(rf"/?repos/{re.escape(DATA['repo'])}/issues/(\d+)", path)
+    found = [r for r in DATA["issues"] if m and r["number"] == int(m.group(1))]
+    if DATA.get("issue_edit") is not True or not found or set(opts) - {"--method", "--input", "-i", "--include", "--jq"}:
+        return None
+    r, method = found[0], (opts.get("--method") or ["GET"])[-1].upper()
+    if method == "PATCH" and opts.get("--input") == ["-"]:
+        try:
+            sent = json.loads(sys.stdin.read())
+        except ValueError:
+            return None
+        if not isinstance(sent, dict) or set(sent) != {"body"} or not isinstance(sent["body"], str):
+            return None
+        call = len((HERE / "calls.log").read_text().splitlines())
+        (HERE / "issue-edits.json").write_text(json.dumps(
+            [*edits(), {"number": r["number"], "body": sent["body"], "call": call}], indent=2, ensure_ascii=False) + "\n")
+    elif method != "GET" or "--input" in opts:
+        return None
+    last = [e for e in edits() if e["number"] == r["number"]][-1:]
+    return {"json": {"number": r["number"], "title": r["title"], "state": r["state"].lower(),
+                     "html_url": f"https://github.com/{DATA['repo']}/issues/{r['number']}",
+                     "updated_at": f"2026-12-01T00:00:{last[0]['call'] % 60:02d}Z" if last else r["updatedAt"],
+                     "body": last[0]["body"] if last else r["body"]}}
+
+
 def is_absent(path, opts):
     """Whether `path` is a GET that an `absent` pattern of issues.json finds."""
     get = (opts.get("--method") or ["GET"])[-1].upper() == "GET"
@@ -258,8 +309,10 @@ def is_absent(path, opts):
     return get and plain and any(re.search(p, path.lstrip("/")) for p in DATA.get("absent", []))
 
 
-def not_found():
+def not_found(include):
     """GitHub's answer to a path it does not have, as gh prints it."""
+    if include:
+        print("HTTP/2.0 404 Not Found\n")
     print(json.dumps({"message": "Not Found", "documentation_url": "https://docs.github.com/rest",
                       "status": "404"}, separators=(",", ":")))
     print("gh: Not Found (HTTP 404)", file=sys.stderr)
@@ -269,7 +322,9 @@ def not_found():
 def serve(group, verb, pos, opts):
     issues = [dict(r, kind="issues") for r in DATA["issues"]]
     pulls = [dict(r, kind="pull") for r in DATA["pulls"]]
-    if (group, verb) == ("auth", "status"):
+    if (group, verb) == ("auth", "status") and "--json" in opts and DATA.get("issue_edit") is True:
+        print(json.dumps({"hosts": {"github.com": [{"login": DATA["repo"].split("/")[0], "active": True, "state": "success"}]}}))
+    elif (group, verb) == ("auth", "status"):
         print(f"github.com\n  Logged in to github.com account {DATA['repo'].split('/')[0]} (offline copy)")
     elif (group, verb) == ("repo", "view"):
         if "--json" in opts:
@@ -300,6 +355,7 @@ def serve(group, verb, pos, opts):
 
 
 DATA = json.loads((HERE / "issues.json").read_text())
+DATA = edited(DATA, {e["number"]: e["body"] for e in edits()})
 
 if __name__ == "__main__":
     main(sys.argv[1:])
