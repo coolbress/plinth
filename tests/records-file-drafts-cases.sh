@@ -113,6 +113,9 @@ check("a line inside a comment that starts above it: no draft, with why", f"no d
 out, _, _ = run("# Changelog\n\n## [Unreleased]\n\n- a\f b (o/forms#106,\f #108)\n")
 check("a form feed, which ends a line for some programs only: no draft, with why", "no draft for CHANGELOG.md line" in out and "the line's number is not known" in out, out)
 records.registry.emit = lambda *a, **k: None
+tree = work / "both"; tree.mkdir(); (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n- x (o/forms#1 and #2, #3) and #4\n\n## [1.0.0]\n\n- y (o/and#1)\n")
+asked, _, got = records.check_changelog_records(tree, 9, "o/r")
+check("a repository named by a word that joins a list: each number is asked about once, as the list's", (asked, [x["text"] for x in got]) == (3, ["- x (o/forms#1 and o/forms#2, o/forms#3) o/and#4"]), (asked, got))
 tree = work / "unit"; tree.mkdir(); (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n- x (o/f#1, #2, #3; o/g#4 and #2)\n\n## [1.0.0]\n\n- y (o/f#1, #9)\n")
 got = records.check_changelog_records(tree)[2]
 check("several numbers on one line are one corrected line, each with its own repository", [(x["text"], x["when"]) for x in got]

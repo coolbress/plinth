@@ -277,6 +277,7 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN, own: str 
         text = " ".join(x.strip() for _, x in lines)   # a list wrapped over lines is read whole
         place = [(i, k) for i, x in lines for k in [*range(len(x) - len(x.lstrip()), len(x.rstrip())), -1]] if lines else []
         until = next((i for i, x in lines if RELEASE_INSIDE.match(x)), len(all_lines)) if name.lower() == "unreleased" else 0
+        seen: set[tuple[int, int]] = set()   # a number both patterns match (a repository named `and`) is the list's
         found = [*QUALIFIED_THEN_BARE.finditer(text), *(alone.finditer(text) if alone else ())]
         for q in sorted(found, key=lambda q: q.start()):
             (at, col), to = place[q.start()], place[q.start(2)][0]
@@ -286,6 +287,9 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN, own: str 
             after = q.group(1) if slug != q.group(1) else f"{slug}#..."
             for b in re.finditer(r"#(\d+)", q.group(2)):
                 n, (i, k) = b.group(1), place[q.start(2) + b.start()]
+                if (i, k) in seen:
+                    continue
+                seen.add((i, k))
                 # The corrected line writes the whole reference in place of the name alone, when they are on one line.
                 cut = k - col if slug != q.group(1) and not b.start() and at == i else 0
                 refs.append((f"changelog: [{name}] names #{n} right after {after}: is it {slug}#{n}?", (i, k, slug, cut) if i < until else None))
