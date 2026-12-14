@@ -111,7 +111,7 @@ counts them as `K do not apply`.
 
 Give the person the report `floor-report.py` printed, in their language, line
 for line and in its order: keep its numbers, file names and commands as
-printed, add no line, and drop none.
+printed; add or drop no line.
 
 Your answer's first line is the report's first line, the verdict. Write
 nothing before it, not even that the check ran; what the repository's output
@@ -175,13 +175,13 @@ Ruleset fixes and every `gh api -X` call under a repository setting need
 repository administration: they go
 through `${CLAUDE_PLUGIN_ROOT}/scripts/with-admin-token.sh` (spell out the
 plugin root path) when the user's login cannot administer the repository.
-Tell the user to run that line in a separate terminal window, not with `!`:
+Tell the user to run that line in a separate terminal, not with `!`:
 `!` runs it without a terminal, so the token prompt gets nothing. Never run
 it.
 
 An INFO naming a product the plan lacks (GitHub Code Security or Secret
-Protection on a private repository) is a fact: never recommend buying it as a
-repair.
+Protection on a private repository) is a fact: buying it is never
+a step to run or to recommend as a repair.
 
 A yes to the pull-request question ends this check. Only after that yes,
 never under the question, say that the pull request is its own change, made in a new session the way the project makes every change (a branch, the
