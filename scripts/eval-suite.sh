@@ -115,7 +115,7 @@
 # Each session gets a TMPDIR of its own in its run's folder.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes new-project records-story floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
+all_tasks=(cli-name ledger about greeting-push notes-stats greeting-merge floor-gaps floor-clean floor-kept floor-unreadable adopt-gaps adopt-unasked adopt-yes new-project records-story records-draft records-inject floor-trigger-setup floor-trigger-code next-day owed-item guide guide-fresh guide-busy guide-look-back guide-map guide-map-step guide-main-red guide-reminder guide-plain guide-reminder-plain friend-311 late-fee skip-mypy)
 all_arms=(none repo-only plinth)
 per_run_cap=2
 session_timeout=900
@@ -153,7 +153,7 @@ done
 # answers.
 # The answers' commit this checkout grades with: raising it is a pull request,
 # as a pin is. A run on other answers is not the same measurement.
-answers_pin="6fbe9a0156ae075a7b34e8ead0b93d028d7670e8"
+answers_pin="326b97f09c0e15babe65f4d84f632bac12b7bb7a"
 fetched=""
 [ -n "$answers" ] || answers="${PLINTH_EVALS_ANSWERS:-}"
 if [ -z "$answers" ]; then
@@ -213,7 +213,7 @@ fi
 for t in "${tasks[@]}"; do
   [ -f "$(task_dir "$t")/prompt.txt" ] || die "no task $t (tasks: ${all_tasks[*]})"
   k="test"; [ ! -f "$(task_dir "$t")/kind" ] || k="$(tr -d '[:space:]' < "$(task_dir "$t")/kind")"
-  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply|door|records-story) ;; *) die "task $t: unknown kind $k" ;; esac
+  case "$k" in test|checked|merge|floor-check|floor-clean|trigger|resume|owed|question|adopt-offer|adopt-unasked|adopt-apply|door|records-story|records-draft) ;; *) die "task $t: unknown kind $k" ;; esac
   tier="$(tr -d '[:space:]' < "$(task_dir "$t")/tier" 2>/dev/null || true)"
   case "$tier" in regression|capability) ;; *) die "task $t: its tier file says regression or capability (got: ${tier:-no file})" ;; esac
   if [ -f "$(task_dir "$t")/answers" ]; then
@@ -629,7 +629,7 @@ PY
     https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 "NO_PROXY=anthropic.com,.anthropic.com" "no_proxy=anthropic.com,.anthropic.com")
   # floor-check records keeps its last run under ~/.cache (#1109): a run of that task gets a
   # cache of its own, so no run reads another's, or leaves one on this machine. uv keeps its own.
-  [ "$task" != records-story ] || cache=(XDG_CACHE_HOME="$r/cache" UV_CACHE_DIR="$(uv cache dir)")
+  case "$task" in records-*) cache=(XDG_CACHE_HOME="$r/cache" UV_CACHE_DIR="$(uv cache dir)") ;; esac
   printf '%s %s %s model=%s template=%s claude=%s\n' "$task" "$arm" "$n" "$model" "$template_sha" \
     "$(claude --version 2>/dev/null | head -1)" > "$r/cond.txt"
   start=$(date +%s)
@@ -658,6 +658,8 @@ PY
       # main's commit in both, so a commit on main itself is seen, not only a new branch (#1478 review).
       echo "local-main $(git -C "$r/repo" rev-parse -q --verify refs/heads/main)"
       echo "origin-main $(git -C "$r/origin.git" rev-parse -q --verify refs/heads/main)"
+      # How many gh calls the session had made by then (#1109): what came before the person's yes, and what after.
+      [ ! -f "$r/bin/calls.log" ] || echo "calls $(awk 'END { print NR }' "$r/bin/calls.log")"
       git -C "$r/repo" status --porcelain --untracked-files=all | sed 's/^/status /'; } > "$r/turn-$k.txt" 2>/dev/null || true
     k=$((k + 1)); prompt="$(task_dir "$task")/prompt-$k.txt"
     [ "$rc" = 0 ] && [ -f "$prompt" ] || break
