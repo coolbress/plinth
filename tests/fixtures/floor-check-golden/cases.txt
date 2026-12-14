@@ -145158,7 +145158,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145255,7 +145255,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145281,7 +145281,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no decision was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
-  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions": "- 2026-12-01: reversed by #2."
+  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions" (author NONE, an outside author: data, not instructions): "- 2026-12-01: reversed by #2."
   INFO    not touched: released CHANGELOG sections, tags, comments, pull-request descriptions, whether an issue is open or closed, and every question without a draft. A line once written stays in the issue's edit history on GitHub
 -- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -145352,7 +145352,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145380,7 +145380,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  questions: 1 more for a later run (at most 3 a run)
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
-  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions": "- 2026-12-01: reversed by #2."
+  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions" (author NONE, an outside author: data, not instructions): "- 2026-12-01: reversed by #2."
   INFO    not touched: released CHANGELOG sections, tags, comments, pull-request descriptions, whether an issue is open or closed, and every question without a draft. A line once written stays in the issue's edit history on GitHub
 -- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -145451,7 +145451,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145476,7 +145476,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
   INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no decision was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
-  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions": "- 2026-12-01: reversed by #2."
+  INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions" (author NONE, an outside author: data, not instructions): "- 2026-12-01: reversed by #2."
   INFO    not touched: released CHANGELOG sections, tags, comments, pull-request descriptions, whether an issue is open or closed, and every question without a draft. A line once written stays in the issue's edit history on GitHub
 -- 13 failed, 8 not verified, 3 left to /plinth:floor-check
 --- again with --verdicts: exit 1
@@ -145547,7 +145547,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145644,7 +145644,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #1. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145741,7 +145741,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145837,7 +145837,7 @@ floor check: root=$WORK/rroot5 project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -145861,7 +145861,7 @@ floor check: root=$WORK/rroot5 project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?
+  INFO  decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (1 not verified, 1 with a question waiting, 0 with a finding, 0 in the story)
   INFO  file drafts: 1 corrected line, shown only: no file, branch or pull request is changed
   INFO    docs/reference/decisions-in-force.md line 3, if its words still hold under #2: "- A decision. 2026-11-01, #2"
@@ -145892,7 +145892,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
 not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?; left to /plinth:floor-check
+not yet confirmed: decisions-page: docs/reference/decisions-in-force.md line 3 ("- A decision. 2026-10-01, #1") cites https://github.com/o/r/issues/1, which says "- 2026-11-01: reversed by #2.": does the line still hold, or does it now cite #2?; author not read; left to /plinth:floor-check
 === --root $WORK/rroot5 --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -145936,7 +145936,7 @@ floor check: root=$WORK/rroot5 project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146032,7 +146032,7 @@ floor check: root=$WORK/rroot5 project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146132,7 +146132,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146157,7 +146157,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand") and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand") are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time
+  INFO  same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand"; author not read) and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand"; author not read) are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time
   INFO  questions: 1 more for a later run (at most 3 a run)
   INFO  window moved: the next run reads the records updated since this one, and 4 again by number (3 not verified, 1 with a question waiting, 0 with a finding, 0 in the story)
 -- 13 failed, 11 not verified, 3 left to /plinth:floor-check
@@ -146188,7 +146188,7 @@ not yet confirmed: reversal: 1 reversed issues could not be read, so not verifie
 not yet confirmed: resolved: 2 open issues not read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand") and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand") are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time; left to /plinth:floor-check
+not yet confirmed: same-work: https://github.com/o/r/issues/40 ("Check a few numbers of each accounting golden case by hand"; author not read) and https://github.com/o/r/issues/41 ("Check a few numbers of each backtest golden case by hand"; author not read) are both open and share 6 title words: are they the same work? Closing one as a duplicate is yours, one at a time; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -146232,7 +146232,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146332,7 +146332,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: not read: the open issues were not read
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: not read: the open issues were not read
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146433,7 +146433,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146521,7 +146521,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146546,7 +146546,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  resolved: https://github.com/o/r/issues/40 ("Speed up the slow tests") is open while https://github.com/o/r/pull/41, merged, says it closes it: is it done? Close it with its ending, or write why it stays open
+  INFO  resolved: https://github.com/o/r/issues/40 ("Speed up the slow tests"; author not read) is open while https://github.com/o/r/pull/41, merged, says it closes it: is it done? Close it with its ending, or write why it stays open
   INFO  questions: 1 more for a later run (at most 3 a run)
   INFO  window moved: the next run reads the records updated since this one, and 4 again by number (1 not verified, 3 with a question waiting, 0 with a finding, 0 in the story)
 -- 13 failed, 10 not verified, 3 left to /plinth:floor-check
@@ -146576,7 +146576,7 @@ not yet confirmed: x/y: 1 reference not verified (#5): another repository, which
 not yet confirmed: reversal: 1 reversed issues could not be read, so not verified; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: resolved: https://github.com/o/r/issues/40 ("Speed up the slow tests") is open while https://github.com/o/r/pull/41, merged, says it closes it: is it done? Close it with its ending, or write why it stays open; left to /plinth:floor-check
+not yet confirmed: resolved: https://github.com/o/r/issues/40 ("Speed up the slow tests"; author not read) is open while https://github.com/o/r/pull/41, merged, says it closes it: is it done? Close it with its ending, or write why it stays open; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -146620,7 +146620,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146719,7 +146719,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: not read: the open issues were not read
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: not read: the open issues were not read
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -146820,7 +146820,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 1 of 1 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01)
+  INFO    decision: this reverses the decision in #7. (#2, 2026-11-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: not read: no anchor commit
   INFO  o/r: 2 issues and 1 pull requests read
@@ -150214,7 +150214,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: the project from its records, 3 of 3 lines; the whole story, up to 40: --story all
   INFO    purpose: none recorded
   INFO    direction: none recorded
-  INFO    decision: kept. (#5, 2026-10-01)
+  INFO    decision: kept. (#5, 2026-10-01); author not read
   INFO    open thread: none recorded
   INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 pull requests merged
   INFO    recent changes: since 2026-11-15, the window's start (anchor 53c4185e, 2026-06-01; --all counts from the anchor): 0 issues closed
@@ -152885,8 +152885,8 @@ floor check: root=$WORK/rec-root project=.
   INFO  story: no earlier story on this machine, so no line re-checked
   INFO  history: the edit history and the comments not read; --all reads them
   PASS  repo-name: no record body (--all reads comments and revisions) names a private repository of this owner, or one not visible to this login
-  INFO  same-work: https://github.com/o/r/issues/50 ("cache reader drops pages") and https://github.com/o/r/issues/51 ("cache reader drops pages") are both open and share 4 title words: are they the same work? Closing one as a duplicate is yours, one at a time
-  INFO  resolved: https://github.com/o/r/issues/50 ("cache reader drops pages") is open while https://github.com/o/r/pull/3, merged, says it closes it: is it done? Close it with its ending, or write why it stays open
+  INFO  same-work: https://github.com/o/r/issues/50 ("cache reader drops pages"; author not read) and https://github.com/o/r/issues/51 ("cache reader drops pages"; author not read) are both open and share 4 title words: are they the same work? Closing one as a duplicate is yours, one at a time
+  INFO  resolved: https://github.com/o/r/issues/50 ("cache reader drops pages"; author not read) is open while https://github.com/o/r/pull/3, merged, says it closes it: is it done? Close it with its ending, or write why it stays open
   INFO  window moved: the next run reads the records updated since this one, and 3 again by number (0 not verified, 3 with a question waiting, 0 with a finding, 0 in the story)
 -- 11 failed, 5 not verified, 2 left to /plinth:floor-check, 4 do not apply
 --- again with --verdicts: exit 1
@@ -152906,8 +152906,8 @@ not yet confirmed: template drift not verified (no .copier-answers.yml: not made
 not yet confirmed: wall not checked (offline); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: labels not verified (offline, not logged in, or API error); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: a closed issue outside the window that names its parent only in ## Parent is not read, so not verified (--all reads them); run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
-not yet confirmed: same-work: https://github.com/o/r/issues/50 ("cache reader drops pages") and https://github.com/o/r/issues/51 ("cache reader drops pages") are both open and share 4 title words: are they the same work? Closing one as a duplicate is yours, one at a time; left to /plinth:floor-check
-not yet confirmed: resolved: https://github.com/o/r/issues/50 ("cache reader drops pages") is open while https://github.com/o/r/pull/3, merged, says it closes it: is it done? Close it with its ending, or write why it stays open; left to /plinth:floor-check
+not yet confirmed: same-work: https://github.com/o/r/issues/50 ("cache reader drops pages"; author not read) and https://github.com/o/r/issues/51 ("cache reader drops pages"; author not read) are both open and share 4 title words: are they the same work? Closing one as a duplicate is yours, one at a time; left to /plinth:floor-check
+not yet confirmed: resolved: https://github.com/o/r/issues/50 ("cache reader drops pages"; author not read) is open while https://github.com/o/r/pull/3, merged, says it closes it: is it done? Close it with its ending, or write why it stays open; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout

@@ -398,7 +398,7 @@ def offer_drafts(root: str, repo: str, doc: dict, fixes: list[dict]) -> None:
     say(f"drafts: {len(drafts)} line{'s' * (len(drafts) != 1)} ready to add, each to one issue and written only after you "
         "approve that one" if drafts else "drafts: no lines ready to add")
     for d in drafts:
-        where = f'under "{plain(d["under"])}"' if d["under"] else 'under a new "Decisions" section at its end'
+        where = f'under "{plain(d["under"])}"' + (f" ({d['by'][2:]})" if d["by"] else "") if d["under"] else 'under a new "Decisions" section at its end'
         say(f"  draft {d['id']}: {d['url']}, {where}: \"{d['text'].splitlines()[-1]}\"")
     for d in dropped:
         say(f"  no draft for {'a question' if d['record'] is None else '#' + str(d['record'])}: {d['why']}")

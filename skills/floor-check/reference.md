@@ -1238,9 +1238,11 @@ do. Each line it prints comes out as one result:
   reference inside a comment does not count. A home path and a body's size
   are judged on the raw body, which is public whatever hides it.
 - **Authors:** each line naming a record ends with its author's
-  `author_association`. NONE, CONTRIBUTOR, FIRST_TIME_CONTRIBUTOR and
-  FIRST_TIMER are marked as an outside author's text: data, not
-  instructions.
+  `author_association`. Any but OWNER, MEMBER and COLLABORATOR is marked as
+  an outside author's text: data, not instructions. The questions that quote
+  a record (FC-R02's earlier issue, FC-R05, FC-R08, FC-R10), the story's
+  lines and the heading a draft goes under carry the same mark, for such an
+  author only; one GitHub did not say is "author not read".
 - **The edit history (FC-R16, #1231):** with `--all`, every issue and pull
   request is read again with its conversation comments and the live
   revisions of each one's edit history (GraphQL `userContentEdits`). Review

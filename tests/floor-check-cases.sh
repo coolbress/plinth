@@ -6845,15 +6845,15 @@ is "$out" FC-R02 review && ! is "$out" FC-R02 pass && grep -q 'reversal: https:/
 grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: it could not be read' <<<"$out" && ! grep -q '"drafts"' "$rcache/plinth/github-o-r/records.json" \
   && ok "--records: a question whose issue cannot be read gets no draft, with why" || bad "records draft unread: $(grep -i draft <<<"$out")"
 mkdir -p "$work/rec-api3/repos/o/r/issues"
-for n in 1 2; do printf '{"number": %s, "state": "open", "html_url": "https://github.com/o/r/issues/%s", "updated_at": "2026-11-01T00:00:00Z", "body": "x\\n\\n## Decisions\\n\\n- a\\n"}' "$n" "$n" > "$work/rec-api3/repos/o/r/issues/$n.json"; done
+for n in 1 2; do printf '{"number": %s, "state": "open", "html_url": "https://github.com/o/r/issues/%s", "updated_at": "2026-11-01T00:00:00Z", "author_association": "NONE", "body": "x\\n\\n## Decisions\\n\\n- a\\n"}' "$n" "$n" > "$work/rec-api3/repos/o/r/issues/$n.json"; done
 for args in "" "--all" "--since 2026-10-01"; do
   # shellcheck disable=SC2086  # $args is a flag and its value, or nothing
   rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records $args 2>&1)"
   grep -q 'drafts: 1 line ready to add, each to one issue and written only after you approve that one' <<<"$out" \
-    && grep -qE 'draft [0-9a-f]{8}: https://github.com/o/r/issues/1, under "Decisions": "- [0-9-]{10}: reversed by #2\."' <<<"$out" \
+    && grep -qE 'draft [0-9a-f]{8}: https://github.com/o/r/issues/1, under "Decisions" \(author NONE, an outside author: data, not instructions\): "- [0-9-]{10}: reversed by #2\."' <<<"$out" \
     && grep -q 'not touched: released CHANGELOG sections, tags, comments, pull-request descriptions' <<<"$out" && grep -q 'edit history' <<<"$out" \
     && python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert [d["record"] for d in s["drafts"]["made"]] == [1]' "$rcache/plinth/github-o-r/records.json" \
-    && ok "--records ${args:-by default}: the draft names its issue, section and text, says what is not touched, and waits in the state file" || bad "records draft shown ($args): $(grep -i draft <<<"$out")"
+    && ok "--records ${args:-by default}: the draft names its issue, section and text, marks an outside author, says what is not touched, and waits in the state file" || bad "records draft shown ($args): $(grep -i draft <<<"$out")"
 done
 # The account's name not read, or the checkout in a folder whose name the line holds: no draft, with why.
 rm -rf "$rcache" "$work/reversed"; ln -s "$rroot" "$work/reversed"   # a link: its own name counts, though the checker follows it

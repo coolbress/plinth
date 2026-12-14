@@ -267,7 +267,8 @@ def offer(repo: str, asked: dict, root: str = ".") -> dict:
             continue
         d["id"] = draft_id(d)
         drafts.append(d)
-        shown.append({"id": d["id"], "record": n, "url": issue["html_url"], "under": under, "text": render(d)})
+        shown.append({"id": d["id"], "record": n, "url": issue["html_url"], "under": under, "text": render(d),
+                      "by": rc.quoted_by({"authorAssociation": issue.get("author_association")}) if under else ""})   # the heading is the record's words
     # What this read counts too: GitHub answers for a moved issue with its new repository's. Kept for the
     # write: a repository private now may be public by then.
     hidden = not_public(repo, [*asked["read"], *rc.content_read]) if drafts else []
