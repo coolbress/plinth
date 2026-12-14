@@ -49,6 +49,8 @@ WRITES_PER_RUN = 3   # #1109: drafts, and so public-record writes, in a run; the
 TEMPLATES = {"reversal": "- {date}: reversed by #{by}."}
 NEW_SECTION = "## Decisions\n\n"   # for a record with neither of the sections a line goes under
 NAMES_UNREAD = "the login gh uses, or this folder's path, could not be read, so a line holding its name could not be refused"
+# An older gh answers `unknown flag: --json` there. The version is from gh's release notes (v2.81.0, 2025-10-01).
+GH_TOO_OLD = NAMES_UNREAD + ": this gh does not know `auth status --json`, new in gh 2.81.0. Upgrade gh, then run floor-check records again"
 # HTML a blank line does not end, and the line under a heading written without `#`: what follows either is
 # not where the headings say it is, so such a body gets no draft.
 RAW_HTML = re.compile(r"\s{0,3}<(?:pre|script|style|textarea|\?|![A-Z\[])", re.IGNORECASE)
@@ -163,23 +165,28 @@ def not_public(repo: str, read: list) -> list[str]:
     return out
 
 
-def own_names(repo: str, root: str) -> set[str] | None:
+def own_names(repo: str, root: str) -> set[str] | str:
     """The names no public write holds (#1109): this machine's user and host, every account gh has for github.com,
     and the folders of the checkout's path, as typed (the shell's own path for this folder,
-    in PWD) and with links followed. None when an account or the path
+    in PWD) and with links followed. Why not, as text, when an account or the path
     could not be read: a name that is not known cannot be refused."""
     try:
         d = rc.fixture_dir()   # a test's files stand for gh's answer
-        said = (d / "gh-auth-status.json").read_text(encoding="utf-8") if d else \
-            rc.gh(["auth", "status", "--hostname", "github.com", "--json", "hosts"], repo, 30).stdout
+        if d:
+            said = (d / "gh-auth-status.json").read_text(encoding="utf-8")
+        else:
+            r = rc.gh(["auth", "status", "--hostname", "github.com", "--json", "hosts"], repo, 30)
+            if r.returncode and re.search(r"^unknown flag: --json\b", r.stderr, re.MULTILINE):
+                return GH_TOO_OLD
+            said = r.stdout
         accounts = json.loads(said)["hosts"]["github.com"]
         logins = {a["login"] for a in accounts}
         if not any(a.get("active") for a in accounts) or not all(isinstance(x, str) and x.strip() for x in logins):
-            return None
+            return NAMES_UNREAD
         here, typed = os.getcwd(), os.environ.get("PWD") or ""
         paths = [Path(here, root), Path(root).resolve(), *([Path(typed, root)] if os.path.realpath(typed) == os.path.realpath(here) else [])]
     except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
-        return None
+        return NAMES_UNREAD
     # Two characters and up, as the gate's other names: a one-letter folder is also a word of a text.
     return web.local_names() | logins | {x for p in paths for x in p.parts if x != p.anchor and len(x) >= 2}
 
@@ -196,8 +203,8 @@ def offer(repo: str, asked: dict, root: str = ".") -> dict:
         if type(n) is not int or type(by) is not int or n == by:
             dropped.append({"record": None, "why": "the question names no two records"})
             continue
-        if names is None:
-            dropped.append({"record": n, "why": NAMES_UNREAD})
+        if isinstance(names, str):
+            dropped.append({"record": n, "why": names})
             continue
         # A second line for one record waits: the first changes the body the second was drafted on.
         if len(drafts) == WRITES_PER_RUN or any(x["record"] == n for x in drafts):
@@ -293,8 +300,8 @@ def write(repo: str, wanted: str, root: str = ".") -> tuple[int, str]:
     if issue["updated_at"] != d["updated"] or hashlib.sha256(old.encode()).hexdigest() != d["body"]:
         return 1, f"skipped: #{n} changed since its draft was shown, so it was not written: run floor-check records again"
     names = own_names(repo, root)
-    if names is None:
-        return 1, f"skipped: #{n} was not written: {NAMES_UNREAD}"
+    if isinstance(names, str):
+        return 1, f"skipped: #{n} was not written: {names}"
     new = old[:d["at"]] + d["insert"] + old[d["at"]:]
     print(f"{repo}#{n}, the change:")
     # Shown as records-check.py reads a body: hidden text and control characters stay out of the chat.

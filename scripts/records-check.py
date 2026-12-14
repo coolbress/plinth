@@ -1407,6 +1407,12 @@ REVERSAL_READS = 20   # earlier records read one by one, past the window, in a r
 QUOTE = 160
 
 
+def words_only(text: str) -> str:
+    """One line's text with inline code, links and URLs blanked, as refs() blanks them."""
+    text = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", INLINE_CODE.sub(" ", text))
+    return re.sub(r"https?://\S+", " ", text)
+
+
 def prose_units(body: str) -> list[str]:
     """A body's prose outside code, a paragraph or a list item to one string: Markdown's
     soft line breaks joined (#1505 review), broken at a blank line, before and after a heading, a new
@@ -1421,12 +1427,7 @@ def prose_units(body: str) -> list[str]:
         if bare:
             units[-1].append(bare)
         last, heading = n, bool(re.match(r"#{1,6}\s", bare))
-    out = []
-    for u in units:
-        text = INLINE_CODE.sub(" ", " ".join(u))
-        text = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", text)
-        out.append(re.sub(r"https?://\S+", " ", text))
-    return [t for t in out if t.strip()]
+    return [t for t in (words_only(" ".join(u)) for u in units) if t.strip()]
 
 
 def reversal_claims(body: str) -> list[tuple[int, str]]:
@@ -1456,6 +1457,46 @@ def reversal_claims(body: str) -> list[tuple[int, str]]:
     return list(out.items())
 
 
+# A dated line that says the record itself was reversed, in whatever words follow: no decision of its own.
+WAS_REVERSED = re.compile(r"(?:\*\*)?(?:Decided\s+)?\d{4}-\d\d-\d\d\b[^:]*:(?:\*\*)?\s*"
+                          r"(?:partly\s+)?(?:reversed|superseded|replaced|overturned|overridden|narrowed)\b", re.IGNORECASE)
+
+
+def earlier_words(e: dict, claim: str) -> str:
+    """What the question quotes from the earlier record, read and cut as the later one's words (`claim`),
+    for the person's eyes alone. In this order: a dated decision of a date the claim names after its own; the
+    newest `Decided <date>:` line; the first words under the Decision heading; the newest dated line under
+    Decisions, or its first words. Of one day's lines the last. Which one is meant is the person's to say,
+    so a quote from among several dated ones says how many there are."""
+    body = e.get("body") or ""
+
+    def plain(text: str) -> list[str]:   # its units without list marks, headings and link definitions, which GitHub does not show
+        return [" ".join(re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", u).split()) for u in prose_units(text)
+                if not re.match(r"#{1,6}\s|\[[^\]]+\]:\s", u) and re.search(r"\w", u)]
+
+    ending, under = plain(section(body, {"decision"})), plain(section(body, {"decisions"}))
+    def bare(u: str) -> str:   # to match on only: `**Decided 2026-10-09:** x` is the same line as without the emphasis
+        return re.sub(r"^(\*\*|__|\*|_)(?=\S)(.+?)\1", r"\2", u)
+
+    dated = [(m.group(1), u) for u in plain(body) if (DECIDED.match(bare(u)) or u in under or u in ending)
+             and (m := DATED.match(bare(u))) and not WAS_REVERSED.match(bare(u)) and re.search(r"\w", bare(u)[m.end():])]
+    dated.sort(key=lambda x: x[0])
+    named = set(re.findall(r"\d{4}-\d\d-\d\d", re.sub(r"^\W*Decided\s+\S+", "", claim, flags=re.IGNORECASE)))
+    of_date, decided = [u for d, u in dated if d in named], [u for _, u in dated if DECIDED.match(bare(u))]
+    first = [u for u in ending or under if not DATED.match(bare(u))]
+    if of_date or decided or (dated and not (ending and first)):
+        quote = (of_date or decided or [u for _, u in dated])[-1]
+        which = "its decision" if len(dated) == 1 else f"one of its {len(dated)} dated decisions, " + (
+            "of the date named" if of_date else "the newest `Decided` one" if decided and len(decided) < len(dated) else "the newest")
+    elif first:
+        # A dated first paragraph is the section's first words too, unless it is a date alone or says the record was reversed.
+        quote, which = next((u for u in ending if u in first or u in [x for _, x in dated]), first[0]), "under its decision heading"
+    else:
+        return "no decision was read in it, so it is only linked"
+    quote = quote if len(quote) <= QUOTE else quote[:QUOTE - 3] + "..."
+    return f"{which}: \"{quote}\"" + ("" if e.get("authorAssociation") in ("OWNER", "MEMBER", "COLLABORATOR") else by(e))
+
+
 def says_reversed(body: str, later: int) -> bool:
     """Whether a record says it was reversed by issue `later`: a line with a reversal
     word (reversed, superseded, replaced, narrowed, ...) that names it. A
@@ -1477,7 +1518,7 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
     2026-11-25: the reversal line is for a decision others may have relied on, so
     an earlier record made the same day or the day before is not asked about (it
     is rewritten as the current decision). Only a person knows whether it is a
-    reversal, so a question that quotes the line, never a failure. An earlier
+    reversal, so a question that quotes both records' lines, never a failure. An earlier
     record outside the records read is read by number, at most REVERSAL_READS
     in a run; one that could not be read leaves the check not verified."""
     by_num = {i["number"]: i for i in issues if isinstance(i.get("number"), int)}
@@ -1505,7 +1546,7 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
                 if "pull_request" in data:
                     continue   # a pull request is not the record a decision is kept in
                 e = {"number": n, "url": data.get("html_url"), "createdAt": data.get("created_at"),
-                     "body": clean(data.get("body") or "")[0]}
+                     "authorAssociation": data.get("author_association"), "body": clean(data.get("body") or "")[0]}
                 by_num[n] = e
             if says_reversed(e.get("body") or "", i["number"]):
                 continue
@@ -1517,7 +1558,7 @@ def reversals(issues: list[dict], judged: set[str] | None = None, records_unread
                 pass   # a date not known: asked about
             quote = ln
             asks.append(("reversal", (f"reversal: {i.get('url')} says it reverses {e.get('url')} "
-                                      f"(\"{quote}\"), and {e.get('url')} does not say so: add a dated "
+                                      f"(\"{quote}\"), and {e.get('url')} does not say so ({earlier_words(e, ln)}): add a dated "
                                       f"\"reversed by #{i['number']}\" line to it, or is it not a reversal?{by(i)}")))
             DRAFTABLE[asks[-1][1]] = {"kind": "reversal", "record": n, "by": i["number"]}
     ASKS.extend(asks)

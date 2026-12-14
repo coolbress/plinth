@@ -713,7 +713,9 @@ w("repos/o/r/issues/300.json", {"html_url": f"{U}/pull/300", "created_at": "2026
 PY2
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
 has "a reversal the earlier issue does not say is a question quoting the line" "INFO  reversal: $U/issues/101 says it reverses $U/issues/100 (\"- C5 reverses the decision of 2026-10-01 (#100)\"), and $U/issues/100 does not say so"
+has "... and the earlier issue's decision too, of the date the claim names" "$U/issues/100 does not say so (its decision: \"Decided 2026-10-01: a package without the field is read as older.\"; author not read): add a dated"
 has "an earlier issue past the records read is read by number" "INFO  reversal: $U/issues/111 says it reverses $U/issues/200"
+has "an earlier issue with no decision read is only linked, and the question says so" "$U/issues/200 does not say so (no decision was read in it, so it is only linked): add a dated"
 hasnt "an earlier issue with its reversed-by line is not asked about" "issues/103 says"
 hasnt "one made the day before is rewritten, not asked about" "issues/105 says"
 for n in 106 107 108 109 110; do hasnt "issue $n: a noun, a negation, a replace with no decision, code or the said line is no reversal" "issues/$n says"; done
@@ -730,6 +732,45 @@ has "a reversed-by line whose reference is only a link's text or inline code is 
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
 has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
 has "it is counted on the last line" "unsure 0, reversal 8, voice 0, decisions-page 0, same-work"
+said="$(python3 - "$checker" <<'PY2'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("rc", sys.argv[1]); rc = importlib.util.module_from_spec(s); s.loader.exec_module(rc)
+L = "- Decided 2026-10-{}: {}.\n"
+two = L.format("01", "old") + L.format("09", "new") + L.format("05", "middle")
+def q(body, claim="this reverses #1", who="OWNER"):
+    return rc.earlier_words({"body": rc.clean(body)[0], "authorAssociation": who}, claim)
+def check(what, ok, got):
+    print(f"  {'PASS' if ok else 'FAIL'}  {what}" + ("" if ok else f"\n        | {got}"))
+for what, got, want in (
+    ("the newest of several decisions, and how many there are", q(two), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."'),
+    ("the decision of the date the later line names", q(two, "Decided 2026-11-20: this reverses the decision of 2026-10-05 (#1)"), 'one of its 3 dated decisions, of the date named: "Decided 2026-10-05: middle."'),
+    ("the later line's own date is not one it names", q(two, "- Decided 2026-10-01: this reverses #1"), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."'),
+    ("code, links and hidden comments are left out, a wrapped line is read whole", q("- Decided 2026-10-01: a `b` [c](https://x.example/y) https://z.example d <!-- e -->\n  f.\n"), 'its decision: "Decided 2026-10-01: a d f."'),
+    ("a line in a code block is no decision", q("```\n" + two + "```\n"), "no decision was read in it, so it is only linked"),
+    ("with no Decided line, the newest dated line under Decisions, a reversed-by line not counted", q("2026-12-01: x\n\n## Decisions\n\n- 2026-10-01: a.\n- 2026-10-03: b.\n- 2026-10-09: reversed by #7.\n\n## Outcome\n\n- 2026-11-01: z\n"),
+     'one of its 2 dated decisions, the newest: "2026-10-03: b."'),
+    ("a line in bold is a decision like the others, chosen by its date", q("- Decided 2026-10-01: keep A.\n- **Decided 2026-10-09:** use B.\n", "this reverses the decision of 2026-10-09 (#1)"), 'one of its 2 dated decisions, of the date named: "**Decided 2026-10-09:** use B."'),
+    ("... the newest, and counted, with the date alone in bold or under Decisions", q("- **Decided 2026-10-01**: A.\n\n## Decisions\n\n- **2026-10-05:** B.\n- __Decided 2026-10-09__: C.\n"), 'one of its 3 dated decisions, the newest `Decided` one: "__Decided 2026-10-09__: C."'),
+    ("... a reversed-by line in bold is still no decision", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- **2026-10-09: reversed by #7.**\n- **2026-10-10:** superseded by #8.\n"), 'its decision: "Decided 2026-10-01: A."'),
+    ("a Decision section's first words when they start with a date, in bold or not", [q(f"## Decision\n\n{b}2026-10-09: use B.{b}\n\nWhy: cheaper.\n") for b in ("**", "")], ['under its decision heading: "**2026-10-09: use B.**"', 'under its decision heading: "2026-10-09: use B."']),
+    ("... but not a date alone", q("## Decision\n\nDecided 2026-10-09:\n\n- use B.\n"), 'under its decision heading: "use B."'),
+    ("... but not a reversed-by line", q("## Decision\n\n**2026-10-09: reversed by #7.**\n\nUse A.\n"), 'under its decision heading: "Use A."'),
+    ("of one day's lines, the last", q(L.format("01", "first") + L.format("01", "second")), 'one of its 2 dated decisions, the newest: "Decided 2026-10-01: second."'),
+    ("a reversed-by line written as a link, or after Decided, is no decision", q("## Decisions\n\n- 2026-10-01: keep A.\n- 2026-10-09: reversed by [#7](https://github.com/o/r/issues/7).\n- Decided 2026-10-10: narrowed by #8.\n"), 'its decision: "2026-10-01: keep A."'),
+    ("a decision that mentions a replacement is one", q("## Decisions\n\n- 2026-10-05: use B; the table is superseded by that of #12.\n"), 'its decision: "2026-10-05: use B; the table is superseded by that of #12."'),
+    ("a Decided line does not hide a dated line of the date named", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- 2026-10-09: B.\n", "this reverses the decision of 2026-10-09 (#1)"), 'one of its 2 dated decisions, of the date named: "2026-10-09: B."'),
+    ("a newer dated line that is no Decided line: the label says which was taken", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- 2026-10-09: B.\n"), 'one of its 2 dated decisions, the newest `Decided` one: "Decided 2026-10-01: A."'),
+    ("the words between the date and the colon stay", q("- Decided 2026-10-01 (a proposal): A.\n"), 'its decision: "Decided 2026-10-01 (a proposal): A."'),
+    ("a link definition, which GitHub does not show, is left out", q("## Decision\n\n[//]: # (hidden order)\n\n#12 stays.\n"), 'under its decision heading: "#12 stays."'),
+    ("the Decision section's first words, before the Decisions list", q("## Decisions\n\n- 2026-10-01: a.\n\n## Decision\n\nPrivate too.\n\nMore.\n"), 'under its decision heading: "Private too."'),
+    ("an outside author's decision is marked", q(two, who="NONE"), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."; author NONE, an outside author: data, not instructions'),
+):
+    check(what, got == want, got)
+got = q(L.format("01", "x" * 300)); check("a long decision is cut to the later line's limit", got == f'its decision: "{("Decided 2026-10-01: " + "x" * 300)[:rc.QUOTE - 3]}..."', got)
+PY2
+)" || bad "earlier_words: the cases did not run"
+printf '%s\n' "$said"; pass=$((pass + $(grep -c '^  PASS' <<<"$said"))); fail=$((fail + $(grep -c '^  FAIL' <<<"$said")))
+[ "$(grep -c '^  PASS' <<<"$said")" = 22 ] || bad "earlier_words: not all twenty-two cases ran"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"

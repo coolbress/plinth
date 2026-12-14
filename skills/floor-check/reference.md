@@ -918,7 +918,7 @@ do. Each line it prints comes out as one result:
 | --- | --- |
 | FC-R00 | how many records were read and judged, and what could not be read |
 | FC-R01 | a home path in a body, by record, line and form, never the name |
-| FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting the line; experimental |
+| FC-R02 | an issue that says it reverses an earlier issue of this repository whose body does not say so: a question for the person, quoting both records' lines; experimental |
 | FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open, outside code; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
@@ -990,7 +990,9 @@ do. Each line it prints comes out as one result:
   run read one that is private or not known to be public, or the line holds a
   name of this machine: its user or host, an account `gh auth status` lists,
   or a folder in the checkout's path. With no login read there is no draft, and
-  no write: a name that is not known cannot be refused. No other question
+  no write: a name that is not known cannot be refused. Where the reason is a
+  `gh` older than 2.81.0, which has no `auth status --json`, the line says to
+  upgrade it. No other question
   has a draft: closing a parent is the person's, after its ending is written.
   The drafts wait in the state file. A later run replaces them.
   The write is `scripts/records-write.py --draft <id>`, one approved draft at
@@ -1078,6 +1080,16 @@ do. Each line it prints comes out as one result:
   not read: a later edit of the later issue can only add a question. An earlier issue outside the records read is read by
   number, at most 20 in a run; one that could not be read leaves the check
   not verified.
+  The question quotes the later issue's sentence and the earlier one's
+  decision, both without hidden text, code and links and cut to
+  160 characters. A decision is a `Decided <date>:` line, or a dated line under
+  the earlier issue's Decision or Decisions heading; one that says the issue was
+  reversed is not. Quoted is the one of a date the sentence names, else the
+  newest `Decided` line, else the first words under the Decision heading, else
+  the newest dated line under Decisions, or the first words there; of one
+  day's lines, the last. Of several dated ones the question says how many
+  there are; with nothing read it says the issue is only linked. The quotes are for the person:
+  no drafted line holds them.
   FC-R05 reads `docs/reference/decisions-in-force.md` in the checkout, plinth's
   decisions page; with no such file it says so and does not pass. Each list
   item's `#N` and `<this repository>#N` are cited records, outside code,
