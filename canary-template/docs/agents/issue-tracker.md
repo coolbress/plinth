@@ -55,6 +55,28 @@ the issue is where the next session looks. Add one triage label
 from [triage-labels.md](triage-labels.md): `needs-triage` by default,
 `ready-for-agent` when the issue is fully specified.
 
+## Choose the path
+
+Which path an idea takes is chosen by what goes wrong if it is wrong, and
+whether it can be undone:
+
+| The work | The path |
+| --- | --- |
+| The direction is settled, the place to change is small, and it is easy to undo (a colour, a label's wording) | Write the ticket directly: what "done" means, and what is not being built. No interview. |
+| The direction is settled but a question is still open | Write the ticket with the question under "Not sure yet". It is not ready for an agent until the answer is in its body. |
+| It crosses several parts or rules (money, dates, identity, data migrations, public records), or a mistake would leave data or public records wrong | `/grilling` first, always; then the plan and the tickets. |
+| Nobody knows yet whether it can work | Not a ticket yet: a research or prototype record first. |
+
+### Tickets written from decisions already recorded
+
+When the decisions are already written down, from an earlier `/grilling`, in a
+map issue's `## Decisions so far` or a long conversation that settled them, tickets may be written straight
+from them, without a new `/grilling` interview. Each such ticket:
+
+- names the decision it comes from (the issue and its dated line);
+- says how "done" is checked: a test, a check or a review;
+- says what is not being built, under `## Not building`.
+
 ## What a record has to carry
 
 Whatever the format, these survive:

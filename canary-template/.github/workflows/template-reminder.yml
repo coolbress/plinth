@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false   # nothing here pushes
           path: project
 
-      # The plinth commit ci.yml calls, and from it the three files the checker
+      # The plinth commit ci.yml calls, and from it the files the checker
       # reads, as `ci / floor-check` fetches them: no action, no permission.
       - name: Fetch the checker from the plinth commit ci.yml calls
         run: |
@@ -55,8 +55,28 @@ jobs:
           sha="${pins##*@}"
           d="$RUNNER_TEMP/plinth"; mkdir -p "$d/lib"
           fetch() { curl -fsSL --retry 3 -o "$d/$1" "https://raw.githubusercontent.com/coolbress/plinth/$sha/scripts/$1"; }
+          # The areas the checker imports from floor_check/ beside it (plinth
+          # #1521), read from its own import line: a checker from before the
+          # split imports none, and none is fetched.
+          areas() {
+            python3 - "$d/floor-check.py" <<'PY' 2>/dev/null || true
+          import ast, sys
+          tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+          print(" ".join(a.name for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "floor_check" for a in n.names))
+          PY
+          }
+          fetch_areas() {
+            local m names
+            # A checker that never names floor_check is from before the split.
+            grep -q 'floor_check' "$d/floor-check.py" 2>/dev/null || return 0
+            # One that names it but whose areas cannot be read is no checker
+            # to run: as a fetch that failed.
+            names="$(areas)"; [ -n "$names" ] || return 1
+            mkdir -p "$d/floor_check"; fetch floor_check/__init__.py || return 1
+            for m in $names; do fetch "floor_check/$m.py" || return 1; done
+          }
           # A pin older than a file answers 404: green, and no partial checker.
-          if ! { fetch floor-check.py && fetch new-project.sh && fetch lib/shared-github.sh; }; then
+          if ! { fetch floor-check.py && fetch_areas && fetch new-project.sh && fetch lib/shared-github.sh; }; then
             rm -rf "$d"
             echo "no reminder: a file the checker needs could not be fetched from plinth $sha (curl's error is above; a pin from before the file existed answers 404)"
             exit 0

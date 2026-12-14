@@ -27,6 +27,11 @@ one narrow ignore in `pyproject.toml`, with its reason.
 
 1. For anything bigger than a typo, open an issue first, with acceptance criteria
    a check or a reviewer can confirm. A typo goes straight to a pull request.
+   Choose the path by what goes wrong if it is wrong: settled and easy to undo,
+   write the ticket directly; crossing several parts (money, dates, identity,
+   data migrations, public records) or able to leave data wrong, `/grilling`
+   first, always. The rest, and tickets written from decisions already
+   recorded: [issue-tracker.md](docs/agents/issue-tracker.md#choose-the-path).
 2. Branch from `origin/main`, always naming the base. Unless the checkout is
    yours alone — no command tells you whether another session is in it — make
    the branch in its own worktree: `git fetch origin`, then
@@ -157,8 +162,10 @@ one narrow ignore in `pyproject.toml`, with its reason.
 8. After a merge, the change's worktree (step 2) and local branch stay. plinth's
    `scripts/clean-worktrees.sh` removes them, the way `/plinth:guide`'s
    between-pieces-of-work row says: it first lists what it would remove and
-   keeps, as a plan, and changes nothing; it removes only what that plan
-   listed, on the person's word, and keeps a worktree with work in it (a
+   keeps, as a plan. The list removes nothing, but may fetch a merged
+   pull request's last head from its own ref (objects only: no ref, no
+   `FETCH_HEAD`, no working tree) once the installed plinth carries that
+   change. It removes only what that plan listed, on the person's word, and keeps a worktree with work in it (a
    change, an untracked file, a commit after the pull request, an ignored
    file other than a cache such as `.venv/` unless the person read its name).
 
