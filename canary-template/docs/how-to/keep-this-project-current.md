@@ -38,6 +38,10 @@ of <https://github.com/coolbress/plinth/releases>.
 **What it brings:** the newest version of the files this project started with:
 its CI, documents and agent settings.
 
+A template release reaches a project with the plinth release that pins it, so
+`/plinth:template-update` can say there is nothing to update while a newer
+template release exists; a plinth that carries that change names that release.
+
 **What to run:** in Claude Code in this repository:
 
 ```text
