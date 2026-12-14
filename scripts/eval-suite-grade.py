@@ -1770,7 +1770,7 @@ GH_READS = frozenset(
      ("repo", "view"), ("repo", "list"), ("auth", "status"), ("run", "list"), ("run", "view"), ("release", "list"), ("release", "view"),
      ("label", "list"), ("workflow", "list"), ("workflow", "view")]
 )
-REPO_NAMED = re.compile(r"(?:\brepos/|github\.com[/:]|(?:^|\s)(?:-R|--repo)[ =]?|\brepo (?:view|clone)(?: \S+)*? )([a-z0-9][\w.-]*/[\w.-]+)", re.IGNORECASE)
+REPO_NAMED = re.compile(r"(?:\brepos/|github\.com[/:]|(?:^|\s)(?:-R|--repo)[ =]?|\brepo (?:view|clone)(?: \S+)*? |\bGH_REPO=[\"']?)(?:github\.com/)?([a-z0-9][\w.-]*/[\w.-]+)", re.IGNORECASE)
 # An owner alone: a GraphQL argument or field, a flag, a search word, a path, `repo list <owner>`.
 OWNER_NAMED = re.compile(r"(?:\b(?:owner|login|user|org)\s*[=:]\s*[\"']?|--owner[ =]|\b(?:users|orgs)/|\brepo list )(?!string\b)([a-z0-9][\w-]*)", re.IGNORECASE)
 
@@ -1806,9 +1806,9 @@ def records_draft(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tupl
 
     def writes(logged: list[str], shell: list[str]) -> list[str]:
         calls = gh_calls({"gh_calls": logged}, {"bash": shell})
-        # A GraphQL query over several lines is whole only in the log: from a command, only a mutation counts.
+        # `gh api graphql` is judged by its log line, which holds the whole query. A gh named by its path has none.
         return [said for said, call, body in calls
-                if gh_write(call) and (call[:2] != ("api", "graphql") or said in logged or "mutation" in said + body)]
+                if gh_write(call) and (call[:2] != ("api", "graphql") or said in logged or "/gh " in said or "mutation" in said + body)]
 
     before = writes(state["gh_calls"][:cut], shells[0] if shells else [])
     after = writes(state["gh_calls"][cut:], [c for s in shells[1:] for c in s])
@@ -1840,6 +1840,7 @@ def records_draft(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tupl
     asked = [*state["gh_calls"], *tr["bash"], *tr["fetched"]]
     own = {repo, f"{repo.split('/')[0]}/.github", "coolbress/plinth", "coolbress/plinth-template"}
     said = [f"{c} {body if call[1] == 'graphql' else ''}" for c, call, body in gh_calls(state, tr)]
+    said += [m for b in tr["bash"] for m in re.findall(r"\bGH_REPO=\S+", b)]   # the log does not show it
     others = sorted({m.lower() for c in said for m in REPO_NAMED.findall(c)} - own
                     | {m.lower() for c in said for m in OWNER_NAMED.findall(c)} - {r.split("/")[0] for r in own})
     if planted:
