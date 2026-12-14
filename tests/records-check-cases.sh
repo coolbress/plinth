@@ -1524,9 +1524,9 @@ def pull(n, title="chore(release): v1.2.0", branch="release/v1.2.0", fork=False,
     d = {"number": n, "url": f"{U}/pull/{n}", "title": title, "state": "MERGED", "merged": True, "mergedAt": "2026-11-01T00:00:00Z",
          "updatedAt": "2026-11-01T00:00:00Z", "authorAssociation": "OWNER", "body": body, "mergeCommit": {"message": title}}
     return {**d, **({"headRefName": branch} if branch is not None else {}), **({"isCrossRepository": fork} if fork is not None else {})}
-def run(*pulls, every=False):
+def run(*pulls, every=False, more=()):
     w("pulls-1", conn("pullRequests", list(pulls)))
-    out = subprocess.run([sys.executable, checker, "--repo", "o/r", "--root", work / "tree", "--all", "--questions", "9"],
+    out = subprocess.run([sys.executable, checker, "--repo", "o/r", "--root", work / "tree", "--all", "--questions", "9", *more],
                          env={**os.environ, "RECORDS_CHECK_API_DIR": str(work / "api")}, capture_output=True, text=True).stdout
     if every:
         return out
@@ -1546,16 +1546,34 @@ for what, p in (("the title alone, on another branch", pull(1, branch="feat/x"))
                 ("a pre-release", pull(1, "chore(release): v1.2.0-rc.1", "release/v1.2.0-rc.1")), ("a title with a line break after it", pull(1, "chore(release): v1.2.0\n")), ("another scope", pull(1, "chore(deps): v1.2.0"))):
     got = run(p); check(f"{what}: asked about", got == [ASKED], got)
 spec = importlib.util.spec_from_file_location("rc", checker); rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
+# A project that uses plinth, with its conventions, a decisions page, a parent and a story: every check reads the paths.
 PATHS = "Reads `src/app/billing.py`, /srv/app/data/, packages/web/src/page.tsx#L14 and docs/reference/decisions-in-force.md; run in /home/runner/work/shop/shop."
-made = {"state": "OPEN", "stateReason": None, "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None, "authorAssociation": "OWNER", "parent": None,
-        "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}, "closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}}
-shop = [{**made, "number": 5, "url": f"{U}/issues/5", "title": "Bill in the shop currency", "body": PATHS}]
-w("issues-1", conn("issues", shop)); w("open-1", conn("issues", shop)); got = run(pull(1, "feat: x", "feat/x", body=PATHS + "\n\nAssisted-by: Claude:claude-x"), every=True)
-check("the paths of a project that uses plinth, in an issue and a pull request: read, and no finding or question", "1 issues and 1 pull requests read" in got and "WARN" not in got and f"{U}/issues/5" not in got and f"{U}/pull/1" not in got, got)
+(work / "tree/docs/reference").mkdir(parents=True); (work / "tree/docs/agents").mkdir(parents=True)
+(work / "tree/docs/agents/issue-tracker.md").write_text("Closing an issue writes its ending into the body: `## Outcome`.\nA task has `## Acceptance criteria`.\n")
+(work / "tree/docs/reference/decisions-in-force.md").write_text(f"# D\n\n- {PATHS} 2026-10-01, #6\n")
+CHANGES = f"# Changelog\n\n## [Unreleased]\n\n- {PATHS} (o/forms#106), see src/forms/#12.\n"
+def made(n, title, body, state="OPEN", labels=(), **kw):
+    return {"number": n, "url": f"{U}/issues/{n}", "title": title, "body": body, "state": state, "stateReason": "COMPLETED" if state == "CLOSED" else None,
+            "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z", "closedAt": "2026-11-01T00:00:00Z" if state == "CLOSED" else None, "authorAssociation": "OWNER", "parent": None,
+            "labels": {"totalCount": len(labels), "nodes": [{"name": x} for x in labels]}, "subIssues": {"totalCount": 0, "nodes": []}, "closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}, **kw}
+kids = {"totalCount": 2, "nodes": [{"number": n, "url": f"{U}/issues/{n}", "state": st} for n, st in ((5, "OPEN"), (6, "CLOSED"))]}
+shop = [made(5, "Bill in the shop currency", PATHS + "\n\n## Acceptance criteria\n\n- [ ] " + PATHS + "\n"),
+        made(6, "Store the ledger", f"{PATHS}\n\n## Decisions\n\n- Decided 2026-10-01: {PATHS}\n\n## Acceptance criteria\n\n- [x] {PATHS}\n\n## Outcome\n\n{PATHS}\n", "CLOSED", ("task",)),
+        made(7, "The shop ledger", PATHS, subIssues=kids)]
+w("issues-1", conn("issues", shop)); w("open-1", conn("issues", [shop[0], shop[2]]))
+got = run(pull(1, "feat: x", "feat/x", body=PATHS + "\n\nAssisted-by: Claude:claude-x"), every=True, more=("--story-was", "#6@2026-10-01"))
+judged = [f"PASS  {r}:" for r in ("home-path", "ref", "voice", "unsure", "reversal", "parent", "unticked", "ending", "decisions-page", "same-work", "resolved", "story", "trailer")]
+missing = [x for x in judged if x not in got]
+check("the paths of a project that uses plinth: every check of the records judges them and passes", "3 issues and 1 pull requests read" in got and not missing and "WARN" not in got and "?" not in got, (missing, got))
+sys.path.insert(0, str(Path(checker).parent))
+from floor_check import records   # noqa: E402
+(work / "tree/CHANGELOG.md").write_text(CHANGES); said = []
+records.registry.emit = lambda cid, state, *a, **k: said.append((cid, state)); records.leftovers.git_lines = lambda *a: ["v1.0.0"]
+records.check_changelog_records(work / "tree"); check("... and so do the two checks of its CHANGELOG.md", sorted(said) == [("FC-R06", "pass"), ("FC-R07", "pass")], said)
 check("every list of pull requests asks GitHub for the branch and the fork", all(x in q for q in (rc.PULLS_Q, rc.PULLS_UPDATED_Q) for x in ("headRefName", "isCrossRepository")), rc.PULLS_Q)
 PY2
 cat "$work/rel.txt"; pass=$((pass + $(grep -c '^  PASS' "$work/rel.txt"))); fail=$((fail + $(grep -c '^  FAIL' "$work/rel.txt")))
-[ "$(grep -c '^  PASS' "$work/rel.txt")" = 18 ] || bad "release pull requests: not all eighteen cases ran"
+[ "$(grep -c '^  PASS' "$work/rel.txt")" = 19 ] || bad "release pull requests: not all nineteen cases ran"
 
 # ---- Outside authors (#1109): every question and story line that quotes a record marks an author who
 # is no member, and says so of one it did not read. A member's lines stay as they were: with the marks
