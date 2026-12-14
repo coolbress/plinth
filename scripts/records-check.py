@@ -1475,18 +1475,22 @@ def earlier_words(e: dict, claim: str) -> str:
                 if not re.match(r"#{1,6}\s|\[[^\]]+\]:\s", u) and re.search(r"\w", u)]
 
     ending, under = plain(section(body, {"decision"})), plain(section(body, {"decisions"}))
-    dated = [(m.group(1), u) for u in plain(body) if (DECIDED.match(u) or u in under or u in ending) and (m := DATED.match(u))
-             and not WAS_REVERSED.match(u) and re.search(r"\w", u[m.end():])]
+    def bare(u: str) -> str:   # to match on only: `**Decided 2026-10-09:** x` is the same line as without the emphasis
+        return re.sub(r"^(\*\*|__|\*|_)(?=\S)(.+?)\1", r"\2", u)
+
+    dated = [(m.group(1), u) for u in plain(body) if (DECIDED.match(bare(u)) or u in under or u in ending)
+             and (m := DATED.match(bare(u))) and not WAS_REVERSED.match(bare(u)) and re.search(r"\w", bare(u)[m.end():])]
     dated.sort(key=lambda x: x[0])
     named = set(re.findall(r"\d{4}-\d\d-\d\d", re.sub(r"^\W*Decided\s+\S+", "", claim, flags=re.IGNORECASE)))
-    of_date, decided = [u for d, u in dated if d in named], [u for _, u in dated if DECIDED.match(u)]
-    first = [u for u in ending or under if not DATED.match(u)]
+    of_date, decided = [u for d, u in dated if d in named], [u for _, u in dated if DECIDED.match(bare(u))]
+    first = [u for u in ending or under if not DATED.match(bare(u))]
     if of_date or decided or (dated and not (ending and first)):
         quote = (of_date or decided or [u for _, u in dated])[-1]
         which = "its decision" if len(dated) == 1 else f"one of its {len(dated)} dated decisions, " + (
             "of the date named" if of_date else "the newest `Decided` one" if decided and len(decided) < len(dated) else "the newest")
     elif first:
-        quote, which = first[0], "under its decision heading"
+        # A dated first paragraph is the section's first words too, unless it is a date alone or says the record was reversed.
+        quote, which = next((u for u in ending if u in first or u in [x for _, x in dated]), first[0]), "under its decision heading"
     else:
         return "no decision was read in it, so it is only linked"
     quote = quote if len(quote) <= QUOTE else quote[:QUOTE - 3] + "..."

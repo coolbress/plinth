@@ -749,6 +749,12 @@ for what, got, want in (
     ("a line in a code block is no decision", q("```\n" + two + "```\n"), "no decision was read in it, so it is only linked"),
     ("with no Decided line, the newest dated line under Decisions, a reversed-by line not counted", q("2026-12-01: x\n\n## Decisions\n\n- 2026-10-01: a.\n- 2026-10-03: b.\n- 2026-10-09: reversed by #7.\n\n## Outcome\n\n- 2026-11-01: z\n"),
      'one of its 2 dated decisions, the newest: "2026-10-03: b."'),
+    ("a line in bold is a decision like the others, chosen by its date", q("- Decided 2026-10-01: keep A.\n- **Decided 2026-10-09:** use B.\n", "this reverses the decision of 2026-10-09 (#1)"), 'one of its 2 dated decisions, of the date named: "**Decided 2026-10-09:** use B."'),
+    ("... the newest, and counted, with the date alone in bold or under Decisions", q("- **Decided 2026-10-01**: A.\n\n## Decisions\n\n- **2026-10-05:** B.\n- __Decided 2026-10-09__: C.\n"), 'one of its 3 dated decisions, the newest `Decided` one: "__Decided 2026-10-09__: C."'),
+    ("... a reversed-by line in bold is still no decision", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- **2026-10-09: reversed by #7.**\n- **2026-10-10:** superseded by #8.\n"), 'its decision: "Decided 2026-10-01: A."'),
+    ("a Decision section's first words when they start with a date, in bold or not", [q(f"## Decision\n\n{b}2026-10-09: use B.{b}\n\nWhy: cheaper.\n") for b in ("**", "")], ['under its decision heading: "**2026-10-09: use B.**"', 'under its decision heading: "2026-10-09: use B."']),
+    ("... but not a date alone", q("## Decision\n\nDecided 2026-10-09:\n\n- use B.\n"), 'under its decision heading: "use B."'),
+    ("... but not a reversed-by line", q("## Decision\n\n**2026-10-09: reversed by #7.**\n\nUse A.\n"), 'under its decision heading: "Use A."'),
     ("of one day's lines, the last", q(L.format("01", "first") + L.format("01", "second")), 'one of its 2 dated decisions, the newest: "Decided 2026-10-01: second."'),
     ("a reversed-by line written as a link, or after Decided, is no decision", q("## Decisions\n\n- 2026-10-01: keep A.\n- 2026-10-09: reversed by [#7](https://github.com/o/r/issues/7).\n- Decided 2026-10-10: narrowed by #8.\n"), 'its decision: "2026-10-01: keep A."'),
     ("a decision that mentions a replacement is one", q("## Decisions\n\n- 2026-10-05: use B; the table is superseded by that of #12.\n"), 'its decision: "2026-10-05: use B; the table is superseded by that of #12."'),
@@ -764,7 +770,7 @@ got = q(L.format("01", "x" * 300)); check("a long decision is cut to the later l
 PY2
 )" || bad "earlier_words: the cases did not run"
 printf '%s\n' "$said"; pass=$((pass + $(grep -c '^  PASS' <<<"$said"))); fail=$((fail + $(grep -c '^  FAIL' <<<"$said")))
-[ "$(grep -c '^  PASS' <<<"$said")" = 16 ] || bad "earlier_words: not all sixteen cases ran"
+[ "$(grep -c '^  PASS' <<<"$said")" = 22 ] || bad "earlier_words: not all twenty-two cases ran"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
