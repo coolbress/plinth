@@ -1609,6 +1609,21 @@ def replaced_by(body: str) -> list[tuple[int, str, str]]:
     return out
 
 
+def cited_now(ln: str, n: int, m: int, date: str) -> str | None:
+    """The page's line with its citation of #n made #m, and the date written right before it `date`: the
+    rest as it is. None when the line names #n more than once, since which one to change is not known."""
+    blank = lambda x: " " * len(x.group(0))   # same length: a place in `seen` is one in `ln`
+    seen = re.sub(r"https?://\S+", blank, re.sub(r"\[[^\]]*\]\([^)]*\)", blank, INLINE_CODE.sub(blank, NOT_BUILT.sub(blank, ln))))
+    own = (audited or "").casefold()
+    found = [x for x in REF.finditer(seen) if int(x.group(2)) == n and (x.group(1) is None or x.group(1).casefold() == own)]
+    if len(found) != 1:
+        return None
+    at, end = found[0].span(2)
+    dated = next((x for x in CITED_ON.finditer(seen) if x.span(3) == (at, end)), None)
+    new = ln[:at] + str(m) + ln[end:]
+    return new if dated is None else new[:dated.start(1)] + date + new[dated.end(1):]
+
+
 def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judged: set[str] | None = None) -> None:
     """FC-R05 (`decisions-page`), a judgement check (#1109): a line of the decisions
     page (DECISIONS_PAGE, plinth's) citing an issue of this repository whose body
@@ -1690,16 +1705,19 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
             # written right before it ("2026-11-25, #N"), never another date in the line's prose
             # ("look again on 2027-05-25", #1510 review); a citation with none is asked about.
             when = max(dates.get(n) or [""])
-            later = [(m, q) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in on_page and d > when]
+            later = [(m, q, d) for m, q, d in replaced_by(e.get("body") or "") if m != n and m not in on_page and d > when]
             if not later or n in asked:
                 continue
             asked.add(n)
-            m, q = later[0]
+            m, q, day = later[0]
             quote = ln.strip()
             quote = quote if len(quote) <= QUOTE else quote[:QUOTE - 3] + "..."
             asks.append(("decisions-page", (f"decisions-page: {DECISIONS_PAGE} line {n_line} (\"{quote}\") cites "
                                             f"{e.get('url')}, which says \"{q}\": does the line still hold, or does "
                                             f"it now cite #{m}?")))
+            LINE_FIXES[asks[-1][1]] = {"file": DECISIONS_PAGE, "line": n_line, "when": f"if its words still hold under #{m}",
+                                       "text": cited_now(raw.splitlines()[n_line - 1], n, m, day),
+                                       "why": f"it names #{n} more than once"}
     ASKS.extend(asks)
     if records_unread:
         line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified", at=left(records_unread, unread))
@@ -2150,6 +2168,9 @@ ASK_AT: dict[str, set[int]] = {}
 # the person's, after they wrote its ending.
 DRAFTABLE: dict[str, dict] = {}
 SHOWN_ASKS: list[dict] = []
+# The line of a file that a question's yes would correct, the same way: the JSON `lines`, shown only (#1109).
+LINE_FIXES: dict[str, dict] = {}
+SHOWN_LINES: list[dict] = []
 ENDED_UNDER: set[str] = set()   # the headings this repository ends an issue under
 # The records earlier runs left, by number (--again): read and judged whatever the window.
 AGAIN: set[int] = set()
@@ -2193,6 +2214,7 @@ def ask() -> None:
     told = [k for k in (ask_key(r, m) for r, m in ASKS) if k in ASKED or k in now]
     ASKED_NOW[:] = now if len(told) == len(ASKS) else told
     SHOWN_ASKS[:] = [DRAFTABLE[m] for _, m in shown if m in DRAFTABLE]
+    SHOWN_LINES[:] = [LINE_FIXES[m] for _, m in shown if m in LINE_FIXES]
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(ASKS) > len(shown):
@@ -2645,7 +2667,7 @@ def main(argv: list[str] | None = None) -> int:
     if collected is not None:
         print(json.dumps({"results": collected, "summary": summary, "error": error, "exit": code, "story": STORY,
                           "asked": ASKED_NOW, "waiting": waiting(), "read": sorted(content_read),
-                          "asks": SHOWN_ASKS, "ending": sorted(ENDED_UNDER)}))
+                          "asks": SHOWN_ASKS, "lines": SHOWN_LINES, "ending": sorted(ENDED_UNDER)}))
     return code
 
 
@@ -2661,6 +2683,8 @@ def run(a: argparse.Namespace) -> int:
     content_read.clear()
     DRAFTABLE.clear()
     SHOWN_ASKS.clear()
+    LINE_FIXES.clear()
+    SHOWN_LINES.clear()
     ENDED_UNDER.clear()
     root = Path(a.root)
     if host_of(root, a.host) == "gitlab":

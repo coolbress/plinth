@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# #1109: the corrected line of a file that a `floor-check records` question is about, for two
+# questions: a decisions-page line citing a reversed record (FC-R05), and a bare number under
+# CHANGELOG.md's Unreleased (FC-R06). Shown on screen only: each run here is in a git checkout whose
+# files, branches and commits are compared before and after. Offline.
+set -uo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)" || { echo "records-file-drafts-cases: could not make a temp folder" >&2; exit 1; }
+trap 'rm -rf "$work"' EXIT
+PYTHONDONTWRITEBYTECODE=1 python3 - "$root" "$work" <<'PY'
+import json, os, subprocess, sys
+from pathlib import Path
+root, work = Path(sys.argv[1]), Path(sys.argv[2])
+passed = failed = 0
+
+
+def check(what, ok, got=""):
+    global passed, failed
+    passed, failed = passed + bool(ok), failed + (not ok)
+    print(f"  {'PASS' if ok else 'FAIL'}  {what}" + ("" if ok else "\n        | " + str(got)[-1800:].replace("\n", "\n        | ")))
+
+
+U, PAGE = "https://github.com/o/r", "docs/reference/decisions-in-force.md"
+api = work / "api"
+ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+       "RECORDS_CHECK_API_DIR": str(api), "FLOOR_CHECK_TODAY": "2026-12-01", "LOGNAME": "octo-user"}
+
+
+def put(name, doc):
+    (api / f"{name}.json").parent.mkdir(parents=True, exist_ok=True); (api / f"{name}.json").write_text(json.dumps(doc))
+
+
+def page(field, nodes):
+    return {"data": {"repository": {field: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}
+
+
+def issue(n, body):
+    return {"number": n, "url": f"{U}/issues/{n}", "state": "OPEN", "stateReason": None, "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-20T00:00:00Z",
+            "closedAt": None, "title": f"t{n}", "authorAssociation": "OWNER", "body": body, "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}}
+
+
+git = lambda tree, *a: subprocess.run(["git", "-C", tree, "-c", "user.name=t", "-c", "user.email=t@t.invalid", *a], env=ENV, capture_output=True, text=True, check=True).stdout
+put("graphql/issues-1", page("issues", [issue(10, "## Decisions\n\n- 2026-09-01: A.\n- 2026-11-02: reversed by #11.\n"), issue(11, "B holds.")]))
+put("graphql/pulls-1", page("pullRequests", [])); put("graphql/open-1", page("issues", [])); put("repos/o/r", {"private": False})
+put("gh-auth-status", {"hosts": {"github.com": [{"login": "octo-dev", "active": True}]}})
+runs = 0
+
+
+def run(changelog="", decisions="", folder="w", *args):
+    """The run's output in a checkout holding the two files, and whether the checkout, its refs and its commit stayed as they were."""
+    global runs
+    runs += 1
+    tree = work / str(runs) / folder; (tree / PAGE).parent.mkdir(parents=True)
+    (tree / "CHANGELOG.md").write_text(changelog or "# Changelog\n"); (tree / PAGE).write_text(f"# Decisions in force\n\n{decisions}")
+    git(tree, "init", "-q", "-b", "main"); git(tree, "add", "."); git(tree, "commit", "-qm", "x"); git(tree, "tag", "v1.0.0")
+    held = lambda: ({str(p.relative_to(tree)): p.read_bytes() for p in tree.rglob("*") if p.is_file() and ".git" not in p.parts},
+                    git(tree, "status", "--porcelain", "--ignored"), git(tree, "for-each-ref"), git(tree, "worktree", "list"), git(tree, "rev-parse", "HEAD"))
+    was = held(); cache = work / str(runs) / "cache"
+    r = subprocess.run([sys.executable, root / "scripts/floor-check.py", "--root", tree, "--no-network", "--repo", "o/r", "--records", *args],
+                       env={**ENV, "XDG_CACHE_HOME": str(cache)}, capture_output=True, text=True)
+    now = held()
+    changed = sum(was[0].get(k) != now[0].get(k) for k in {*was[0], *now[0]})
+    branches = abs(len(now[2].splitlines()) - len(was[2].splitlines()))
+    states = [p.read_text() for p in cache.rglob("*.json")]
+    return r.stdout + r.stderr, (changed, branches, was == now), states
+
+
+FIX = "## [Unreleased]\n\n- forms land (o/forms#106, #108)\n"
+MADE = 'CHANGELOG.md line 5, if #108 is o/forms\'s: "- forms land (o/forms#106, o/forms#108)"'
+out, left, states = run(f"# Changelog\n\n{FIX}", "- Keep A. 2026-10-01, #10\n")
+check("both corrected lines are shown, each with its file, its line and the condition it holds under",
+      "file drafts: 2 corrected lines, shown only: no file, branch or pull request is changed" in out and MADE in out
+      and f'{PAGE} line 3, if its words still hold under #11: "- Keep A. 2026-11-02, #11"' in out, out)
+check("files changed 0, branches created 0, and the checkout, its refs and its commit as they were", left == (0, 0, True), left)
+check("no corrected line is in the state file, and none has an id to approve", states and not any("Keep A" in s or "forms" in s or '"drafts"' in s for s in states) and "line ready to add" not in out, states)
+
+print("-- CHANGELOG.md")
+for what, text, want in (
+    ("a list wrapped over lines: the line that holds the number, its indent kept", "## [Unreleased]\n\n- forms (o/forms#106,\n  #108) land\n", 'line 6, if #108 is o/forms\'s: "  o/forms#108) land"'),
+    ("a heading without brackets", "## Unreleased\n\n- forms land (o/forms#106, #108)\n", MADE),
+):
+    out, left, _ = run(f"# Changelog\n\n{text}"); check(what, want in out and left == (0, 0, True), out)
+out, left, _ = run("# Changelog\n\n## [1.0.0] - 2026-01-01\n\n- forms land (o/forms#106, #108)\n")
+check("a released section: asked about, never drafted", "changelog: [1.0.0] names #108" in out and "file drafts" not in out and left == (0, 0, True), out)
+sys.path.insert(0, str(root / "scripts"))
+from floor_check import records   # noqa: E402
+records.registry.emit = lambda *a, **k: None
+tree = work / "unit"; tree.mkdir(); (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n- x (o/f#1, #2, #3; o/g#4 and #2)\n\n## [1.0.0]\n\n- y (o/f#1, #9)\n")
+got = records.check_changelog_records(tree)[2]
+check("several numbers on one line are one corrected line, each with its own repository", [(x["text"], x["when"]) for x in got]
+      == [("- x (o/f#1, o/f#2, o/f#3; o/g#4 and o/g#2)", "if #2 is o/f's, and #3 is o/f's, and #2 is o/g's")], got)
+got = records.check_changelog_records(tree, 1)[2]
+check("a number not asked about in this run is left as it is", [x["text"] for x in got] == ["- x (o/f#1, o/f#2, #3; o/g#4 and #2)"], got)
+
+print("-- the decisions page")
+for what, text, want in (
+    ("the repository's own name stays, and another date in the line", "- Look again on 2027-05-25. 2026-10-01, o/r#10\n", '"- Look again on 2027-05-25. 2026-11-02, o/r#11"'),
+    ("a citation with no date gets none", "- Keep A (#10).\n", '"- Keep A (#11)."'),
+    ("a number in code, in a link or of another repository is left", "- Keep `#10` [#10](https://x.example/10) x/y#10. 2026-10-01, #10\n", '"- Keep `#10` [#10](https://x.example/10) x/y#10. 2026-11-02, #11"'),
+    ("a record named twice: no draft, with why", "- Keep A (#10). 2026-10-01, #10\n", f"no draft for {PAGE} line 3: it names #10 more than once"),
+    ("a comment the screen does not show: no draft, with why", "- Keep A. <!-- x --> 2026-10-01, #10\n", f"no draft for {PAGE} line 3: it holds a comment or a character the screen does not show"),
+    ("a hidden character: no draft, with why", "- Keep​ A. 2026-10-01, #10\n", f"no draft for {PAGE} line 3: it holds a comment or a character the screen does not show"),
+):
+    out, left, _ = run(decisions=text); check(what, want in out and left == (0, 0, True), out)
+out, _, _ = run(decisions="- Keep A. 2026-11-02, #10\n"); check("a line the check does not ask about has no draft", "file drafts" not in out, out)
+
+print("-- this machine's names")
+NAMED = "it holds this machine's user, host, account or folder name"
+for what, line, folder in (("an account gh holds", "octo-dev", "w"), ("this machine's user", "octo-user", "w"), ("the checkout's folder", "attic-box", "attic-box")):
+    out, left, _ = run(f"# Changelog\n\n{FIX.replace('forms land', line)}", f"- {line} keeps A. 2026-10-01, #10\n", folder)
+    check(f"a line holding {what}: no draft for either file, with why", "file drafts: no corrected lines" in out and out.count(NAMED) == 2 and left == (0, 0, True), out)
+put("gh-auth-status", {"hosts": {}})
+out, _, _ = run(f"# Changelog\n\n{FIX}"); check("gh's login not read: no draft, with why", "no draft for CHANGELOG.md line 5: the login gh uses" in out, out)
+out, left, _ = run(f"# Changelog\n\n{FIX}", "", "w", "--host", "gitlab"); check("GitLab, where the records are not read: the question alone", "names #108" in out and "file drafts" not in out and left == (0, 0, True), out)
+print(f"-- {passed} passed, {failed} failed")
+sys.exit(failed > 0)
+PY

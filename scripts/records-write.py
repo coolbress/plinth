@@ -5,7 +5,7 @@
     records-write.py --repo owner/name --draft ID            # write the one draft the person approved
 
 floor-check.py --records runs `--offer` once its questions are known, so each draft is shown with its
-question; the floor-check skill runs `--draft` in a later turn. `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
+question; the floor-check skill runs `--draft` in a later turn. `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}, and "lines" (below): what the person
 was asked, the headings this repository ends an issue under, and the repositories whose content the run
 read (records-check.py's `read`; asking whether one is public is not reading it, #1109). It
 fixes at most three drafts in the records' state file, outside the repository: each one's record, text,
@@ -13,6 +13,10 @@ place, and the record's time and hash as they stood, so what is approved later i
 draft's text is a fixed template filled with numbers and a date, never words of a record, and the
 public write gate's rules (#1119) read it first, with the names this script reads itself: gh's logins and
 the folders of the checkout's path. A body is only added to: every byte that was there stays.
+
+"lines" are lines of files in the checkout, already corrected: {"file", "line", "when", "text", "why"}. They are
+read for what the screen would not show and for this machine's names, and given back. They are in no state file
+and have no id, so none can be written.
 
 `--draft` takes one of those drafts, and only one. It reads that record alone, and when it is as it was
 when the draft was made, shows the difference and sends those bytes through public_write(); then it reads
@@ -191,13 +195,32 @@ def own_names(repo: str, root: str) -> set[str] | str:
     return web.local_names() | logins | {x for p in paths for x in p.parts if x != p.anchor and len(x) >= 2}
 
 
+def shown_line(repo: str, x: dict, names: set[str] | str) -> dict:
+    """A file's corrected line as the person is shown it, or why it is not (`why`, else empty). The text is the
+    repository's own, so of the public write's rules only the one on names holds here."""
+    text, why = x["text"], ""
+    if not isinstance(text, str):
+        why = x["why"]
+    elif rc.clean(text)[0] != text or not all(c.isprintable() or c == "\t" for c in text):
+        why = "it holds a comment or a character the screen does not show, which a corrected line would lose"
+    elif isinstance(names, str):
+        why = names
+    elif any(r.endswith(web.LOCAL_NAME) for r in web.write_refusals(text, repo, names=names)):
+        why = f"it holds {web.LOCAL_NAME}"
+    return {"file": x["file"], "line": x["line"], "when": x["when"], "text": None if why else text.rstrip(), "why": why}
+
+
 def offer(repo: str, asked: dict, root: str = ".") -> dict:
     """Fix the drafts the person will be shown, and say which questions got none and why."""
     drafts, shown, dropped = [], [], []   # type: list[dict], list[dict], list[dict]
     ending = {x for x in asked["ending"] if isinstance(x, str)}
     asks = [a for a in asked["asks"] if a.get("kind") in TEMPLATES]
     date, later = adoption_record.today().isoformat(), []   # type: str, list[int]
-    names = own_names(repo, root) if asks else set()
+    given = asked.get("lines") or []
+    names = own_names(repo, root) if asks or given else set()
+    lines = [shown_line(repo, x, names) for x in given]
+    if given and not asks:   # nothing to fix for a later write, so the state file stays as it is
+        return {"drafts": [], "dropped": [], "later": 0, "lines": lines}
     for a in asks:
         n, by = a.get("record"), a.get("by")
         if type(n) is not int or type(by) is not int or n == by:
@@ -257,7 +280,7 @@ def offer(repo: str, asked: dict, root: str = ".") -> dict:
         # Nothing is fixed, so nothing can be approved.
         dropped += [{"record": d["record"], "why": f"the state file was not written ({e.strerror})"} for d in drafts]
         shown = []
-    return {"drafts": shown, "dropped": dropped, "later": len(later)}
+    return {"drafts": shown, "dropped": dropped, "later": len(later), "lines": lines}
 
 
 def send_body(repo: str, number: int, body: str) -> bool | None:

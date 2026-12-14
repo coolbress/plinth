@@ -173,6 +173,9 @@ jobs:
       - name: The line drafted for a record is fixed before the person is asked, and written alone once approved
         run: ./tests/records-write-cases.sh
 
+      - name: A file's corrected line is shown, and no file or branch is changed
+        run: ./tests/records-file-drafts-cases.sh
+
       - name: The records window on GitHub's recorded answers, and the judgement checks as questions
         run: ./tests/records-window-cases.sh
 
