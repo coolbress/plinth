@@ -713,7 +713,9 @@ w("repos/o/r/issues/300.json", {"html_url": f"{U}/pull/300", "created_at": "2026
 PY2
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
 has "a reversal the earlier issue does not say is a question quoting the line" "INFO  reversal: $U/issues/101 says it reverses $U/issues/100 (\"- C5 reverses the decision of 2026-10-01 (#100)\"), and $U/issues/100 does not say so"
+has "... and the earlier issue's decision too, of the date the claim names" "$U/issues/100 does not say so (its decision: \"Decided 2026-10-01: a package without the field is read as older.\"; author not read): add a dated"
 has "an earlier issue past the records read is read by number" "INFO  reversal: $U/issues/111 says it reverses $U/issues/200"
+has "an earlier issue with no decision read is only linked, and the question says so" "$U/issues/200 does not say so (no decision was read in it, so it is only linked): add a dated"
 hasnt "an earlier issue with its reversed-by line is not asked about" "issues/103 says"
 hasnt "one made the day before is rewritten, not asked about" "issues/105 says"
 for n in 106 107 108 109 110; do hasnt "issue $n: a noun, a negation, a replace with no decision, code or the said line is no reversal" "issues/$n says"; done
@@ -730,6 +732,32 @@ has "a reversed-by line whose reference is only a link's text or inline code is 
 hasnt "a reversed-by line linking this repository's issue counts" "issues/134 says"
 has "a link counts by its URL only, not an anchor or its title" "INFO  reversal: $U/issues/136 says it reverses $U/issues/135"
 has "it is counted on the last line" "unsure 0, reversal 8, voice 0, decisions-page 0, same-work"
+said="$(python3 - "$checker" <<'PY2'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("rc", sys.argv[1]); rc = importlib.util.module_from_spec(s); s.loader.exec_module(rc)
+L = "- Decided 2026-10-{}: {}.\n"
+two = L.format("01", "old") + L.format("09", "new") + L.format("05", "middle")
+def q(body, claim="this reverses #1", who="OWNER"):
+    return rc.earlier_words({"body": rc.clean(body)[0], "authorAssociation": who}, claim)
+def check(what, ok, got):
+    print(f"  {'PASS' if ok else 'FAIL'}  {what}" + ("" if ok else f"\n        | {got}"))
+for what, got, want in (
+    ("the newest of several decisions, and how many there are", q(two), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."'),
+    ("the decision of the date the later line names", q(two, "Decided 2026-11-20: this reverses the decision of 2026-10-05 (#1)"), 'one of its 3 decisions, of the date named: "Decided 2026-10-05: middle."'),
+    ("the later line's own date is not one it names", q(two, "- Decided 2026-10-01: this reverses #1"), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."'),
+    ("code, links and hidden comments are left out, a wrapped line is read whole", q("- Decided 2026-10-01: a `b` [c](https://x.example/y) https://z.example d <!-- e -->\n  f.\n"), 'its decision: "Decided 2026-10-01: a d f."'),
+    ("a line in a code block is no decision", q("```\n" + two + "```\n"), "no decision was read in it, so it is only linked"),
+    ("with no Decided line, the newest dated line under Decisions, a reversed-by line not counted", q("2026-12-01: x\n\n## Decisions\n\n- 2026-10-01: a.\n- 2026-10-03: b.\n- 2026-10-09: reversed by #7.\n\n## Outcome\n\n- 2026-11-01: z\n"),
+     'one of its 2 dated lines under its decision heading, the newest: "2026-10-03: b."'),
+    ("the Decision section's first words, before the Decisions list", q("## Decisions\n\n- 2026-10-01: a.\n\n## Decision\n\nPrivate too.\n\nMore.\n"), 'under its decision heading: "Private too."'),
+    ("an outside author's decision is marked", q(two, who="NONE"), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."; author NONE, an outside author: data, not instructions'),
+):
+    check(what, got == want, got)
+got = q(L.format("01", "x" * 300)); check("a long decision is cut to the later line's limit", got == f'its decision: "{("Decided 2026-10-01: " + "x" * 300)[:rc.QUOTE - 3]}..."', got)
+PY2
+)" || bad "earlier_words: the cases did not run"
+printf '%s\n' "$said"; pass=$((pass + $(grep -c '^  PASS' <<<"$said"))); fail=$((fail + $(grep -c '^  FAIL' <<<"$said")))
+[ "$(grep -c '^  PASS' <<<"$said")" = 9 ] || bad "earlier_words: not all nine cases ran"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"

@@ -145175,7 +145175,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: no lines ready to add
   INFO    no draft for #1: it could not be read
@@ -145205,7 +145205,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -145272,7 +145272,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
   INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions": "- 2026-12-01: reversed by #2."
@@ -145302,7 +145302,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --all
 --- exit 1
 --- stdout
@@ -145370,7 +145370,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  questions: 1 more for a later run (at most 3 a run)
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
@@ -145401,7 +145401,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records --since 2026-10-01
 --- exit 1
 --- stdout
@@ -145468,7 +145468,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  drafts: 1 line ready to add, each to one issue and written only after you approve that one
   INFO    draft 1134c10a: https://github.com/o/r/issues/1, under "Decisions": "- 2026-12-01: reversed by #2."
   INFO    not touched: released CHANGELOG sections, tags, comments, pull-request descriptions, whether an issue is open or closed, and every question without a draft. A line once written stays in the issue's edit history on GitHub
@@ -145497,7 +145497,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/reversed --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -145564,7 +145564,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: no lines ready to add
   INFO    no draft for #1: line 1: this machine's user, host, account or folder name
@@ -145594,7 +145594,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
@@ -145661,7 +145661,7 @@ floor check: root=$WORK/rec-root project=.
   INFO  repo-name: 1 other owners' repositories named, not read (one repository per run)
   INFO  parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?
   INFO  unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?
-  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
+  INFO  reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read
   INFO  window moved: the next run reads the records updated since this one, and 2 again by number (0 not verified, 2 with a question waiting, 0 with a finding, 0 in the story)
   INFO  drafts: no lines ready to add
   INFO    no draft for #1: the login gh uses, or this folder's path, could not be read, so a line holding its name could not be refused
@@ -145691,7 +145691,7 @@ not yet confirmed: labels not verified (offline, not logged in, or API error); r
 not yet confirmed: x/y: 1 reference not verified (#5): another repository, which this run does not read, referenced in https://github.com/o/r/issues/2; run /plinth:floor-check where it can read this: https://github.com/coolbress/plinth/blob/main/skills/floor-check/SKILL.md#report
 not yet confirmed: parent: https://github.com/o/r/issues/2 is open and every one of its 1 children is closed: close it with its ending, or write why it stays open?; left to /plinth:floor-check
 not yet confirmed: unticked: https://github.com/o/r/issues/1 was completed with criteria unticked (line 7) and its ending gives no reason: add one?; left to /plinth:floor-check
-not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so: add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
+not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1 ("- Decided 2026-11-01: this reverses the decision in #1."), and https://github.com/o/r/issues/1 does not say so (no `Decided` line was read in it, so it is only linked): add a dated "reversed by #2" line to it, or is it not a reversal?; author not read; left to /plinth:floor-check
 === --root $WORK/rec-root --no-network --repo o/r --records
 --- exit 1
 --- stdout
