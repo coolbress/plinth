@@ -244,6 +244,12 @@ world(issue(5, OPEN), LATER); real, link = (pathlib.Path(DB + ".own", x) for x i
 check("a checkout reached by a link: the link's own name and the folder it leads to are both read", {"link", "reversed"} <= (rw.own_names("o/r", str(link)) or set()))
 got = json.loads(run("--offer", f"--root={link}", stdin=json.dumps({"asks": [{"kind": "reversal", "record": 5, "by": 9}], "ending": [], "read": []}))[1])
 check("--offer reads the folders of the --root it is given, not of where it runs", not got["drafts"] and GATE in got["dropped"][0]["why"], got)
+os.remove(link); link = pathlib.Path(DB + ".own", "x", "reversed"); link.parent.mkdir(); link.symlink_to(pathlib.Path(DB + ".own", "w")); keep = os.getcwd(), os.environ.get("PWD")
+os.chdir(link); os.environ["PWD"] = str(link); by_link = offer((5, 9))
+check("started in a folder reached by a link, as the shell names it: no draft, with why", not by_link["drafts"] and GATE in by_link["dropped"][0]["why"], by_link)
+os.environ["PWD"] = "/reversed"; d = offer((5, 9))["drafts"]; check("a PWD that names another folder is not read", len(d) == 1, d)
+os.environ["PWD"] = str(link); rc, out = run("--draft", d[0]["id"]); check("a draft approved in a folder reached by such a link: not written, with why", rc == 1 and GATE in out and not writes(), (rc, out))
+os.chdir(keep[0]); os.environ.pop("PWD") if keep[1] is None else os.environ.update(PWD=keep[1])
 check("gh is asked for its accounts and never for a token", AUTH in calls() and not any("token" in x for c in calls() for x in c), calls())
 check("neither a login nor a folder name is in the state file or the output", "octo-dev" not in STATE.read_text() + json.dumps(got) and str(real) not in STATE.read_text() + json.dumps(got), got)
 

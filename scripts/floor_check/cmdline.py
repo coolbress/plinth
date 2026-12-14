@@ -426,7 +426,7 @@ def main() -> int:
     if a.plugins:
         local_machine.check_plugins()
     if a.records:
-        records.check_records(root, a.repo, host, a.since, a.all, network, a.story)
+        records.check_records(root, a.repo, host, a.since, a.all, network, a.story, given=a.root)
     if a.credentials:
         local_machine.check_credentials(root, host, a.repo, network)
         local_machine.check_database_urls(root)

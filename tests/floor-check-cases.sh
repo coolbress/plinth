@@ -6856,10 +6856,10 @@ for args in "" "--all" "--since 2026-10-01"; do
     && ok "--records ${args:-by default}: the draft names its issue, section and text, says what is not touched, and waits in the state file" || bad "records draft shown ($args): $(grep -i draft <<<"$out")"
 done
 # The account's name not read, or the checkout in a folder whose name the line holds: no draft, with why.
-rm -rf "$rcache" "$work/reversed"; cp -R "$rroot" "$work/reversed"
+rm -rf "$rcache" "$work/reversed"; ln -s "$rroot" "$work/reversed"   # a link: its own name counts, though the checker follows it
 out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$work/reversed" --no-network --repo o/r --records 2>&1)"
 grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q "no draft for #1: line 1: this machine's user, host, account or folder name" <<<"$out" \
-  && ok "--records: a line holding the checkout's folder name gets no draft, with why" || bad "records draft folder name: $(grep -i draft <<<"$out")"
+  && ok "--records: a line holding the name of the link --root goes through gets no draft, with why" || bad "records draft folder name: $(grep -i draft <<<"$out")"
 rm -rf "$rcache"; mv "$work/rec-api3/gh-auth-status.json" "$work/gh-auth-status.kept"
 out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
 grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: the login gh uses' <<<"$out" \

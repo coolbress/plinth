@@ -310,12 +310,13 @@ def story_anchor(root: Path, prev: str | None) -> tuple[list[str], str | None]:
 
 
 def check_records(root: Path, repo: str | None, host: str, since: str | None, every: bool, network: bool,
-                  story: str = "short") -> None:
+                  story: str = "short", given: str | None = None) -> None:
     """`floor-check records` (#1108): run scripts/records-check.py on the
     repository's records and give each line it prints as an FC-R result.
     It reads the window --since names (a date or a commit), or every record
     with --all; the trailer INFO and the criteria list come only with --all.
-    The local reads (FC-R06, FC-R07) run first, on any host."""
+    The local reads (FC-R06, FC-R07) run first, on any host. `given` is --root as it was typed, where
+    `root` has its links followed: a link's own name is a folder name too."""
     # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
     # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
     reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
@@ -342,10 +343,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     since, window, advance = records_window(repo, since, every)
     doc = read_records(root, repo, host, since, window, advance, every, story, asked, rest_line)
     if doc is not None:
-        offer_drafts(root, repo, doc)
+        offer_drafts(given or str(root), repo, doc)
 
 
-def offer_drafts(root: Path, repo: str, doc: dict) -> None:
+def offer_drafts(root: str, repo: str, doc: dict) -> None:
     """The line each question shown can be answered with, drafted before the person is asked (#1109):
     records-write.py --offer fixes the drafts in the state file, after this run wrote it, and the lines
     here show them. Nothing public is written; a later turn writes the one draft the person approves."""

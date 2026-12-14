@@ -145501,7 +145501,7 @@ not yet confirmed: reversal: https://github.com/o/r/issues/2 says it reverses ht
 === --root $WORK/reversed --no-network --repo o/r --records
 --- exit 1
 --- stdout
-floor check: root=$WORK/reversed project=.
+floor check: root=$WORK/rec-root project=.
   FAIL  LICENSE missing or empty
   FAIL  README.md missing or empty
   FAIL  CHANGELOG.md missing or empty

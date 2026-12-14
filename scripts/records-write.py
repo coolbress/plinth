@@ -27,6 +27,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -164,7 +165,8 @@ def not_public(repo: str, read: list) -> list[str]:
 
 def own_names(repo: str, root: str) -> set[str] | None:
     """The names no public write holds (#1109): this machine's user and host, every account gh has for github.com,
-    and the folders of the checkout's path, as given and with links followed. None when an account or the path
+    and the folders of the checkout's path, as typed (the shell's own path for this folder,
+    in PWD) and with links followed. None when an account or the path
     could not be read: a name that is not known cannot be refused."""
     try:
         d = rc.fixture_dir()   # a test's files stand for gh's answer
@@ -174,7 +176,8 @@ def own_names(repo: str, root: str) -> set[str] | None:
         logins = {a["login"] for a in accounts}
         if not any(a.get("active") for a in accounts) or not all(isinstance(x, str) and x.strip() for x in logins):
             return None
-        paths = [Path(root).absolute(), Path(root).resolve()]
+        here, typed = os.getcwd(), os.environ.get("PWD") or ""
+        paths = [Path(here, root), Path(root).resolve(), *([Path(typed, root)] if os.path.realpath(typed) == os.path.realpath(here) else [])]
     except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
         return None
     # Two characters and up, as the gate's other names: a one-letter folder is also a word of a text.
