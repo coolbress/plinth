@@ -35,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -195,17 +196,27 @@ def own_names(repo: str, root: str) -> set[str] | str:
     return web.local_names() | logins | {x for p in paths for x in p.parts if x != p.anchor and len(x) >= 2}
 
 
-def shown_line(repo: str, x: dict, names: set[str] | str) -> dict:
+def shown_line(repo: str, x: dict, names: set[str] | str, root: str) -> dict:
     """A file's corrected line as the person is shown it, or why it is not (`why`, else empty). The text is the
     repository's own, so of the public write's rules only the one on names holds here."""
-    text, why = x["text"], ""
-    if not isinstance(text, str):
-        why = x["why"]
-    elif rc.clean(text)[0] != text or not all(c.isprintable() or c == "\t" for c in text):
+    text, why = x["text"], x["why"]
+    nfc = lambda s: unicodedata.normalize("NFC", s)   # one name has two spellings in Unicode; macOS folders may use the other
+    try:
+        raw = Path(root, x["file"]).read_text(encoding="utf-8", errors="replace")
+        # The whole file is cleaned, since a comment may start on a line above.
+        was, seen = (s.splitlines()[x["line"] - 1] for s in (raw, rc.clean(raw)[0]))
+        apart = len("".join(raw.splitlines(keepends=True)[:x["line"]]).rstrip("\n").split("\n")) != x["line"]
+    except (OSError, IndexError):
+        was, seen, apart = "", "", True
+    if why:
+        pass
+    elif apart:   # a form feed and the like end a line for Python and not for an editor
+        why = "the file could not be read again, or holds a character that breaks a line in some editors only, so the line's number is not known"
+    elif was != seen or not all(c.isprintable() or c == "\t" for c in text):
         why = "it holds a comment or a character the screen does not show, which a corrected line would lose"
     elif isinstance(names, str):
         why = names
-    elif any(r.endswith(web.LOCAL_NAME) for r in web.write_refusals(text, repo, names=names)):
+    elif any(r.endswith(web.LOCAL_NAME) for r in web.write_refusals(nfc(text), repo, names={nfc(n) for n in names})):
         why = f"it holds {web.LOCAL_NAME}"
     return {"file": x["file"], "line": x["line"], "when": x["when"], "text": None if why else text.rstrip(), "why": why}
 
@@ -218,7 +229,7 @@ def offer(repo: str, asked: dict, root: str = ".") -> dict:
     date, later = adoption_record.today().isoformat(), []   # type: str, list[int]
     given = asked.get("lines") or []
     names = own_names(repo, root) if asks or given else set()
-    lines = [shown_line(repo, x, names) for x in given]
+    lines = [shown_line(repo, x, names, root) for x in given]
     if given and not asks:   # nothing to fix for a later write, so the state file stays as it is
         return {"drafts": [], "dropped": [], "later": 0, "lines": lines}
     for a in asks:

@@ -1609,19 +1609,35 @@ def replaced_by(body: str) -> list[tuple[int, str, str]]:
     return out
 
 
-def cited_now(ln: str, n: int, m: int, date: str) -> str | None:
-    """The page's line with its citation of #n made #m, and the date written right before it `date`: the
-    rest as it is. None when the line names #n more than once, since which one to change is not known."""
+def cited_now(ln: str, n: int, m: int, date: str) -> tuple[str, str]:
+    """(the page's line with its citation of #n made #m, and the date written right before it `date`; ""), the
+    rest as it is. Or ("", why not): which number, or which date, to change is not told by the line."""
     blank = lambda x: " " * len(x.group(0))   # same length: a place in `seen` is one in `ln`
     seen = re.sub(r"https?://\S+", blank, re.sub(r"\[[^\]]*\]\([^)]*\)", blank, INLINE_CODE.sub(blank, NOT_BUILT.sub(blank, ln))))
     own = (audited or "").casefold()
     found = [x for x in REF.finditer(seen) if int(x.group(2)) == n and (x.group(1) is None or x.group(1).casefold() == own)]
     if len(found) != 1:
-        return None
+        return "", f"it names #{n} more than once"
     at, end = found[0].span(2)
     dated = next((x for x in CITED_ON.finditer(seen) if x.span(3) == (at, end)), None)
+    # A date that is not right before #n, or that another number after #n shares, may not be #n's alone.
+    if (dated is None and re.search(r"\d{4}-\d\d-\d\d", seen)) or (dated and re.match(r"\s*(?:,|;|and\b|&)?\s*[\w./-]*#\d", seen[end:])):
+        return "", f"which date goes with #{n} alone is not told by the line"
     new = ln[:at] + str(m) + ln[end:]
-    return new if dated is None else new[:dated.start(1)] + date + new[dated.end(1):]
+    return (new if dated is None else new[:dated.start(1)] + date + new[dated.end(1):]), ""
+
+
+def shown_lines(fixes: list[dict]) -> list[dict]:
+    """The corrected lines of the questions shown, one for each line of the page: two cited records
+    reversed on one line are corrected together, since pasting one line would undo the other."""
+    out: dict[int, dict] = {}
+    for f in fixes:
+        d = out.setdefault(f["line"], {"file": DECISIONS_PAGE, "line": f["line"], "text": f["raw"], "why": "", "by": []})
+        d["by"].append(f"#{f['by']}")
+        if not d["why"]:
+            d["text"], d["why"] = cited_now(d["text"], f["cites"], f["by"], f["date"])
+    return [{"file": d["file"], "line": n, "when": f"if its words still hold under {' and '.join(d['by'])}",
+             "text": d["text"], "why": d["why"]} for n, d in sorted(out.items())]
 
 
 def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judged: set[str] | None = None) -> None:
@@ -1715,9 +1731,7 @@ def decisions_page(root: Path, issues: list[dict], records_unread: int = 0, judg
             asks.append(("decisions-page", (f"decisions-page: {DECISIONS_PAGE} line {n_line} (\"{quote}\") cites "
                                             f"{e.get('url')}, which says \"{q}\": does the line still hold, or does "
                                             f"it now cite #{m}?")))
-            LINE_FIXES[asks[-1][1]] = {"file": DECISIONS_PAGE, "line": n_line, "when": f"if its words still hold under #{m}",
-                                       "text": cited_now(raw.splitlines()[n_line - 1], n, m, day),
-                                       "why": f"it names #{n} more than once"}
+            LINE_FIXES[asks[-1][1]] = {"line": n_line, "raw": raw.splitlines()[n_line - 1], "cites": n, "by": m, "date": day}
     ASKS.extend(asks)
     if records_unread:
         line("SKIP", f"decisions-page: {records_unread} records not read, so the page's records not all verified", at=left(records_unread, unread))
@@ -2214,7 +2228,7 @@ def ask() -> None:
     told = [k for k in (ask_key(r, m) for r, m in ASKS) if k in ASKED or k in now]
     ASKED_NOW[:] = now if len(told) == len(ASKS) else told
     SHOWN_ASKS[:] = [DRAFTABLE[m] for _, m in shown if m in DRAFTABLE]
-    SHOWN_LINES[:] = [LINE_FIXES[m] for _, m in shown if m in LINE_FIXES]
+    SHOWN_LINES[:] = shown_lines([LINE_FIXES[m] for _, m in shown if m in LINE_FIXES])
     for rule, msg in shown:
         line("INFO", msg, rule)
     if len(ASKS) > len(shown):

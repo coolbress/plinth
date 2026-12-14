@@ -1008,9 +1008,10 @@ do. Each line it prints comes out as one result:
   before it. Each says what must be true for it to be right: the words of a
   decisions-page line are the person's to check. They are shown only: no file,
   branch or pull request is changed, and there is no id to approve. A released
-  section gets none. A line that holds a comment or a character the screen does
-  not show, one of this machine's names (as for the drafts above), or the cited
-  issue more than once gets a `no draft` line with why. When the records are
+  section gets none. A line gets a `no draft` line with why when it is in or
+  holds a comment, holds a character the screen does not show or one of this
+  machine's names (as for the drafts above), cites the issue more than once, or
+  has a date that is not right before that citation alone. When the records are
   not read (GitLab, `--no-network`), there are none.
 - **Old debt (#1109):** a convention rule (FC-R11's ending, FC-R04's
   criteria and ending, FC-R13's trailer) applies from the first commit

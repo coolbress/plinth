@@ -168,6 +168,9 @@ QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+(
 # a section not recognised, which leaves FC-R07 unread, never a pass (#1109 review).
 RELEASE_HEADING = re.compile(r"^#{1,2}\s+\[?v?\d+\.\d+\.\d+")
 SECTION_HEADING = re.compile(r"^#{1,2}\s+(.*)$")
+# A version in a heading of any level or indent, or at the start of a line (a heading underlined below
+# it): under Unreleased, a release the two patterns above leave inside it. No line from there is drafted.
+RELEASE_INSIDE = re.compile(r"^\s{0,3}(?:#{1,6}\s.*|[\[*v]*)\d+\.\d+\.\d+")
 
 
 def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
@@ -255,17 +258,18 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
     for name, lines in sections:
         text = " ".join(x.strip() for _, x in lines)   # a list wrapped over lines is read whole
         place = [(i, k) for i, x in lines for k in [*range(len(x) - len(x.lstrip()), len(x.rstrip())), -1]] if lines else []
-        unreleased = re.fullmatch(r"\[?unreleased\]?", name, re.IGNORECASE)
+        until = next((i for i, x in lines if RELEASE_INSIDE.match(x)), len(all_lines)) if name.lower() == "unreleased" else 0
         for q in QUALIFIED_THEN_BARE.finditer(text):
             for b in re.finditer(r"#(\d+)", q.group(2)):
-                n, fix = b.group(1), (*place[q.start(2) + b.start()], q.group(1)) if unreleased else None
+                n, (i, k) = b.group(1), place[q.start(2) + b.start()]
+                fix = (i, k, q.group(1)) if i < until else None
                 refs.append((f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?", fix))
     left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
     fixes: dict[int, dict] = {}   # two numbers asked about on one line are one corrected line
     for msg, fix in reversed(refs[:left]):   # from the right, so a column read before still holds
         if fix:
             i, k, slug = fix
-            d = fixes.setdefault(i, {"file": "CHANGELOG.md", "line": i + 1, "text": all_lines[i], "when": ""})
+            d = fixes.setdefault(i, {"file": "CHANGELOG.md", "line": i + 1, "text": all_lines[i], "why": "", "when": ""})
             n = re.match(r"#\d+", d["text"][k:]).group(0)   # type: ignore[union-attr]
             d.update(text=d["text"][:k] + slug + d["text"][k:], when=f"if {n} is {slug}'s" + (", and " + d["when"][3:] if d["when"] else ""))
     for msg, _ in refs[:left]:
