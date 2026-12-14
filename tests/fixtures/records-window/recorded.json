@@ -3,6 +3,7 @@
  "since": "2026-12-11T17:48:55Z",
  "total": {"issues": 631, "pullRequests": 915},
  "in_window": {"issues": [42, 1106, 1109, 1157, 1322, 1339, 1341, 1379, 1386, 1390, 1396, 1474, 1527, 1571], "pullRequests": [1547, 1549, 1551, 1552, 1553, 1554, 1555, 1556, 1557, 1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569, 1570, 1572]},
+ "asked": {"issues": {"query": "query($owner:String!,$name:String!,$cursor:String,$since:DateTime){repository(owner:$owner,name:$name){\nissues(first:20,after:$cursor,filterBy:{since:$since},orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}\n", "since": "2026-12-11T17:48:55Z"}, "pullRequests": {"query": "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){\npullRequests(first:20,after:$cursor,orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}\n", "since": null}},
  "issues": [{"pageInfo": {"hasNextPage": false, "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0xMi0xNFQwNDoyMjo0M1rPAAAAAaDEnKs="}, "nodes": [
   {"number": 42, "url": "https://github.com/coolbress/plinth/issues/42", "state": "CLOSED", "updatedAt": "2026-12-13T18:39:35Z"},
   {"number": 1106, "url": "https://github.com/coolbress/plinth/issues/1106", "state": "OPEN", "updatedAt": "2026-12-13T18:39:37Z"},

@@ -2,8 +2,9 @@
 # #1109, two things the other records cases leave open. Offline.
 # 1. The window, on answers GitHub itself gave (tests/fixtures/records-window/recorded.json, made
 #    by record.py beside it): the issues `filterBy: {since}` returned and the pull requests read in
-#    update order are exactly the records a read of all of them holds for that window, and the read
-#    ends at the page that reaches past it. And no records script calls the search API.
+#    update order are exactly the records a read of all of them holds for that window, the read
+#    ends at the page that reaches past it, and a run asks for both lists as the recording did.
+#    And no records script calls the search API, in the forms listed below.
 # 2. The judgement checks FC-R02, FC-R03, FC-R07 and FC-R13 are a `review` whose reader is the
 #    person, and have no failing state.
 set -uo pipefail
@@ -63,13 +64,31 @@ rc, out = records("--since", since)   # a page 3 asked for is not there, and wou
 n, m = len(rec["in_window"]["issues"]), len(rec["in_window"]["pullRequests"])
 check(f"records-check.py judges exactly those, {n} issues and {m} pull requests, and asks for no third page",
       rc == 0 and f"judged: {n} issues and {m} pull requests updated since {since[:10]}" in out, (rc, out))
+# The answers are served by name, so what a run asks is read from a `gh` of its own.
+fake = work / "bin"; fake.mkdir(); (fake / "gh").write_text(f"""#!{sys.executable}
+import json, sys
+a = sys.argv[1:]
+v = dict(x.split("=", 1) for x in a if "=" in x and not x.startswith("-"))
+open({str(work / "asked")!r}, "a").write(json.dumps(v) + "\\n")
+field = "pullRequests" if "pullRequests(" in v.get("query", "") else "issues"
+k = 2 if v.get("cursor") else 1
+print(open({str(api / "graphql")!r} + f"/{{'pulls' if field == 'pullRequests' else 'issues'}}-{{k}}.json").read() if a[:2] == ["api", "graphql"] else "")
+""")
+(fake / "gh").chmod(0o755)
+subprocess.run([sys.executable, root / "scripts/records-check.py", "--root", tree, "--repo", rec["repo"], "--since", since], capture_output=True,
+               env={**{k: v for k, v in os.environ.items() if k != "RECORDS_CHECK_API_DIR"}, "PATH": f"{fake}:{os.environ['PATH']}"})
+sent = [json.loads(x) for x in (work / "asked").read_text().splitlines()] if (work / "asked").exists() else []
+for field in ("issues", "pullRequests"):
+    mine = [{"query": v["query"].split("nodes{")[0], "since": v.get("since")} for v in sent if f"{field}(first:20,after" in v.get("query", "")]
+    count = len(rec[field])
+    check(f"a run's first {field} list is asked for as the recorded one was, {count} time(s)", mine[:count] == [rec["asked"][field]] * count, mine[:3])
 rc, out = records("--since", "2026-01-01")
 check("... while a window past the recorded pages does ask for it, and says it could not be read", rc != 0 and "could not be read (page 3" in out, (rc, out))
-SEARCH = re.compile(r"search/(?:issues|repositories|code|commits)|\bsearch\((?:query|type|first):|\[\"(?:gh\", \")?search\"")
+SEARCH = re.compile(r"search/(?:issues|repositories|code|commits)|\bsearch\s*\(\s*\w+\s*:|\[\"(?:gh\", \")?search\"|\"--search\b")
 scripts = [*sorted((root / "scripts").glob("records-*.py")), root / "scripts/floor-check.py", *sorted((root / "scripts/floor_check").glob("*.py"))]
 check("no records script calls the search API, the one that writes drafts included", len(scripts) > 5 and any(s.name == "records-write.py" for s in scripts)
       and not [s.name for s in scripts if SEARCH.search(s.read_text())], [s.name for s in scripts if SEARCH.search(s.read_text())])
-check("... by a pattern that finds each way to call it", all(map(SEARCH.search, ("search/issues?q=x", "search(query:$q", '["search", "issues"]', '["gh", "search"'))))
+check("... the forms looked for: REST, GraphQL, `gh search` and a list's --search", all(map(SEARCH.search, ("search/issues?q=x", "{ search( last:5,query:$q", '["search", "issues"]', '["gh", "search"', '"list", "--search", "x"'))))
 
 print("-- the judgement checks are questions for the person")
 sys.path.insert(0, str(root / "scripts"))

@@ -34,12 +34,15 @@ times = sorted(everything("pullRequests", rc.PULLS_Q).values(), reverse=True)
 # The window starts at one issue's own update time, so the edge is in the answer, and holds more than a page of pull requests.
 since = max(t for t in issues.values() if sum(p >= t for p in times) > rc.PAGE + 2)
 pages: dict[str, list] = {}
+asked: dict[str, dict] = {}
 
 
 def kept(name: str, query: str, variables: dict) -> dict:
     """graphql() for the window's reads: GitHub's answer, kept without its text."""
     got = rc.graphql_answer(name, query, variables)
     field, conn = next(iter(got["data"]["repository"].items()))
+    # How the list was asked for, without the fields of each record: the test holds a run's own question to it.
+    asked[field] = {"query": query.split("nodes{")[0], "since": variables.get("since")}
     pages.setdefault(field, []).append({"pageInfo": conn["pageInfo"], "nodes": [{k: n[k] for k in KEEP} for n in conn["nodes"]]})
     return got
 
@@ -53,7 +56,7 @@ whole = {"issues": everything("issues", rc.ISSUES_Q), "pullRequests": everything
 if whole["issues"] != issues or any(whole["pullRequests"][n] != t for n, t in pulls.items()):
     sys.exit("a record changed while this read: run it again")
 out = {"repo": f"{OWNER}/{NAME}", "since": since, "total": {k: len(v) for k, v in whole.items()},
-       "in_window": {k: sorted(n for n, t in v.items() if t >= since) for k, v in whole.items()}}
+       "in_window": {k: sorted(n for n, t in v.items() if t >= since) for k, v in whole.items()}, "asked": asked}
 lines = [f' "{k}": {json.dumps(v)}' for k, v in out.items()]
 for field, got in pages.items():   # a record to a line, so a new recording reads as a diff
     lines.append(f' "{field}": [' + ", ".join(f'{{"pageInfo": {json.dumps(p["pageInfo"])}, "nodes": [\n  ' + ",\n  ".join(map(json.dumps, p["nodes"])) + "\n ]}" for p in got) + "]")
