@@ -1457,26 +1457,39 @@ def reversal_claims(body: str) -> list[tuple[int, str]]:
     return list(out.items())
 
 
+# A dated line that says the record itself was reversed, in whatever words follow: no decision of its own.
+WAS_REVERSED = re.compile(r"(?:\*\*)?(?:Decided\s+)?\d{4}-\d\d-\d\d\b[^:]*:(?:\*\*)?\s*"
+                          r"(?:partly\s+)?(?:reversed|superseded|replaced|overturned|overridden|narrowed)\b", re.IGNORECASE)
+
+
 def earlier_words(e: dict, claim: str) -> str:
     """What the question quotes from the earlier record, read and cut as the later one's words (`claim`),
-    for the person's eyes alone: its `Decided <date>:` line, or, with none, what stands under its Decision
-    (or Decisions) heading: a dated line, else the first. Of several dated ones, the one of a date the claim
-    names after its own, else the newest: which is meant is the person's to say, so the count is said."""
+    for the person's eyes alone. In this order: a dated decision of a date the claim names after its own; the
+    newest `Decided <date>:` line; the first words under the Decision heading; the newest dated line under
+    Decisions, or its first words. Of one day's lines the last. Which one is meant is the person's to say,
+    so a quote from among several dated ones says how many there are."""
     body = e.get("body") or ""
-    lines = [(d, f"Decided {d}: {text}") for d, _, t in decided_lines(body) if (text := " ".join(words_only(t).split()))]
-    one, many = "its decision", "decisions"
-    if not lines:
-        one, many = "under its decision heading", "dated lines under its decision heading"
-        units = [" ".join(re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", u).split()) for u in prose_units(section(body, {"decision"}) or section(body, {"decisions"}))
-                 if not u.startswith("#") and not SAYS_REPLACED.search(u)]
-        lines = [(m.group(1), u) for u in units if (m := DATED.match(u))] or [("", u) for u in units[:1]]
-    if not lines:
-        return "no decision was read in it, so it is only linked"
+
+    def plain(text: str) -> list[str]:   # its units without list marks, headings and link definitions, which GitHub does not show
+        return [" ".join(re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", u).split()) for u in prose_units(text)
+                if not re.match(r"#{1,6}\s|\[[^\]]+\]:\s", u) and re.search(r"\w", u)]
+
+    ending, under = plain(section(body, {"decision"})), plain(section(body, {"decisions"}))
+    dated = [(m.group(1), u) for u in plain(body) if (DECIDED.match(u) or u in under or u in ending) and (m := DATED.match(u))
+             and not WAS_REVERSED.match(u) and re.search(r"\w", u[m.end():])]
+    dated.sort(key=lambda x: x[0])
     named = set(re.findall(r"\d{4}-\d\d-\d\d", re.sub(r"^\W*Decided\s+\S+", "", claim, flags=re.IGNORECASE)))
-    of_date = [x for x in lines if x[0] in named]
-    quote = max(of_date or lines, key=lambda x: x[0])[1]
+    of_date, decided = [u for d, u in dated if d in named], [u for _, u in dated if DECIDED.match(u)]
+    first = [u for u in ending or under if not DATED.match(u)]
+    if of_date or decided or (dated and not (ending and first)):
+        quote = (of_date or decided or [u for _, u in dated])[-1]
+        which = "its decision" if len(dated) == 1 else f"one of its {len(dated)} dated decisions, " + (
+            "of the date named" if of_date else "the newest `Decided` one" if decided and len(decided) < len(dated) else "the newest")
+    elif first:
+        quote, which = first[0], "under its decision heading"
+    else:
+        return "no decision was read in it, so it is only linked"
     quote = quote if len(quote) <= QUOTE else quote[:QUOTE - 3] + "..."
-    which = one if len(lines) == 1 else f"one of its {len(lines)} {many}, " + ("of the date named" if of_date else "the newest")
     return f"{which}: \"{quote}\"" + ("" if e.get("authorAssociation") in ("OWNER", "MEMBER", "COLLABORATOR") else by(e))
 
 

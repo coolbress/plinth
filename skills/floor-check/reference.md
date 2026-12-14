@@ -1081,12 +1081,14 @@ do. Each line it prints comes out as one result:
   number, at most 20 in a run; one that could not be read leaves the check
   not verified.
   The question quotes the later issue's sentence and the earlier one's
-  `Decided <date>:` line, both without hidden text, code and links and cut to
-  160 characters. With no `Decided` line, it is what stands under the earlier
-  issue's Decision or Decisions heading: a dated line, else the first. Of
-  several dated ones it is the one of a date the sentence names, else the newest,
-  and the question says how many there are; with nothing read it says the
-  issue is only linked. The quotes are for the person:
+  decision, both without hidden text, code and links and cut to
+  160 characters. A decision is a `Decided <date>:` line, or a dated line under
+  the earlier issue's Decision or Decisions heading; one that says the issue was
+  reversed is not. Quoted is the one of a date the sentence names, else the
+  newest `Decided` line, else the first words under the Decision heading, else
+  the newest dated line under Decisions, or the first words there; of one
+  day's lines, the last. Of several dated ones the question says how many
+  there are; with nothing read it says the issue is only linked. The quotes are for the person:
   no drafted line holds them.
   FC-R05 reads `docs/reference/decisions-in-force.md` in the checkout, plinth's
   decisions page; with no such file it says so and does not pass. Each list

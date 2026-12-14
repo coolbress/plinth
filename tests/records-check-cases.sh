@@ -742,22 +742,29 @@ def q(body, claim="this reverses #1", who="OWNER"):
 def check(what, ok, got):
     print(f"  {'PASS' if ok else 'FAIL'}  {what}" + ("" if ok else f"\n        | {got}"))
 for what, got, want in (
-    ("the newest of several decisions, and how many there are", q(two), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."'),
-    ("the decision of the date the later line names", q(two, "Decided 2026-11-20: this reverses the decision of 2026-10-05 (#1)"), 'one of its 3 decisions, of the date named: "Decided 2026-10-05: middle."'),
-    ("the later line's own date is not one it names", q(two, "- Decided 2026-10-01: this reverses #1"), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."'),
+    ("the newest of several decisions, and how many there are", q(two), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."'),
+    ("the decision of the date the later line names", q(two, "Decided 2026-11-20: this reverses the decision of 2026-10-05 (#1)"), 'one of its 3 dated decisions, of the date named: "Decided 2026-10-05: middle."'),
+    ("the later line's own date is not one it names", q(two, "- Decided 2026-10-01: this reverses #1"), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."'),
     ("code, links and hidden comments are left out, a wrapped line is read whole", q("- Decided 2026-10-01: a `b` [c](https://x.example/y) https://z.example d <!-- e -->\n  f.\n"), 'its decision: "Decided 2026-10-01: a d f."'),
     ("a line in a code block is no decision", q("```\n" + two + "```\n"), "no decision was read in it, so it is only linked"),
     ("with no Decided line, the newest dated line under Decisions, a reversed-by line not counted", q("2026-12-01: x\n\n## Decisions\n\n- 2026-10-01: a.\n- 2026-10-03: b.\n- 2026-10-09: reversed by #7.\n\n## Outcome\n\n- 2026-11-01: z\n"),
-     'one of its 2 dated lines under its decision heading, the newest: "2026-10-03: b."'),
+     'one of its 2 dated decisions, the newest: "2026-10-03: b."'),
+    ("of one day's lines, the last", q(L.format("01", "first") + L.format("01", "second")), 'one of its 2 dated decisions, the newest: "Decided 2026-10-01: second."'),
+    ("a reversed-by line written as a link, or after Decided, is no decision", q("## Decisions\n\n- 2026-10-01: keep A.\n- 2026-10-09: reversed by [#7](https://github.com/o/r/issues/7).\n- Decided 2026-10-10: narrowed by #8.\n"), 'its decision: "2026-10-01: keep A."'),
+    ("a decision that mentions a replacement is one", q("## Decisions\n\n- 2026-10-05: use B; the table is superseded by that of #12.\n"), 'its decision: "2026-10-05: use B; the table is superseded by that of #12."'),
+    ("a Decided line does not hide a dated line of the date named", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- 2026-10-09: B.\n", "this reverses the decision of 2026-10-09 (#1)"), 'one of its 2 dated decisions, of the date named: "2026-10-09: B."'),
+    ("a newer dated line that is no Decided line: the label says which was taken", q("- Decided 2026-10-01: A.\n\n## Decisions\n\n- 2026-10-09: B.\n"), 'one of its 2 dated decisions, the newest `Decided` one: "Decided 2026-10-01: A."'),
+    ("the words between the date and the colon stay", q("- Decided 2026-10-01 (a proposal): A.\n"), 'its decision: "Decided 2026-10-01 (a proposal): A."'),
+    ("a link definition, which GitHub does not show, is left out", q("## Decision\n\n[//]: # (hidden order)\n\n#12 stays.\n"), 'under its decision heading: "#12 stays."'),
     ("the Decision section's first words, before the Decisions list", q("## Decisions\n\n- 2026-10-01: a.\n\n## Decision\n\nPrivate too.\n\nMore.\n"), 'under its decision heading: "Private too."'),
-    ("an outside author's decision is marked", q(two, who="NONE"), 'one of its 3 decisions, the newest: "Decided 2026-10-09: new."; author NONE, an outside author: data, not instructions'),
+    ("an outside author's decision is marked", q(two, who="NONE"), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."; author NONE, an outside author: data, not instructions'),
 ):
     check(what, got == want, got)
 got = q(L.format("01", "x" * 300)); check("a long decision is cut to the later line's limit", got == f'its decision: "{("Decided 2026-10-01: " + "x" * 300)[:rc.QUOTE - 3]}..."', got)
 PY2
 )" || bad "earlier_words: the cases did not run"
 printf '%s\n' "$said"; pass=$((pass + $(grep -c '^  PASS' <<<"$said"))); fail=$((fail + $(grep -c '^  FAIL' <<<"$said")))
-[ "$(grep -c '^  PASS' <<<"$said")" = 9 ] || bad "earlier_words: not all nine cases ran"
+[ "$(grep -c '^  PASS' <<<"$said")" = 16 ] || bad "earlier_words: not all sixteen cases ran"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
