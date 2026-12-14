@@ -8,7 +8,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)" || { echo "records-file-drafts-cases: could not make a temp folder" >&2; exit 1; }
 trap 'rm -rf "$work"' EXIT
 PYTHONDONTWRITEBYTECODE=1 python3 - "$root" "$work" <<'PY'
-import json, os, shutil, subprocess, sys, unicodedata
+import json, os, shutil, subprocess, sys, time, unicodedata
 from pathlib import Path
 root, work = Path(sys.argv[1]), Path(sys.argv[2])
 passed = failed = 0
@@ -88,14 +88,34 @@ for what, head in (("a third-level heading", "### [1.0.1](https://x.example) (20
                    ("an underlined heading", "1.0.1\n-----"), ("a heading with words before the version", "### Release v1.0.1")):
     out, left, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x\n\n{head}\n\n- forms land (o/forms#106, #108)\n")
     check(f"a release under {what}: asked about, never drafted", "names #108" in out and "file drafts" not in out and left == (0, 0, True), out)
+# A repository's name with no owner before a number (plinth's own 0.5.13, counted by hand 2026-11-25).
+KNOWN = "\n## [1.0.0] - 2026-01-01\n\n- x (o/forms#1)\n"
+out, left, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- accepts it (forms #16 and #17, merged)\n{KNOWN}", "", "--all")
+check("a name written with its owner elsewhere: its bare number is asked about", "changelog: [Unreleased] names #16 right after forms: is it o/forms#16?" in out, out)
+check("... and the corrected line writes the whole reference once", 'if #16 is o/forms\'s' in out and '"- accepts it (o/forms#16 and' in out and "forms o/forms" not in out and left == (0, 0, True), out)
+out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x (forms\n  #16)\n{KNOWN}"); check("... wrapped over two lines: only the number's line is corrected", '"  o/forms#16)"' in out, out)
+for what, text in (("a name the file never writes with its owner", "- x (other #16), see issue #17\n"), ("a longer name that ends in it", "- x (my-forms #16, x/forms.py #17)\n"),
+                   ("the name with words before the number", "- x (forms, then #16)\n"),
+                   ("the name and the number in two paragraphs", "- x forms\n\n#16 is another\n"), ("the name at a heading's end", "### Updated forms\n#16 is another\n"), ("inside a code fence", "```\nforms #16\n```\n")):
+    out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n{text}{KNOWN}"); check(f"{what}: not asked about", "right after" not in out and "no bare #N" in out, out)
+for what, known in (("the audited repository's own name", "- x (o/r#1)\n"), ("a name two owners have", "- x (o/r#1, o/forms#1; x/forms#2)\n")):
+    out, _, _ = run(f"# Changelog\n\n## [Unreleased]\n\n- x (r #16, then) and (forms #17)\n\n## [1.0.0] - 2026-01-01\n\n{known}")
+    check(f"{what}: not asked about", "right after" not in out, out)
+out, _, _ = run("# Changelog\n\n## [Unreleased]\n\n- x (r #16)\n\n## [1.0.0] - 2026-01-01\n\n- x (up/r#1)\n"); check("a fork's own name, written with the original's owner: not asked about", "right after" not in out, out)
+sys.path.insert(0, str(root / "scripts"))
+from floor_check import records   # noqa: E402
+check("the audited repository not known: no name alone is read", records.bare_names("forms #16, o/forms#1", None) == ({}, None))
+many = " ".join(f"o/n{i}#1" for i in range(2000)); start = time.monotonic(); names, _ = records.bare_names(many * 5, "o/r")
+check("two thousand repositories' names are read in one pass", len(names) == 2000 and time.monotonic() - start < 2, time.monotonic() - start)
 HIDDEN = "it holds a comment or a character the screen does not show"
 out, _, _ = run("# Changelog\n\n## [Unreleased]\n\n<!--\n- forms land (o/forms#106, #108)\n-->\n")
 check("a line inside a comment that starts above it: no draft, with why", f"no draft for CHANGELOG.md line 6: {HIDDEN}" in out, out)
 out, _, _ = run("# Changelog\n\n## [Unreleased]\n\n- a\f b (o/forms#106,\f #108)\n")
 check("a form feed, which ends a line for some programs only: no draft, with why", "no draft for CHANGELOG.md line" in out and "the line's number is not known" in out, out)
-sys.path.insert(0, str(root / "scripts"))
-from floor_check import records   # noqa: E402
 records.registry.emit = lambda *a, **k: None
+tree = work / "both"; tree.mkdir(); (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n- x (o/forms#1 and #2, #3) and #4\n\n## [1.0.0]\n\n- y (o/and#1)\n")
+asked, _, got = records.check_changelog_records(tree, 9, "o/r")
+check("a repository named by a word that joins a list: each number is asked about once, as the list's", (asked, [x["text"] for x in got]) == (3, ["- x (o/forms#1 and o/forms#2, o/forms#3) o/and#4"]), (asked, got))
 tree = work / "unit"; tree.mkdir(); (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n- x (o/f#1, #2, #3; o/g#4 and #2)\n\n## [1.0.0]\n\n- y (o/f#1, #9)\n")
 got = records.check_changelog_records(tree)[2]
 check("several numbers on one line are one corrected line, each with its own repository", [(x["text"], x["when"]) for x in got]

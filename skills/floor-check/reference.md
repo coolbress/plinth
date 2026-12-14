@@ -922,7 +922,7 @@ do. Each line it prints comes out as one result:
 | FC-R03 | a parent whose state disagrees with its children (open with every one closed, unless it says why it stays open, outside code; closed with one open that its ending does not name as a follow-up): a question for the person; experimental |
 | FC-R04 | a completed task or bug with unticked criteria and no reason in its ending: a question for the person; experimental |
 | FC-R05 | a line of `docs/reference/decisions-in-force.md` citing an issue of this repository that says, in a dated line after the citation's own date, that a later issue reversed or superseded it: a question for the person, quoting both; experimental |
-| FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, by section: a question; experimental, a local read |
+| FC-R06 | a bare `#N` in CHANGELOG.md right after another repository's `owner/name#M` in one list, or after that repository's name alone (`name #N`, for a name the file writes as `owner/name#M` elsewhere), by section: a question; experimental, a local read |
 | FC-R07 | release sections in CHANGELOG.md and no git tag: a question; experimental, a local read |
 | FC-R08 | two open issues whose titles share most of their words, unless one names the other or is its parent: a question for the person, "are they the same work?"; experimental |
 | FC-R09 | the project story, first, as INFO lines; a decision the last story showed that no longer holds: an INFO when its record says a later issue reversed it, a WARN when its Decided line is gone with nothing saying so; an anchor commit no longer an ancestor of main, an INFO; experimental |
@@ -1225,7 +1225,12 @@ do. Each line it prints comes out as one result:
   with or without the network. A bare `#N` is asked about only when it
   follows `owner/name#M` in the same list (`,`, `;`, `and`, `&`), read per
   section with its lines joined, so a wrapped list counts: a range or "or
-  the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
+  the reverse" is not. Or when it follows a repository's name alone
+  (`name #N`, a list after it too), for a name the file writes as
+  `owner/name#M` elsewhere with one owner; never the audited repository's
+  own name, and not at all when that repository is not known. A name that is
+  also an ordinary word (`cache #3` beside `actions/cache#9`) is asked about
+  too: the person says which it is. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
   `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
   leave the tags not judged, never a pass. Their questions come first in
   the run's 3; the rest are one "N more" line. No CHANGELOG.md
