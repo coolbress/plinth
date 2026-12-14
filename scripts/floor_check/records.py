@@ -168,6 +168,9 @@ QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+(
 # a section not recognised, which leaves FC-R07 unread, never a pass (#1109 review).
 RELEASE_HEADING = re.compile(r"^#{1,2}\s+\[?v?\d+\.\d+\.\d+")
 SECTION_HEADING = re.compile(r"^#{1,2}\s+(.*)$")
+# A version in a heading of any level or indent, or at the start of a line (a heading underlined below
+# it): under Unreleased, a release the two patterns above leave inside it. No line from there is drafted.
+RELEASE_INSIDE = re.compile(r"^\s{0,3}(?:#{1,6}\s.*|[\[*v]*)\d+\.\d+\.\d+")
 
 
 def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
@@ -197,19 +200,21 @@ def code_fence_lines(lines: list[str]) -> tuple[set[int], bool]:
 QUESTIONS_PER_RUN = 3   # #1109: one cap for a `floor-check records` run, its local reads and records-check together
 
 
-def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int]:
+def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[int, int, list[dict]]:
     """FC-R06 and FC-R07 (#1109), local reads of CHANGELOG.md and git's tags,
     questions for the person, at most three between them. FC-R07: release
     sections and no tag; sections none of which is a recognisable release
     are not verified, never a pass. FC-R06: a bare `#N` right after
     `owner/name#M` in one list, read per section with its lines joined (a list
-    may wrap), outside code. No CHANGELOG.md: both an INFO."""
+    may wrap), outside code. No CHANGELOG.md: both an INFO. Returns the questions asked, those left
+    over, and the corrected line of each asked about under Unreleased, for offer_drafts: a released
+    section is never drafted."""
     path = root / "CHANGELOG.md"
     if not path.is_file():
         for cid in ("FC-R06", "FC-R07"):
             registry.emit(cid, "info", "line", {"msg": "no CHANGELOG.md: not read"})
-        return 0, 0
-    sections: list[tuple[str, list[str]]] = [("top", [])]
+        return 0, 0, []
+    sections: list[tuple[str, list[tuple[int, str]]]] = [("top", [])]
     releases, other, titled = 0, 0, False
     all_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     code, unclosed = code_fence_lines(all_lines)
@@ -217,7 +222,7 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
         # A fence left open: the rest is code by CommonMark, or a mistake; neither check is judged.
         for cid, rule in (("FC-R06", "changelog"), ("FC-R07", "tags")):
             registry.emit(cid, "info", "line", {"msg": f"{rule}: CHANGELOG.md has a code fence that never closes: not judged"})
-        return 0, 0
+        return 0, 0, []
     for i, ln in enumerate(all_lines):
         if i in code:
             continue
@@ -232,7 +237,7 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
             elif not re.match(r"^\[?unreleased\]?\b", title, re.IGNORECASE):
                 other += 1      # any other section, either level, is one not recognised
             continue
-        sections[-1][1].append(ln)
+        sections[-1][1].append((i, ln))
     asks: list[str] = []
     tags = leftovers.git_lines(root, "tag", "--list")
     if tags is None:
@@ -249,18 +254,29 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN) -> tuple[
     else:
         registry.emit("FC-R07", "pass", "line", {"msg": f"tags: {len(tags)} tag{'s' if len(tags) != 1 else ''} beside "
                                                f"{releases} release section{'s' if releases != 1 else ''}"})
-    refs: list[str] = []
+    refs: list[tuple[str, tuple[int, int, str] | None]] = []   # the question; line, column and slug of a fix
     for name, lines in sections:
-        text = " ".join(x.strip() for x in lines)   # a list wrapped over lines is read whole
+        text = " ".join(x.strip() for _, x in lines)   # a list wrapped over lines is read whole
+        place = [(i, k) for i, x in lines for k in [*range(len(x) - len(x.lstrip()), len(x.rstrip())), -1]] if lines else []
+        until = next((i for i, x in lines if RELEASE_INSIDE.match(x)), len(all_lines)) if name.lower() == "unreleased" else 0
         for q in QUALIFIED_THEN_BARE.finditer(text):
-            for n in re.findall(r"#(\d+)", q.group(2)):
-                refs.append(f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?")
+            for b in re.finditer(r"#(\d+)", q.group(2)):
+                n, (i, k) = b.group(1), place[q.start(2) + b.start()]
+                fix = (i, k, q.group(1)) if i < until else None
+                refs.append((f"changelog: [{name}] names #{n} right after {q.group(1)}#...: is it {q.group(1)}#{n}?", fix))
     left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over
-    for msg in refs[:left]:
+    fixes: dict[int, dict] = {}   # two numbers asked about on one line are one corrected line
+    for msg, fix in reversed(refs[:left]):   # from the right, so a column read before still holds
+        if fix:
+            i, k, slug = fix
+            d = fixes.setdefault(i, {"file": "CHANGELOG.md", "line": i + 1, "text": all_lines[i], "why": "", "when": ""})
+            n = re.match(r"#\d+", d["text"][k:]).group(0)   # type: ignore[union-attr]
+            d.update(text=d["text"][:k] + slug + d["text"][k:], when=f"if {n} is {slug}'s" + (", and " + d["when"][3:] if d["when"] else ""))
+    for msg, _ in refs[:left]:
         registry.emit("FC-R06", "review", "line", {"msg": msg}, reader="the person, who knows which repository it meant")
     if not refs:
         registry.emit("FC-R06", "pass", "line", {"msg": "changelog: no bare #N follows another repository's reference"})
-    return len(asks) + min(len(refs), left), max(0, len(refs) - left)
+    return len(asks) + min(len(refs), left), max(0, len(refs) - left), [fixes[i] for i in sorted(fixes)]
 
 
 def story_anchor(root: Path, prev: str | None) -> tuple[list[str], str | None]:
@@ -320,7 +336,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     # One cap for the run (#1109): when the records are read, CHANGELOG.md's questions take one
     # slot and records-check the rest, so neither crowds the other out; one line counts the rest.
     reads = host != "gitlab" and bool(repo) and (network or bool(os.environ.get("RECORDS_CHECK_API_DIR")))
-    asked, deferred = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
+    asked, deferred, fixes = check_changelog_records(root, 1 if reads else QUESTIONS_PER_RUN)
 
     def rest_line(extra: int = 0) -> None:
         if deferred + extra:
@@ -343,15 +359,18 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     since, window, advance = records_window(repo, since, every)
     doc = read_records(root, repo, host, since, window, advance, every, story, asked, rest_line)
     if doc is not None:
-        offer_drafts(given or str(root), repo, doc)
+        offer_drafts(given or str(root), repo, doc, fixes)
 
 
-def offer_drafts(root: str, repo: str, doc: dict) -> None:
+def offer_drafts(root: str, repo: str, doc: dict, fixes: list[dict]) -> None:
     """The line each question shown can be answered with, drafted before the person is asked (#1109):
     records-write.py --offer fixes the drafts in the state file, after this run wrote it, and the lines
-    here show them. Nothing public is written; a later turn writes the one draft the person approves."""
-    asks = doc.get("asks")
-    if not isinstance(asks, list) or not asks:
+    here show them. Nothing public is written; a later turn writes the one draft the person approves.
+    The line of a file a question is about (`fixes`, and records-check.py's `lines`) is shown corrected and
+    nothing more: no file, branch or pull request changes, and it has no id to approve."""
+    asks, lines = (x if isinstance(x, list) else [] for x in (doc.get("asks"), doc.get("lines")))
+    lines = fixes + lines
+    if not asks and not lines:
         return
     say = lambda msg: registry.emit("FC-R00", "info", "line", {"msg": msg})
     cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-write.py"), "--repo", repo, "--offer", f"--root={root}"]
@@ -359,12 +378,20 @@ def offer_drafts(root: str, repo: str, doc: dict) -> None:
     # check after it reads another repository of the owner's.
     read = sorted({str(x) for x in doc.get("read") or []} | web.repositories_read)
     try:
-        r = subprocess.run(cmd, input=json.dumps({"asks": asks, "ending": doc.get("ending"), "read": read}), capture_output=True,
+        r = subprocess.run(cmd, input=json.dumps({"asks": asks, "ending": doc.get("ending"), "read": read, "lines": lines}), capture_output=True,
                            encoding="utf-8", timeout=600, check=False)
         got = json.loads(r.stdout)
-        drafts, dropped, later = got["drafts"], got["dropped"], got["later"]
+        drafts, dropped, later, lines = got["drafts"], got["dropped"], got["later"], got["lines"]
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         say("drafts: not made (records-write.py gave no answer), so nothing can be written from this run")
+        return
+    ready = [x for x in lines if not x["why"]]
+    if lines:
+        say(f"file drafts: {len(ready)} corrected line{'s' * (len(ready) != 1)}, shown only: no file, branch or pull request is changed"
+            if ready else "file drafts: no corrected lines")
+    for x in lines:
+        say(f"  {x['file']} line {x['line']}, {x['when']}: \"{x['text']}\"" if not x["why"] else f"  no draft for {x['file']} line {x['line']}: {x['why']}")
+    if not asks:
         return
     # A heading of the record is shown, never written: its control characters stay out of the report.
     plain = lambda s: "".join(c for c in s if c.isprintable())[:80]

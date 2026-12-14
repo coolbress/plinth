@@ -1000,6 +1000,19 @@ do. Each line it prints comes out as one result:
   or came back empty; else it shows the difference, adds the line, reads the
   issue back, and counts what is connected, still open or skipped. GitHub
   keeps the line in the issue's edit history, also after someone removes it.
+- **File drafts (#1109):** for two questions the run also prints the line of a
+  file as it would read once corrected, under `file drafts`: a decisions-page
+  line citing a reversed record (FC-R05), with the later issue and the date of
+  the reversal in place of the old ones, and a bare number under
+  `[Unreleased]` in `CHANGELOG.md` (FC-R06), with the other repository's name
+  before it. Each says what must be true for it to be right: the words of a
+  decisions-page line are the person's to check. They are shown only: no file,
+  branch or pull request is changed, and there is no id to approve. A released
+  section gets none. A line gets a `no draft` line with why when it is in or
+  holds a comment, holds a character the screen does not show or one of this
+  machine's names (as for the drafts above), cites the issue more than once, or
+  has a date that is not right before that citation alone. When the records are
+  not read (GitLab, `--no-network`), there are none.
 - **Old debt (#1109):** a convention rule (FC-R11's ending, FC-R04's
   criteria and ending, FC-R13's trailer) applies from the first commit
   that added any spelling of its text the checker reads as the same (case,
