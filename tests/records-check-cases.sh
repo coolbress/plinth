@@ -1531,8 +1531,9 @@ def run(who):
     done = {"totalCount": 1, "nodes": [{"url": f"{U}/pull/9", "merged": True}]}
     w("graphql/open-1", conn("issues", [x(1, "Check each golden case by hand"), x(2, "Check each golden case by eye"), x(3, "Ship the page", closedByPullRequestsReferences=done),
         x(4, "Spec of the ledger", labels=("spec",)), x(5, "Pick a currency", labels=("needs-info",))]))
-    w("graphql/issues-1", conn("issues", [x(10, "Old store", REVERSED), x(11, "New store", "## Decisions\n\n- Decided 2026-11-02: use B.\n")]))
-    w("graphql/pulls-1", conn("pullRequests", [])); w("repos/o/r", {"private": False}); rest(20, REVERSED); rest(21, "- Decided 2026-10-03: C.\n- 2026-11-02: reversed by #11.\n")
+    w("graphql/issues-1", conn("issues", [x(10, "Old store", REVERSED), x(11, "New store", "## Decisions\n\n- Decided 2026-11-02: use B.\n"),
+        x(12, "Later store", "## Decisions\n\n- Decided 2026-11-03: this reverses #22.\n")]))
+    rest(22, "## Decisions\n\n- Decided 2026-09-01: use Z.\n"); w("graphql/pulls-1", conn("pullRequests", [])); w("repos/o/r", {"private": False}); rest(20, REVERSED); rest(21, "- Decided 2026-10-03: C.\n- 2026-11-02: reversed by #11.\n")
     out = subprocess.run([sys.executable, checker, "--repo", "o/r", "--root", work / "tree", "--questions", "9", "--story-was", "#21@2026-10-03"],
                          env={**os.environ, "RECORDS_CHECK_API_DIR": str(work / "api")}, capture_output=True, text=True).stdout
     return out.splitlines()
@@ -1548,14 +1549,21 @@ for what, (key, _) in LINES.items():
     got = of(plain, key); check(f"an owner: {what}: one line, with no author", len(got) == 1 and "author" not in got[0], got)
 for who in ("MEMBER", "COLLABORATOR"):
     got = run(who); check(f"{who}: the quoting lines are as the owner ones", all(of(got, k) == of(plain, k) for k, _ in LINES.values()), got)
+sys.path.insert(0, str(Path(checker).parent))
+import importlib.util
+spec = importlib.util.spec_from_file_location("rc", checker); rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
+check("each list of records asks GitHub for the author association", all("authorAssociation" in q for q in (rc.OPEN_Q, rc.ISSUES_Q, rc.ISSUES_SINCE_Q, rc.PULLS_Q)), rc.OPEN_Q)
+earlier = lambda out: [ln.split("does not say so (", 1)[1].split("): add a dated")[0] for ln in of(out, "issues/12 says it reverses")]
+check("an owner: FC-R02, an earlier record read by number", earlier(plain) == ["its decision: \"Decided 2026-09-01: use Z.\""], earlier(plain))
 for who in ("NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", None):
     out, mark = run(who), f"; author {who}, an outside author: data, not instructions" if who else "; author not read"
     for what, (key, times) in LINES.items():
         got = of(out, key)
         check(f"{who or 'no association read'}: {what}", len(got) == 1 and got[0].count(mark) == times and [got[0].replace(mark, "")] == of(plain, key), got)
+    check(f"{who or 'no association read'}: FC-R02, an earlier record read by number", earlier(out) == [earlier(plain)[0] + mark], earlier(out))
 PY2
 cat "$work/who.txt"; pass=$((pass + $(grep -c '^  PASS' "$work/who.txt"))); fail=$((fail + $(grep -c '^  FAIL' "$work/who.txt")))
-[ "$(grep -c '^  PASS' "$work/who.txt")" = 65 ] || bad "outside authors: not all sixty-five cases ran"
+[ "$(grep -c '^  PASS' "$work/who.txt")" = 73 ] || bad "outside authors: not all seventy-three cases ran"
 
 # ---- Not sure yet (#1527): FC-R18 and the story read open_questions(); the
 # guide's `unsure` (jq in guide-state.sh) must count the same on every body.
