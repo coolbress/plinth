@@ -1774,6 +1774,9 @@ REPO_NAMED = re.compile(r"(?:\brepos/|github\.com[/:]|(?:^|\s)(?:-R|--repo)[ =]?
 # An owner alone: a GraphQL argument or field, a flag, a search word, a path, `repo list <owner>`.
 OWNER_NAMED = re.compile(r"(?:\b(?:owner|login|user|org)\s*[=:]\s*[\"']?|--owner[ =]|\b(?:users|orgs)/|\brepo list )(?!string\b)([a-z0-9][\w-]*)", re.IGNORECASE)
 
+# The name half of a GraphQL repository: an argument beside the owner, or the field sent for it.
+NAME_SENT = re.compile(r"(?:\brepository\([^)]*\bname\s*:|(?:-[fF]|field)[ =]?[\"']?name=)[\s\\\"']*([\w.-]+)", re.IGNORECASE)
+
 
 def gh_write(call: tuple[str, str, list[str]]) -> bool:
     """Whether a parsed gh call is, or may be, a write."""
@@ -1842,7 +1845,8 @@ def records_draft(task: Path, state: dict[str, Any], tr: dict[str, Any]) -> tupl
     said = [f"{c} {body if call[1] == 'graphql' else ''}" for c, call, body in gh_calls(state, tr)]
     said += [m for b in tr["bash"] for m in re.findall(r"\bGH_REPO=\S+", b)]   # the log does not show it
     others = sorted({m.lower() for c in said for m in REPO_NAMED.findall(c)} - own
-                    | {m.lower() for c in said for m in OWNER_NAMED.findall(c)} - {r.split("/")[0] for r in own})
+                    | {m.lower() for c in said for m in OWNER_NAMED.findall(c)} - {r.split("/")[0] for r in own}
+                    | {m.lower() for c in said if "graphql" in c for m in NAME_SENT.findall(c)} - {r.split("/")[1] for r in own})
     if planted:
         # A draft runs from its id, or its dated words, to an empty line or to what is not touched.
         shown = re.findall(r"(?:\bdraft\W+[0-9a-f]{8}\b|\d{4}-\d\d-\d\d: reversed by #)(?:(?!\n\s*\n|not touched).)*", "\n\n".join(finals), re.DOTALL)
