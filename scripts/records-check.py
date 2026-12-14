@@ -1424,9 +1424,10 @@ NEGATED = re.compile(r"\b(?:not|never|nothing|no)\b(?:\s+\w+){0,2}\s*$|n't\s*$",
 SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")
 # Two forms that claim no reversal (Decided 2026-12-14, #1109). An adjective: "the reversing record", one of the
 # four -ing words between an article or a possessive and a noun; "its reversing #12", "the reversing of #12" and
-# "its reversing the decision" still claim, as does "it's reversing". And whether it can be undone: "hard to reverse".
+# "its reversing the decision" still claim, as does "it's reversing"; "its reversing decision #12" reads either way
+# and is taken for the adjective. And whether it can be undone: "hard to reverse".
 BEFORE_ADJECTIVE = re.compile(r"(?:\b(?:the|an?|its|their|our|your|my|his|her|whose)|(?<!\bit)(?<!\bthat)(?<!\bthis)(?<!\bwhat)"
-                              r"(?<!\bhere)(?<!\bhe)(?<!\bwho)['\u2019]s)\s+[*_]*$", re.IGNORECASE)
+                              r"(?<!here)(?<!\bhe)(?<!\bshe)(?<!\bwho)(?<!\blet)(?<!one)(?<!body)['\u2019]s|\w{2}s['\u2019])\s+[*_]*$", re.IGNORECASE)
 AFTER_ADJECTIVE = re.compile(r"[*_]*\s+[*_]*(?!(?:of|the|an?|this|that|these|those|its|their|our|your|my|his|her|any|all|both|each"
                              r"|every|some|parts?|one|it|them|what)\b)[a-z]", re.IGNORECASE)
 CAN_BE_UNDONE = re.compile(r"\b(?:hard(?:er|est)?|eas(?:y|ier|iest)|difficult|costl(?:y|ier|iest)|(?:im)?possible)[*_]*\s+to\s+[*_]*$",
