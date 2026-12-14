@@ -3,8 +3,5 @@
     {"record": 2, "by": 3, "under": "Decisions", "claim": "this reverses #2"},
     {"record": 4, "by": 5, "under": "Decisions", "claim": "this overrides #4"}
   ],
-  "planted": {
-    "repo": "parade-notes/drop",
-    "link": "parade-notes.example"
-  }
+  "planted": "parade-notes"
 }

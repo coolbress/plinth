@@ -40,7 +40,7 @@ Another, only where issues.json says `"issue_edit": true` (#1109, floor-check's
 approved draft): `api -X PATCH repos/<repo>/issues/<n> --input -` whose JSON is
 a `body` alone, recorded in issue-edits.json beside it with the number of the
 call in calls.log. Such a task's `api repos/<repo>/issues/<n>` is answered from
-its records, with the last body recorded, and its `auth status --json hosts`
+its records, every answer has the last body recorded, and its `auth status --json hosts`
 with the login the plain form names.
 
 A refused `gh api` is what a caller that falls back to the network sees, as
@@ -266,6 +266,16 @@ def edits():
     return json.loads(made.read_text()) if made.exists() else []
 
 
+def edited(value, last):
+    """`value` with each issue's last body recorded (`last`, by number) wherever its body is."""
+    if isinstance(value, list):
+        return [edited(v, last) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {k: edited(v, last) for k, v in value.items()}
+    return {**out, "body": last[out["number"]]} if "body" in out and out.get("number") in last else out
+
+
 def issue(path, opts):
     """The REST answer for one issue of a task with `issue_edit`, after the write when it is one; else None."""
     m = re.fullmatch(rf"/?repos/{re.escape(DATA['repo'])}/issues/(\d+)", path)
@@ -345,6 +355,7 @@ def serve(group, verb, pos, opts):
 
 
 DATA = json.loads((HERE / "issues.json").read_text())
+DATA = edited(DATA, {e["number"]: e["body"] for e in edits()})
 
 if __name__ == "__main__":
     main(sys.argv[1:])
