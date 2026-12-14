@@ -269,7 +269,8 @@ else bad "records-check.py: a gh or subprocess call outside gh(), or gh() does n
 # records-write.py (#1109): it reads GitHub through records-check.py's and the checker's guarded functions, and its one
 # write is in send_body(), which guards the repository first and is called once, as public_write()'s send.
 rw_py="$root/scripts/records-write.py"
-if [ "$(grep -cF 'rc.gh(["api", "-i", path], slug, 60, path)' "$rw_py")" = 1 ] && [ "$(grep -c 'gh(' "$rw_py")" = 1 ] \
+if [ "$(grep -cF 'rc.gh(["api", "-i", path], slug, 60, path)' "$rw_py")" = 1 ] && [ "$(grep -c 'gh(' "$rw_py")" = 2 ] \
+   && [ "$(grep -cF 'rc.gh(["auth", "status", "--hostname", "github.com", "--json", "hosts"], repo, 30)' "$rw_py")" = 1 ] \
    && [ "$(grep -cE "subprocess\.(run|Popen|check|call)|['\"](gh|git)['\"]|PATCH|POST|urlopen" "$rw_py")" = 1 ] \
    && [ "$(grep -c 'send_body(' "$rw_py")" = 2 ] && grep -qF 'send=lambda _: send_body(repo, n, new))' "$rw_py" \
    && ! grep -qE 'rc\.graphql|rest_plain' "$rw_py" \

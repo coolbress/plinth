@@ -986,8 +986,11 @@ do. Each line it prints comes out as one result:
   text (`- YYYY-MM-DD: reversed by #N.`, a fixed form that holds only a date
   and a number), and an id. At most 3. A question it cannot draft for gets a
   `no draft` line with why: the issue could not be read, its body is empty,
-  the line would not show where it goes, or this repository is public and the
-  run read one that is private or not known to be public. No other question
+  the line would not show where it goes, this repository is public and the
+  run read one that is private or not known to be public, or the line holds a
+  name of this machine: its user or host, an account `gh auth status` lists,
+  or a folder in the checkout's path. With no login read there is no draft, and
+  no write: a name that is not known cannot be refused. No other question
   has a draft: closing a parent is the person's, after its ending is written.
   The drafts wait in the state file. A later run replaces them.
   The write is `scripts/records-write.py --draft <id>`, one approved draft at

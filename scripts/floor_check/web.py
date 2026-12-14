@@ -232,7 +232,7 @@ def write_refusals(text: str, repo: str, machine: frozenset[str] | set[str] = fr
     for x in names:
         # Bounded as machine values are: `_name_` emphasis does not hide it.
         for m in re.finditer(WRITE_LEFT + re.escape(x) + WRITE_RIGHT, plain, re.IGNORECASE):
-            at(m.start(), "this machine's user or host name")
+            at(m.start(), "this machine's user, host, account or folder name")
     # Every machine value, wherever it stands: Markdown markers or punctuation
     # around it (`**login**`, `login!`) do not hide it.
     for v in sorted(machine):

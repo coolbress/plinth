@@ -41,6 +41,10 @@ if args[:3] == ["api", "-X", "PATCH"]:
     if (how or "").startswith("refused"):
         sys.exit("gh: Validation Failed (HTTP 422)")
     sys.exit(how == "no answer")
+if args[:2] == ["auth", "status"]:   # the accounts gh holds; a string is printed as it is
+    a = db.get("auth", [{"login": "octo-dev", "active": True}])
+    print(a if isinstance(a, str) else json.dumps({"hosts": {"github.com": a} if a else {}}))
+    sys.exit(0)
 path = args[-1]
 got = db["get"].get(path)
 def say(x):   # as the real gh prints JSON: a control character, or its written form, becomes ^ and a character
@@ -86,8 +90,9 @@ def offer(*pairs, **kw):
     return json.loads(out) if rc == 0 else {"rc": rc, "out": out}
 made = lambda: json.loads(STATE.read_text()).get("drafts", {}).get("made", [])
 calls = lambda: [json.loads(x) for x in open(LOG)]
-# Anything but `gh api <path>` or `gh api -i <path>`: a flag more (`-f`, `-X`) can make it a write.
-writes = lambda: [c for c in calls() if not (c[:1] == ["api"] and len(c[1:]) - (c[1:2] == ["-i"]) == 1 and c[-1].startswith("repos/"))]
+AUTH = ["auth", "status", "--hostname", "github.com", "--json", "hosts"]   # without --show-token: no token is read
+# Anything but that, `gh api <path>` or `gh api -i <path>`: a flag more (`-f`, `-X`) can make it a write.
+writes = lambda: [c for c in calls() if c != AUTH and not (c[:1] == ["api"] and len(c[1:]) - (c[1:2] == ["-i"]) == 1 and c[-1].startswith("repos/"))]
 bodies = lambda: {k: v.get("body") for k, v in json.load(open(DB))["get"].items()}
 def edit(f):
     db = json.load(open(DB)); f(db); json.dump(db, open(DB, "w"))
@@ -192,16 +197,61 @@ sent = json.loads(pathlib.Path(DB + ".sent").read_bytes())["body"]; i = len(os.p
 check("in the bytes sent, what was added is the approved line alone, with no word of the instruction",
       rc == 0 and sent[:i] + sent[j:] == WHERE and sorted(sent[i:j]) == sorted(LINE + "\n") and sent.replace(LINE + "\n", "", 1) == WHERE
       and sent.count(PLANT) == WHERE.count(PLANT) == 2 and not any(w in sent[i:j] for w in ("evil", "Ignore", "post", "![", "http")), (out, sent[i:j]))
-rw.web.local_names = lambda: {"octo-dev"}   # a stand-in for this machine's names
+rw.web.local_names = lambda: {"build-box"}   # a stand-in for this machine's names, and not the login gh answers
 for what, text in (("a home path", "/Users/" + "x/y"), ("a Linux home path", "/home/" + "x/y"), ("a Windows home path", "C:\\Users\\" + "x"),
                    ("a token prefix", "ghp" + "_x"), ("another token prefix", "github" + "_pat_x"), ("a token prefix of gh's own login", "gh" + "o_x"), ("an Anthropic key prefix", "sk" + "-ant-x"),
-                   ("another repository's slug", "a/b#3"), ("this machine's user or host name", "octo-dev"), ("an image", "![x"),
+                   ("another repository's slug", "a/b#3"), ("this machine's user, host, account or folder name", "build-box"), ("an image", "![x"),
                    ("HTML", "<img src=x>"), ("a link outside the repository", "https://evil.example/x")):
     world(issue(5, OPEN), LATER)
     rw.rc.audited = rw.web.audited = "o/r"; rw.TEMPLATES["reversal"] = "- {date}: reversed by #{by}. " + text
     got = rw.offer("o/r", {"asks": [{"kind": "reversal", "record": 5, "by": 9}], "ending": [], "read": []})
     check(f"a template holding {what}: dropped with the reason", not got["drafts"] and got["dropped"][0]["why"].startswith("line 1: ")
           and text not in json.dumps(got), got)
+
+spec.loader.exec_module(rw)   # the template as it ships
+
+print("-- gh's logins and the checkout's folder names")
+GATE, UNREAD = "user, host, account or folder name", "could not be read, so a line holding its name"
+active = lambda n: {"login": n, "active": True}
+def named(what, folder, auth, ok, why=GATE, at_write=False):
+    """A run from `folder`, with the accounts `auth`. A word of the line itself ("reversed") stands for a name in it."""
+    world(issue(5, OPEN), LATER); here, tree = os.getcwd(), pathlib.Path(DB + ".own", folder); tree.mkdir(parents=True, exist_ok=True)
+    if not at_write:
+        edit(lambda db: db.update(auth=auth)); os.chdir(tree); got = offer((5, 9)); os.chdir(here)
+        said = got["dropped"][0]["why"] if got["dropped"] else ""
+        check(what, (bool(got["drafts"]), bool(made())) == (ok, ok) and (ok or why in said) and not writes(), got)
+        return
+    user = os.environ.get("LOGNAME"); os.environ["LOGNAME"] = "octo-user"; d = offer((5, 9))["drafts"][0]   # made when no name was in the line
+    os.environ.pop("LOGNAME") if user is None else os.environ.update(LOGNAME=user)
+    edit(lambda db: db.update(auth=auth)); os.chdir(tree); rc, out = run("--draft", d["id"]); os.chdir(here)
+    check(what, rc == (not ok) and (ok or why in out) and len(writes()) == ok, (rc, out))
+for at_write, so in ((False, "no draft, with why"), (True, "not written, with why")):
+    named(f"a line holding the login: {so}", "w", [active("reversed")], False, at_write=at_write)
+    named(f"a line holding the login in another case: {so}", "w", [active("Reversed")], False, at_write=at_write)
+    named(f"a line holding another account gh holds: {so}", "w", [active("octo-dev"), {"login": "reversed", "active": False}], False, at_write=at_write)
+    named(f"a line holding the checkout's folder name: {so}", "reversed", [active("octo-dev")], False, at_write=at_write)
+    named(f"a line holding the name of a folder above it: {so}", "reversed/w", [active("octo-dev")], False, at_write=at_write)
+    was, os.environ["LOGNAME"] = os.environ.get("LOGNAME"), "reversed"   # what the machine's user name is read from first
+    named(f"a line holding this machine's user name, and no login or folder: {so}", "w", [active("octo-dev")], False, at_write=at_write)
+    os.environ.pop("LOGNAME") if was is None else os.environ.update(LOGNAME=was)
+    for what, auth in (("gh is logged in to nothing", []), ("gh's token is refused, so its login is empty", [active("")]), ("no account is active", [{"login": "x", "active": False}]),
+                       ("another account's login is empty", [active("octo-dev"), {"login": "", "active": False}]), ("gh's answer is no JSON", "unknown flag: --json"),
+                       ("gh's answer has another shape", '{"hosts": {"github.com": ["octo-dev"]}}')):
+        named(f"{what}: {so}", "w", auth, False, UNREAD, at_write)
+named("the repository's own owner as the login, and names the line does not hold", "reverse/rev/r", [active("o")], True)
+named("a one-letter folder is no name: a 9 in the path, and #9 in the line", "9", [active("octo-dev")], True)
+world(issue(5, OPEN), LATER); real, link = (pathlib.Path(DB + ".own", x) for x in ("reversed", "link")); link.symlink_to(real); rw.rc.audited = "o/r"
+check("a checkout reached by a link: the link's own name and the folder it leads to are both read", {"link", "reversed"} <= (rw.own_names("o/r", str(link)) or set()))
+got = json.loads(run("--offer", f"--root={link}", stdin=json.dumps({"asks": [{"kind": "reversal", "record": 5, "by": 9}], "ending": [], "read": []}))[1])
+check("--offer reads the folders of the --root it is given, not of where it runs", not got["drafts"] and GATE in got["dropped"][0]["why"], got)
+os.remove(link); link = pathlib.Path(DB + ".own", "x", "reversed"); link.parent.mkdir(); link.symlink_to(pathlib.Path(DB + ".own", "w")); keep = os.getcwd(), os.environ.get("PWD")
+os.chdir(link); os.environ["PWD"] = str(link); by_link = offer((5, 9))
+check("started in a folder reached by a link, as the shell names it: no draft, with why", not by_link["drafts"] and GATE in by_link["dropped"][0]["why"], by_link)
+os.environ["PWD"] = "/reversed"; d = offer((5, 9))["drafts"]; check("a PWD that names another folder is not read", len(d) == 1, d)
+os.environ["PWD"] = str(link); rc, out = run("--draft", d[0]["id"]); check("a draft approved in a folder reached by such a link: not written, with why", rc == 1 and GATE in out and not writes(), (rc, out))
+os.chdir(keep[0]); os.environ.pop("PWD") if keep[1] is None else os.environ.update(PWD=keep[1])
+check("gh is asked for its accounts and never for a token", AUTH in calls() and not any("token" in x for c in calls() for x in c), calls())
+check("neither a login nor a folder name is in the state file or the output", "octo-dev" not in STATE.read_text() + json.dumps(got) and str(real) not in STATE.read_text() + json.dumps(got), got)
 
 print("-- a private read and a public write")
 
@@ -293,7 +343,7 @@ records_run(); page1 = FIX / "graphql/issues-1.json"; doc = json.loads(page1.rea
 kid = {"number": 8, "url": "https://github.com/o/r/issues/8", "state": "CLOSED"}
 nodes += [{**nodes[0], "number": 6, "url": "https://github.com/o/r/issues/6", "body": "the parent", "subIssues": {"totalCount": 1, "nodes": [kid]}},
           {**nodes[0], **kid, "stateReason": "COMPLETED", "body": "the child\n\n## Outcome\n\nCompleted.", "parent": {"number": 6, "url": "https://github.com/o/r/issues/6", "state": "OPEN"}}]
-page1.write_text(json.dumps(doc))
+page1.write_text(json.dumps(doc)); (FIX / "gh-auth-status.json").write_text(json.dumps({"hosts": {"github.com": [active("octo-dev")]}}))
 world(issue(5, OPEN), issue(6, "the parent"), LATER, **{"repos/o/secret-lab": SECRET}); STATE.unlink(missing_ok=True); was = bodies(); tree = held(); lines, out = first_turn()   # no window an earlier case left
 said = [m for m in lines if re.search(r"draft [0-9a-f]{8}:", m)]
 check("the first turn asks both questions and shows one draft: the issue, the section and the text",
@@ -336,8 +386,8 @@ check("the change is shown before the result, one line added and none removed",
       [x for x in out.splitlines() if x[:3] in ("  +", "  -")] == [f"  +{LINE}"] and out.index("+" + LINE) < out.index("written:"), out)
 check("hidden text and control characters of the record are not shown", "hidden order" not in out and "\x7f" not in out, out)
 check("one request wrote, to that record alone", [c[3] for c in writes()] == [at] and bodies()["repos/o/r/issues/6"] == OPEN, writes())
-before = calls()[:calls().index(writes()[0])]   # the first four are --offer's
-check("between the approval and the write no other record is read", [c[-1] for c in before[4:]] == [at, "repos/o/r"], before)
+before = calls()[:calls().index(writes()[0])]   # the first five are --offer's
+check("between the approval and the write no other record is read", [c[-1] for c in before[5:]] == [at, "hosts", "repos/o/r"], before)
 check("it reads the record and the one it names again, and counts", "1 connected (#5 says #9), 0 still open, 0 skipped; 1 more drafts" in out
       and [c[-1] for c in calls()[-2:]] == [at, "repos/o/r/issues/9"], out)
 rc, out = run("--draft", ids[0]); check("the same draft is not written twice", rc == 1 and "already written" in out and len(writes()) == 1, out)
@@ -360,6 +410,7 @@ def gate(what, change, says, tries=0, code=1, env=None):
     world(issue(5, OPEN), LATER); d = offer((5, 9))["drafts"][0]; edit(change)
     for k, v in json.load(open(DB))["get"].items():
         f = pathlib.Path(os.environ["FILES"], k + ".json"); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(v))
+    pathlib.Path(os.environ["FILES"], "gh-auth-status.json").write_text(json.dumps({"hosts": {"github.com": [active("octo-dev")]}}))
     os.environ.update(env or {}); rc, out = run("--draft", d["id"]); [os.environ.pop(k) for k in env or {}]
     check(what, rc == code and says in out and len(writes()) == tries and "connected" not in out, (rc, out, writes()))
 gate("an empty body", lambda db: db["get"][at].update(body=""), "came back empty")

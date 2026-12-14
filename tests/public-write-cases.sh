@@ -91,10 +91,10 @@ for prefix in ("ghp_", "github_pat_", "gho_", "sk-ant-"):
 for path, who in (("/Users/alice/work", "alice"), ("/home/carol/x", "carol"), ("C:\\Users\\bob\\x", "bob"),
                   ("~/dave-notes/x", "dave")):
     refused(f"a home path ({path.split(who)[0]}<name>)", f"Ran in {path}", "a home path", secret=who)
-refused("this machine's user name", "Checked on octo-dev's laptop", "this machine's user or host name", secret="octo-dev")
-refused("this machine's host name", "Checked on build-box", "this machine's user or host name", secret="build-box")
+refused("this machine's user name", "Checked on octo-dev's laptop", "this machine's user, host, account or folder name", secret="octo-dev")
+refused("this machine's host name", "Checked on build-box", "this machine's user, host, account or folder name", secret="build-box")
 for shown in ("Checked as _octo-dev_.", "Checked on **build-box**!", "Checked as `octo-dev`"):
-    refused(f"a local name inside Markdown: {shown.split()[-1][:2]}…", shown, "this machine's user or host name",
+    refused(f"a local name inside Markdown: {shown.split()[-1][:2]}…", shown, "this machine's user, host, account or folder name",
             secret="octo-dev" if "octo" in shown else "build-box", rs=[])
 refused("another repository's slug as a reference", "Moved from x/y#3", "another repository's slug", secret="x/y")
 refused("another repository's slug as a github.com path", "From github.com/x/y", "another repository's slug")
@@ -180,14 +180,14 @@ def g03(login):
 for login in ("security", "42", "ab"):
     refused(f"a machine login that is a common word, a number or short ({login})", f"Checked as {login}.",
             "a value from the machine area", rs=g03(login), names=set())
-refused("a two-character user and host name", "Checked as ab on pc.", "this machine's user or host name",
+refused("a two-character user and host name", "Checked as ab on pc.", "this machine's user, host, account or folder name",
         names={"ab", "pc"}, rs=[])
 win = [{"id": "FC-G01", "key": "on", "state": "pass", "kept": None,
         "msg": fc.REGISTRY["FC-G01"]["messages"]["on"].format(path="C:\\Users\\alice\\secret-app\\settings.json")}]
 refused("a folder of a Windows path from a machine result", "Checked folder secret-app.",
         "a value from the machine area", rs=win, names=set())
 refused("a host name that starts with the audited owner's name", "Checked on octo-dev.local.",
-        "this machine's user or host name", names={"octo-dev", "octo-dev.local"}, repo="octo-dev/r")
+        "this machine's user, host, account or folder name", names={"octo-dev", "octo-dev.local"}, repo="octo-dev/r")
 refused("a machine value that starts with the audited owner's name", "Checked as octo-dev-bot.",
         "a value from the machine area", rs=g03("octo-dev-bot"), names=set(), repo="octo-dev/r")
 passes("the audited owner as the login is still public", "By octo-dev, in octo-dev/r#3.\n", rs=g03("octo-dev"),
@@ -247,8 +247,8 @@ passes("the audited repository's own links and #N still pass",
        rs=[], names=set())
 # Markup inside a word, and a doubled slash, are read as GitHub shows them.
 for shown, rule in (("Checked /Us**er**s/bob/x.", "a home path"), ("Checked /Users//bob/x.", "a home path"),
-                    ("Checked /home//bob.", "a home path"), ("Checked ali**c**e.", "this machine's user or host name"),
-                    ("Checked a**lice**.", "this machine's user or host name"), ("Moved from x/**y**#3.", "another repository's slug"),
+                    ("Checked /home//bob.", "a home path"), ("Checked ali**c**e.", "this machine's user, host, account or folder name"),
+                    ("Checked a**lice**.", "this machine's user, host, account or folder name"), ("Moved from x/**y**#3.", "another repository's slug"),
                     ("Moved from x*/*y#3.", "another repository's slug"), ("From github.com/**x/y**.", "another repository's slug"),
                     ("Checked ~/*.", "a home path"), ("Checked /Users/_/x.", "a home path")):
     refused(f"markup or a doubled slash inside: {shown[8:24]!r}", shown, rule, rs=[], names={"alice"})
