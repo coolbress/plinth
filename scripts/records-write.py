@@ -11,7 +11,8 @@ read (records-check.py's `read`; asking whether one is public is not reading it,
 fixes at most three drafts in the records' state file, outside the repository: each one's record, text,
 place, and the record's time and hash as they stood, so what is approved later is what was shown. A
 draft's text is a fixed template filled with numbers and a date, never words of a record, and the
-public write gate's rules (#1119) read it first. A body is only added to: every byte that was there stays.
+public write gate's rules (#1119) read it first, with the names this script reads itself: gh's logins and
+the folders of the checkout's path. A body is only added to: every byte that was there stays.
 
 `--draft` takes one of those drafts, and only one. It reads that record alone, and when it is as it was
 when the draft was made, shows the difference and sends those bytes through public_write(); then it reads
@@ -46,6 +47,7 @@ WRITES_PER_RUN = 3   # #1109: drafts, and so public-record writes, in a run; the
 # What a write may say, by the question it answers. Slots: a date and this repository's numbers.
 TEMPLATES = {"reversal": "- {date}: reversed by #{by}."}
 NEW_SECTION = "## Decisions\n\n"   # for a record with neither of the sections a line goes under
+NAMES_UNREAD = "the login gh uses, or this folder's path, could not be read, so a line holding its name could not be refused"
 # HTML a blank line does not end, and the line under a heading written without `#`: what follows either is
 # not where the headings say it is, so such a body gets no draft.
 RAW_HTML = re.compile(r"\s{0,3}<(?:pre|script|style|textarea|\?|![A-Z\[])", re.IGNORECASE)
@@ -160,16 +162,39 @@ def not_public(repo: str, read: list) -> list[str]:
     return out
 
 
-def offer(repo: str, asked: dict) -> dict:
+def own_names(repo: str, root: str) -> set[str] | None:
+    """The names no public write holds (#1109): this machine's user and host, every account gh has for github.com,
+    and the folders of the checkout's path, as given and with links followed. None when an account or the path
+    could not be read: a name that is not known cannot be refused."""
+    try:
+        d = rc.fixture_dir()   # a test's files stand for gh's answer
+        said = (d / "gh-auth-status.json").read_text(encoding="utf-8") if d else \
+            rc.gh(["auth", "status", "--hostname", "github.com", "--json", "hosts"], repo, 30).stdout
+        accounts = json.loads(said)["hosts"]["github.com"]
+        logins = {a["login"] for a in accounts}
+        if not any(a.get("active") for a in accounts) or not all(isinstance(x, str) and x.strip() for x in logins):
+            return None
+        paths = [Path(root).absolute(), Path(root).resolve()]
+    except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    # Two characters and up, as the gate's other names: a one-letter folder is also a word of a text.
+    return web.local_names() | logins | {x for p in paths for x in p.parts if x != p.anchor and len(x) >= 2}
+
+
+def offer(repo: str, asked: dict, root: str = ".") -> dict:
     """Fix the drafts the person will be shown, and say which questions got none and why."""
     drafts, shown, dropped = [], [], []   # type: list[dict], list[dict], list[dict]
     ending = {x for x in asked["ending"] if isinstance(x, str)}
     asks = [a for a in asked["asks"] if a.get("kind") in TEMPLATES]
     date, later = adoption_record.today().isoformat(), []   # type: str, list[int]
+    names = own_names(repo, root) if asks else set()
     for a in asks:
         n, by = a.get("record"), a.get("by")
         if type(n) is not int or type(by) is not int or n == by:
             dropped.append({"record": None, "why": "the question names no two records"})
+            continue
+        if names is None:
+            dropped.append({"record": n, "why": NAMES_UNREAD})
             continue
         # A second line for one record waits: the first changes the body the second was drafted on.
         if len(drafts) == WRITES_PER_RUN or any(x["record"] == n for x in drafts):
@@ -193,7 +218,7 @@ def offer(repo: str, asked: dict) -> dict:
             continue
         at, insert, under = where
         d.update(new=under is None, at=at, insert=insert, updated=issue["updated_at"], body=hashlib.sha256(body.encode()).hexdigest())
-        if refused := web.write_refusals(render(d), repo):
+        if refused := web.write_refusals(render(d), repo, names=names):
             dropped.append({"record": n, "why": "; ".join(refused)})
             continue
         d["id"] = draft_id(d)
@@ -249,7 +274,7 @@ def kept(repo: str) -> tuple[dict, list[dict]]:
         return {}, []
 
 
-def write(repo: str, wanted: str) -> tuple[int, str]:
+def write(repo: str, wanted: str, root: str = ".") -> tuple[int, str]:
     """Write the one approved draft: the exit code and the line that says what happened."""
     state, made = kept(repo)
     d = next((x for x in made if x["id"] == wanted), None)
@@ -264,6 +289,9 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
     old = issue["body"]
     if issue["updated_at"] != d["updated"] or hashlib.sha256(old.encode()).hexdigest() != d["body"]:
         return 1, f"skipped: #{n} changed since its draft was shown, so it was not written: run floor-check records again"
+    names = own_names(repo, root)
+    if names is None:
+        return 1, f"skipped: #{n} was not written: {NAMES_UNREAD}"
     new = old[:d["at"]] + d["insert"] + old[d["at"]:]
     print(f"{repo}#{n}, the change:")
     # Shown as records-check.py reads a body: hidden text and control characters stay out of the chat.
@@ -272,7 +300,7 @@ def write(repo: str, wanted: str) -> tuple[int, str]:
         print("  " + "".join(c for c in ln if c.isprintable() or c == "\t")[:200], flush=True)
     web.repositories_read.update(state["drafts"].get("not_public") or [])
     try:
-        sent = web.public_write(f"#{n}'s line", d["insert"].replace("\r\n", "\n").strip("\n"), plan=render(d).encode(), repo=repo,
+        sent = web.public_write(f"#{n}'s line", d["insert"].replace("\r\n", "\n").strip("\n"), plan=render(d).encode(), repo=repo, names=names,
                                 public=is_public(repo), visibility=lambda _: True, send=lambda _: send_body(repo, n, new))
     except (web.WriteRefused, KeyError, ValueError) as e:
         return 1, f"skipped: {e}"
@@ -310,6 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--offer", action="store_true", help="fix the drafts for the questions on standard input; writes nothing public")
     what.add_argument("--draft", metavar="ID", action="append", help="write this one draft, which the person approved")
+    ap.add_argument("--root", default=".", metavar="DIR", help="the checkout, whose folder names no line may hold (default: this folder)")
     a = ap.parse_args(argv)
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="backslashreplace")   # a record's character the terminal cannot show stops nothing
@@ -319,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("one --draft at a time: each record is approved and written on its own")
     rc.audited = web.audited = a.repo
     if a.draft:
-        code, said = write(a.repo, a.draft[0])
+        code, said = write(a.repo, a.draft[0], a.root)
         print(said)
         return code
     try:
@@ -329,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(asked, dict) or not all(isinstance(asked.get(k), list) for k in ("asks", "ending", "read")):
         print("records-write: --offer reads a JSON object with the lists asks, ending and read on standard input", file=sys.stderr)
         return 2
-    print(json.dumps(offer(a.repo, asked)))
+    print(json.dumps(offer(a.repo, asked, a.root)))
     return 0
 
 

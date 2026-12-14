@@ -342,10 +342,10 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     since, window, advance = records_window(repo, since, every)
     doc = read_records(root, repo, host, since, window, advance, every, story, asked, rest_line)
     if doc is not None:
-        offer_drafts(repo, doc)
+        offer_drafts(root, repo, doc)
 
 
-def offer_drafts(repo: str, doc: dict) -> None:
+def offer_drafts(root: Path, repo: str, doc: dict) -> None:
     """The line each question shown can be answered with, drafted before the person is asked (#1109):
     records-write.py --offer fixes the drafts in the state file, after this run wrote it, and the lines
     here show them. Nothing public is written; a later turn writes the one draft the person approves."""
@@ -353,7 +353,7 @@ def offer_drafts(repo: str, doc: dict) -> None:
     if not isinstance(asks, list) or not asks:
         return
     say = lambda msg: registry.emit("FC-R00", "info", "line", {"msg": msg})
-    cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-write.py"), "--repo", repo, "--offer"]
+    cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-write.py"), "--repo", repo, "--offer", f"--root={root}"]
     # What the checks before this one read counts too (the owner's .github, for a file inherited from it); no
     # check after it reads another repository of the owner's.
     read = sorted({str(x) for x in doc.get("read") or []} | web.repositories_read)

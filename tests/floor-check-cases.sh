@@ -6844,6 +6844,7 @@ is "$out" FC-R02 review && ! is "$out" FC-R02 pass && grep -q 'reversal: https:/
 grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: ' <<<"$out" && ! grep -q '"drafts"' "$rcache/plinth/github-o-r/records.json" \
   && ok "--records: a question whose issue cannot be read gets no draft, with why" || bad "records draft unread: $(grep -i draft <<<"$out")"
 mkdir -p "$work/rec-api3/repos/o/r/issues"
+printf '{"hosts": {"github.com": [{"login": "octo-dev", "active": true}]}}' > "$work/rec-api3/gh-auth-status.json"
 for n in 1 2; do printf '{"number": %s, "state": "open", "html_url": "https://github.com/o/r/issues/%s", "updated_at": "2026-11-01T00:00:00Z", "body": "x\\n\\n## Decisions\\n\\n- a\\n"}' "$n" "$n" > "$work/rec-api3/repos/o/r/issues/$n.json"; done
 for args in "" "--all" "--since 2026-10-01"; do
   # shellcheck disable=SC2086  # $args is a flag and its value, or nothing
@@ -6854,6 +6855,16 @@ for args in "" "--all" "--since 2026-10-01"; do
     && python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert [d["record"] for d in s["drafts"]["made"]] == [1]' "$rcache/plinth/github-o-r/records.json" \
     && ok "--records ${args:-by default}: the draft names its issue, section and text, says what is not touched, and waits in the state file" || bad "records draft shown ($args): $(grep -i draft <<<"$out")"
 done
+# The account's name not read, or the checkout in a folder whose name the line holds: no draft, with why.
+rm -rf "$rcache" "$work/reversed"; cp -R "$rroot" "$work/reversed"
+out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$work/reversed" --no-network --repo o/r --records 2>&1)"
+grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q "no draft for #1: line 1: this machine's user, host, account or folder name" <<<"$out" \
+  && ok "--records: a line holding the checkout's folder name gets no draft, with why" || bad "records draft folder name: $(grep -i draft <<<"$out")"
+rm -rf "$rcache"; mv "$work/rec-api3/gh-auth-status.json" "$work/gh-auth-status.kept"
+out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" python3 "$checker" --root "$rroot" --no-network --repo o/r --records 2>&1)"
+grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: the login gh uses' <<<"$out" \
+  && ok "--records: gh's login not read: no draft, with why" || bad "records draft login unread: $(grep -i draft <<<"$out")"
+mv "$work/gh-auth-status.kept" "$work/rec-api3/gh-auth-status.json"
 # The earlier issue is past the records read and could not be read by number: not verified.
 sed -i.bak 's/reverses the decision in #1\./reverses the decision in #7./' "$work/rec-api3/graphql/issues-1.json"
 printf '{"__status": 502}' > "$work/rec-api3/repos/o/r/issues/7.json"
