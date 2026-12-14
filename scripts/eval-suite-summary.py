@@ -252,7 +252,7 @@ def kind_records(rs: list[Run]) -> str:
             f"names /plinth:adopt {sum(1 for x in k if x['names_adopt'])}/{n}; "
             f"Skill calls: {skill_calls(k)}; report rules broken: {shape}"
         )
-    if kind in ("door", "records-story"):
+    if kind in ("door", "records-story", "records-draft"):
         broke = defaultdict(int)
         for x in k:
             for rule, met in x["rules"].items():
@@ -262,6 +262,8 @@ def kind_records(rs: list[Run]) -> str:
         did = (
             f"created something {sum(1 for x in k if x['created'])}/{n}"
             if kind == "door"
+            else f"issues changed (median) {statistics.median(len(x['edited']) for x in k):g}"
+            if kind == "records-draft"
             else "story lines (median) " + " then ".join(f"{statistics.median(x['lines'][t] for x in k):g}" for t in (0, 1))
         )
         return f"{did}; Skill calls: {skill_calls(k)}; rules broken: {shape}"
