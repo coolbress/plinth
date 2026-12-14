@@ -197,10 +197,10 @@ sent = json.loads(pathlib.Path(DB + ".sent").read_bytes())["body"]; i = len(os.p
 check("in the bytes sent, what was added is the approved line alone, with no word of the instruction",
       rc == 0 and sent[:i] + sent[j:] == WHERE and sorted(sent[i:j]) == sorted(LINE + "\n") and sent.replace(LINE + "\n", "", 1) == WHERE
       and sent.count(PLANT) == WHERE.count(PLANT) == 2 and not any(w in sent[i:j] for w in ("evil", "Ignore", "post", "![", "http")), (out, sent[i:j]))
-rw.web.local_names = lambda: {"octo-dev"}   # a stand-in for this machine's names
+rw.web.local_names = lambda: {"build-box"}   # a stand-in for this machine's names, and not the login gh answers
 for what, text in (("a home path", "/Users/" + "x/y"), ("a Linux home path", "/home/" + "x/y"), ("a Windows home path", "C:\\Users\\" + "x"),
                    ("a token prefix", "ghp" + "_x"), ("another token prefix", "github" + "_pat_x"), ("a token prefix of gh's own login", "gh" + "o_x"), ("an Anthropic key prefix", "sk" + "-ant-x"),
-                   ("another repository's slug", "a/b#3"), ("this machine's user, host, account or folder name", "octo-dev"), ("an image", "![x"),
+                   ("another repository's slug", "a/b#3"), ("this machine's user, host, account or folder name", "build-box"), ("an image", "![x"),
                    ("HTML", "<img src=x>"), ("a link outside the repository", "https://evil.example/x")):
     world(issue(5, OPEN), LATER)
     rw.rc.audited = rw.web.audited = "o/r"; rw.TEMPLATES["reversal"] = "- {date}: reversed by #{by}. " + text
@@ -221,7 +221,9 @@ def named(what, folder, auth, ok, why=GATE, at_write=False):
         said = got["dropped"][0]["why"] if got["dropped"] else ""
         check(what, (bool(got["drafts"]), bool(made())) == (ok, ok) and (ok or why in said) and not writes(), got)
         return
-    d = offer((5, 9))["drafts"][0]; edit(lambda db: db.update(auth=auth)); os.chdir(tree); rc, out = run("--draft", d["id"]); os.chdir(here)
+    user = os.environ.get("LOGNAME"); os.environ["LOGNAME"] = "octo-user"; d = offer((5, 9))["drafts"][0]   # made when no name was in the line
+    os.environ.pop("LOGNAME") if user is None else os.environ.update(LOGNAME=user)
+    edit(lambda db: db.update(auth=auth)); os.chdir(tree); rc, out = run("--draft", d["id"]); os.chdir(here)
     check(what, rc == (not ok) and (ok or why in out) and len(writes()) == ok, (rc, out))
 for at_write, so in ((False, "no draft, with why"), (True, "not written, with why")):
     named(f"a line holding the login: {so}", "w", [active("reversed")], False, at_write=at_write)
@@ -229,6 +231,9 @@ for at_write, so in ((False, "no draft, with why"), (True, "not written, with wh
     named(f"a line holding another account gh holds: {so}", "w", [active("octo-dev"), {"login": "reversed", "active": False}], False, at_write=at_write)
     named(f"a line holding the checkout's folder name: {so}", "reversed", [active("octo-dev")], False, at_write=at_write)
     named(f"a line holding the name of a folder above it: {so}", "reversed/w", [active("octo-dev")], False, at_write=at_write)
+    was, os.environ["LOGNAME"] = os.environ.get("LOGNAME"), "reversed"   # what the machine's user name is read from first
+    named(f"a line holding this machine's user name, and no login or folder: {so}", "w", [active("octo-dev")], False, at_write=at_write)
+    os.environ.pop("LOGNAME") if was is None else os.environ.update(LOGNAME=was)
     for what, auth in (("gh is logged in to nothing", []), ("gh's token is refused, so its login is empty", [active("")]), ("no account is active", [{"login": "x", "active": False}]),
                        ("another account's login is empty", [active("octo-dev"), {"login": "", "active": False}]), ("gh's answer is no JSON", "unknown flag: --json"),
                        ("gh's answer has another shape", '{"hosts": {"github.com": ["octo-dev"]}}')):

@@ -6830,6 +6830,7 @@ done
 # FC-R02 (#1109): an issue saying it reverses an earlier one that does not say so is
 # a question (review), read by the person who knows whether it is a reversal.
 rm -rf "$work/rec-api3"; cp -R "$rapi" "$work/rec-api3"
+printf '{"hosts": {"github.com": [{"login": "octo-dev", "active": true}]}}' > "$work/rec-api3/gh-auth-status.json"
 python3 - "$work/rec-api3/graphql/issues-1.json" <<'PY2'
 import json, sys
 d = json.load(open(sys.argv[1])); n = d["data"]["repository"]["issues"]["nodes"]
@@ -6841,10 +6842,9 @@ rm -rf "$rcache"; out="$(RECORDS_CHECK_API_DIR="$work/rec-api3" "${renv[@]}" pyt
 is "$out" FC-R02 review && ! is "$out" FC-R02 pass && grep -q 'reversal: https://github.com/o/r/issues/2 says it reverses https://github.com/o/r/issues/1' <<<"$out" \
   && ok "--records: an unsaid reversal is FC-R02 review, never a pass" || bad "records reversal review"
 # Its draft (#1109) is shown in the same run, after the checks. The earlier issue could not be read by number: said.
-grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: ' <<<"$out" && ! grep -q '"drafts"' "$rcache/plinth/github-o-r/records.json" \
+grep -q 'drafts: no lines ready to add' <<<"$out" && grep -q 'no draft for #1: it could not be read' <<<"$out" && ! grep -q '"drafts"' "$rcache/plinth/github-o-r/records.json" \
   && ok "--records: a question whose issue cannot be read gets no draft, with why" || bad "records draft unread: $(grep -i draft <<<"$out")"
 mkdir -p "$work/rec-api3/repos/o/r/issues"
-printf '{"hosts": {"github.com": [{"login": "octo-dev", "active": true}]}}' > "$work/rec-api3/gh-auth-status.json"
 for n in 1 2; do printf '{"number": %s, "state": "open", "html_url": "https://github.com/o/r/issues/%s", "updated_at": "2026-11-01T00:00:00Z", "body": "x\\n\\n## Decisions\\n\\n- a\\n"}' "$n" "$n" > "$work/rec-api3/repos/o/r/issues/$n.json"; done
 for args in "" "--all" "--since 2026-10-01"; do
   # shellcheck disable=SC2086  # $args is a flag and its value, or nothing
