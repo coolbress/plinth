@@ -166,13 +166,17 @@ QUALIFIED_THEN_BARE = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/[\w.-]+)#\d+(
 QUALIFIED = re.compile(r"(?<![\w/.-])([A-Za-z0-9][\w.-]*/([\w.-]+))#\d")
 
 
-def bare_names(text: str, own: str | None) -> re.Pattern | None:
+def bare_names(text: str, own: str | None) -> tuple[dict[str, str], re.Pattern | None]:
     """`name #N` with the owner left out (`plinth-template #16`), for a name CHANGELOG.md itself writes as
-    `owner/name#N` elsewhere, with one owner: any other word before a number is only a word (#1109)."""
-    slugs = {name: slug for slug, name in QUALIFIED.findall(text) if slug.lower() != (own or "").lower()}
-    one = [n for n in slugs if len({s for s, name in QUALIFIED.findall(text) if name == n}) == 1]
-    return re.compile(rf"(?<![\w/.-])({'|'.join(map(re.escape, sorted(one, key=len, reverse=True)))})\s*"
-                      r"(#\d+(?:\s*(?:,|;|\band\b|&)\s*#\d+)*)") if one else None
+    `owner/name#N` elsewhere, with one owner: any other word before a number is only a word (#1109).
+    Never the audited repository's own name, whoever its owner is (a fork names the original's), so
+    nothing when `own` is not known. Returns each name's `owner/name`, and the pattern."""
+    owners: dict[str, set[str]] = {}
+    for slug, name in QUALIFIED.findall(text) if own else ():
+        owners.setdefault(name, set()).add(slug)
+    one = {n: min(s) for n, s in owners.items() if len(s) == 1 and n.lower() != (own or "").rpartition("/")[2].lower()}
+    return one, re.compile(rf"(?<![\w/.-])({'|'.join(map(re.escape, sorted(one, key=len, reverse=True)))})\s*"
+                           r"(#\d+(?:\s*(?:,|;|\band\b|&)\s*#\d+)*)") if one else None
 
 
 # A release heading in the forms changelogs use: `## [1.2.0]`, `## [v1.2.0]`, `## v1.2.0 (date)`,
@@ -218,8 +222,8 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN, own: str 
     sections and no tag; sections none of which is a recognisable release
     are not verified, never a pass. FC-R06: a bare `#N` right after
     `owner/name#M` in one list, or after such a repository's name alone (bare_names; not `own`,
-    the audited one), read per section with its lines joined (a list may wrap), outside code. No CHANGELOG.md: both an INFO. Returns the questions asked, those left
-    over, and the corrected line of each asked about under Unreleased, for offer_drafts: a released
+    the audited one), read per section with its lines joined (a list may wrap), outside code.
+    No CHANGELOG.md: both an INFO. Returns the questions asked, those left over, and the corrected line of each asked about under Unreleased, for offer_drafts: a released
     section is never drafted."""
     path = root / "CHANGELOG.md"
     if not path.is_file():
@@ -268,19 +272,21 @@ def check_changelog_records(root: Path, room: int = QUESTIONS_PER_RUN, own: str 
                                                f"{releases} release section{'s' if releases != 1 else ''}"})
     refs: list[tuple[str, tuple[int, int, str, int] | None]] = []   # the question; line, column, slug and cut of a fix
     prose = "\n".join(x for _, lines in sections for _, x in lines)
-    slug_of, alone = {name: slug for slug, name in QUALIFIED.findall(prose)}, bare_names(prose, own)
+    slug_of, alone = bare_names(prose, own)
     for name, lines in sections:
         text = " ".join(x.strip() for _, x in lines)   # a list wrapped over lines is read whole
         place = [(i, k) for i, x in lines for k in [*range(len(x) - len(x.lstrip()), len(x.rstrip())), -1]] if lines else []
         until = next((i for i, x in lines if RELEASE_INSIDE.match(x)), len(all_lines)) if name.lower() == "unreleased" else 0
         found = [*QUALIFIED_THEN_BARE.finditer(text), *(alone.finditer(text) if alone else ())]
         for q in sorted(found, key=lambda q: q.start()):
+            (at, col), to = place[q.start()], place[q.start(2)][0]
+            if q.re is alone and to != at and (to != at + 1 or all_lines[at].lstrip().startswith("#")):
+                continue   # a blank line or a heading's end between the name and the number: two sentences
             slug = slug_of.get(q.group(1), q.group(1))
             after = q.group(1) if slug != q.group(1) else f"{slug}#..."
             for b in re.finditer(r"#(\d+)", q.group(2)):
                 n, (i, k) = b.group(1), place[q.start(2) + b.start()]
                 # The corrected line writes the whole reference in place of the name alone, when they are on one line.
-                at, col = place[q.start()]
                 cut = k - col if slug != q.group(1) and not b.start() and at == i else 0
                 refs.append((f"changelog: [{name}] names #{n} right after {after}: is it {slug}#{n}?", (i, k, slug, cut) if i < until else None))
     left = max(0, room - len(asks))   # the room this read was given; the caller counts what is left over

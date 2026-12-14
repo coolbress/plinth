@@ -1225,7 +1225,12 @@ do. Each line it prints comes out as one result:
   with or without the network. A bare `#N` is asked about only when it
   follows `owner/name#M` in the same list (`,`, `;`, `and`, `&`), read per
   section with its lines joined, so a wrapped list counts: a range or "or
-  the reverse" is not. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
+  the reverse" is not. Or when it follows a repository's name alone
+  (`name #N`, a list after it too), for a name the file writes as
+  `owner/name#M` elsewhere with one owner; never the audited repository's
+  own name, and not at all when that repository is not known. A name that is
+  also an ordinary word (`cache #3` beside `actions/cache#9`) is asked about
+  too: the person says which it is. A release heading is `## [1.2.0]`, `## [v1.2.0]`,
   `## v1.2.0 (date)` or `# [1.2.0](link)`; sections none of which is one
   leave the tags not judged, never a pass. Their questions come first in
   the run's 3; the rest are one "N more" line. No CHANGELOG.md
