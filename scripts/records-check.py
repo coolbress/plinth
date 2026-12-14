@@ -27,7 +27,8 @@ Two layers:
   is `not checked: convention not read`. Items: a completed `task` or `bug`
   with no ending section (an issue carrying a Decision heading, a record's
   ending, is excepted); a merged pull request with no AI trailer in its body
-  or its merge commit, an INFO (a person or a bot may have written it).
+  or its merge commit, an INFO (a person or a bot may have written it),
+  unless its title and its branch both say it is one release.
 
 Before any of that, each body is cleaned (#1108): invisible characters
 (zero-width, bidirectional controls, tags, a byte-order mark not at the start)
@@ -362,7 +363,7 @@ ISSUE_FIELDS = ("number url title state stateReason createdAt updatedAt closedAt
 ISSUES_Q = ("query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){\n"
             f"issues(first:{PAGE},after:$cursor,orderBy:{{field:CREATED_AT,direction:ASC}}){{pageInfo{{hasNextPage endCursor}}\n"
             f"nodes{{{ISSUE_FIELDS}}}}}}}}}")
-PULL_FIELDS = "number url title state merged mergedAt updatedAt authorAssociation body mergeCommit{message}"
+PULL_FIELDS = "number url title state merged mergedAt updatedAt authorAssociation headRefName isCrossRepository body mergeCommit{message}"
 PULLS_Q = """query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){
 pullRequests(first:PAGE,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
 nodes{FIELDS}}}}""".replace("first:PAGE", f"first:{PAGE}").replace("FIELDS", PULL_FIELDS)
@@ -1110,6 +1111,18 @@ def old(rule: str, when: object) -> bool:
 def since_cut(rule: str) -> str:
     """A pass's words when old debt was counted: it holds only since the cut-off."""
     return f" since the convention ({CUTOFF[rule][:10]})" if OLD_DEBT.get(rule) else ""
+
+
+# FC-R13 (Decided 2026-12-14, #1109): a release pull request is what a release script made, so the trailer is
+# not asked about. Anyone can copy the title, so its branch has to agree: the same version, in this repository
+# and not a fork. Measured that day: 127 of plinth's 899 merged pull requests have the title, and all 127 the branch.
+RELEASE_TITLE = re.compile(r"chore\(release\): (v[0-9]+\.[0-9]+\.[0-9]+)")
+
+
+def is_release(p: dict) -> bool:
+    """Whether a pull request's title and branch both say it is one release. A branch not read says nothing."""
+    m = RELEASE_TITLE.fullmatch(str(p.get("title") or ""))
+    return bool(m and p.get("headRefName") == f"release/{m.group(1)}" and p.get("isCrossRepository") is False)
 
 
 def old_debt(rule: str, what: str) -> None:
@@ -2589,19 +2602,25 @@ def check(root: Path, repo: str) -> None:
         line("SKIP", "trailer: not checked: convention not read (no file names an AI trailer; plinth's default is "
                      "`Assisted-by: <agent>:<model>`, written in CONTRIBUTING.md)")
     else:
-        none = 0
+        none = releases = 0
         for p in pulls:
             if not p.get("merged"):
                 continue
             if has_trailer(p.get("body"), keys) or has_trailer((p.get("mergeCommit") or {}).get("message"), keys) \
                     or old("trailer", p.get("mergedAt")):
                 continue
+            if is_release(p):
+                releases += 1
+                continue
             # A judgement check (#1109): only the person knows whether AI made it, so a question.
             ASKS.append(("trailer", f"trailer: {p.get('url')}: no trailer: was it made without AI?{by(p)}"))
             none += 1
         old_debt("trailer", "merged pull requests with no trailer")
+        if releases:
+            line("INFO", f"trailer: {releases} release pull request{'s' * (releases != 1)} with no trailer not asked about "
+                         "(titled `chore(release): vX.Y.Z`, from this repository's branch `release/vX.Y.Z`)", "release-pull")
         if not none:
-            line("PASS", f"trailer: every merged pull request{since_cut('trailer')} carries one ({', '.join(sorted(keys))}, "
+            line("PASS", f"trailer: every {'other ' if releases else ''}merged pull request{since_cut('trailer')} carries one ({', '.join(sorted(keys))}, "
                          f"from {', '.join(trailer_from)})")
 
     names, crit_from = criteria_convention(conv)

@@ -1508,6 +1508,55 @@ r, d = load(sys.argv[1]), load(sys.argv[2])
 sys.exit(not (r.VOICE == d.VOICE and all(len(p.split()) > 1 for p, _ in r.VOICE)))
 PY
 
+# ---- A release pull request (#1109, FC-R13): not asked about its trailer when its title and its branch both
+# say it is one release. A title alone, or a branch that was not read, is asked about as any other.
+python3 - "$checker" "$work/rel" > "$work/rel.txt" <<'PY2'
+import importlib.util, json, os, subprocess, sys
+from pathlib import Path
+checker, work, U = sys.argv[1], Path(sys.argv[2]), "https://github.com/o/r"
+(work / "api/graphql").mkdir(parents=True); (work / "tree").mkdir()
+(work / "tree/CONTRIBUTING.md").write_text("A commit made with AI carries the trailer `Assisted-by: <agent>:<model>`.\n")
+conn = lambda f, n: {"data": {"repository": {f: {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": n}}}}
+w = lambda p, d: (work / "api/graphql" / (p + ".json")).write_text(json.dumps(d))
+for p, f in (("issues-1", "issues"), ("open-1", "issues"), ("history-issues-1", "issues"), ("history-pulls-1", "pullRequests")):
+    w(p, conn(f, []))
+def pull(n, title="chore(release): v1.2.0", branch="release/v1.2.0", fork=False, body="Notes."):
+    d = {"number": n, "url": f"{U}/pull/{n}", "title": title, "state": "MERGED", "merged": True, "mergedAt": "2026-11-01T00:00:00Z",
+         "updatedAt": "2026-11-01T00:00:00Z", "authorAssociation": "OWNER", "body": body, "mergeCommit": {"message": title}}
+    return {**d, **({"headRefName": branch} if branch is not None else {}), **({"isCrossRepository": fork} if fork is not None else {})}
+def run(*pulls, every=False):
+    w("pulls-1", conn("pullRequests", list(pulls)))
+    out = subprocess.run([sys.executable, checker, "--repo", "o/r", "--root", work / "tree", "--all", "--questions", "9"],
+                         env={**os.environ, "RECORDS_CHECK_API_DIR": str(work / "api")}, capture_output=True, text=True).stdout
+    if every:
+        return out
+    return [ln.strip() for ln in out.splitlines() if ln.strip()[4:].strip().startswith("trailer:")]
+def check(what, ok, got):
+    print(f"  {'PASS' if ok else 'FAIL'}  {what}" + ("" if ok else f"\n        | {got}"))
+ASKED = f"INFO  trailer: {U}/pull/1: no trailer: was it made without AI?; author OWNER"
+COUNT = "INFO  trailer: {} with no trailer not asked about (titled `chore(release): vX.Y.Z`, from this repository's branch `release/vX.Y.Z`)"
+got = run(pull(1)); check("title and branch of one release: not asked about, counted, and the pass says other", got[:1] == [COUNT.format("1 release pull request")]
+                          and len(got) == 2 and got[1].startswith("PASS  trailer: every other merged pull request carries one"), got)
+got = run(pull(2), pull(3, "chore(release): v1.3.0", "release/v1.3.0"), pull(1, "feat: x", "feat/x")); check("two releases and another: two counted, the other asked about, no pass",
+    sorted(got) == sorted([COUNT.format("2 release pull requests"), ASKED]), got)
+got = run(pull(1, body="x\n\nAssisted-by: Claude:claude-x")); check("a release that carries the trailer is not counted", len(got) == 1 and got[0].startswith("PASS  trailer: every merged"), got)
+for what, p in (("the title alone, on another branch", pull(1, branch="feat/x")), ("the branch of another version", pull(1, branch="release/v1.2.1")), ("the branch with more after it", pull(1, branch="release/v1.2.0-x")),
+                ("the branch alone, with another title", pull(1, "feat: x")), ("a fork with both", pull(1, fork=True)), ("the branch not read", pull(1, branch=None)), ("whether it is a fork not read", pull(1, fork=None)),
+                ("a title with more after it", pull(1, "chore(release): v1.2.0 and a feature")), ("a title with a word before it", pull(1, "x chore(release): v1.2.0")), ("a title with no v", pull(1, "chore(release): 1.2.0", "release/1.2.0")),
+                ("a pre-release", pull(1, "chore(release): v1.2.0-rc.1", "release/v1.2.0-rc.1")), ("a title with a line break after it", pull(1, "chore(release): v1.2.0\n")), ("another scope", pull(1, "chore(deps): v1.2.0"))):
+    got = run(p); check(f"{what}: asked about", got == [ASKED], got)
+spec = importlib.util.spec_from_file_location("rc", checker); rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
+PATHS = "Reads `src/app/billing.py`, /srv/app/data/, packages/web/src/page.tsx#L14 and docs/reference/decisions-in-force.md; run in /home/runner/work/shop/shop."
+made = {"state": "OPEN", "stateReason": None, "createdAt": "2026-09-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z", "closedAt": None, "authorAssociation": "OWNER", "parent": None,
+        "labels": {"totalCount": 0, "nodes": []}, "subIssues": {"totalCount": 0, "nodes": []}, "closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}}
+shop = [{**made, "number": 5, "url": f"{U}/issues/5", "title": "Bill in the shop currency", "body": PATHS}]
+w("issues-1", conn("issues", shop)); w("open-1", conn("issues", shop)); got = run(pull(1, "feat: x", "feat/x", body=PATHS + "\n\nAssisted-by: Claude:claude-x"), every=True)
+check("the paths of a project that uses plinth, in an issue and a pull request: read, and no finding or question", "1 issues and 1 pull requests read" in got and "WARN" not in got and f"{U}/issues/5" not in got and f"{U}/pull/1" not in got, got)
+check("every list of pull requests asks GitHub for the branch and the fork", all(x in q for q in (rc.PULLS_Q, rc.PULLS_UPDATED_Q) for x in ("headRefName", "isCrossRepository")), rc.PULLS_Q)
+PY2
+cat "$work/rel.txt"; pass=$((pass + $(grep -c '^  PASS' "$work/rel.txt"))); fail=$((fail + $(grep -c '^  FAIL' "$work/rel.txt")))
+[ "$(grep -c '^  PASS' "$work/rel.txt")" = 18 ] || bad "release pull requests: not all eighteen cases ran"
+
 # ---- Outside authors (#1109): every question and story line that quotes a record marks an author who
 # is no member, and says so of one it did not read. A member's lines stay as they were: with the marks
 # taken out, every run below prints the line an OWNER's record gives.

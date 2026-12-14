@@ -929,7 +929,7 @@ do. Each line it prints comes out as one result:
 | FC-R10 | an open issue with every acceptance criterion ticked, or with a merged pull request GitHub links as closing it, unless it says why it stays open: a question for the person, "is it done?"; experimental |
 | FC-R11 | a completed task or bug with no ending section, judged against the repository's own conventions |
 | FC-R12 | a reference to nothing (410, or a 404 above the highest number), a body near GitHub's limit, and another repository's references, which are not read |
-| FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); with `--all` only |
+| FC-R13 | a merged pull request with no AI trailer, a question for the person (`review`); not asked of one titled exactly `chore(release): vX.Y.Z` from this repository's own branch `release/vX.Y.Z`, which is counted in one line (a title alone, a fork or a branch not read is asked about); with `--all` only |
 | FC-R14 | completed issues whose acceptance criteria are unticked, for a person to read; with `--all` only |
 | FC-R15 | a record carrying invisible characters, a WARN; the records carrying HTML comments, one INFO count |
 | FC-R16 | a home path in a live revision of an issue's, a pull request's or a conversation comment's edit history, or in such a comment; experimental, with `--all` only |
