@@ -981,6 +981,20 @@ do. Each line it prints comes out as one result:
   judges (the edit history, FC-R13, FC-R14). The list is this run's: one from
   a checkout that lacks a convention (an older branch, say) judges no record
   by it and leaves those out, until `--all`.
+- **Drafts (#1109):** for each reversal it asks about (FC-R02), the run also
+  prints the line that would answer it: which issue, under which heading, the
+  text (`- YYYY-MM-DD: reversed by #N.`, a fixed form that holds only a date
+  and a number), and an id. At most 3. A question it cannot draft for gets a
+  `no draft` line with why: the issue could not be read, its body is empty,
+  the line would not show where it goes, or this repository is public and the
+  run read one that is private or not known to be public. No other question
+  has a draft: closing a parent is the person's, after its ending is written.
+  The drafts wait in the state file. A later run replaces them.
+  The write is `scripts/records-write.py --draft <id>`, one approved draft at
+  a time. It reads that issue again and skips it when it changed, was not read
+  or came back empty; else it shows the difference, adds the line, reads the
+  issue back, and counts what is connected, still open or skipped. GitHub
+  keeps the line in the issue's edit history, also after someone removes it.
 - **Old debt (#1109):** a convention rule (FC-R11's ending, FC-R04's
   criteria and ending, FC-R13's trailer) applies from the first commit
   that added any spelling of its text the checker reads as the same (case,

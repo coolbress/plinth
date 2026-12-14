@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import registry
@@ -339,6 +340,50 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         registry.emit("FC-R00", "unknown", "notrun", {"why": "--no-network"}, reason="--no-network")
         return
     since, window, advance = records_window(repo, since, every)
+    doc = read_records(root, repo, host, since, window, advance, every, story, asked, rest_line)
+    if doc is not None:
+        offer_drafts(repo, doc)
+
+
+def offer_drafts(repo: str, doc: dict) -> None:
+    """The line each question shown can be answered with, drafted before the person is asked (#1109):
+    records-write.py --offer fixes the drafts in the state file, after this run wrote it, and the lines
+    here show them. Nothing public is written; a later turn writes the one draft the person approves."""
+    asks = doc.get("asks")
+    if not isinstance(asks, list) or not asks:
+        return
+    say = lambda msg: registry.emit("FC-R00", "info", "line", {"msg": msg})
+    cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "records-write.py"), "--repo", repo, "--offer"]
+    # What the checks before this one read counts too (the owner's .github, for a file inherited from it); no
+    # check after it reads another repository of the owner's.
+    read = sorted({str(x) for x in doc.get("read") or []} | web.repositories_read)
+    try:
+        r = subprocess.run(cmd, input=json.dumps({"asks": asks, "ending": doc.get("ending"), "read": read}), capture_output=True,
+                           encoding="utf-8", timeout=600, check=False)
+        got = json.loads(r.stdout)
+        drafts, dropped, later = got["drafts"], got["dropped"], got["later"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        say("drafts: not made (records-write.py gave no answer), so nothing can be written from this run")
+        return
+    # A heading of the record is shown, never written: its control characters stay out of the report.
+    plain = lambda s: "".join(c for c in s if c.isprintable())[:80]
+    say(f"drafts: {len(drafts)} line{'s' * (len(drafts) != 1)} ready to add, each to one issue and written only after you "
+        "approve that one" if drafts else "drafts: no lines ready to add")
+    for d in drafts:
+        where = f'under "{plain(d["under"])}"' if d["under"] else 'under a new "Decisions" section at its end'
+        say(f"  draft {d['id']}: {d['url']}, {where}: \"{d['text'].splitlines()[-1]}\"")
+    for d in dropped:
+        say(f"  no draft for {'a question' if d['record'] is None else '#' + str(d['record'])}: {d['why']}")
+    if later:
+        say(f"  {later} more next time")
+    say("  not touched: released CHANGELOG sections, tags, comments, pull-request descriptions, whether an issue is open "
+        "or closed, and every question without a draft. A line once written stays in the issue's edit history on GitHub")
+
+
+def read_records(root: Path, repo: str, host: str, since: str | None, window: str, advance: bool, every: bool, story: str,
+                 asked: int, rest_line: Callable[..., None]) -> dict | None:
+    """check_records's read: records-check.py's lines as results, and the state file for the next run.
+    Its JSON, or None when it did not run."""
     started = f"{adoption_record.today()}T00:00:00Z" if os.environ.get("FLOOR_CHECK_TODAY") else \
         datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # the tests fix the date
     registry.emit("FC-R00", "info", "line", {"msg": f"window: {window}; --all reads every record"})
@@ -371,11 +416,11 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
         doc = json.loads(r.stdout)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         registry.emit("FC-R00", "unknown", "notrun", {"why": "records-check.py gave no answer"}, reason="no answer")
-        return
+        return None
     if doc.get("error"):
         rest_line()
         registry.emit("FC-R00", "unknown", "notrun", {"why": str(doc["error"])}, reason="records-check could not run")
-        return
+        return None
     last, pending = "FC-R00", 0
     # The story comes first (#1109): its line and the lines under it, before the checks.
     results = [x for x in doc.get("results") or [] if isinstance(x, dict)]
@@ -447,7 +492,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
             except OSError as e:
                 registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next "
                                                        "run re-checks the story it last kept"})
-        return
+        return doc
     # What was left is read again by number, beside a window that starts where this run did. A line
     # that names no record (a list not read whole) keeps the window, as does a list over AGAIN_MAX:
     # the window's own start is written, so a default window (the last 90 days) does not roll
@@ -477,7 +522,7 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
     except OSError as e:
         registry.emit("FC-R00", "info", "line", {"msg": f"the state file was not written ({e.strerror}): the next run reads "
                                                "the same window again, and what this one left is not verified until then"})
-        return
+        return doc
     if kept:
         where = "every record" if since is None else f"from {when}"
         registry.emit("FC-R00", "info", "line", {"msg": f"window kept: {kept}, so the next run reads {where} again"})
@@ -489,7 +534,8 @@ def check_records(root: Path, repo: str | None, host: str, since: str | None, ev
                                                f"{len(tells - waits - found)} in the story") + ")"
                                                + (f"; {dropped} more with a finding or in the story are over the {AGAIN_MAX} a run "
                                                   "reads by number: --all reads them" if dropped else "")})
+    return doc
 
 
 # The areas this one calls that read it at import time load after it (#1521).
-from . import adoption_record, experimental, leftovers
+from . import adoption_record, experimental, leftovers, web

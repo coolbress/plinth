@@ -67,7 +67,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 
 ## floor-check and records
 
-- floor-check runs the same checker as `ci / floor-check`, read-only, and lists file names with one fix line per item. 2026-09-03, #42
+- floor-check runs the same checker as `ci / floor-check`, read-only, and lists file names with one fix line per item; the one exception to read-only is a draft of `floor-check records` the person approved. 2026-09-03, #42, narrowed 2026-12-13 by #1109
 - Its report opens with a plain-word summary (how many fail, what each means, which to fix first) and keeps the checker's whole output after it. 2026-10-15, #515
 - A best-effort report that finds nothing is an INFO, never a PASS; a read that failed is "not checked", never missing or passing. 2026-09-30, #349
 - Template drift is measured against the tag the checker's own plinth commit was tested with, never the newest tag. 2026-09-19, #219
@@ -78,10 +78,10 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - The audit's guards against injected instructions live in the scripts: one function makes every `gh` call and stops on a repository the run does not audit, one function makes every public write, built from the checker's values in fixed templates, its bytes equal to the approved plan's, and every git call runs with fixed flags. 2026-11-25, #1119
 - Every check has a stable id and result state, with CI's output unchanged. 2026-11-25, #1103
 - The records check is absorbed into floor-check as `floor-check records`; the standalone records skill is removed in the merging release with no pointer skill, and `scripts/records-check.py` stays as the script it runs. 2026-11-25, #1108
-- Records checks that need judgement (a reversal, a parent to close, no tags) are questions for the person, never failures; nothing is written before the person approves that record's drafted line, one record at a time. 2026-11-25, #1109 (decided; not built yet: #1109)
-- A public record is not written after a run that read the content of a repository not known to be public; asking whether a repository of the same owner is public (`repos/<owner>/<name>`, its status, owner and `private` alone) is not such a read. 2026-12-14, #1109 (decided; not built yet: #1109)
+- Records checks that need judgement (a reversal, a parent to close, no tags) are questions for the person, never failures; nothing is written before the person approves that record's drafted line, one record at a time. 2026-11-25, #1109
+- A public record is not written after a run that read the content of a repository not known to be public; asking whether a repository of the same owner is public (`repos/<owner>/<name>`, its status, owner and `private` alone) is not such a read. 2026-12-14, #1109
 - The adopt pull request adds new files only; an existing file the template also renders is left untouched and listed as kept in `.plinth-adoption.yml`. 2026-11-25, #1106 (decided; not built yet: #1106)
-- `/plinth:floor-check` stays read-only; the adopt plan is applied by `/plinth:adopt`, user-invoked, which floor-check's last question names for a repository plinth did not make. 2026-12-02, #1106
+- `/plinth:floor-check` stays read-only, with one exception: in a later turn of `floor-check records`, a script writes the one drafted line the person approved (2026-12-13, #1109); the adopt plan is applied by `/plinth:adopt`, user-invoked, which floor-check's last question names for a repository plinth did not make. 2026-12-02, #1106
 - Choices about a repository live in the repository; the machine cache keeps only the last run and accepted machine warnings. 2026-11-25, #1112 (decided; not built yet: #1112)
 - Scorecard is not run inside plinth. 2026-11-25, #1114 (decided; not built yet: #1114)
 - There is no score, badge or `security-insights.yml` by default. 2026-11-25, #1116 (decided; not built yet: #1116)
@@ -176,7 +176,7 @@ Collected on 2026-11-25 from the `## Decisions` and `## Decision` sections, and 
 - plinth bets on the process: a good process can be checked where a good outcome cannot; plinth guides it, enforces only what a check can hold, and points to proven tools for each step rather than rebuilding them. 2026-11-25, #1142
 - Only Claude Code is the tested host. 2026-09-03, #15
 - Each guidance item says its kind; a failure is met first with a simpler default, then a boundary, and guidance only where neither fits. 2026-10-15, #515
-- A reversal is written on the earlier record as a dated "reversed by" line. 2026-11-25, #1109 (decided; not built yet: #1109)
+- A reversal is written on the earlier record as a dated "reversed by" line. 2026-11-25, #1109
 - Where each kind of record goes lives in `docs/agents/issue-tracker.md` alone, and a decision made in a comment also goes into the body. 2026-11-19, coolbress/plinth-template#269
 - A closing keyword before `#N` anywhere in a description closes that issue; word the prose another way. 2026-09-26, #65, measured on #284
 - A squash merge passes the description with `--body-file`. 2026-09-24, #250

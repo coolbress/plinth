@@ -4,7 +4,8 @@
     records-write.py --repo owner/name --offer < asks.json   # make the drafts, write nothing public
     records-write.py --repo owner/name --draft ID            # write the one draft the person approved
 
-`--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
+floor-check.py --records runs `--offer` once its questions are known, so each draft is shown with its
+question; the floor-check skill runs `--draft` in a later turn. `--offer` reads {"asks": [{"kind", "record", "by"}], "ending": [...], "read": [...]}: what the person
 was asked, the headings this repository ends an issue under, and the repositories whose content the run
 read (records-check.py's `read`; asking whether one is public is not reading it, #1109). It
 fixes at most three drafts in the records' state file, outside the repository: each one's record, text,
@@ -141,10 +142,15 @@ def not_public(repo: str, read: list) -> list[str]:
         path, private = f"repos/{slug}", None
         try:
             if slug.split("/")[0] == repo.split("/")[0].lower():
-                r = rc.gh(["api", "-i", path], slug, 60, path)
-                head, _, body = r.stdout.replace("\r\n", "\n").partition("\n\n")
-                m = re.match(r"HTTP/\S+ (\d{3})", head)
-                private = False if m and m.group(1) == "404" else json.loads(body)["private"] if m and m.group(1) == "200" else None
+                if rc.fixture_dir():   # a test's files stand for gh's answer
+                    status, d = rc.rest_answer(path, visibility=True)
+                else:
+                    r = rc.gh(["api", "-i", path], slug, 60, path)
+                    head, _, body = r.stdout.replace("\r\n", "\n").partition("\n\n")
+                    m = re.match(r"HTTP/\S+ (\d{3})", head)
+                    status = int(m.group(1)) if m else 0
+                    d = json.loads(body) if status == 200 else None
+                private = False if status == 404 else d["private"] if status == 200 else None
             else:
                 private = web.repository_is_private(slug)
         except (rc.ForeignRepository, web.ForeignRepository, OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
