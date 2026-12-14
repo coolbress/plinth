@@ -1080,8 +1080,11 @@ do. Each line it prints comes out as one result:
   whose active verb reverses, supersedes, overturns or overrides a record
   (or replaces one, with "decision" between the verb and the reference),
   and takes the first `#N` after the verb in that sentence. A past
-  participle ("superseded by #N", "a replaced row"), a negation before the
-  verb, a link (its text too), another repository's reference and a pull request are not
+  participle ("superseded by #N", "a replaced row"), reversing,
+  superseding, overturning or overriding right between an article or a
+  possessive and a noun ("the reversing record"), "hard to
+  reverse" (easy, difficult, costly, possible, impossible too), a negation
+  before the verb, a link (its text too), another repository's reference and a pull request are not
   one; other wordings are not read, so its pass covers only these. It asks
   when the earlier issue has no line holding a reversal word (reversed,
   superseded, replaced, narrowed) and that issue's number (inline code and a

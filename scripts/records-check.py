@@ -1422,6 +1422,16 @@ REVERSES = re.compile(r"\b(?:revers(?:e|es|ing)|supersed(?:es|ing)|overturn(?:s|
 REVERSED_BY = re.compile(r"\b(?:revers|supersed|replac|overturn|overrid|narrow)\w*", re.IGNORECASE)
 NEGATED = re.compile(r"\b(?:not|never|nothing|no)\b(?:\s+\w+){0,2}\s*$|n't\s*$", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")
+# Two forms that claim no reversal (Decided 2026-12-14, #1109). An adjective: "the reversing record", one of the
+# four -ing words between an article or a possessive and a noun; "its reversing #12", "the reversing of #12" and
+# "its reversing the decision" still claim, as does "it's reversing"; "its reversing decision #12" reads either way
+# and is taken for the adjective. And whether it can be undone: "hard to reverse".
+BEFORE_ADJECTIVE = re.compile(r"(?:\b(?:the|an?|its|their|our|your|my|his|her|whose)|(?<!\bit)(?<!\bthat)(?<!\bthis)(?<!\bwhat)"
+                              r"(?<!here)(?<!\bhe)(?<!\bshe)(?<!\bwho)(?<!\blet)(?<!one)(?<!body)['\u2019]s|\w{2}s['\u2019])\s+[*_]*$", re.IGNORECASE)
+AFTER_ADJECTIVE = re.compile(r"[*_]*\s+[*_]*(?!(?:of|the|an?|this|that|these|those|its|their|our|your|my|his|her|any|all|both|each"
+                             r"|every|some|parts?|one|it|them|what)\b)[a-z]", re.IGNORECASE)
+CAN_BE_UNDONE = re.compile(r"\b(?:hard(?:er|est)?|eas(?:y|ier|iest)|difficult|costl(?:y|ier|iest)|(?:im)?possible)[*_]*\s+to\s+[*_]*$",
+                           re.IGNORECASE)
 REVERSAL_READS = 20   # earlier records read one by one, past the window, in a run
 QUOTE = 160
 
@@ -1460,6 +1470,10 @@ def reversal_claims(body: str) -> list[tuple[int, str]]:
                 continue
             if m.group(0).lower() == "reverse" and re.search(r"\b(?:the|a|in|its|their)\s+$", text[:m.start()], re.IGNORECASE):
                 continue   # the noun: "or the reverse"
+            if m.group("rep") is None and (
+                    m.group(0).lower().endswith("ing") and BEFORE_ADJECTIVE.search(text[:m.start()]) and AFTER_ADJECTIVE.match(text[m.end():])
+                    or m.group(0).lower() == "reverse" and CAN_BE_UNDONE.search(text[:m.start()])):
+                continue
             after = text[m.end():]
             end = SENTENCE_END.search(after)
             ref = REF.search(after[:end.start() if end else len(after)])

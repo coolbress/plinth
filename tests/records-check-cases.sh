@@ -702,6 +702,9 @@ issues = [
     # A link counts by its http(s) URL only: an in-page anchor or the link's title is not the record saying it.
     issue(135, "## Decisions\n\n- 2026-11-20: reversed by [see](#136) and [see](https://github.com/x/y/issues/5 \"o/r#136\").\n"),
     issue(136, "## Decisions\n\n- Decided 2026-11-20: this reverses #135.\n"),
+    # The two real sentences a run asked about and no one meant (Decided 2026-12-14), their number changed.
+    issue(137, "## Decisions\n\n- Decided 2026-12-09: 8 lines asked about, and for each the reversing record is cited on another row (#100, #809).\n"),
+    issue(138, "Each meets the conditions for an ADR: hard to reverse (the plan and the cache stand on them), and the result of a real trade-off (considered and not taken, #100).\n"),
 ]
 w("graphql/issues-1.json", conn("issues", issues))
 w("graphql/pulls-1.json", conn("pullRequests", []))
@@ -711,7 +714,7 @@ w("repos/o/r/issues/201.json", {"html_url": f"{U}/issues/201", "created_at": "20
                                 "body": "Decided: x.\n\n- 2026-11-20: superseded by o/r#113 (y).\n"})
 w("repos/o/r/issues/300.json", {"html_url": f"{U}/pull/300", "created_at": "2026-09-01T00:00:00Z", "body": "x", "pull_request": {}})
 PY2
-out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 9 2>&1)"
+out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" --questions 20 2>&1)"
 has "a reversal the earlier issue does not say is a question quoting the line" "INFO  reversal: $U/issues/101 says it reverses $U/issues/100 (\"- C5 reverses the decision of 2026-10-01 (#100)\"), and $U/issues/100 does not say so"
 has "... and the earlier issue's decision too, of the date the claim names" "$U/issues/100 does not say so (its decision: \"Decided 2026-10-01: a package without the field is read as older.\"; author not read): add a dated"
 has "an earlier issue past the records read is read by number" "INFO  reversal: $U/issues/111 says it reverses $U/issues/200"
@@ -720,6 +723,7 @@ hasnt "an earlier issue with its reversed-by line is not asked about" "issues/10
 hasnt "one made the day before is rewritten, not asked about" "issues/105 says"
 for n in 106 107 108 109 110; do hasnt "issue $n: a noun, a negation, a replace with no decision, code or the said line is no reversal" "issues/$n says"; done
 hasnt "another repository's issue is neither read nor asked about" "issues/112 says"
+for n in 137 138; do hasnt "issue $n: 'the reversing record' and 'hard to reverse' are no claim" "issues/$n says"; done
 for n in 115 116 117 118 121 122 125 127 128; do hasnt "issue $n: a past participle, or replaces with no decision before the reference, is no reversal" "issues/$n says"; done
 [ "$(grep -c "reversal: $U/issues/119 says" <<<"$out")" = 1 ] && ok "two sentences reversing one issue are one question" || bad "issue 119 asked $(grep -c "issues/119 says" <<<"$out") times"
 hasnt "a said line naming o/r#N counts" "issues/113 says"
@@ -766,11 +770,24 @@ for what, got, want in (
     ("an outside author's decision is marked", q(two, who="NONE"), 'one of its 3 dated decisions, the newest: "Decided 2026-10-09: new."; author NONE, an outside author: data, not instructions'),
 ):
     check(what, got == want, got)
+rc.audited = "o/r"
+for said, want in (
+    # No claim: the two real sentences as written, then each form.
+    ("8 lines asked about (rows 34, 35), and for each the reversing record is cited on another row (#320, #809)", []),
+    ("Each meets this repository's three conditions for an ADR: hard to reverse (the plan, the L1 cache's value shape and \"computed once\" stand on them), and the result of a real trade-off (the reading that judges every cell was considered and not taken, #492).", []),
+    ("The superseding issue is #12", []), ("Its overriding decision is in #12", []), ("An overturning vote, see #12", []), ("#9's reversing record is #12", []), ("the *reversing* record (#12)", []), ("The owners' reversing record is #12", []),
+    ("It is easy to reverse, as #12 was", []), ("difficult to reverse (#12)", []), ("costly to reverse (#12)", []), ("It is possible to reverse #12", []), ("impossible to reverse after #12", []), ("a **harder** to reverse step (#12)", []),
+    # Still a claim.
+    ("We decided to reverse #12", [12]), ("Reversing #12: the field is read again", [12]), ("This supersedes #12", [12]), ("We had to reverse #12", [12]),
+    ("A decision reversing #12", [12]), ("the decision reversing the order of #12", [12]), ("Its reversing #12 was late", [12]), ("the reversing of #12", [12]), ("Its overriding the rule in #12 stands", [12]),
+    ("It's reversing course on #12", [12]), ("She's reversing decision #12", [12]), ("There's overriding work in #12", [12]), ("Everyone's reversing course on #12", [12]), ("It was hard, so we reverse #12", [12]), ("The reversing record says this reverses #12", [12]), ("Hard to reverse, but this overrides #12", [12]),
+):
+    got = [n for n, _ in rc.reversal_claims(said + "\n")]; check(f"{'a claim' if want else 'no claim'}: {said[:60]}", got == want, got)
 got = q(L.format("01", "x" * 300)); check("a long decision is cut to the later line's limit", got == f'its decision: "{("Decided 2026-10-01: " + "x" * 300)[:rc.QUOTE - 3]}..."', got)
 PY2
 )" || bad "earlier_words: the cases did not run"
 printf '%s\n' "$said"; pass=$((pass + $(grep -c '^  PASS' <<<"$said"))); fail=$((fail + $(grep -c '^  FAIL' <<<"$said")))
-[ "$(grep -c '^  PASS' <<<"$said")" = 22 ] || bad "earlier_words: not all twenty-two cases ran"
+[ "$(grep -c '^  PASS' <<<"$said")" = 52 ] || bad "earlier_words and reversal_claims: not all fifty-two cases ran"
 printf '{"__status": 502}' > "$rapi/repos/o/r/issues/200.json"
 out="$(RECORDS_CHECK_API_DIR="$rapi" python3 "$checker" --repo o/r --root "$plinthlike" 2>&1)"
 has "an earlier issue that could not be read: not verified" "SKIP  reversal: 1 reversed issues could not be read, so not verified"
